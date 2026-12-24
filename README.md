@@ -20,6 +20,8 @@ Concentration & Correlation Check: Visualizes pairwise 1-year daily return corre
 
 Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, with passing stocks highlighted) and a correlation heatmap.
 
+Portfolio X-ray: Paste the stocks and funds you own to see how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
+
 AI-Analyst Ready Export: One-click Export shortlist (CSV) exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
 Rate-Limit Resilient Architecture: Reads from cached local CSV data so user interactions stay fast and crash-free without triggering live API throttling.
@@ -108,6 +110,15 @@ The Backtest tab compares each preset with SPY and with an equal-weight S&P 500 
 - tests/test_backtest.py: run with pytest
 
 To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
+
+Portfolio X-ray
+
+- portfolio_engine.py: reads pasted holdings and measures overlap, risk and exposure (no UI, no network)
+- portfolio_view.py: draws the tab
+- fetch_funds.py: downloads sector weights, top holdings and prices for about 65 popular funds (the weekly refresh runs it)
+- tests/test_portfolio.py: run with pytest
+
+Holdings are used only to draw the page. The app doesn't save them or send them to anyone.
 
 Roadmap (Stage 2)
 

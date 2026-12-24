@@ -20,6 +20,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python fetch_data.py
+      - run: python fetch_funds.py
+        continue-on-error: true # fund data only feeds the Portfolio X-ray, so don't lose the stock refresh
       - name: Commit the new data
         run: |
           git config user.name "github-actions[bot]"
