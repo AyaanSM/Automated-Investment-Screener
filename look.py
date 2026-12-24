@@ -53,6 +53,8 @@ h1, h2, h3, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
 [data-testid="stHeader"] {{background: transparent;}}
 [data-testid="stHeader"], [data-testid="stHeader"] * {{pointer-events: none;}}
 [data-testid="stHeader"] :is(button, button *) {{pointer-events: auto;}}
+/* The "running" sign would cover the menu button while a page loads */
+[data-testid="stStatusWidget"] {{position: fixed; top: auto; bottom: 1rem; right: 1.2rem;}}
 .st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: 3.75rem; padding: 0 4rem 0 2.5rem; z-index: 999980;
   background: {c["surface"]}; border-bottom: 1px solid {c["line"]}; flex-wrap: nowrap; gap: 1.6rem;}}
 /* The app's owner sees extra buttons on Streamlit Cloud, so make room for them */
