@@ -46,11 +46,26 @@ def test_same_dates_for_stock_and_market(history):
 
 def test_long_periods_are_per_year_from_the_nearest_month_end(history):
     prices, monthly, market = history
+    monthly.loc["2026-11-30", ["FAST", "SPY"]] = [prices.loc["2026-11-30", "FAST"], market["2026-11-30"]]
     monthly.loc["2023-12-31", ["FAST", "SPY"]] = [prices["FAST"].iloc[-1] / 8, market.iloc[-1]]
     out, spans = relative.against_market(prices, monthly, market)
     assert spans["3y"].start == pd.Timestamp("2023-12-31")
     assert out.at["FAST", "return3y"] == pytest.approx(1, abs=0.03)  # eight times the money is a doubling a year
     assert spans["3y"].market == pytest.approx(0)
+
+
+def test_dividends_paid_since_the_monthly_file_was_made(history):
+    prices, monthly, market = history
+    monthly["FAST"] *= prices.loc["2026-11-30", "FAST"] / monthly["FAST"].iloc[-1]
+    before, _ = relative.against_market(prices, monthly, market)
+    after, _ = relative.against_market(prices * 0.95, monthly, market)  # the daily file was adjusted again
+    assert after.at["FAST", "return5y"] == pytest.approx(before.at["FAST", "return5y"])
+
+
+def test_days_only_one_file_covers_are_left_out(history):
+    prices, monthly, market = history
+    _, spans = relative.against_market(prices, monthly, market[:-3])
+    assert spans["1m"].end == DAYS[-4]
 
 
 def test_short_periods_match_the_scan_numbers(history):

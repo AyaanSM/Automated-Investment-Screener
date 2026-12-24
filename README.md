@@ -163,7 +163,7 @@ Scans, Markets, Compare, Owners, Filings and Calculators
 
 Pages beside the screener, reached from the bar at the top.
 
-- Discover: 56 ready-made screens in nine collections, and the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
+- Discover: 65 ready-made screens in nine collections with search, filters and sets of columns, and the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side.
 - Charts: daily or weekly price bars with averages, volume and RSI, and a ten-year view. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
@@ -178,6 +178,7 @@ Pages beside the screener, reached from the bar at the top.
 Files
 
 - scan_library.py: the ready-made screens. Add one by adding an entry
+- volume_signals.py: volume records, opening gaps and breakouts, from data saved by fetch_volume.py
 - relative_returns.py: returns against SPY, how stocks behave when it falls, and how often a lead repeats
 - scan_engine.py, price_signals.py, long_term.py, ownership_engine.py, filings_engine.py, valuation.py: the math (no UI, no network)
 - fetch_sec_scans.py: long-run numbers and filings from the SEC
@@ -186,7 +187,7 @@ Files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages
 - chart_engine.py, listings_engine.py, funds_engine.py: the math behind them. price_bars.py reads and writes the bars
 - fetch_bars.py, fetch_listings.py: collect the price bars and the new listings
-- tests/test_scans.py, tests/test_relative_returns.py: run with pytest
+- tests/test_scans.py, tests/test_relative_returns.py, tests/test_volume_signals.py, tests/test_tools.py: run with pytest
 
 The weekly refresh runs every fetch script. If a source can't be reached, the last good file is kept.
 

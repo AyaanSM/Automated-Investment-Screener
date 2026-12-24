@@ -20,6 +20,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python fetch_data.py
+      - run: python fetch_volume.py # gaps, volume records and breakouts for the ready-made screens
+        continue-on-error: true
       - run: python fetch_forensic_data.py # keeps the old red flags if the SEC can't be reached
         continue-on-error: true
         env:

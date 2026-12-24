@@ -39,6 +39,8 @@ SOURCES = {
     "fund_monthly": DATA_DIR / "fund_monthly.csv",
     "new_listings": DATA_DIR / "new_listings.csv",
     "coming_listings": DATA_DIR / "coming_listings.csv",
+    "volume": DATA_DIR / "volume.csv",
+    "universe": DATA_DIR.parent / "tickers.csv",
 }
 DATED = ("prices", "funds", "monthly", "breadth", "commodities", "fund_monthly")
 EMPTY = {"trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS}
@@ -56,7 +58,8 @@ def _read(name, modified):
         return pd.DataFrame(columns=EMPTY.get(name, []))
     if name in DATED:
         return pd.read_csv(SOURCES[name], index_col="date", parse_dates=["date"]).sort_index()
-    return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""])
+    return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""],
+                       comment="#" if name == "universe" else None)
 
 
 def load(name):
@@ -74,6 +77,11 @@ def _table(modified, today):
     # Returns up to a year are the same numbers in both tables, so only the new columns are added.
     measured = measured.join(against[[column for column in against if column not in measured]])
     measured = measured.join(relative.steadiness(prices, monthly, market))
+    volume, universe = load("volume"), load("universe")
+    if len(volume):
+        measured = measured.join(volume.set_index("ticker").drop(columns=["date", "daysMeasured"], errors="ignore"))
+    if "source" in universe:  # which indexes a stock belongs to, such as "S&P 500; Dow 30"
+        measured = measured.join(universe.drop_duplicates("ticker").set_index("ticker")["source"].rename("indexes"))
     if len(monthly):
         measured = measured.join(signals.over_old_high(monthly, prices.ffill().iloc[-1]))
     if "lastEarnings" in stocks:
@@ -203,6 +211,23 @@ def stock_table(table, names, key, height=None, extra=None):
     stock_view.draw_clickable(
         shown, key, column_config=config, row_height=36, placeholder="n/a",
         height=height or 36 * (min(len(shown), 15) + 1) + 3,
+    )
+    return shown
+
+
+def chart_table(table, names, key, prices):
+    """Like stock_table, with a small chart of the past year for each stock. Returns the rows without the charts."""
+    values, config = metric_columns(table, names)
+    weekly = prices.ffill(limit=5).iloc[::-5].iloc[::-1]  # about 50 points draw the same line as 250
+    charts = [weekly[t].dropna().tolist() if t in weekly else [] for t in table.index]
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), **values,
+    })
+    config |= {"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
+               "Past year": st.column_config.LineChartColumn(width="large", help="Weekly closes, dividends included. Each line has its own scale.")}
+    stock_view.draw_clickable(
+        shown.assign(**{"Past year": charts}), key, column_config=config, row_height=52, placeholder="n/a",
+        height=52 * min(len(shown), 10) + 39,
     )
     return shown
 
