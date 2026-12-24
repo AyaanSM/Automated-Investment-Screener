@@ -4,6 +4,8 @@ name: Follow the market
 # them after six hours, so a new one is started every hour. While one is watching, the newest of the others
 # waits in line and takes over when it ends. GitHub cancels the older ones in line, which is expected.
 on:
+  push:
+    branches: [claude/project-thread-ef12gu]
   schedule: # UTC. New York is 4 hours behind in summer and 5 in winter.
     - cron: "11 12-20 * * 1-5"
   workflow_dispatch:
@@ -30,4 +32,4 @@ jobs:
       - name: Watch until the close
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python fetch_market.py --watch
+        run: python fetch_market.py --watch --minutes 6
