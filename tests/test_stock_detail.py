@@ -121,3 +121,38 @@ def test_price_change_says_when_a_stock_listed_late():
     assert detail.price_change(prices, "OLD") == (pytest.approx(0.5), None)
     assert detail.price_change(prices, "NEW")[1] == days[50]
     assert np.isnan(detail.price_change(prices.tail(20), "OLD")[0])
+
+
+def years_of(tag, values, first=2022):
+    return [
+        (tag, f"{first + n}-01-01", f"{first + n}-12-31", f"{first + n + 1}-02-10", value)
+        for n, value in enumerate(values) if value is not None
+    ]
+
+
+def test_quarter_labeled_as_a_full_year_is_ignored():
+    facts = filed(
+        *years_of("Revenues", [100.0, 110.0, 120.0, 130.0]),
+        ("Revenues", "2025-01-01", "2025-12-31", "2026-04-23", 30.0),
+    )
+    assert company_history.yearly_history(facts, "2026-12-24")["revenue"].tolist() == [100, 110, 120, 130]
+
+
+def test_partial_revenue_and_units_mistakes_are_left_blank():
+    contracts = "RevenueFromContractWithCustomerExcludingAssessedTax"
+    stopped = filed(*years_of("Revenues", [100.0, 110.0]), *years_of(contracts, [20.0, 22.0, 24.0, 26.0]))
+    revenue = company_history.yearly_history(
+        pd.concat([stopped, filed(*years_of("NetIncomeLoss", [1.0, 1.0, 1.0, 1.0]))]), "2026-12-24"
+    )["revenue"]
+    assert revenue.tolist()[:2] == [100, 110] and revenue[2:].isna().all()
+    spike = filed(*years_of("Revenues", [1.0, 9000.0, 2.0, 3.0]), *years_of("ProfitLoss", [1.0] * 4))
+    assert np.isnan(company_history.yearly_history(spike, "2026-12-24")["revenue"][1])
+
+
+def test_bank_revenue_is_the_sum_of_its_two_parts():
+    facts = filed(
+        *years_of("InterestIncomeExpenseNet", [70.0, 75.0, 80.0, 85.0]),
+        *years_of("NoninterestIncome", [30.0, 30.0, 30.0, 30.0]),
+        *years_of("Revenues", [150.0, 160.0]),
+    )
+    assert company_history.yearly_history(facts, "2026-12-24")["revenue"].tolist() == [100, 105, 110, 115]

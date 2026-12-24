@@ -12,6 +12,7 @@ import streamlit as st
 
 import screener_engine as engine
 import stock_detail as detail
+from forensic_view import draw_stock_flags
 
 HISTORY_FILE = Path(__file__).resolve().parent / "data" / "company_history.csv.gz"
 PARAM = "stock"
@@ -424,6 +425,8 @@ def draw_stock_page(ticker, stocks, prices, ranked, passing, filters, weights, p
     draw_kpis(row, prices)
 
     draw_score(pillars, metrics, row["sector"])
+    st.subheader("Red flags in its filings")
+    draw_stock_flags(ticker)
     draw_trend(load_history(ticker), row["sector"], colors)
     draw_neighbors(ticker, stocks, passing, _correlations(ticker, prices.index.max(), prices), limit)
     st.caption(

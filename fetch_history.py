@@ -18,37 +18,30 @@ import sec_filings
 
 HISTORY_FILE = Path(__file__).resolve().parent / "data" / "company_history.csv.gz"
 MIN_COVERAGE = 0.85  # below this share of tickers, keep the old file instead of saving
-# Companies that moved to a new SEC number, with the old one, which still holds their past filings.
-FORMER_CIKS = {"XOM": 34088}
 
 
 def load_filings(job):
     """Download one company's filings into the cache. Returns an error message, or None."""
-    ticker, ciks = job
+    ticker, cik = job
     try:
-        for cik in ciks:
-            sec_filings.load_facts(cik, company_history.TAGS)
+        sec_filings.load_facts(cik, company_history.TAGS)
     except Exception as exc:
         return f"{ticker}: {type(exc).__name__}: {exc}"
     return None
 
 
 def build(job):
-    ticker, ciks, today = job
-    facts = [sec_filings.load_facts(cik, company_history.TAGS) for cik in ciks]
-    facts = [table for table in facts if table is not None and not table.empty]
-    if not facts:
+    ticker, cik, today = job
+    facts = sec_filings.load_facts(cik, company_history.TAGS)
+    if facts is None:
         return None
-    history = company_history.yearly_history(pd.concat(facts, ignore_index=True), today)
+    history = company_history.yearly_history(facts, today)
     history.insert(0, "ticker", ticker)
     return history
 
 
 def main():
-    ciks = {
-        ticker: [int(cik), *([FORMER_CIKS[ticker]] if ticker in FORMER_CIKS else [])]
-        for ticker, cik in sec_filings.load_ciks().items() if cik
-    }
+    ciks = sec_filings.load_ciks()
     print(f"Reading filings for {len(ciks)} companies")
     # The SEC allows ten requests a second, and three at a time stays well below that.
     with ThreadPoolExecutor(3) as pool:
@@ -57,7 +50,7 @@ def main():
         print(f"    {problem}")
 
     today = pd.Timestamp.now().normalize()
-    jobs = [(ticker, numbers, today) for ticker, numbers in ciks.items() if not problems[ticker]]
+    jobs = [(ticker, cik, today) for ticker, cik in ciks.items() if not problems[ticker]]
     with ProcessPoolExecutor() as pool:
         tables = [table for table in pool.map(build, jobs, chunksize=8) if table is not None and len(table)]
     if len(tables) < MIN_COVERAGE * len(ciks):
