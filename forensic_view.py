@@ -72,7 +72,8 @@ def draw_stock_flags(ticker):
         st.caption("Not checked for red flags: the SEC's data service has no recent numbers these checks can use.")
         return
     if flags.empty:
-        st.markdown(f"**No red flags** in the {len(row['checksRun'].split('; '))} checks that could run.")
+        ran = len(row["checksRun"].split("; "))
+        st.markdown(f"**No red flags** in the {f'{ran} checks' if ran > 1 else 'one check'} that could run.")
     for flag in flags.itertuples():
         with st.container(border=True):
             st.markdown(f"**{flag.title}** · {SEVERITY[flag.severity]}")
