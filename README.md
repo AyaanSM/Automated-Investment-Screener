@@ -109,9 +109,21 @@ The Backtest tab compares each preset with SPY and with an equal-weight S&P 500 
 
 To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
 
+Red Flags
+
+Six checks on each company's own SEC filings: profit that isn't turning into cash, negative free cash flow despite a profit, receivables or inventory growing faster than sales, share dilution, and profit from outside the business. A flag is a question to look into, not proof of anything. The Methodology tab lists the exact rules and their limits.
+
+- forensic_checks.py: the rules (no UI, no network)
+- fetch_forensic_data.py: runs them on every stock and writes data/forensic_flags.csv and data/forensic_summary.csv
+- sec_filings.py: downloads SEC filings, shared with any other script that needs them
+- forensic_view.py: draws the tab
+- tests/test_forensic.py: run with pytest
+
+The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The SEC asks automated tools to identify themselves, so set SEC_USER_AGENT to your name and email. On GitHub, add it as a repository secret with that name.
+
 Roadmap (Stage 2)
 
-[ ] Forensic Earnings-Quality Flags: Automate detection of unusual other income, receivables/inventory divergence, and share dilution.
+[x] Forensic Earnings-Quality Flags: see Red Flags above.
 
 [ ] Expanded Universe & Production API: Migrate screener_engine.py behind a FastAPI backend with a dedicated market-data API and full S&P 500 / Russell 2000 coverage.
 

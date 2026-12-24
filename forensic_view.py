@@ -48,7 +48,7 @@ def stock_flags(ticker):
 
 
 def flag_labels(tickers):
-    """Short text per ticker for a table: "1 high, 1 watch", "None" or "Not checked"."""
+    """Short text per ticker for a table: "1 high, 1 watch", "None found" or "Not checked"."""
     summary, _ = load_flags()
 
     def label(ticker):
@@ -56,7 +56,7 @@ def flag_labels(tickers):
             return NOT_CHECKED
         high = summary.at[ticker, "high"]
         watch = summary.at[ticker, "flags"] - high
-        return ", ".join(f"{n} {name}" for n, name in ((high, "high"), (watch, "watch")) if n) or "None"
+        return ", ".join(f"{n} {name}" for n, name in ((high, "high"), (watch, "watch")) if n) or "None found"
 
     return None if summary is None else [label(ticker) for ticker in tickers]
 
@@ -69,7 +69,7 @@ def draw_stock_flags(ticker):
     """One company's flags, what else was checked, and what couldn't be."""
     row, flags = stock_flags(ticker)
     if row is None or row["status"] == "unavailable":
-        st.caption("Not checked for red flags: no recent SEC filing could be read for this company.")
+        st.caption("Not checked for red flags: the SEC's data service has no recent numbers these checks can use.")
         return
     if flags.empty:
         st.markdown(f"**No red flags** in the {len(row['checksRun'].split('; '))} checks that could run.")
@@ -113,16 +113,18 @@ def draw_red_flags(passing, top):
         "to look into before buying, not proof that anything is wrong."
     )
     if unchecked:
-        st.caption("Not checked, because no recent filing could be read: " + ", ".join(unchecked) + ".")
+        st.caption("Not checked, because the SEC's data service has no recent numbers to use: " + ", ".join(unchecked) + ".")
 
     names = leaders.set_index("ticker")["company"]
     for ticker in leaders["ticker"]:
-        for flag in raised[raised["ticker"] == ticker].itertuples():
+        its_flags = "".join(
+            f'<div style="margin-top:.6rem">{html.escape(flag.title)} · {SEVERITY[flag.severity]}<br>'
+            f'<span style="opacity:.75">{html.escape(flag.detail)}</span></div>'
+            for flag in raised[raised["ticker"] == ticker].itertuples()
+        )
+        if its_flags:
             with st.container(border=True):
-                st.html(
-                    f"<b>{html.escape(ticker)}</b> {html.escape(names[ticker])}<br>"
-                    f"<b>{html.escape(flag.title)}</b> · {SEVERITY[flag.severity]}<br>{html.escape(flag.detail)}"
-                )
+                st.html(f"<b>{html.escape(ticker)}</b> {html.escape(names[ticker])}{its_flags}")
 
     st.markdown("**Look through every stock**")
     kinds = {name: check.title for name, check in forensic.CHECKS.items()}
@@ -146,8 +148,8 @@ def draw_red_flags(passing, top):
     }).sort_values(["Since", "Ticker"], ascending=[False, True])
     text = st.column_config.TextColumn
     st.dataframe(table, hide_index=True, height=420, column_config={
-        "Ticker": text(width=70), "Severity": text(width=80), "Red flag": text(width=300),
-        "What the filings show": text(width=560),
+        "Ticker": text(width=65), "Severity": text(width=75), "Red flag": text(width=270),
+        "What the filings show": text(width=480),
         "Since": st.column_config.DateColumn(
             format="MMM D, YYYY", width=110, help="Date of the filing that first raised the flag",
         ),
@@ -182,8 +184,9 @@ Six checks run on each company's own SEC filings, using the latest twelve months
 - **Financials are only checked for dilution,** because lending changes what the other figures mean. That
   also leaves out payment companies such as Visa.
 - **Recently listed companies aren't checked for dilution,** because listing itself multiplies the share count.
-- **Numbers that can't be read are reported as not checked.** Companies choose their own labels in filings,
-  and foreign companies that only report once a year are often missing.
+- **Some companies can't be checked.** The SEC's free data service is months behind for some that file
+  together with a subsidiary, including Duke Energy and Prologis. Others use labels these checks can't read,
+  or only report once a year. They show as not checked, never as clean.
 - **Since** is the date of the filing that first raised the flag, looking back two years at most.
         """
     )
