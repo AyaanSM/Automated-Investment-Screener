@@ -124,3 +124,17 @@ def test_every_screen_has_a_collection():
     names = [scan.name for scan in scans.SCANS.values()]
     assert len(set(names)) == len(names)
     assert all(scan.warning == (scan.group == library.WARNINGS) for scan in scans.SCANS.values())
+
+
+def test_every_collection_has_one_kind_and_every_set_is_known():
+    placed = [name for kind in library.KINDS.values() for name in kind.collections]
+    assert sorted(placed) == sorted(library.COLLECTIONS)
+    for name, kind in library.KINDS.items():
+        assert len(kind.featured) == 4
+        assert {library.kind_of(library.SCANS[key].group) for key in kind.featured} == {name}
+    for investor in library.INVESTORS.values():
+        assert len(set(investor.screens)) == len(investor.screens)
+        assert set(investor.screens) <= set(library.SCANS)
+        assert {"Fundamental", "Technical"} <= {library.kind_of(library.SCANS[key].group) for key in investor.screens}
+    for entries in (library.KINDS, library.INVESTORS):
+        assert len({entry.slug for entry in entries.values()}) == len(entries)

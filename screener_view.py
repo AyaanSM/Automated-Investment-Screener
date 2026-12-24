@@ -1,4 +1,4 @@
-"""The Screener page: pick a strategy, adjust its rules, and look through what is left.
+"""The Strategies page: pick a strategy, adjust its rules, and look through what is left.
 
 Only drawing happens here; the filters, scores and correlations are in screener_engine.py.
 """
@@ -581,7 +581,7 @@ def draw_empty_state():
 def draw_screener(stocks, prices, c):
     draw_style(c)
     with st.container(key="screener"):
-        tool_data.page_title("Screener", "Pick a strategy, then change any rule. The list updates as you go.")
+        tool_data.page_title("Strategies", "Pick a strategy, then change any rule. The list updates as you go.")
         screen = run_screen(stocks)
         with st.container():
             draw_strategies()

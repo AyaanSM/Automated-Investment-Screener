@@ -34,7 +34,9 @@ us-fundamental-screener/
 ├── app.py                  # The app's shell: pages and how visitors move between them
 ├── top_bar.py              # Logo, search and the menu on every page
 ├── look.py                 # Colors and styles every page shares
-├── screener_view.py        # The Screener page
+├── scans_view.py           # The Screener page: ready-made screens and your own
+├── scan_library.py         # The ready-made screens, their kinds and the sets for each type of investor
+├── screener_view.py        # The Strategies page
 ├── landing_view.py         # Landing page, the first thing visitors see
 ├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
 ├── settings.py             # Presets and limits used by the app
@@ -167,7 +169,7 @@ Scans, Markets, Compare, Owners, Filings and Calculators
 
 Pages beside the screener, reached from the bar at the top.
 
-- Discover: 65 ready-made screens in nine collections with search, filters and sets of columns, and the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
+- Screener: 90 ready-made screens in six kinds (fundamental, technical, against the market, risk and balance, smart money, and quality checks), with a starting set for individual investors, fund managers, hedge funds and large investors. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side.
 - Charts: daily or weekly price bars with averages, volume and RSI, and a ten-year view. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
