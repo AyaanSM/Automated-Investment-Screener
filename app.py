@@ -1,6 +1,6 @@
 """The app's shell: the top bar, the pages and how visitors move between them.
 
-Reads saved files. Only market_live.py asks Yahoo for anything: one shared price update a minute.
+Reads saved files and never calls Yahoo Finance. market_live.py downloads each new market snapshot from GitHub.
 Run with:  streamlit run app.py
 """
 
