@@ -131,7 +131,7 @@ def open_view(name=None, preset=None):
 
 def landing_page():
     stocks, prices = load_data()
-    draw_landing(stocks, prices, COLORS, look.svg_image, PAGES, open_view)
+    draw_landing(stocks, prices, COLORS, PAGES, open_view)
 
 
 def screener_page():
