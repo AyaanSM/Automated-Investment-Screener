@@ -964,7 +964,7 @@ CHART_COLORS = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "fad
 
 
 def scans_page():
-    tool_page(draw_scans)
+    tool_page(draw_scans, CHART_COLORS)
 
 
 def markets_page():

@@ -102,22 +102,15 @@ def return_since(prices, dates):
     return pd.Series(out, dtype=float)
 
 
-def long_returns(monthly, last):
-    """Yearly return over 3, 5 and 10 years, and the distance above the high set before the last quarter.
+def over_old_high(monthly, last):
+    """Distance of the latest close from the best month-end of the 3 years before the last quarter.
 
     monthly holds month-end adjusted closes and last the latest daily ones.
     """
-    out = pd.DataFrame(index=last.index)
     monthly = monthly.reindex(columns=last.index)
     now = monthly.index.max()
-    for years in (3, 5, 10):
-        target = now - pd.DateOffset(years=years)
-        near = monthly[(monthly.index >= target - pd.Timedelta(days=20)) & (monthly.index <= target + pd.Timedelta(days=20))]
-        then = near.iloc[0] if len(near) else np.nan
-        out[f"return{years}y"] = (last / then) ** (1 / years) - 1
     window = monthly[(monthly.index > now - pd.DateOffset(months=39)) & (monthly.index <= now - pd.DateOffset(months=3))]
-    out["overOldHigh"] = (last / window.max() - 1).where(window.count() >= 35)
-    return out
+    return (last / window.max() - 1).where(window.count() >= 35).rename("overOldHigh")
 
 
 # ---------------------------------------------------------------- the whole market
