@@ -45,7 +45,10 @@ STOCKS_FILE = DATA_DIR / "stock_data.csv"
 PRICES_FILE = DATA_DIR / "prices.csv"
 STALE_AFTER_DAYS = 14
 
-st.set_page_config(page_title=f"{BRAND}: {TAGLINE.lower()}", page_icon="🐑", layout="wide")
+# The logo from look.py on a white tile, so that its dark dots also show on a dark browser tab.
+TAB_ICON = Path(__file__).resolve().parent / "tab_icon.png"
+
+st.set_page_config(page_title=f"{BRAND}: {TAGLINE.lower()}", page_icon=TAB_ICON, layout="wide")
 
 COLORS = look.colors(st.context.theme.type == "dark")
 CHART_COLORS = COLORS  # the name the tool pages know it by
