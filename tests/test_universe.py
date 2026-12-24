@@ -93,7 +93,7 @@ def test_foreign_currency_metrics_are_blank():
 def test_a_cut_short_price_history_is_fetched_again(monkeypatch, no_waiting):
     dates = pd.date_range("2026-01-01", periods=10)
 
-    def download(tickers):
+    def download(tickers, **span):
         frame = pd.DataFrame({ticker: range(1, 11) for ticker in tickers}, index=dates, dtype=float)
         if len(tickers) > 1:
             frame.loc[dates[2]:, "CUT"] = None

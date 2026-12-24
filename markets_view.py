@@ -121,7 +121,7 @@ def draw_groups(table):
 
 
 def price_list(prices, names, label):
-    prices = prices.ffill()
+    prices = prices.dropna(axis=1, how="all").ffill()
     last = prices.iloc[-1]
 
     def change(days):

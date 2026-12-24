@@ -271,12 +271,12 @@ def fetch_fundamentals(universe):
     return pd.DataFrame(ordered, columns=STOCK_COLUMNS)
 
 
-def download_closes(tickers, period="2y", interval="1d"):
-    """Adjusted closes for a batch. Returns an empty frame on failure."""
+def download_closes(tickers, interval="1d", **span):
+    """Adjusted closes for a batch, for a span such as period="2y" or start=date. Empty on failure."""
     try:
         # auto_adjust=True makes "Close" the split- and dividend-adjusted price.
         raw = yf.download(
-            tickers, period=period, interval=interval, auto_adjust=True, progress=False, threads=False
+            tickers, interval=interval, auto_adjust=True, progress=False, threads=False, **span
         )
         if raw is None or raw.empty:
             return pd.DataFrame()
@@ -296,13 +296,13 @@ def drop_unfinished_day(prices):
     return prices if closed else prices[prices.index < now.strftime("%Y-%m-%d")]
 
 
-def fetch_prices(tickers):
-    """Two years of daily closes. Only the last one is kept, and the first is needed for the averages."""
+def fetch_prices(tickers, period="1y"):
+    """Daily closes, one column per ticker."""
     frames = []
     for start in range(0, len(tickers), PRICE_BATCH_SIZE):
         batch = tickers[start:start + PRICE_BATCH_SIZE]
         print(f"Prices {start + 1}-{start + len(batch)} of {len(tickers)}", flush=True)
-        frames.append(download_closes(batch))
+        frames.append(download_closes(batch, period=period))
         time.sleep(REQUEST_DELAY)
 
     # Give anything the batches missed or cut short one more try on its own.
@@ -310,7 +310,7 @@ def fetch_prices(tickers):
     usual = max(days.values(), default=0)
     for ticker in [t for t in tickers if days.get(t, 0) < SHORT_HISTORY * usual]:
         print(f"Retrying prices for {ticker}", flush=True)
-        retry = download_closes([ticker])
+        retry = download_closes([ticker], period=period)
         time.sleep(REQUEST_DELAY)
         # Recent listings really do have a short history, so only a longer answer replaces the first.
         if not retry.empty and retry[ticker].count() > days.get(ticker, 0):
@@ -330,9 +330,10 @@ def fetch_prices(tickers):
 def fetch_monthly(tickers):
     """Ten years of month-end closes, with SPY. Stocks that fail are left out."""
     wanted = [*tickers, "SPY"]
+    start_date = f"{pd.Timestamp.now() - pd.DateOffset(years=10, months=3):%Y-%m-%d}"  # ten full years, with room
     frames = []
     for start in range(0, len(wanted), PRICE_BATCH_SIZE):
-        frames.append(download_closes(wanted[start:start + PRICE_BATCH_SIZE], "10y", "1mo"))
+        frames.append(download_closes(wanted[start:start + PRICE_BATCH_SIZE], "1mo", start=start_date))
         time.sleep(REQUEST_DELAY)
     frames = [frame for frame in frames if not frame.empty]
     if not frames:
@@ -348,12 +349,13 @@ def fetch_monthly(tickers):
 
 
 def fetch_commodities():
-    closes = download_closes(list(COMMODITIES), "1y").rename(columns=COMMODITIES)
+    closes = download_closes(list(COMMODITIES), period="1y").rename(columns=COMMODITIES)
     if closes.empty:
         return closes
     closes.index = pd.to_datetime(closes.index).strftime("%Y-%m-%d")
     closes.index.name, closes.columns.name = "date", None
-    return drop_unfinished_day(closes)[[name for name in COMMODITIES.values() if name in closes]].round(4)
+    closes = drop_unfinished_day(closes).dropna(axis=1, how="all")
+    return closes[[name for name in COMMODITIES.values() if name in closes]].round(4)
 
 
 def save_market_files(prices, tickers):
@@ -394,7 +396,8 @@ def main():
               "Try again in an hour.")
         return 1
     stocks = fetch_fundamentals(universe)
-    prices = fetch_prices(stocks["ticker"].tolist()) if len(stocks) else pd.DataFrame()
+    # Only the second year is saved. The first is there for the averages and yearly highs.
+    prices = fetch_prices(stocks["ticker"].tolist(), "2y") if len(stocks) else pd.DataFrame()
 
     needed = MIN_COVERAGE * len(universe)
     if len(stocks) < needed or prices.shape[1] < needed:
