@@ -1,0 +1,55 @@
+name: Update today's market
+
+on:
+  schedule: # UTC. New York is 4 hours behind in summer and 5 in winter, so these hours cover both.
+    - cron: "7,22,37,52 13-20 * * 1-5" # about every 15 minutes while the market is open
+    - cron: "20 21 * * 1-5" # after the close: a last snapshot, and the daily closes for every other page
+  workflow_dispatch:
+    inputs:
+      closes:
+        description: Also refresh the daily closes
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-today
+
+env:
+  CLOSES: ${{ github.event.schedule == '20 21 * * 1-5' || inputs.closes == true }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python fetch_market.py
+      # The app reads the snapshot from a release, so 30 updates a day don't fill the repository's history.
+      - name: Publish the snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view market-data > /dev/null 2>&1 || gh release create market-data --prerelease \
+            --title "Market data" --notes "The latest market snapshot, replaced by a scheduled job. The app reads it from here."
+          gh release upload market-data data/market_today.json.gz --clobber
+      - name: Refresh the daily closes
+        if: env.CLOSES == 'true'
+        run: python fetch_market.py --closes
+      - name: Commit the daily closes
+        if: env.CLOSES == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet && exit 0
+          git commit -m "Update daily closes"
+          git pull --rebase
+          git push

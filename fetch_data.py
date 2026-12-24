@@ -358,23 +358,32 @@ def fetch_commodities():
     return closes[[name for name in COMMODITIES.values() if name in closes]].round(4)
 
 
-def save_market_files(prices, tickers):
-    """Everything that is worked out from prices. prices holds two years."""
+def save_daily_prices(prices):
+    """The daily closes and what is counted from them. prices holds two years."""
     counts = breadth(prices.set_axis(pd.to_datetime(prices.index)))
     counts.index = prices.index
     save_csv(prices.iloc[-YEAR:], DATA_DIR / "prices.csv", index=True)
     save_csv(counts.iloc[-YEAR:].round(4), DATA_DIR / "breadth.csv", index=True)
+
+
+def save_commodities():
+    commodities = fetch_commodities()
+    if commodities.shape[1] >= MIN_COVERAGE * len(COMMODITIES):
+        save_csv(commodities, DATA_DIR / "commodities.csv", index=True)
+    else:
+        print("Kept the old commodity prices: too few answered")
+
+
+def save_market_files(prices, tickers):
+    """Everything that is worked out from prices. prices holds two years."""
+    save_daily_prices(prices)
     monthly = fetch_monthly(tickers)
     if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
         # mtime=0 makes identical data give an identical file.
         monthly.to_csv(DATA_DIR / "monthly_prices.csv.gz", compression={"method": "gzip", "mtime": 0})
     else:
         print("Kept the old monthly prices: too few stocks answered")
-    commodities = fetch_commodities()
-    if commodities.shape[1] >= MIN_COVERAGE * len(COMMODITIES):
-        save_csv(commodities, DATA_DIR / "commodities.csv", index=True)
-    else:
-        print("Kept the old commodity prices: too few answered")
+    save_commodities()
 
 
 def save_csv(df, path, index):
