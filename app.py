@@ -29,8 +29,7 @@ PRICES_FILE = DATA_DIR / "prices.csv"
 FLAG_STOCKS = 20  # how many of the top stocks the Red flags tab opens with
 STALE_AFTER_DAYS = 14
 
-# Growth settings. Leave either one empty to switch that feature off.
-SIGNUP_URL = ""  # the Kit signup page for the weekly report, e.g. "https://offherd.kit.com/weekly"
+# Usage counts. Leave empty to switch them off.
 GOATCOUNTER_CODE = ""  # "myscreener" if your GoatCounter address is myscreener.goatcounter.com
 
 CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key != "about"]
@@ -267,11 +266,6 @@ def draw_sidebar(stocks):
             slider_row(name, f"{share:.0%}", 0, 100, key=key)
             for (key, name), share in zip(weight_rows.items(), shares)
         ]
-
-        if SIGNUP_URL:
-            st.header("Weekly report")
-            st.caption("The Balanced GARP top 10, which of them move together and new red flags, by email every Sunday.")
-            st.link_button("Get the weekly report", SIGNUP_URL, width="stretch")
 
     filters = {
         "max_pe": None if max_pe == PE_OFF else max_pe,
@@ -545,10 +539,6 @@ def draw_shortlist(passing, prices):
         "**Moves with** names other stocks in this list that rise and fall with that one. "
         "Holding several of them is closer to one large position than to a diversified portfolio."
     )
-    if SIGNUP_URL:
-        text_column, button_column = st.columns([5, 2], vertical_alignment="center")
-        text_column.markdown("**Get the Balanced GARP top 10 every Sunday,** with the ones that move together and new red flags.")
-        button_column.link_button("Get the weekly report", SIGNUP_URL, width="stretch")
 
 
 def label_positions(data, near_x, near_y):
@@ -777,16 +767,6 @@ the same test to every stock shown in the shortlist.
 - **Red flags are only a first look.** They catch six patterns in reported numbers and never affect the score.
             """
         )
-    if SIGNUP_URL:
-        with st.expander("How the weekly report is made"):
-            st.markdown(
-                f"""
-Every Saturday the data is refreshed and the **Balanced GARP** preset is run with its standard settings,
-whatever you have set here. The email lists the top {CORRELATION_STOCKS}, what changed since the last issue,
-every pair above {CORRELATION_LIMIT} correlation and new red flags. It has the same limits as this page. Kit, the email service,
-stores your address, and every issue has an unsubscribe link.
-                """
-            )
     if GOATCOUNTER_CODE:
         with st.expander("What this app counts"):
             st.markdown(
