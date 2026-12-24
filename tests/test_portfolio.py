@@ -152,3 +152,16 @@ def test_balancers_skip_pinned_crowded_and_repeated_sectors():
     ideas = pf.find_balancers(risk, prices, candidates, ["Technology"])
     assert ideas["ticker"].tolist() == ["GOOD"]
     assert ideas["volatility"].iloc[0] < risk["volatility"]
+
+
+def test_correlation_map_puts_lookalikes_close():
+    names = ["A", "B", "C"]
+    corr = pd.DataFrame([[1, 0.9, 0], [0.9, 1, 0], [0, 0, 1]], index=names, columns=names)
+    spots = pf.correlation_map(corr)
+
+    def distance(a, b):
+        return np.hypot(*(spots.loc[a] - spots.loc[b]))
+
+    # Three points always fit on a flat map, so the distances are exact here.
+    assert distance("A", "B") == pytest.approx(np.sqrt(2 * 0.1))
+    assert distance("A", "C") == pytest.approx(np.sqrt(2))

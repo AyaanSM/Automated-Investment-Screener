@@ -32,6 +32,7 @@ The codebase separates data ingestion, quantitative logic, and UI rendering so t
 
 us-fundamental-screener/
 ├── app.py                  # Streamlit web dashboard & interactive UI
+├── landing_view.py         # Landing page, the first thing visitors see
 ├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
 ├── settings.py             # Presets and limits used by the app
 ├── fetch_data.py           # Automated data ingestion pipeline (yfinance)
