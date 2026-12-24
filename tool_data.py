@@ -12,6 +12,7 @@ import streamlit as st
 
 import ownership_engine as ownership
 import price_signals as signals
+import relative_returns as relative
 import scan_engine as scans
 import stock_view
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
@@ -32,6 +33,8 @@ SOURCES = {
     "monthly": DATA_DIR / "monthly_prices.csv.gz",
     "breadth": DATA_DIR / "breadth.csv",
     "commodities": DATA_DIR / "commodities.csv",
+    "volume": DATA_DIR / "volume.csv",
+    "universe": DATA_DIR.parent / "tickers.csv",
 }
 DATED = ("prices", "funds", "monthly", "breadth", "commodities")
 EMPTY = {"trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS}
@@ -49,7 +52,8 @@ def _read(name, modified):
         return pd.DataFrame(columns=EMPTY.get(name, []))
     if name in DATED:
         return pd.read_csv(SOURCES[name], index_col="date", parse_dates=["date"]).sort_index()
-    return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""])
+    return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""],
+                       comment="#" if name == "universe" else None)
 
 
 def load(name):
@@ -63,8 +67,17 @@ def _table(modified, today):
     sectors = stocks.set_index("ticker")["sector"]
     market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
     measured = signals.add_sector_gap(signals.measure(prices, market), sectors)
+    against, _ = relative.against_market(prices, monthly, market)
+    # Returns up to a year are the same numbers in both tables, so only the new columns are added.
+    measured = measured.join(against[[column for column in against if column not in measured]])
+    measured = measured.join(relative.steadiness(prices, monthly, market))
+    volume, universe = load("volume"), load("universe")
+    if len(volume):
+        measured = measured.join(volume.set_index("ticker").drop(columns=["date", "daysMeasured"], errors="ignore"))
+    if "source" in universe:  # which indexes a stock belongs to, such as "S&P 500; Dow 30"
+        measured = measured.join(universe.drop_duplicates("ticker").set_index("ticker")["source"].rename("indexes"))
     if len(monthly):
-        measured = measured.join(signals.long_returns(monthly, prices.ffill().iloc[-1]))
+        measured = measured.join(signals.over_old_high(monthly, prices.ffill().iloc[-1]))
     if "lastEarnings" in stocks:
         measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
     trades, owners = load("trades"), load("owners")
@@ -75,6 +88,27 @@ def _table(modified, today):
         ownership.insider_summary(trades, today - pd.Timedelta(days=INSIDER_DAYS)) if len(trades) else pd.DataFrame(),
         ownership.institution_changes(owners) if len(owners) else pd.DataFrame(),
         today,
+    )
+
+
+@st.cache_data(show_spinner=False)
+def _race(modified):
+    """The dates and SPY's return for each period, the fall SPY went through, and how often leaders led again."""
+    funds, monthly = load("funds"), load("monthly")
+    market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
+    _, spans = relative.against_market(load("prices"), monthly, market)
+    repeats = {key: relative.repeat_rate(monthly, period.months) for key, period in relative.PERIODS.items()}
+    # Plain tuples, because saved classes stop matching when the code is reloaded after a deploy.
+    fall = relative.market_fall(market)
+    return ({key: tuple(span) for key, span in spans.items()}, tuple(fall) if fall else None,
+            {key: tuple(rate) for key, rate in repeats.items() if rate})
+
+
+def market_race():
+    spans, fall, repeats = _race(tuple(_modified(name) for name in ("prices", "funds", "monthly")))
+    return (
+        {key: relative.Span(*span) for key, span in spans.items()}, relative.Span(*fall) if fall else None,
+        {key: relative.Repeat(*rate) for key, rate in repeats.items()},
     )
 
 
@@ -110,7 +144,7 @@ def missing(script):
 def number_format(unit):
     return {
         scans.PERCENT: "%.1f%%", scans.TIMES: "%.2fx", scans.BILLIONS: "$%,.2fB", "$M": "$%,.1fM",
-        scans.DAYS: "%.0f", scans.COUNT: "%.0f",
+        scans.DAYS: "%.0f", scans.COUNT: "%.0f", scans.LINK: "%.2f",
     }.get(unit, "%,.1f")
 
 
@@ -139,6 +173,23 @@ def stock_table(table, names, key, height=None, extra=None):
     stock_view.draw_clickable(
         shown, key, column_config=config, row_height=36, placeholder="n/a",
         height=height or 36 * (min(len(shown), 15) + 1) + 3,
+    )
+    return shown
+
+
+def chart_table(table, names, key, prices):
+    """Like stock_table, with a small chart of the past year for each stock. Returns the rows without the charts."""
+    values, config = metric_columns(table, names)
+    weekly = prices.ffill(limit=5).iloc[::-5].iloc[::-1]  # about 50 points draw the same line as 250
+    charts = [weekly[t].dropna().tolist() if t in weekly else [] for t in table.index]
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), **values,
+    })
+    config |= {"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
+               "Past year": st.column_config.LineChartColumn(width="large", help="Weekly closes, dividends included. Each line has its own scale.")}
+    stock_view.draw_clickable(
+        shown.assign(**{"Past year": charts}), key, column_config=config, row_height=52, placeholder="n/a",
+        height=52 * min(len(shown), 10) + 39,
     )
     return shown
 
