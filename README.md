@@ -31,6 +31,7 @@ The codebase separates data ingestion, quantitative logic, and UI rendering so t
 us-fundamental-screener/
 ├── app.py                  # Streamlit web dashboard & interactive UI
 ├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
+├── settings.py             # Presets and limits shared by the app and the weekly report
 ├── fetch_data.py           # Automated data ingestion pipeline (yfinance)
 ├── build_universe.py       # Rebuilds tickers.csv from the major indexes and trading volume
 ├── tickers.csv             # The 1,200 stocks to screen (swap in any custom list)
@@ -108,6 +109,17 @@ The Backtest tab compares each preset with SPY and with an equal-weight S&P 500 
 - tests/test_backtest.py: run with pytest
 
 To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
+
+Weekly Report
+
+Every Saturday, after the data refresh, .github/workflows/weekly-report.yml builds an email with the Balanced GARP top 10, what changed since the last issue, which stocks move together and new red flags. It is scheduled in Kit for Sunday at 13:00 UTC, which leaves time to read it there and cancel it.
+
+- weekly_report.py: works out the content and writes the email (no UI, no network)
+- email_service.py: the only file that talks to Kit, which holds the subscriber list
+- send_weekly_report.py: run it without options to write a preview to weekly_report.html
+- tests/test_weekly_report.py: run with pytest
+
+To switch it on, add a Kit API key as the repository secret KIT_API_KEY and put the Kit signup page's address in SIGNUP_URL at the top of app.py. Without the key, the workflow only builds a preview. Running the workflow by hand saves a draft in Kit and sends nothing.
 
 Roadmap (Stage 2)
 

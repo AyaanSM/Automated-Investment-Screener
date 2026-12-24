@@ -1,0 +1,54 @@
+name: Weekly report
+
+on:
+  workflow_run: # right after the Saturday refresh, so the report uses the new numbers
+    workflows: ["Refresh market data"]
+    types: [completed]
+  workflow_dispatch: # the "Run workflow" button saves a draft in Kit and sends nothing
+
+permissions:
+  contents: write
+
+concurrency: weekly-report
+
+jobs:
+  report:
+    # A refresh started by hand shouldn't email anyone, so only the scheduled one counts.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KIT_API_KEY: ${{ secrets.KIT_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # the refresh has just pushed new data here
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build the report
+        run: |
+          if [ -z "$KIT_API_KEY" ]; then
+            echo "::notice::No KIT_API_KEY secret yet, so this run only builds a preview."
+            python send_weekly_report.py
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            python send_weekly_report.py --draft
+          else
+            python send_weekly_report.py --send
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: weekly-report
+          path: weekly_report.html
+          if-no-files-found: ignore
+      - name: Remember what this issue listed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f data/weekly_report_history.json ] && git add data/weekly_report_history.json
+          git diff --cached --quiet || { git commit -m "Record the weekly report"; git pull --rebase; git push; }
