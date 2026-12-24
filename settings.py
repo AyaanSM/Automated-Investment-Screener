@@ -1,8 +1,7 @@
-"""Choices shared by the app and the weekly report. No Streamlit, no network and no file access."""
+"""Presets and limits used by the app. No Streamlit, no network and no file access."""
 
 BRAND = "Offherd"
 TAGLINE = "Find the stocks that stand apart"
-APP_URL = "https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/"
 
 CORRELATION_LIMIT = 0.75
 CORRELATION_STOCKS = 10
