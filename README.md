@@ -85,9 +85,19 @@ Data Refresh & Automation
 
 The live application reads strictly from data/stock_data.csv and data/prices.csv. Data can be refreshed weekly via a scheduled GitHub Actions workflow (fetch_data.py → commit updated CSVs back to main) so end users never experience slow load times or Yahoo Finance rate limits.
 
-Roadmap (Stage 2)
+Backtest
 
-[ ] Historical Backtesting Module: Compare preset strategy returns, max drawdown, and Sharpe ratio against the S&P 500 (SPY) over 3–5 year horizons.
+The Backtest tab compares each preset with SPY and with an equal-weight S&P 500 from the end of 2021, using only numbers already filed with the SEC on each date. It reports yearly return, volatility, Sharpe ratio, maximum drawdown and whether the gap could be luck. The tab also lists the known limits, including survivorship bias.
+
+- backtest_engine.py: trading simulation and performance metrics (no UI, no network)
+- point_in_time.py: rebuilds past fundamentals from SEC filings (no UI, no network)
+- fetch_backtest_data.py: downloads SEC filings, S&P 500 membership history and prices
+- backtest_view.py: draws the tab
+- tests/test_backtest.py: run with pytest
+
+To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
+
+Roadmap (Stage 2)
 
 [ ] Forensic Earnings-Quality Flags: Automate detection of unusual other income, receivables/inventory divergence, and share dilution.
 

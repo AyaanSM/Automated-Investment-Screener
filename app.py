@@ -13,6 +13,7 @@ import plotly.express as px
 import streamlit as st
 
 import screener_engine as engine
+from backtest_view import draw_backtest
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -608,7 +609,8 @@ the same test to every stock shown in the shortlist.
 - **Heavy investment can fail the cash flow filter.** Utilities and companies building data centers
   can show negative free cash flow while still being profitable. Turn the toggle off to include them.
 - **The data comes from Yahoo Finance** and can be late or wrong. Confirm key figures in SEC filings.
-- **The weights are judgment calls** and have not been backtested.
+- **The weights are judgment calls.** The Backtest tab shows how the presets would have done, and why
+  that is weak evidence.
 - **Survivorship bias:** the list holds companies that are large today, so past failures are missing.
 - **Correlation is backward-looking.** It covers one year, and stocks often move together more in a crash.
 - **This screen doesn't detect accounting problems.** Check cash flow and red flags in the filings.
@@ -632,6 +634,23 @@ the same test to every stock shown in the shortlist.
 The engine has no Streamlit code, no network calls and no file access, so it can move as is.
             """
         )
+
+
+def preset_rules():
+    """The presets in the form the backtest expects: filters as decimals, None for switched off."""
+    return {
+        name: {
+            "filters": {
+                "max_pe": None if rules["max_pe"] == PE_OFF else rules["max_pe"],
+                "max_de": None if rules["max_de"] == DE_OFF else rules["max_de"],
+                "min_roe": None if rules["min_roe"] == ROE_OFF else rules["min_roe"] / 100,
+                "min_rev_growth": None if rules["min_growth"] == GROWTH_OFF else rules["min_growth"] / 100,
+                "require_positive_fcf": rules["fcf"],
+            },
+            "weights": (rules["w_val"], rules["w_qual"], rules["w_growth"], rules["w_risk"]),
+        }
+        for name, rules in PRESETS.items()
+    }
 
 
 def draw_empty_state():
@@ -664,8 +683,8 @@ def main():
     warn_if_stale(prices)
     draw_kpis(ranked, passing)
 
-    shortlist_tab, valuation_tab, diversification_tab, method_tab = st.tabs(
-        ["Shortlist", "Valuation", "Diversification", "Methodology"]
+    shortlist_tab, valuation_tab, diversification_tab, backtest_tab, method_tab = st.tabs(
+        ["Shortlist", "Valuation", "Diversification", "Backtest", "Methodology"]
     )
     with method_tab:
         draw_methodology()
@@ -675,16 +694,19 @@ def main():
             draw_empty_state()
         for tab in (valuation_tab, diversification_tab):
             tab.caption("Nothing to show until at least one stock passes the filters.")
-        return
+    else:
+        with shortlist_tab:
+            draw_shortlist(passing, prices)
+        with valuation_tab:
+            st.subheader("Valuation and growth")
+            draw_scatter(ranked, passing, filters)
+        with diversification_tab:
+            st.subheader(f"How the top {min(CORRELATION_STOCKS, len(passing))} move together")
+            draw_correlation(passing, matrix, pairs)
 
-    with shortlist_tab:
-        draw_shortlist(passing, prices)
-    with valuation_tab:
-        st.subheader("Valuation and growth")
-        draw_scatter(ranked, passing, filters)
-    with diversification_tab:
-        st.subheader(f"How the top {min(CORRELATION_STOCKS, len(passing))} move together")
-        draw_correlation(passing, matrix, pairs)
+    # Last, because its first run takes a few seconds and the other tabs shouldn't wait for it.
+    with backtest_tab:
+        draw_backtest(preset_rules(), ACCENT, INK, MUTED)
 
 
 main()
