@@ -57,7 +57,7 @@ deposits make those figures meaningless for banks.
     with st.expander("3. Check that the winners are different from each other"):
         st.markdown(
             f"""
-The Diversification view of the screener compares one year of daily returns for the top {CORRELATION_STOCKS} stocks and
+The Diversification view of Strategies compares one year of daily returns for the top {CORRELATION_STOCKS} stocks and
 flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together behave like one large bet. The Moves with column applies
 the same test to every stock shown in the shortlist.
             """

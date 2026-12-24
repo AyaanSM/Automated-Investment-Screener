@@ -220,7 +220,7 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     ideas = xray.find_balancers(risk, prices, candidates, list(crowded.index))
     if ideas.empty:
         st.info(
-            "None of the stocks passing your screener rules would have steadied this portfolio. "
+            "None of the stocks passing your strategy's rules would have steadied this portfolio. "
             "Loosen a filter or pick another strategy to test more."
         )
         return
@@ -232,7 +232,7 @@ def draw_ideas(risk, prices, candidates, crowded, held):
         }),
         hide_index=True,
         column_config={
-            "Score": st.column_config.NumberColumn(format="%.0f", help="Score under your screener strategy"),
+            "Score": st.column_config.NumberColumn(format="%.0f", help="Score under your chosen strategy"),
             "Moves with yours": st.column_config.NumberColumn(
                 format="%.2f", help="Correlation with your whole portfolio. Lower balances better.",
             ),
@@ -244,7 +244,7 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     )
     avoided = f" Sectors you're already heavy in are skipped ({', '.join(crowded.index)})." if len(crowded) else ""
     st.caption(
-        "Stocks that pass your screener rules and would have steadied this portfolio most over the past "
+        "Stocks that pass your strategy's rules and would have steadied this portfolio most over the past "
         f"year, one per sector.{avoided} These are ideas to research, not advice, and some of the effect "
         "is luck that won't repeat."
     )
@@ -320,7 +320,7 @@ def draw_portfolio_method():
   holding's size, its own swings and how closely it follows the rest.
 - **Overexposed** means a sector at least {xray.SECTOR_GAP * 100:.0f} points above SPY's share, or one company
   above {xray.COMPANY_LIMIT:.0%}. These limits are judgment calls.
-- **Balancing ideas** come from the stocks passing your screener rules. Each is tested as a
+- **Balancing ideas** come from the stocks passing your strategy's rules. Each is tested as a
   {xray.IDEA_SIZE:.0%} position. Stocks that barely move are skipped, because a pending buyout
   can pin a price.
 

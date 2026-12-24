@@ -30,8 +30,8 @@ TOOLS = {
         "New listings": "Companies that just joined the market",
     },
     "Find stocks": {
-        "Discover": "Ready-made searches, or write your own",
-        "Screener": "Rank by a strategy and your own rules",
+        "Screener": "Fundamental, technical and more, ready to open",
+        "Strategies": "Rank every company by what matters to you",
         "Valuation": "Price against growth, stock by stock",
         "Funds": "What ETFs and mutual funds cost and return",
     },
@@ -302,7 +302,7 @@ def draw_tools(pages):
                     if tab in pages:
                         st.page_link(pages[tab], label=tab)
                     else:
-                        st.page_link(pages["Screener"], label=tab, query_params={"tab": tab})
+                        st.page_link(pages["Strategies"], label=tab, query_params={"tab": tab})
                     st.html(f'<div class="hint">{hint}</div>')
         st.html(
             f'<p class="source">{BRAND} is free and needs no account. Market data comes from Yahoo Finance and '
@@ -312,7 +312,7 @@ def draw_tools(pages):
 
 
 def draw_landing(stocks, prices, colors, pages, open_view):
-    """Draw the page. open_view(name=None, preset=None) takes the visitor to a page or a screener view."""
+    """Draw the page. open_view(name=None, preset=None) takes the visitor to a page or a view of Strategies."""
     draw_style(colors)
     with st.container(key="landing"):
         draw_hero(stocks, prices, colors, open_view)

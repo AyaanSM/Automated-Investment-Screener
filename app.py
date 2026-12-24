@@ -116,12 +116,12 @@ def keep_choices():
 
 # ---------------------------------------------------------------- pages
 
-# Views that used to be tabs of the screener and now have a page. Old links to them still work.
+# Views that used to be tabs of Strategies and now have a page. Old links to them still work.
 MOVED_TABS = {"Portfolio X-ray": "Portfolio", "Backtest": "Backtest", "Methodology": "How it works"}
 
 
 def open_view(name=None, preset=None):
-    """Go to a page or to a view of the screener, optionally with a given strategy."""
+    """Go to a page or to a view of Strategies, optionally with a given strategy."""
     if preset:
         screener_view.start_with(preset)
         keep_choices()
@@ -129,7 +129,7 @@ def open_view(name=None, preset=None):
         st.switch_page(PAGES[name])
     # Streamlit remembers the last open view, which would otherwise win over the one asked for.
     st.session_state["tab"] = name if name in screener_view.VIEWS else screener_view.VIEWS[0]
-    st.switch_page(PAGES["Screener"], query_params={"tab": st.session_state["tab"]})
+    st.switch_page(PAGES["Strategies"], query_params={"tab": st.session_state["tab"]})
 
 
 def landing_page():
@@ -137,10 +137,17 @@ def landing_page():
     draw_landing(stocks, prices, COLORS, PAGES, open_view)
 
 
-def screener_page():
-    moved = MOVED_TABS.get(st.query_params.get("tab"))
-    if moved:
-        st.switch_page(PAGES[moved])
+def scans_page():
+    # Strategies used to live at this address, and its views were named in it.
+    tab = st.query_params.get("tab")
+    if tab in MOVED_TABS:
+        st.switch_page(PAGES[MOVED_TABS[tab]])
+    if tab in screener_view.VIEWS:
+        open_view(tab)
+    draw_scans(CHART_COLORS)
+
+
+def strategies_page():
     stocks, prices = load_data()
     warn_if_stale(prices)
     screener_view.draw_screener(stocks, prices, COLORS)
@@ -191,10 +198,6 @@ def methodology_page():
     draw_methodology(bool(GOATCOUNTER_CODE))
 
 
-def scans_page():
-    draw_scans(CHART_COLORS)
-
-
 def markets_page():
     draw_markets(CHART_COLORS)
 
@@ -235,13 +238,19 @@ def calculators_page():
     draw_calculators(CHART_COLORS)
 
 
+def old_scans_page():
+    draw_scans(CHART_COLORS)
+
+
+OLD_SCREENER = "Old screener"
+
 # Every page, by the name the menu and the search show. The logo leads Home, and tables lead to a Stock.
 PAGES = {
     "Home": st.Page(landing_page, title="Home", default=True),
     "Stock": st.Page(stock_page, title="Stock", url_path="stock"),
     "Market": st.Page(markets_page, title="Market", url_path="markets"),
-    "Discover": st.Page(scans_page, title="Discover", url_path="scans"),
-    "Screener": st.Page(screener_page, title="Screener", url_path="screener"),
+    "Screener": st.Page(scans_page, title="Screener", url_path="screener"),
+    "Strategies": st.Page(strategies_page, title="Strategies", url_path="strategies"),
     "Portfolio": st.Page(portfolio_page, title="Portfolio", url_path="portfolio"),
     "New listings": st.Page(listings_page, title="New listings", url_path="listings"),
     "Funds": st.Page(funds_page, title="Funds", url_path="funds"),
@@ -254,6 +263,8 @@ PAGES = {
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
     "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),
     "How it works": st.Page(methodology_page, title="How it works", url_path="methodology"),
+    # The Screener's address before December 2026. It shows the same page, so that saved links keep working.
+    OLD_SCREENER: st.Page(old_scans_page, title="Screener", url_path="scans"),
 }
 
 
@@ -269,7 +280,8 @@ def go_to_stock(page):
         return
     # Remembered so that the page's own Back button returns to the same page, view and scan.
     params = {key: value for key, value in st.query_params.items() if key != stock_view.PARAM}
-    st.session_state["came_from"] = (next(name for name, other in PAGES.items() if other is page), params)
+    name = next(name for name, other in PAGES.items() if other is page)
+    st.session_state["came_from"] = ("Screener" if name == OLD_SCREENER else name, params)
     # The stock page writes the ticker into its address itself. Passing it here would first add it to this
     # page's address, and the browser's Back button would then bounce straight forward again.
     st.session_state["last_stock"], st.session_state["name_stock"] = ticker, True
@@ -281,6 +293,6 @@ tool_data.keep_pages(PAGES)
 send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
 go_to_stock(page)
-draw_top_bar(load_data()[0], PAGES, page)
+draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page is PAGES[OLD_SCREENER] else page)
 page.run()
 keep_choices()

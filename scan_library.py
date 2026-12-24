@@ -25,9 +25,23 @@ class Collection(NamedTuple):
     caution: str   # what the screens in it can't tell
 
 
-AHEAD, MOMENTUM, FAST, QUALITY, CHEAP, INCOME, STEADY, OWNERSHIP, WARNINGS = (
-    "Beating the market", "Trends", "Growth", "Strong businesses", "Bargains", "Income", "Steadier stocks",
-    "Owners and results", "Warnings",
+class Kind(NamedTuple):
+    slug: str  # how the address names it, as in ?kind=technical
+    about: str
+    collections: tuple  # keys of COLLECTIONS
+    featured: tuple  # the four screens the opening page shows
+
+
+class Investor(NamedTuple):
+    slug: str  # as in ?for=hedge-fund
+    about: str
+    screens: tuple  # keys of SCANS
+
+
+AHEAD, MOMENTUM, VOLUME, TURNS, FAST, QUALITY, CHEAP, INCOME, STEADY, SPREAD, INSIDERS, FUNDS, CLEAN, WARNINGS = (
+    "Beating the market", "Trends and breakouts", "Trading volume", "Pullbacks and turns", "Growth and results",
+    "Strong businesses", "Bargains", "Income", "Steadier stocks", "Spreading your risk", "Company insiders",
+    "Institutions and short sellers", "Clean accounts", "Warnings",
 )
 
 COLLECTIONS = {
@@ -36,8 +50,16 @@ COLLECTIONS = {
         "Past winners often don't keep winning. Use these to find companies worth a look, then check why they rose.",
     ),
     MOMENTUM: Collection(
-        "What is moving, and what may be turning?",
+        "What is already rising?",
         "Price patterns have a weak record at predicting returns, and they can reverse without warning.",
+    ),
+    VOLUME: Collection(
+        "Where is trading unusually heavy?",
+        "Heavy trading shows interest, not direction. Index changes and share sales cause it too.",
+    ),
+    TURNS: Collection(
+        "What may be about to turn?",
+        "Many stocks that fall keep falling, and a turn is only clear afterwards.",
     ),
     FAST: Collection(
         "Which businesses are growing quickly?",
@@ -59,13 +81,82 @@ COLLECTIONS = {
         "What has held up when the market fell?",
         "Calm is measured over the past, and a calm stock can still fall hard on bad news of its own.",
     ),
-    OWNERSHIP: Collection(
-        "Who is buying, and who reports next?",
-        "Owners buy and sell for many reasons, and their filings arrive days or months after the trade.",
+    SPREAD: Collection(
+        "What could balance what you already own?",
+        "Links between stocks change, and in a crash most of them fall together.",
+    ),
+    INSIDERS: Collection(
+        "What are the people who run the company doing?",
+        "Insiders are often early or wrong. Only trades on the open market are counted.",
+    ),
+    FUNDS: Collection(
+        "What are the largest owners and the short sellers doing?",
+        "Funds report their holdings weeks after each quarter. The ten largest owners include index funds, which buy without an opinion.",
+    ),
+    CLEAN: Collection(
+        "Whose numbers hold up?",
+        "Clean filings lower the odds of a nasty surprise. They don't rule one out.",
     ),
     WARNINGS: Collection(
         "What deserves a closer look before buying?",
         "A warning is a reason to read further, not proof that something is wrong.",
+    ),
+}
+
+# What the Screener page is divided into. Every collection belongs to exactly one kind.
+KINDS = {
+    "Fundamental": Kind(
+        "fundamental", "Judge the business: its growth, profits, debt and price.", (FAST, QUALITY, CHEAP, INCOME),
+        ("large-compounders", "fast-growers", "reasonable-growth", "covered-dividends"),
+    ),
+    "Technical": Kind(
+        "technical", "Judge the price: trends, breakouts, volume and turning points.", (MOMENTUM, VOLUME, TURNS),
+        ("multi-year-breakout", "strongest-stocks", "high-on-volume", "pullback"),
+    ),
+    "Against the market": Kind(
+        "market", "Who is ahead of SPY, a fund that follows the S&P 500, and how they got there.", (AHEAD,),
+        ("every-period", "years-running", "earned-its-lead", "catching-up"),
+    ),
+    "Risk and balance": Kind(
+        "risk", "Stocks that fall less, or move on their own.", (STEADY, SPREAD),
+        ("smaller-falls", "own-path", "steady-climb", "easy-to-trade"),
+    ),
+    "Smart money": Kind(
+        "smart-money", "What insiders, large funds and short sellers are doing.", (INSIDERS, FUNDS),
+        ("insider-buying", "buying-the-dip", "large-owners-adding", "short-squeeze"),
+    ),
+    "Quality checks": Kind(
+        "quality", "Whose accounts are clean, and who needs a second look.", (CLEAN, WARNINGS),
+        ("cash-backed", "clean-growth", "share-printing", "expensive-and-flagged"),
+    ),
+}
+
+# A starting set for each type of investor. The choices are judgments about what each one tends to need.
+INVESTORS = {
+    "Individual investor": Investor(
+        "individual", "Simple, long-term lists: dependable businesses, covered dividends and smaller falls.",
+        ("steady-decade", "reasonable-growth", "giants-fair-price", "covered-dividends", "growing-payers", "calm-income",
+         "strongest-stocks", "pullback", "calm-winners", "years-running", "smaller-falls", "steady-climb", "own-path",
+         "insider-buying", "owner-run", "cash-backed", "stretched-dividends", "fallen-newcomers"),
+    ),
+    "Fund manager": Investor(
+        "fund-manager", "Lists for beating a benchmark: quality, relative strength and what other funds are adding.",
+        ("large-compounders", "high-returns", "growth-without-dilution", "quality-on-sale", "speeding-up",
+         "strongest-stocks", "long-wait", "multi-year-breakout", "beating-sector", "earned-its-lead", "every-period",
+         "low-beta-growth", "smaller-falls", "funds-back-leaders", "large-owners-adding", "clean-growth", "reliable-cash",
+         "losing-its-lead", "expensive-and-flagged"),
+    ),
+    "Hedge fund": Investor(
+        "hedge-fund", "Lists of things that are changing, on the way up and on the way down.",
+        ("profit-outpacing-sales", "cheap-and-improving", "profit-jump", "turned-profitable", "results-momentum", "reporting-soon",
+         "big-movers", "high-on-volume", "quiet-buying", "reclaimed-average", "catching-up", "leaders-in-a-slump", "own-path",
+         "short-squeeze", "buying-the-dip", "several-insiders", "heavily-shorted", "share-printing", "cash-running-out", "losing-its-lead"),
+    ),
+    "Large investor": Investor(
+        "large-investor", "Companies big enough to take a large position in, with room to get out again.",
+        ("large-compounders", "giants-fair-price", "paid-twice", "net-cash", "steady-uptrend", "big-movers",
+         "calm-winners", "easy-to-trade", "large-own-path", "sturdy", "large-owners-adding", "funds-back-leaders", "low-debt-high-return",
+         "reliable-cash", "stretched-dividends"),
     ),
 }
 
@@ -81,7 +172,7 @@ SCANS = {
         ("Strength", "3-month return", "1-year return", "Below 52-week high"), "Strength",
     ),
     "early-uptrend": Scan(
-        "Golden cross", MOMENTUM, "The 50-day average just rose above the 200-day, a classic sign that a trend is turning up.",
+        "Golden cross", TURNS, "The 50-day average just rose above the 200-day, a classic sign that a trend is turning up.",
         "Days since golden cross <= 10 AND Above 200-day average > 0",
         ("Days since golden cross", "Above 200-day average", "3-month return", "Strength"), "Days since golden cross", True,
     ),
@@ -91,7 +182,7 @@ SCANS = {
         ("Above old 3-year high", "3-month return", "Volume surge", "3-year return"), "Above old 3-year high",
     ),
     "volume-surge": Scan(
-        "Rising on heavy trading", MOMENTUM, "Up over the month while far more shares than usual changed hands.",
+        "Rising on heavy trading", VOLUME, "Up over the month while far more shares than usual changed hands.",
         "Volume surge > 1.4 AND 1-month return > 5", ("Volume surge", "1-month return", "3-month return vs SPY", "Strength"), "Volume surge",
     ),
     "beating-market": Scan(
@@ -110,7 +201,7 @@ SCANS = {
         ("6-month return", "Volatility", "Below 52-week high", "Forward P/E"), "Volatility", True,
     ),
     "oversold": Scan(
-        "Oversold but profitable", MOMENTUM, "Fell fast lately, although the business still earns a decent return.",
+        "Oversold but profitable", TURNS, "Fell fast lately, although the business still earns a decent return.",
         "RSI < 30 AND Return on equity > 10 AND Free cash flow > 0", ("RSI", "1-month return", "Forward P/E", "Return on equity"), "RSI", True,
     ),
 
@@ -201,22 +292,22 @@ SCANS = {
     ),
 
     "insider-buying": Scan(
-        "Insiders are buying", OWNERSHIP, "At least two insiders bought on the open market in the past 90 days, and bought more than was sold.",
+        "Insiders are buying", INSIDERS, "At least two insiders bought on the open market in the past 90 days, and bought more than was sold.",
         "Insider buyers >= 2 AND Insider buying > Insider selling AND Insider buying > 0.1",
         ("Insider buyers", "Insider buying", "Insider selling", "3-month return"), "Insider buying",
     ),
     "large-owners-adding": Scan(
-        "Large owners are adding", OWNERSHIP, "At least seven of the ten largest institutions raised their stake last quarter.",
+        "Large owners are adding", FUNDS, "At least seven of the ten largest institutions raised their stake last quarter.",
         "Large owners adding >= 7", ("Large owners adding", "Large owners cutting", "Institutional ownership", "3-month return"), "Large owners adding",
     ),
     "owner-run": Scan(
-        "Insiders own a big stake", OWNERSHIP, "Insiders hold over 15% of a profitable company.",
+        "Insiders own a big stake", INSIDERS, "Insiders hold over 15% of a profitable company.",
         "Insider ownership > 15 AND Return on equity > 12 AND Free cash flow > 0",
         ("Insider ownership", "Return on equity", "Revenue growth", "Forward P/E"), "Insider ownership",
     ),
 
     "reporting-soon": Scan(
-        "Reporting soon", OWNERSHIP, "Quarterly results expected within three weeks. Dates are often estimates.",
+        "Reporting soon", FAST, "Quarterly results expected within three weeks. Dates are often estimates.",
         "Days to results >= 0 AND Days to results <= 21", ("Days to results", "Revenue growth", "Profit growth", "Forward P/E"), "Days to results", True,
     ),
     "results-momentum": Scan(
@@ -280,23 +371,23 @@ SCANS = {
     ),
 
     "busiest-week": Scan(
-        "Busiest week in five years", MOMENTUM, "More shares changed hands over the last five days than in any earlier week for five years.",
+        "Busiest week in five years", VOLUME, "More shares changed hands over the last five days than in any earlier week for five years.",
         "Weekly volume record >= 1", ("Weekly volume record", "1-week return", "1-month return", "Days since results"), "Weekly volume record",
     ),
     "busiest-month": Scan(
-        "Busiest month in five years", MOMENTUM, "More shares changed hands over the last 21 days than in any earlier month for five years.",
+        "Busiest month in five years", VOLUME, "More shares changed hands over the last 21 days than in any earlier month for five years.",
         "Monthly volume record >= 1", ("Monthly volume record", "1-month return", "3-month return", "Market cap"), "Monthly volume record",
     ),
     "gap-up": Scan(
-        "Opened sharply higher", MOMENTUM, "Opened at least 4% above the previous close on the last trading day in the data.",
+        "Opened sharply higher", VOLUME, "Opened at least 4% above the previous close on the last trading day in the data.",
         "Opening gap >= 4", ("Opening gap", "1-day return", "Last day's volume", "Days since results"), "Opening gap",
     ),
     "heavy-buying": Scan(
-        "Jumped on heavy trading", MOMENTUM, "Rose at least 4% in a day on far more volume than usual, twice or more in ten days.",
+        "Jumped on heavy trading", VOLUME, "Rose at least 4% in a day on far more volume than usual, twice or more in ten days.",
         "Big up days >= 2 AND Big up days > Big down days", ("Big up days", "Big down days", "1-month return", "Volume trend"), "Big up days",
     ),
     "quiet-buying": Scan(
-        "Volume is building quietly", MOMENTUM, "Trading picked up, mostly on rising days, while the price has barely moved yet.",
+        "Volume is building quietly", VOLUME, "Trading picked up, mostly on rising days, while the price has barely moved yet.",
         "Volume trend > 1.15 AND Volume on rising days > 55 AND 1-month return > -3 AND 1-month return < 8 AND Above 200-day average > 0",
         ("Volume trend", "Volume on rising days", "1-month return", "Below 52-week high"), "Volume trend",
     ),
@@ -364,7 +455,7 @@ SCANS = {
         ("Downside capture", "Upside capture", "1-year return", "Volatility"), "Downside capture", True,
     ),
     "own-path": Scan(
-        "Goes its own way", STEADY, "Barely moves with SPY, so it may spread your risk. It has also returned over 5% a year for five years.",
+        "Goes its own way", SPREAD, "Barely moves with SPY, so it may spread your risk. It has also returned over 5% a year for five years.",
         "Correlation with SPY < 0.15 AND 5-year return > 5 AND Volatility < 40",
         ("Correlation with SPY", "5-year return", "Volatility", "Dividend yield"), "Correlation with SPY", True,
     ),
@@ -392,6 +483,135 @@ SCANS = {
         "Dividend yield > 4 AND Payout ratio > 100",
         ("Dividend yield", "Payout ratio", "Free cash flow", "Debt to equity"), "Dividend yield", warning=True,
     ),
+
+    "large-compounders": Scan(
+        "Large compounders", QUALITY, "Worth over $10 billion, growing at least 8% a year for five years, with high returns in every year on file.",
+        "Market cap > 10 AND 5-year sales growth > 8 AND ROCE > 15 AND Weakest yearly ROE > 10 AND Free cash flow > 0",
+        ("5-year sales growth", "ROCE", "Weakest yearly ROE", "Forward P/E"), "ROCE",
+    ),
+    "profit-outpacing-sales": Scan(
+        "Profit outpacing sales", FAST, "Profit grew more than twice as fast as sales, because margins widened.",
+        "Profit growth > 2 * Revenue growth AND Revenue growth > 8 AND Operating margin change > 2 AND Net margin > 5 AND Sales > 0.25",
+        ("Profit growth", "Revenue growth", "Operating margin change", "Forward P/E"), "Operating margin change",
+    ),
+    "profit-jump": Scan(
+        "Profit expected to jump", FAST, "Analysts expect earnings high enough to cut the P/E by over 30%, and sales are already growing. Forecasts can miss.",
+        "Forward P/E > 0 AND P/E > 0 AND Forward P/E < 0.7 * P/E AND Forward P/E < 25 AND Revenue growth > 15 AND Free cash flow > 0",
+        ("P/E", "Forward P/E", "Revenue growth", "3-month return"), "Revenue growth",
+    ),
+    "cheap-and-improving": Scan(
+        "Cheap and getting better", CHEAP, "Under 15 times expected earnings, while sales are speeding up and margins are widening.",
+        "Forward P/E > 0 AND Forward P/E < 15 AND Sales speed-up > 0 AND Operating margin change > 0 AND Revenue growth > 5 AND Free cash flow > 0",
+        ("Forward P/E", "Sales speed-up", "Operating margin change", "3-month return"), "Forward P/E", True,
+    ),
+
+    "strongest-stocks": Scan(
+        "The strongest tenth", MOMENTUM, "Outpaced over 90% of the stocks here, and still close to the yearly high.",
+        "Strength > 90 AND Above 200-day average > 0 AND Below 52-week high < 10",
+        ("Strength", "3-month return", "1-year return", "Below 52-week high"), "Strength",
+    ),
+    "high-on-volume": Scan(
+        "New high on rising volume", VOLUME, "At a new 52-week high this week, with more trading over the month than in the three before.",
+        "Days since 52-week high <= 4 AND Volume trend > 1.15",
+        ("Volume trend", "Volume on rising days", "1-month return", "Strength"), "Volume trend",
+    ),
+    "big-movers": Scan(
+        "Big, busy movers", VOLUME, "Moved over 5% in a week, up or down, with over $500 million traded a day.",
+        "Dollar volume > 0.5 AND (1-week return > 5 OR 1-week return < -5)",
+        ("Dollar volume", "1-week return", "1-month return", "Days to results"), "Dollar volume",
+    ),
+    "pullback": Scan(
+        "Pullback in an uptrend", TURNS, "Up over 15% on the year and still above its long-term average, but weak lately.",
+        "1-year return > 15 AND 200-day average slope > 0 AND Above 200-day average > 0 AND Above 50-day average < 0 AND RSI < 45",
+        ("RSI", "Above 50-day average", "Above 200-day average", "1-year return"), "RSI", True,
+    ),
+    "resting-near-high": Scan(
+        "Resting near its high", TURNS, "Flat for a month within 5% of the yearly high, as trading quiets down.",
+        "Below 52-week high < 5 AND 1-month return > -3 AND 1-month return < 3 AND Volume trend < 0.9 AND Strength > 60 AND 200-day average slope > 0",
+        ("Below 52-week high", "1-month return", "Volume trend", "Strength"), "Strength",
+    ),
+    "reclaimed-average": Scan(
+        "Back above its long-term average", TURNS, "Down over six months, but it gained over 5% in the last one and is just above its 200-day average.",
+        "Above 200-day average > 0 AND Above 200-day average < 5 AND 1-month return > 5 AND 6-month return < 0",
+        ("Above 200-day average", "1-month return", "6-month return", "Revenue growth"), "1-month return",
+    ),
+
+    "sturdy": Scan(
+        "Sturdy in every way", STEADY, "Small price swings, a worst fall under 30% in five years, and little debt.",
+        "Volatility < 28 AND 5-year worst fall < 30 AND Total debt < 2 * EBITDA AND Current ratio > 1 AND Free cash flow > 0",
+        ("Volatility", "5-year worst fall", "Current ratio", "5-year return"), "Volatility", True,
+    ),
+    "large-own-path": Scan(
+        "Giants that go their own way", SPREAD, "Worth over $25 billion, barely moving with SPY, and up over 5% a year for five years.",
+        "Market cap > 25 AND Correlation with SPY < 0.15 AND 5-year return > 5",
+        ("Correlation with SPY", "Market cap", "5-year return", "Volatility"), "Correlation with SPY", True,
+    ),
+    "low-beta-growth": Scan(
+        "Growth without the swings", SPREAD, "Sales up at least 7% a year for five years, with a beta under 0.7.",
+        "Beta < 0.7 AND Volatility < 35 AND 5-year sales growth > 7 AND Return on equity > 12 AND Free cash flow > 0",
+        ("Beta", "5-year sales growth", "Return on equity", "Forward P/E"), "5-year sales growth",
+    ),
+    "easy-to-trade": Scan(
+        "Calm and easy to trade", SPREAD, "Over $500 million changes hands a day, so a large order moves the price less. Price swings are modest too.",
+        "Dollar volume > 0.5 AND Volatility < 28 AND Beta < 1.1",
+        ("Dollar volume", "Market cap", "Volatility", "Beta"), "Dollar volume",
+    ),
+
+    "buying-the-dip": Scan(
+        "Insiders buying after a fall", INSIDERS, "Down over 15% in six months, and insiders bought more on the open market than they sold.",
+        "Insider buyers >= 1 AND Insider buying > Insider selling AND 6-month return < -15",
+        ("Insider buyers", "Insider buying", "6-month return", "Forward P/E"), "Insider buying",
+    ),
+    "several-insiders": Scan(
+        "Several buy, nobody sells", INSIDERS, "At least three insiders bought on the open market in the past 90 days, and none sold.",
+        "Insider buyers >= 3 AND Insider sellers = 0",
+        ("Insider buyers", "Insider buying", "3-month return", "Forward P/E"), "Insider buyers",
+    ),
+    "funds-back-leaders": Scan(
+        "Funds adding to leaders", FUNDS, "At least seven of the ten largest owners added to a stock that is already ahead of SPY.",
+        "Large owners adding >= 7 AND 6-month return vs SPY > 0 AND Strength > 70 AND Free cash flow > 0",
+        ("Large owners adding", "Large owners cutting", "6-month return vs SPY", "Strength"), "Strength",
+    ),
+    "funds-buy-the-fall": Scan(
+        "Funds adding to fallen stocks", FUNDS, "At least 25% under the yearly high, while six or more of the ten largest owners added.",
+        "Large owners adding >= 6 AND Below 52-week high > 25 AND Free cash flow > 0 AND Return on equity > 8",
+        ("Large owners adding", "Below 52-week high", "Return on equity", "Forward P/E"), "Large owners adding",
+    ),
+    "short-squeeze": Scan(
+        "Rising against the short sellers", FUNDS, "Up over 10% in a month with at least 10% of its shares sold short. Closing those bets means buying, which can push it further.",
+        "Short interest > 10 AND 1-month return > 10 AND Above 50-day average > 0",
+        ("Short interest", "1-month return", "Volume trend", "Volatility"), "Short interest",
+    ),
+
+    "cash-backed": Scan(
+        "Profits backed by cash", CLEAN, "Free cash flow is higher than reported profit, with no red flags in its filings.",
+        "Free cash flow > Net margin * Sales / 100 AND Net margin > 8 AND Red flags = 0 AND Years of positive free cash flow >= 8",
+        ("Free cash flow", "Net margin", "Years of positive free cash flow", "Free cash flow yield"), "Free cash flow yield",
+    ),
+    "clean-growth": Scan(
+        "Clean and growing", CLEAN, "No red flags and hardly any new shares, with sales up over 10% and cash to show for it.",
+        "Red flags = 0 AND Revenue growth > 10 AND Free cash flow yield > 3 AND 1-year share change <= 1 AND ROCE > 10",
+        ("Revenue growth", "Free cash flow yield", "1-year share change", "Forward P/E"), "Revenue growth",
+    ),
+    "low-debt-high-return": Scan(
+        "High returns, little debt", CLEAN, "Could repay all its debt from a year of operating earnings, and has no red flags.",
+        "Red flags = 0 AND Total debt < EBITDA AND Current ratio > 1.5 AND ROCE > 15 AND Free cash flow > 0",
+        ("ROCE", "Total debt", "EBITDA", "Forward P/E"), "ROCE",
+    ),
+    "reliable-cash": Scan(
+        "Cash in every year on file", CLEAN, "Positive free cash flow in at least ten years, no more shares than three years ago, and no red flags.",
+        "Years of positive free cash flow >= 10 AND 3-year share change <= 0 AND Red flags = 0 AND ROCE > 12",
+        ("Years of positive free cash flow", "3-year share change", "ROCE", "Free cash flow yield"), "Free cash flow yield",
+    ),
+    "share-printing": Scan(
+        "Printing new shares", WARNINGS, "The share count grew over 8% in a year, so each share owns less. A merger can cause it too.",
+        "1-year share change > 8", ("1-year share change", "3-year share change", "Free cash flow", "Revenue growth"), "1-year share change", warning=True,
+    ),
+    "cash-running-out": Scan(
+        "Under two years of cash", WARNINGS, "Losing money, and at last year's pace its cash would be gone within two years.",
+        "Free cash flow < 0 AND Cash < -2 * Free cash flow AND Net margin < 0",
+        ("Cash", "Free cash flow", "Total debt", "1-year share change"), "Free cash flow", True, True,
+    ),
 }
 
 
@@ -415,3 +635,8 @@ COLUMN_SETS = {
 def by_collection():
     """Screen keys grouped by collection, in the order of COLLECTIONS."""
     return {name: [key for key, scan in SCANS.items() if scan.group == name] for name in COLLECTIONS}
+
+
+def kind_of(collection):
+    """The kind that a collection belongs to."""
+    return next(name for name, kind in KINDS.items() if collection in kind.collections)

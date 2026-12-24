@@ -11,7 +11,7 @@ import scan_engine as scans
 import stock_view
 from settings import BRAND
 
-MAIN_PAGES = ("Market", "Discover", "Screener", "Portfolio")
+MAIN_PAGES = ("Market", "Screener", "Strategies", "Portfolio")
 
 
 class Item(NamedTuple):
@@ -23,9 +23,9 @@ class Item(NamedTuple):
 
 MENU = {
     "Scans": [
-        Item("Discover", "explore", "Discover"),
-        Item("Screener", "tune", "Screener"),
-        Item("Build your own", "edit_note", "Discover", {"view": "build"}),
+        Item("Screener", "explore", "Screener"),
+        Item("Strategies", "tune", "Strategies"),
+        Item("Build your own", "edit_note", "Screener", {"view": "build"}),
         Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),
         Item("Results and filings", "description", "Results and filings"),
@@ -37,7 +37,7 @@ MENU = {
         Item("Watchlist", "bookmark", "Watchlist"),
         Item("Charts", "candlestick_chart", "Charts"),
         Item("Returns", "show_chart", "Returns"),
-        Item("Scan match", "join_inner", "Discover", {"view": "match"}),
+        Item("Scan match", "join_inner", "Screener", {"view": "match"}),
         Item("Compare", "compare_arrows", "Compare"),
         Item("Calculators", "calculate", "Calculators"),
         Item("Backtest", "history", "Backtest"),
@@ -69,7 +69,7 @@ def _open_found():
 def _go_to_found(pages):
     kind, name = st.session_state.pop("open_found", (None, None))
     if kind == "screen":
-        st.switch_page(pages["Discover"], query_params={"scan": name})
+        st.switch_page(pages["Screener"], query_params={"scan": name})
     if kind == "tool":
         item = next(item for group in MENU.values() for item in group if item.name == name)
         st.switch_page(pages[item.page], query_params=item.params)
