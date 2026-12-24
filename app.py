@@ -18,49 +18,21 @@ import stock_view
 from backtest_view import draw_backtest
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
 from portfolio_view import draw_portfolio, draw_portfolio_method
+from settings import (
+    BRAND, CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, GROWTH_OFF, PE_OFF, PRESETS, ROE_OFF,
+    TAGLINE, preset_rules,
+)
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
 PRICES_FILE = DATA_DIR / "prices.csv"
 
-BRAND = "Offherd"
-TAGLINE = "Find the stocks that stand apart"
-
-CORRELATION_LIMIT = 0.75
-CORRELATION_STOCKS = 10
 FLAG_STOCKS = 20  # how many of the top stocks the Red flags tab opens with
 STALE_AFTER_DAYS = 14
 
-# Growth settings. Leave either one empty to switch that feature off.
-SIGNUP_URL = ""  # link to a hosted signup form for the weekly report, e.g. "https://tally.so/r/abc123"
+# Usage counts. Leave empty to switch them off.
 GOATCOUNTER_CODE = ""  # "myscreener" if your GoatCounter address is myscreener.goatcounter.com
 
-# Slider ranges. The loosest end of each slider switches that filter off.
-PE_OFF, DE_OFF, ROE_OFF, GROWTH_OFF = 80, 5.0, -10, -20
-
-PRESETS = {
-    "Balanced GARP (Default)": {
-        "about": "Growth at a reasonable price: solid growth and quality without overpaying.",
-        "max_pe": 25, "max_de": 1.0, "min_roe": 15, "min_growth": 5, "fcf": True,
-        "w_val": 35, "w_qual": 35, "w_growth": 20, "w_risk": 10,
-    },
-    "Deep Value": {
-        "about": "Low prices relative to earnings, book value and cash flow.",
-        "max_pe": 18, "max_de": 2.5, "min_roe": 5, "min_growth": GROWTH_OFF, "fcf": True,
-        "w_val": 60, "w_qual": 20, "w_growth": 5, "w_risk": 15,
-    },
-    "Quality Compounder": {
-        "about": "Highly profitable businesses that keep growing, even at a higher price.",
-        "max_pe": 50, "max_de": 1.5, "min_roe": 20, "min_growth": 5, "fcf": True,
-        "w_val": 10, "w_qual": 50, "w_growth": 30, "w_risk": 10,
-    },
-    "Defensive / Low Beta": {
-        "about": "Steadier stocks that tend to move less than the market.",
-        "max_pe": 30, "max_de": 2.0, "min_roe": 8, "min_growth": 0, "fcf": False,
-        "w_val": 15, "w_qual": 15, "w_growth": 0, "w_risk": 70,
-    },
-}
-DEFAULT_PRESET = next(iter(PRESETS))
 CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key != "about"]
 
 st.set_page_config(page_title=f"{BRAND}: {TAGLINE.lower()}", page_icon="🐑", layout="wide")
@@ -295,11 +267,6 @@ def draw_sidebar(stocks):
             slider_row(name, f"{share:.0%}", 0, 100, key=key)
             for (key, name), share in zip(weight_rows.items(), shares)
         ]
-
-        if SIGNUP_URL:
-            st.header("Weekly report")
-            st.caption("The top 10 and their concentration risks, by email.")
-            st.link_button("Get the weekly report", SIGNUP_URL, width="stretch")
 
     filters = {
         "max_pe": None if max_pe == PE_OFF else max_pe,
@@ -577,10 +544,6 @@ def draw_shortlist(passing, prices):
         "**Click a row** to open that stock's page. **Moves with** names other stocks in this list that rise and fall with that one. "
         "Holding several of them is closer to one large position than to a diversified portfolio."
     )
-    if SIGNUP_URL:
-        text_column, button_column = st.columns([5, 2], vertical_alignment="center")
-        text_column.markdown("**Get this list every week.** The top 10 and their concentration risks, by email.")
-        button_column.link_button("Get the weekly report", SIGNUP_URL, width="stretch")
 
 
 def label_positions(data, near_x, near_y):
@@ -843,23 +806,6 @@ Click any row in the shortlist, or search above the tabs. The page has its own a
 The engine has no Streamlit code, no network calls and no file access, so it can move as is.
             """
         )
-
-
-def preset_rules():
-    """The presets in the form the backtest expects: filters as decimals, None for switched off."""
-    return {
-        name: {
-            "filters": {
-                "max_pe": None if rules["max_pe"] == PE_OFF else rules["max_pe"],
-                "max_de": None if rules["max_de"] == DE_OFF else rules["max_de"],
-                "min_roe": None if rules["min_roe"] == ROE_OFF else rules["min_roe"] / 100,
-                "min_rev_growth": None if rules["min_growth"] == GROWTH_OFF else rules["min_growth"] / 100,
-                "require_positive_fcf": rules["fcf"],
-            },
-            "weights": (rules["w_val"], rules["w_qual"], rules["w_growth"], rules["w_risk"]),
-        }
-        for name, rules in PRESETS.items()
-    }
 
 
 def draw_empty_state():
