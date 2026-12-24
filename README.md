@@ -1,0 +1,104 @@
+Risk-Adjusted Fundamental & Diversification Screener
+
+A quantitative equity screening and portfolio risk-assessment web application built with Python, Streamlit, Pandas, and Plotly.
+
+Instead of relying on surface-level stock filters alone, this tool combines hard fundamental gating, percentile-based composite scoring, and 1-year daily return correlation analysis to help investors and finance clubs identify high-quality candidates while avoiding hidden concentration risk.
+
+Live Demo: https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/
+
+Key Features
+
+Preset Quantitative Strategies: Instantly toggle between Balanced GARP, Deep Value, Quality Compounder, and Defensive / Low Beta frameworks.
+
+Interactive Hard Filters: Dynamically screen out weak candidates using sidebar controls for Forward P/E, Debt-to-Equity, Return on Equity (ROE), Revenue Growth, and Free Cash Flow (FCF).
+
+Weighted Composite Scoring (0–100): Normalizes financial metrics using cross-sectional percentile rankings across Valuation, Quality/Profitability, Growth, and Risk/Balance Sheet weights.
+
+Concentration & Correlation Check: Visualizes pairwise 1-year daily return correlations across the top-ranked shortlist and automatically flags pairs with correlation > 0.75.
+
+Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, color-coded by GICS sector) and a correlation heatmap.
+
+AI-Analyst Ready Export: One-click Download Shortlist CSV exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
+
+Rate-Limit Resilient Architecture: Reads from cached local CSV data so user interactions stay fast and crash-free without triggering live API throttling.
+
+Project Architecture
+
+The codebase separates data ingestion, quantitative logic, and UI rendering so the core screening engine can scale directly into a production backend (e.g., FastAPI + React/Next.js) in future iterations:
+
+us-fundamental-screener/
+├── app.py                  # Streamlit web dashboard & interactive UI
+├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
+├── fetch_data.py           # Automated data ingestion pipeline (yfinance)
+├── tickers.csv             # Configurable US equity universe (swap in S&P 500 or custom lists)
+├── requirements.txt        # Python dependencies
+└── data/
+    ├── stock_data.csv      # Cached fundamental snapshot
+    └── prices.csv          # Cached 1-year daily adjusted closing prices
+
+
+Local Setup & Usage
+
+Clone the repository
+
+git clone https://github.com/AyaanSM/Automated-Investment-Screener.git
+cd Automated-Investment-Screener
+
+
+Create and activate a virtual environment
+
+python -m venv ../screener-venv
+
+# macOS / Linux
+source ../screener-venv/bin/activate
+
+# Windows
+..\screener-venv\Scripts\activate
+
+
+Install dependencies
+
+pip install -r requirements.txt
+
+
+(Optional) Refresh market data locally
+
+python fetch_data.py
+
+
+Run the web app
+
+streamlit run app.py
+
+
+Methodology Overview
+
+Hard Filter Gate: Eliminates companies that violate baseline balance-sheet, profitability, cash-generation, or valuation constraints.
+
+Percentile Normalization: Converts metrics with different units and scales into comparable [0, 1] percentile ranks.
+
+Composite Score: Computes a weighted sum scaled from 0 to 100 (auto-normalized to ensure weights always sum to 100%).
+
+Portfolio Risk Audit: Calculates Pearson correlation coefficients on daily returns for the top-ranked candidates to highlight overlapping macro/sector exposures.
+
+Data Refresh & Automation
+
+The live application reads strictly from data/stock_data.csv and data/prices.csv. Data can be refreshed weekly via a scheduled GitHub Actions workflow (fetch_data.py → commit updated CSVs back to main) so end users never experience slow load times or Yahoo Finance rate limits.
+
+Roadmap (Stage 2)
+
+[ ] Historical Backtesting Module: Compare preset strategy returns, max drawdown, and Sharpe ratio against the S&P 500 (SPY) over 3–5 year horizons.
+
+[ ] Forensic Earnings-Quality Flags: Automate detection of unusual other income, receivables/inventory divergence, and share dilution.
+
+[ ] Expanded Universe & Production API: Migrate screener_engine.py behind a FastAPI backend with a dedicated market-data API and full S&P 500 / Russell 2000 coverage.
+
+[ ] User Accounts & Watchlists: Save custom strategy weights and receive automated weekly screening digests.
+
+Disclaimer
+
+This application is for educational, research, and informational purposes only. Nothing displayed constitutes personalized financial, investment, or legal advice. Financial data sourced via yfinance may contain delays or reporting discrepancies—always verify key metrics against official SEC filings (10-K / 10-Q) before making investment decisions.
+
+License
+
+MIT License — feel free to fork, explore, and adapt for educational or research use.
