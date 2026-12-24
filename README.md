@@ -146,6 +146,28 @@ Portfolio X-ray
 
 Holdings are used only to draw the page. The app doesn't save them or send them to anyone.
 
+Scans, Markets, Compare, Owners, Filings and Calculators
+
+Pages beside the screener, reached from the bar at the top.
+
+- Scans: 36 ready-made scans, a query builder ("Return on equity > 15 AND Forward P/E < 20") and Scan match, which shows the stocks found by the most scans. A scan's address holds its rules, so a bookmark saves it.
+- Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
+- Compare: up to ten stocks side by side, their returns against SPY, and an index built from them.
+- Owners: open-market trades by insiders, and a search by investor name.
+- Results and filings: who reports next, the latest results, and SEC filings by topic.
+- Calculators: the growth a price assumes, value from earnings or margins, and a money-weighted yearly return.
+
+Files
+
+- scan_engine.py, price_signals.py, long_term.py, ownership_engine.py, filings_engine.py, valuation.py: the math (no UI, no network)
+- fetch_sec_scans.py: long-run numbers and filings from the SEC
+- fetch_ownership.py: insider trades and large owners from Yahoo Finance
+- tool_data.py: loads and joins the saved files
+- scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py: draw the pages
+- tests/test_scans.py: run with pytest
+
+The weekly refresh runs every fetch script. If a source can't be reached, the last good file is kept.
+
 Roadmap (Stage 2)
 
 [x] Forensic Earnings-Quality Flags: see Red Flags above.

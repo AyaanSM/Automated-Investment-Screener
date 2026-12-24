@@ -5,11 +5,16 @@ Usage:  python fetch_data.py
 Reads   tickers.csv
 Writes  data/stock_data.csv  one row of fundamentals per ticker
         data/prices.csv      one year of daily adjusted closes, one column per ticker
+        data/breadth.csv     how many stocks took part in each day's moves, over the same year
+        data/monthly_prices.csv.gz  ten years of month-end adjusted closes, plus SPY
+        data/commodities.csv one year of daily futures prices for raw materials
 
 Units in stock_data.csv
     returnOnEquity, operatingMargins, revenueGrowth, dividendYield   decimals (0.15 = 15%)
     debtToEquity                                                     ratio (1.5 = 1.5x)
     marketCap, freeCashflow                                          US dollars
+The columns after dividendYield are listed in EXTRA_FIELDS. They come from the same Yahoo response, so
+they add no requests: shares and margins are decimals, dates are YYYY-MM-DD, money is in US dollars.
 """
 
 import logging
@@ -23,6 +28,8 @@ import pandas as pd
 import yfinance as yf
 from yfinance.exceptions import YFRateLimitError
 
+from price_signals import YEAR, breadth
+
 BASE_DIR = Path(__file__).resolve().parent
 TICKERS_FILE = BASE_DIR / "tickers.csv"
 DATA_DIR = BASE_DIR / "data"
@@ -32,6 +39,12 @@ RATE_LIMIT_WAITS = (15, 45, 90)  # seconds to back off when Yahoo returns "too m
 # Yahoo often refuses the first request of a run for a few minutes, so wait longer before giving up.
 YAHOO_READY_WAITS = (15, 30, 60, 120, 240, 300)
 PRICE_BATCH_SIZE = 25
+COMMODITIES = {
+    "CL=F": "Crude oil", "NG=F": "Natural gas", "RB=F": "Gasoline", "GC=F": "Gold", "SI=F": "Silver",
+    "PL=F": "Platinum", "HG=F": "Copper", "ALI=F": "Aluminum", "HRC=F": "Steel", "LBR=F": "Lumber",
+    "ZC=F": "Corn", "ZW=F": "Wheat", "ZS=F": "Soybeans", "KC=F": "Coffee", "CC=F": "Cocoa",
+    "SB=F": "Sugar", "CT=F": "Cotton", "LE=F": "Cattle", "HE=F": "Hogs",
+}
 SHORT_HISTORY = 0.8  # retry a stock with less than this share of the usual number of trading days
 MAX_FAILURES_IN_A_ROW = 10  # Yahoo is blocking us at this point, so pause and check
 MAX_PAUSES = 3  # give up for good after this many blocks in one run
@@ -40,10 +53,47 @@ MIN_COVERAGE = 0.9  # below this share of tickers, keep the old files instead of
 # This script prints its own messages, so silence yfinance's much longer ones.
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
+# Column name: Yahoo's name for it.
+EXTRA_FIELDS = {
+    "price": "currentPrice",
+    "grossMargins": "grossMargins",
+    "profitMargins": "profitMargins",
+    "returnOnAssets": "returnOnAssets",
+    "earningsGrowth": "earningsQuarterlyGrowth",  # net income, latest quarter vs. a year earlier
+    "currentRatio": "currentRatio",
+    "payoutRatio": "payoutRatio",
+    "insiderShare": "heldPercentInsiders",
+    "institutionShare": "heldPercentInstitutions",
+    "shortShare": "shortPercentOfFloat",
+    "averageVolume": "averageVolume",  # shares a day over three months
+    "averageVolume10d": "averageVolume10days",
+    "allTimeHigh": "allTimeHigh",
+    "sharesOutstanding": "sharesOutstanding",
+    "analystTarget": "targetMeanPrice",
+    "analystCount": "numberOfAnalystOpinions",
+}
+# These set the share price or market value, in dollars, against the company's own accounts.
+DOLLAR_FIELDS = {
+    "priceToSales": "priceToSalesTrailing12Months",
+    "evToEbitda": "enterpriseToEbitda",
+    "enterpriseValue": "enterpriseValue",
+    "totalCash": "totalCash",
+    "totalDebt": "totalDebt",
+    "totalRevenue": "totalRevenue",
+    "ebitda": "ebitda",
+    "trailingEps": "trailingEps",
+    "forwardEps": "forwardEps",
+}
+DATE_FIELDS = {
+    "lastQuarter": "mostRecentQuarter",
+    "lastEarnings": "earningsTimestamp",
+    "nextEarnings": "earningsTimestampStart",
+}
 STOCK_COLUMNS = [
     "ticker", "company", "sector", "marketCap", "forwardPE", "trailingPE", "pegRatio",
     "priceToBook", "debtToEquity", "returnOnEquity", "operatingMargins", "revenueGrowth",
-    "freeCashflow", "beta", "dividendYield",
+    "freeCashflow", "beta", "dividendYield", "industry", *EXTRA_FIELDS, *DOLLAR_FIELDS, *DATE_FIELDS,
+    "nextEarningsIsEstimate", "listedSince",
 ]
 
 # Yahoo uses its own sector names. These are the GICS equivalents.
@@ -110,6 +160,14 @@ def dividend_yield(info):
     return first_number(info, "trailingAnnualDividendYield") or 0.0
 
 
+def to_date(seconds):
+    """A Unix time as the calendar date in New York, or None."""
+    seconds = to_number(seconds)
+    if seconds is None:
+        return None
+    return pd.Timestamp(seconds, unit="s", tz="UTC").tz_convert("America/New_York").strftime("%Y-%m-%d")
+
+
 def parse_info(ticker, info, company="", sector=""):
     """Turn Yahoo's raw info dictionary into one clean row."""
     yahoo_sector = info.get("sector") or ""
@@ -134,6 +192,12 @@ def parse_info(ticker, info, company="", sector=""):
         "freeCashflow": first_number(info, "freeCashflow") if in_dollars else None,
         "beta": first_number(info, "beta"),
         "dividendYield": dividend_yield(info),
+        "industry": info.get("industry") or None,
+        **{name: first_number(info, field) for name, field in EXTRA_FIELDS.items()},
+        **{name: first_number(info, field) if in_dollars else None for name, field in DOLLAR_FIELDS.items()},
+        **{name: to_date(info.get(field)) for name, field in DATE_FIELDS.items()},
+        "nextEarningsIsEstimate": bool(info.get("isEarningsDateEstimate")),
+        "listedSince": to_date((to_number(info.get("firstTradeDateMilliseconds")) or math.nan) / 1000),
     }
 
 
@@ -207,12 +271,12 @@ def fetch_fundamentals(universe):
     return pd.DataFrame(ordered, columns=STOCK_COLUMNS)
 
 
-def download_closes(tickers):
-    """One year of adjusted closes for a batch. Returns an empty frame on failure."""
+def download_closes(tickers, interval="1d", **span):
+    """Adjusted closes for a batch, for a span such as period="2y" or start=date. Empty on failure."""
     try:
         # auto_adjust=True makes "Close" the split- and dividend-adjusted price.
         raw = yf.download(
-            tickers, period="1y", interval="1d", auto_adjust=True, progress=False, threads=False
+            tickers, interval=interval, auto_adjust=True, progress=False, threads=False, **span
         )
         if raw is None or raw.empty:
             return pd.DataFrame()
@@ -232,12 +296,13 @@ def drop_unfinished_day(prices):
     return prices if closed else prices[prices.index < now.strftime("%Y-%m-%d")]
 
 
-def fetch_prices(tickers):
+def fetch_prices(tickers, period="1y"):
+    """Daily closes, one column per ticker."""
     frames = []
     for start in range(0, len(tickers), PRICE_BATCH_SIZE):
         batch = tickers[start:start + PRICE_BATCH_SIZE]
         print(f"Prices {start + 1}-{start + len(batch)} of {len(tickers)}", flush=True)
-        frames.append(download_closes(batch))
+        frames.append(download_closes(batch, period=period))
         time.sleep(REQUEST_DELAY)
 
     # Give anything the batches missed or cut short one more try on its own.
@@ -245,7 +310,7 @@ def fetch_prices(tickers):
     usual = max(days.values(), default=0)
     for ticker in [t for t in tickers if days.get(t, 0) < SHORT_HISTORY * usual]:
         print(f"Retrying prices for {ticker}", flush=True)
-        retry = download_closes([ticker])
+        retry = download_closes([ticker], period=period)
         time.sleep(REQUEST_DELAY)
         # Recent listings really do have a short history, so only a longer answer replaces the first.
         if not retry.empty and retry[ticker].count() > days.get(ticker, 0):
@@ -260,6 +325,56 @@ def fetch_prices(tickers):
     prices.columns.name = None
     prices = drop_unfinished_day(prices)
     return prices[[t for t in tickers if t in prices.columns]].round(4)
+
+
+def fetch_monthly(tickers):
+    """Ten years of month-end closes, with SPY. Stocks that fail are left out."""
+    wanted = [*tickers, "SPY"]
+    start_date = f"{pd.Timestamp.now() - pd.DateOffset(years=10, months=3):%Y-%m-%d}"  # ten full years, with room
+    frames = []
+    for start in range(0, len(wanted), PRICE_BATCH_SIZE):
+        frames.append(download_closes(wanted[start:start + PRICE_BATCH_SIZE], "1mo", start=start_date))
+        time.sleep(REQUEST_DELAY)
+    frames = [frame for frame in frames if not frame.empty]
+    if not frames:
+        return pd.DataFrame()
+    monthly = pd.concat(frames, axis=1).sort_index()
+    # Yahoo dates a month by its first day, and the last row is the month so far.
+    ends = pd.to_datetime(monthly.index).tz_localize(None).to_period("M")
+    monthly = monthly.groupby(ends).last()
+    monthly = monthly[monthly.index < pd.Timestamp.now().to_period("M")]
+    monthly.index = monthly.index.to_timestamp("M").strftime("%Y-%m-%d")
+    monthly.index.name, monthly.columns.name = "date", None
+    return monthly[[ticker for ticker in wanted if ticker in monthly]].round(3)
+
+
+def fetch_commodities():
+    closes = download_closes(list(COMMODITIES), period="1y").rename(columns=COMMODITIES)
+    if closes.empty:
+        return closes
+    closes.index = pd.to_datetime(closes.index).strftime("%Y-%m-%d")
+    closes.index.name, closes.columns.name = "date", None
+    closes = drop_unfinished_day(closes).dropna(axis=1, how="all")
+    return closes[[name for name in COMMODITIES.values() if name in closes]].round(4)
+
+
+def save_market_files(prices, tickers):
+    """Everything that is worked out from prices. prices holds two years."""
+    counts = breadth(prices.set_axis(pd.to_datetime(prices.index)))
+    counts.index = prices.index
+    save_csv(prices.iloc[-YEAR:], DATA_DIR / "prices.csv", index=True)
+    save_csv(counts.iloc[-YEAR:].round(4), DATA_DIR / "breadth.csv", index=True)
+    monthly = fetch_monthly(tickers)
+    if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
+        # mtime=0 makes identical data give an identical file.
+        monthly.to_csv(DATA_DIR / "monthly_prices.csv.gz", compression={"method": "gzip", "mtime": 0})
+    else:
+        print("Kept the old monthly prices: too few stocks answered")
+    commodities = fetch_commodities()
+    if commodities.shape[1] >= MIN_COVERAGE * len(COMMODITIES):
+        save_csv(commodities, DATA_DIR / "commodities.csv", index=True)
+    else:
+        print("Kept the old commodity prices: too few answered")
 
 
 def save_csv(df, path, index):
@@ -281,7 +396,8 @@ def main():
               "Try again in an hour.")
         return 1
     stocks = fetch_fundamentals(universe)
-    prices = fetch_prices(stocks["ticker"].tolist()) if len(stocks) else pd.DataFrame()
+    # Only the second year is saved. The first is there for the averages and yearly highs.
+    prices = fetch_prices(stocks["ticker"].tolist(), "2y") if len(stocks) else pd.DataFrame()
 
     needed = MIN_COVERAGE * len(universe)
     if len(stocks) < needed or prices.shape[1] < needed:
@@ -295,7 +411,7 @@ def main():
 
     DATA_DIR.mkdir(exist_ok=True)
     save_csv(stocks, DATA_DIR / "stock_data.csv", index=False)
-    save_csv(prices, DATA_DIR / "prices.csv", index=True)
+    save_market_files(prices, stocks["ticker"].tolist())
 
     print(f"\nSaved {len(stocks)} stocks and {len(prices)} days of prices to {DATA_DIR}")
     missing = sorted(set(universe["ticker"]) - set(stocks["ticker"]))

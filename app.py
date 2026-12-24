@@ -20,13 +20,20 @@ fresh_code.forget_changed_modules()  # before the app's own imports, so a deploy
 import screener_engine as engine
 import stock_view
 from backtest_view import draw_backtest
+from calculators_view import draw_calculators
+from compare_view import draw_compare
+from filings_view import draw_filings_page, draw_stock_filings
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
 from landing_view import draw_landing
+from markets_view import draw_markets
+from owners_view import draw_owners, draw_stock_owners
 from portfolio_view import draw_portfolio, draw_portfolio_method
+from scans_view import draw_scans, draw_scans_method, draw_stock_scans
 from settings import (
     BRAND, CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, GROWTH_OFF, PE_OFF, PRESETS, ROE_OFF,
     TAGLINE, preset_rules,
 )
+from tool_data import scan_matches
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -61,7 +68,7 @@ GLOW, HERO_TEXT, HERO_MUTED, HERD = "#5fe0ad", "#ffffff", "#b9cfc6", "#46695c"
 
 st.html(f"""
 <style>
-.block-container {{max-width: 1320px; padding: 3.2rem 2.5rem 4rem;}}
+.block-container {{max-width: 1320px; padding: 4.6rem 2.5rem 4rem;}}
 [data-testid="stHeader"] {{background: transparent;}}
 
 h1, h2, h3, .brand, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
@@ -81,6 +88,13 @@ h1, h2, h3, .brand, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
 .hero figure {{flex: 1 1 400px; min-width: 0; margin: 0;}}
 .hero img {{display: block; width: 100%; height: auto;}}
 .hero figcaption {{color: {HERO_MUTED}; font-size: .85rem; line-height: 1.45; margin-top: .5rem;}}
+
+/* Pages other than the screener open with a plain title */
+.page-title {{font-size: clamp(2rem, 3.6vw, 2.8rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.05;
+  margin: .4rem 0 .5rem; padding: 0;}}
+.page-lead {{color: {MUTED}; font-size: 1.08rem; line-height: 1.5; margin: 0; max-width: 40em;}}
+.result-title {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.75rem; font-weight: 700;
+  letter-spacing: -.03em; line-height: 1.15; margin-bottom: .4rem;}}
 
 /* Neutral notice, so that warnings don't bring in a second color */
 .notice {{background: {TINT}; border-radius: 14px; padding: 1rem 1.2rem; line-height: 1.5;}}
@@ -125,7 +139,7 @@ h1, h2, h3, .brand, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
 [data-testid="stSidebar"] [data-testid="stSliderTickBar"] {{display: none;}}
 
 @media (max-width: 640px) {{
-  .block-container {{padding: 3.4rem 1.1rem 3rem;}}
+  .block-container {{padding: 4.4rem 1.1rem 3rem;}}
   .tagline {{display: none;}}
   .st-key-kpis [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
   .st-key-kpis [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
@@ -311,9 +325,7 @@ def brand_line():
 
 
 def draw_brand():
-    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-        st.html(brand_line(), width="content")
-        st.page_link(HOME, label="Home")
+    st.html(brand_line())
 
 
 def draw_opening(finding, detail="", picture=""):
@@ -778,6 +790,7 @@ Click any row in the shortlist, or search above the tabs. The page has its own a
   {CORRELATION_LIMIT} counts as close. Among about 1,200 stocks, a few matches will be coincidence.
             """
         )
+    draw_scans_method()
     with st.expander("Limits to know about"):
         st.markdown(
             """
@@ -853,14 +866,12 @@ def keep_choices():
 
 
 def landing_page():
-    if stock_view.requested_stock():  # stock pages lived at this address before the landing page did
-        st.switch_page(SCREENER, query_params={stock_view.PARAM: stock_view.requested_stock()})
     stocks, prices = load_data()
     colors = {
         "accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "faded": FADED, "hero": HERO,
         "hero_text": HERO_TEXT, "hero_muted": HERO_MUTED, "glow": GLOW, "herd": HERD,
     }
-    draw_landing(stocks, prices, colors, brand_line(), svg_image, SCREENER, open_screener)
+    draw_landing(stocks, prices, colors, brand_line(), svg_image, SCREENER, open_screener, TOOL_PAGES)
 
 
 def screener_page():
@@ -885,7 +896,8 @@ def screener_page():
         draw_brand()
         colors = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "faded": FADED, "surface": SURFACE}
         stock_view.draw_stock_page(
-            ticker, stocks, prices, universe, passing, filters, weights, preset, CORRELATION_LIMIT, colors
+            ticker, stocks, prices, universe, passing, filters, weights, preset, CORRELATION_LIMIT, colors,
+            draw_stock_extras,
         )
         return
     if ticker:
@@ -932,8 +944,63 @@ def screener_page():
         draw_backtest(preset_rules(), ACCENT, INK, MUTED)
 
 
+def draw_stock_extras(ticker):
+    """What the other pages know about one stock."""
+    st.subheader("Where it stands out")
+    draw_stock_scans(ticker, scan_matches())
+    st.subheader("Who owns and trades it")
+    draw_stock_owners(ticker)
+    st.subheader("Latest filings")
+    draw_stock_filings(ticker)
+
+
+def tool_page(draw, *args):
+    """A page that shares the look of the screener but none of its sidebar."""
+    draw_brand()
+    draw(*args)
+
+
+CHART_COLORS = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "faded": FADED, "surface": SURFACE}
+
+
+def scans_page():
+    tool_page(draw_scans)
+
+
+def markets_page():
+    tool_page(draw_markets, CHART_COLORS)
+
+
+def compare_page():
+    tool_page(draw_compare, CHART_COLORS)
+
+
+def owners_page():
+    tool_page(draw_owners)
+
+
+def filings_page():
+    tool_page(draw_filings_page)
+
+
+def calculators_page():
+    tool_page(draw_calculators, CHART_COLORS)
+
+
 HOME = st.Page(landing_page, title="Home", default=True)
 SCREENER = st.Page(screener_page, title="Screener", url_path="screener")
+TOOL_PAGES = {
+    "Scans": st.Page(scans_page, title="Scans", url_path="scans"),
+    "Markets": st.Page(markets_page, title="Markets", url_path="markets"),
+    "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
+    "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
+    "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
+    "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
+}
 
 send_events()
-st.navigation([HOME, SCREENER], position="hidden").run()
+page = st.navigation([HOME, SCREENER, *TOOL_PAGES.values()], position="top")
+# Every table links to a stock by adding ?stock= to the address, and only the screener page draws one.
+if stock_view.requested_stock() and page is not SCREENER:
+    st.switch_page(SCREENER, query_params={stock_view.PARAM: stock_view.requested_stock()})
+page.run()

@@ -1,0 +1,158 @@
+"""Loads the saved files behind the Scans, Markets, Compare, Owners and Filings pages, and shared drawing.
+
+Everything is cached until a file changes. A file that hasn't been created yet gives an empty table, so
+each page can say what is missing instead of failing.
+"""
+
+import html
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+import ownership_engine as ownership
+import price_signals as signals
+import scan_engine as scans
+import stock_view
+from forensic_view import FLAGS_FILE, SUMMARY_FILE
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
+BENCHMARK = "SPY"
+INSIDER_DAYS = 90
+SOURCES = {
+    "stocks": DATA_DIR / "stock_data.csv",
+    "prices": DATA_DIR / "prices.csv",
+    "funds": DATA_DIR / "fund_prices.csv",
+    "long_term": DATA_DIR / "long_term.csv",
+    "flags": SUMMARY_FILE,
+    "flag_details": FLAGS_FILE,
+    "trades": DATA_DIR / "insider_trades.csv.gz",
+    "owners": DATA_DIR / "institutional_owners.csv.gz",
+    "filings": DATA_DIR / "filings.csv.gz",
+    "monthly": DATA_DIR / "monthly_prices.csv.gz",
+    "breadth": DATA_DIR / "breadth.csv",
+    "commodities": DATA_DIR / "commodities.csv",
+}
+DATED = ("prices", "funds", "monthly", "breadth", "commodities")
+EMPTY = {"trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS}
+
+
+def _modified(name):
+    path = SOURCES[name]
+    return path.stat().st_mtime_ns if path.exists() else 0
+
+
+# The file's modified time is part of the cache key, so refreshed data is picked up at once.
+@st.cache_data(show_spinner=False)
+def _read(name, modified):
+    if not modified:
+        return pd.DataFrame(columns=EMPTY.get(name, []))
+    if name in DATED:
+        return pd.read_csv(SOURCES[name], index_col="date", parse_dates=["date"]).sort_index()
+    return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""])
+
+
+def load(name):
+    return _read(name, _modified(name))
+
+
+@st.cache_data(show_spinner="Measuring every stock")
+def _table(modified, today):
+    stocks, prices, long_term = load("stocks"), load("prices"), load("long_term")
+    funds, monthly, flags = load("funds"), load("monthly"), load("flags")
+    sectors = stocks.set_index("ticker")["sector"]
+    market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
+    measured = signals.add_sector_gap(signals.measure(prices, market), sectors)
+    if len(monthly):
+        measured = measured.join(signals.long_returns(monthly, prices.ffill().iloc[-1]))
+    if "lastEarnings" in stocks:
+        measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
+    trades, owners = load("trades"), load("owners")
+    return scans.build_table(
+        stocks, measured,
+        long_term.set_index("ticker") if len(long_term) else pd.DataFrame(),
+        flags.set_index("ticker") if len(flags) else pd.DataFrame(),
+        ownership.insider_summary(trades, today - pd.Timedelta(days=INSIDER_DAYS)) if len(trades) else pd.DataFrame(),
+        ownership.institution_changes(owners) if len(owners) else pd.DataFrame(),
+        today,
+    )
+
+
+def _today():
+    return pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
+
+
+def scan_table():
+    """One row per stock with every metric the scans can use."""
+    return _table(tuple(_modified(name) for name in SOURCES), _today())
+
+
+@st.cache_data(show_spinner=False)
+def _matches(modified, today):
+    return scans.match_all(_table(modified, today))
+
+
+def scan_matches():
+    return _matches(tuple(_modified(name) for name in SOURCES), _today())
+
+
+# ---------------------------------------------------------------- shared drawing
+
+
+def page_title(title, lead):
+    st.html(f'<h1 class="page-title">{html.escape(title)}</h1><p class="page-lead">{html.escape(lead)}</p>')
+
+
+def missing(script):
+    st.info(f"**This data hasn't been collected yet.** Run `python {script}` to create it.", icon=":material/download:")
+
+
+def number_format(unit):
+    return {
+        scans.PERCENT: "%.1f%%", scans.TIMES: "%.2fx", scans.BILLIONS: "$%,.2fB", "$M": "$%,.1fM",
+        scans.DAYS: "%.0f", scans.COUNT: "%.0f",
+    }.get(unit, "%,.1f")
+
+
+def metric_columns(table, names):
+    """Values as people write them, with a column format for each."""
+    values = {name: scans.in_units(table, name).to_numpy() for name in names}
+    config = {
+        name: st.column_config.NumberColumn(format=number_format(scans.FIELDS[name].unit), help=scans.FIELDS[name].about)
+        for name in names
+    }
+    return values, config
+
+
+def stock_table(table, names, key, height=None, extra=None):
+    """A clickable table of stocks with the chosen metrics. extra maps a title to (values, format)."""
+    values, config = metric_columns(table, names)
+    for title, (column, pattern) in (extra or {}).items():
+        values[title] = column.reindex(table.index).to_numpy()
+        config[title] = st.column_config.NumberColumn(format=pattern)
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(),
+        "Sector": table["sector"].to_numpy(), **values,
+    })
+    config |= {"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
+               "Sector": st.column_config.TextColumn(width=150)}
+    stock_view.draw_clickable(
+        shown, key, column_config=config, row_height=36, placeholder="n/a",
+        height=height or 36 * (min(len(shown), 15) + 1) + 3,
+    )
+    return shown
+
+
+def name_of(table):
+    names = table["company"]
+    return lambda ticker: f"{ticker}, {names.get(ticker, '')}"
+
+
+def plain_layout(figure, colors, height, top=12):
+    figure.update_xaxes(showgrid=False, title=None)
+    figure.update_yaxes(gridcolor=colors["line"], zeroline=False, title=None, nticks=5)
+    figure.update_layout(
+        height=height, hovermode="x unified", margin={"t": top, "b": 10, "l": 10, "r": 10},
+        legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"},
+    )
+    return figure

@@ -19,16 +19,24 @@ from settings import BRAND, CORRELATION_LIMIT, PRESETS, preset_rules
 NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 TOP_PICKS = 3
 
-# Every tab of the screener, grouped for the bottom of the page. Tab names must match app.py.
+# Every page and screener tab, grouped for the bottom of the page. Names must match app.py.
 TOOLS = {
     "Find stocks": {
         "Shortlist": "Filter and rank by your own rules",
+        "Scans": "Ready-made searches, or write your own",
         "Valuation": "Price against growth, stock by stock",
+        "Markets": "Which groups lead, and how many take part",
     },
     "Check for trouble": {
         "Diversification": "See which top picks move together",
         "Portfolio X-ray": "Find the overlap in what you own",
         "Red flags": "Six warning signs from SEC filings",
+        "Results and filings": "Who reports next, and what was disclosed",
+        "Owners": "Insider trades and big investors",
+    },
+    "Decide what it's worth": {
+        "Compare": "Up to ten stocks side by side and against SPY",
+        "Calculators": "The growth a price assumes, and your own return",
     },
     "Check our work": {
         "Backtest": "The presets against SPY",
@@ -89,7 +97,6 @@ def draw_style(c):
 @media (max-width: 640px) {{
   .st-key-landing {{gap: 3.6rem;}}
   .st-key-landing_hero {{padding: 2rem 1.3rem; border-radius: 20px;}}
-  .st-key-landing_nav .stButton {{display: none;}}
   [class*="st-key-preset_row"] [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap; gap: .9rem;}}
   [class*="st-key-preset_row"] [data-testid="stColumn"] {{flex: 0 0 24%; min-width: 0; width: auto;}}
   [class*="st-key-preset_row"] [data-testid="stColumn"]:first-child {{flex-basis: 100%;}}
@@ -290,13 +297,16 @@ def draw_backtest(open_screener):
     )
 
 
-def draw_tools(screener_page):
+def draw_tools(screener_page, pages):
     with st.container(key="landing_tools"):
         for column, (group, tools) in zip(st.columns(len(TOOLS), gap="large"), TOOLS.items()):
             with column:
                 st.html(f"<h3>{group}</h3>")
                 for tab, hint in tools.items():
-                    st.page_link(screener_page, label=tab, query_params={"tab": tab})
+                    if tab in pages:
+                        st.page_link(pages[tab], label=tab)
+                    else:
+                        st.page_link(screener_page, label=tab, query_params={"tab": tab})
                     st.html(f'<div class="hint">{hint}</div>')
         st.html(
             f'<p class="source">{BRAND} is free and needs no account. Market data comes from Yahoo Finance and '
@@ -305,19 +315,16 @@ def draw_tools(screener_page):
         )
 
 
-def draw_landing(stocks, prices, colors, brand_line, svg_image, screener_page, open_screener):
+def draw_landing(stocks, prices, colors, brand_line, svg_image, screener_page, open_screener, pages):
     """Draw the page. open_screener(tab=None, preset=None) takes the visitor to the screener."""
     draw_style(colors)
-    with st.container(key="landing_nav", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-        st.html(brand_line, width="content")
-        if st.button("Open the screener", key="nav_open"):
-            open_screener()
+    st.html(brand_line)
     with st.container(key="landing"):
         draw_hero(stocks, prices, colors, svg_image, open_screener)
         draw_presets(stocks, prices, open_screener)
         draw_red_flags(open_screener)
         tests = st.container()
-        draw_tools(screener_page)
+        draw_tools(screener_page, pages)
     # Last, because its first run takes a few seconds and nothing else should wait for it.
     with tests:
         draw_backtest(open_screener)
