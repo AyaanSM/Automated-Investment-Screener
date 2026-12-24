@@ -85,8 +85,7 @@ def price_window(tickers, period):
         prices = prices[[t for t in tickers if t in prices]].join(data.load("funds")[[data.BENCHMARK]], how="inner")
         return prices.iloc[-DAILY[period] - 1:], signals.YEAR
     monthly = data.load("monthly")
-    columns = [t for t in tickers if t in monthly]
-    return monthly[[*columns, data.BENCHMARK]].iloc[-12 * MONTHLY[period] - 1:], 12
+    return monthly[[t for t in (*tickers, data.BENCHMARK) if t in monthly]].iloc[-12 * MONTHLY[period] - 1:], 12
 
 
 def draw_lines(values, focus, colors):

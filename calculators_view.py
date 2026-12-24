@@ -205,4 +205,5 @@ def draw_calculators(colors):
         draw_margins(table)
     else:
         draw_returns()
+        return
     st.caption("These are what-if sums, not forecasts. Small changes to the inputs move the answer a lot, which is why each result shows a range.")

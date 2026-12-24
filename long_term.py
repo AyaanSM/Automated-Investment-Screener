@@ -93,6 +93,18 @@ def _balance_on(known, tags, end):
     return np.nan
 
 
+def _balance_change(known, tags, end, years):
+    """Growth of a balance over some years, from the first tag that has both dates.
+
+    Two tags can cover different things, so a change is never measured from one tag to another.
+    """
+    for tag in tags:
+        now, before = (_balance_on(known, (tag,), _back(end, back)) for back in (0, years))
+        if _finite(now, before) and before > 0:
+            return now / before - 1
+    return np.nan
+
+
 def _change(now, before):
     return now / before - 1 if _finite(now, before) and before > 0 else np.nan
 
@@ -192,6 +204,8 @@ def summarize(facts, date, sector):
     q_income = [_first(quarter(rows, _back(end, b)) for rows in _periods(known, pit.NET_INCOME)) for b in (0, 1)]
     q_profit = [_first(quarter(rows, _back(end, b)) for rows in _periods(known, pit.OPERATING_INCOME)) for b in (0, 1)]
     margins = [_ratio(profit, sale) for profit, sale in zip(q_profit, q_sales)]
+    # Above 100% the two numbers don't describe the same thing, so neither the margin nor its change is used.
+    margins = [margin if margin <= 1 else np.nan for margin in margins]
     out["quarterSales"], out["quarterSalesGrowth"] = q_sales[0], _change(*q_sales)
     out["quarterIncome"], out["quarterIncomeYearAgo"] = q_income
     out["quarterIncomeGrowth"] = _growth(*q_income)
@@ -206,8 +220,9 @@ def summarize(facts, date, sector):
     if sector == "Financials":
         return out  # deposits and lending make the debt and capital measures below meaningless
 
-    fixed = [_balance_on(known, FIXED_ASSETS, _back(end, years)) for years in (0, 1, 3)]
-    out["fixedAssetGrowth1y"], out["fixedAssetGrowth3y"] = (_change(fixed[0], then) for then in fixed[1:])
+    fixed = _balance_on(known, FIXED_ASSETS, end)
+    for years in (1, 3):
+        out[f"fixedAssetGrowth{years}y"] = _balance_change(known, FIXED_ASSETS, end, years)
 
     debts = []
     for years in (0, 1, 3):
@@ -223,7 +238,7 @@ def summarize(facts, date, sector):
     if equity[0] > 0:
         out["roce"] = _ratio(operating, equity[0] + debts[0])
     working = max(current[0] - owed[0], 0) if _finite(current[0], owed[0]) else np.nan
-    out["returnOnCapital"] = _ratio(operating, fixed[0] + working)
+    out["returnOnCapital"] = _ratio(operating, fixed + working)
 
     years = []
     for back in (0, 1):

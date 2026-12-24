@@ -205,12 +205,12 @@ SCANS = {
     ),
     "speeding-up": Scan(
         "Growth is speeding up", FAST, "The latest quarter grew faster than the year as a whole, and margins widened.",
-        "Sales speed-up > 3 AND Revenue growth > 10 AND Operating margin change > 0",
+        "Sales speed-up > 3 AND Revenue growth > 10 AND Operating margin change > 0 AND Operating margin > 0 AND Sales > 0.25",
         ("Sales speed-up", "Revenue growth", "Operating margin change", "Forward P/E"), "Sales speed-up",
     ),
     "wider-margins": Scan(
         "Margins are widening", FAST, "Keeps at least 3 more cents of every sales dollar than a year ago, with sales still growing.",
-        "Operating margin change > 3 AND Revenue growth > 5 AND Operating margin > 10",
+        "Operating margin change > 3 AND Revenue growth > 5 AND Operating margin > 10 AND Sales > 0.25",
         ("Operating margin change", "Operating margin", "Revenue growth", "Forward P/E"), "Operating margin change",
     ),
     "turned-profitable": Scan(
@@ -245,7 +245,7 @@ SCANS = {
 
     "cash-machines": Scan(
         "High free cash flow yield", CHEAP, "Produces at least 8% of its market value in free cash each year, and has done so reliably.",
-        "Free cash flow yield > 8 AND Years of positive free cash flow >= 5 AND Total debt < 4 * EBITDA",
+        "Free cash flow yield > 8 AND Years of positive free cash flow >= 5 AND Total debt < 4 * EBITDA AND ROCE > 5",
         ("Free cash flow yield", "Years of positive free cash flow", "Forward P/E", "Revenue growth"), "Free cash flow yield",
     ),
     "classic-value": Scan(
@@ -259,8 +259,8 @@ SCANS = {
         ("Dividend yield", "Payout ratio", "Return on equity", "Debt to equity"), "Dividend yield",
     ),
     "reasonable-growth": Scan(
-        "Growth at a fair price", CHEAP, "PEG under 1.5, with real growth and profitability behind it.",
-        "PEG > 0 AND PEG < 1.5 AND Revenue growth > 8 AND Return on equity > 15 AND Forward P/E < 30",
+        "Growth at a fair price", CHEAP, "PEG between 0.2 and 1.5, with real growth and profitability behind it.",
+        "PEG > 0.2 AND PEG < 1.5 AND Revenue growth > 8 AND Return on equity > 15 AND Forward P/E < 30",
         ("PEG", "Forward P/E", "Revenue growth", "Return on equity"), "PEG", True,
     ),
 
@@ -275,8 +275,8 @@ SCANS = {
         ("1-year plant growth", "3-year plant growth", "Revenue growth", "ROCE"), "1-year plant growth",
     ),
     "net-cash": Scan(
-        "More cash than debt", FINANCES, "Could repay all its debt today and still have cash worth 10% of its market value.",
-        "Cash - Total debt > 0.1 * Market cap AND Free cash flow > 0",
+        "More cash than debt", FINANCES, "Could repay all its debt today and still have cash worth 10% of its market value. Leaves out banks and insurers.",
+        "Cash - Total debt > 0.1 * Market cap AND Free cash flow > 0 AND ROCE > 5",
         ("Cash", "Total debt", "Market cap", "Free cash flow yield"), "Cash",
     ),
     "buybacks": Scan(

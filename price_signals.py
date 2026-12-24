@@ -41,6 +41,8 @@ def _days_since(happened):
 
 def measure(prices, market):
     """One row per ticker. market is the benchmark's closes. All returns are decimals."""
+    if market.notna().any():  # start both on the same day, so returns against the market cover the same dates
+        prices = prices[prices.index >= market.first_valid_index()]
     prices = prices.ffill(limit=5)
     last = prices.iloc[-1]
     year = prices.iloc[-YEAR:]

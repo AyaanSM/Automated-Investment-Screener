@@ -113,6 +113,13 @@ def test_signals_on_known_prices():
     assert out.loc["UP", "overAverage200"] > 0 > out.loc["DOWN", "overAverage200"]
 
 
+def test_a_shorter_market_history_still_compares():
+    days = pd.bdate_range("2025-01-01", periods=252)
+    prices = pd.DataFrame({"X": np.linspace(100, 200, 252)}, index=days)
+    out = signals.measure(prices, prices["X"].iloc[2:])
+    assert out.loc["X", "vsMarket1y"] == pytest.approx(0)
+
+
 def test_golden_cross_is_dated():
     days = pd.bdate_range("2025-01-01", periods=400)
     closes = np.r_[np.linspace(200, 100, 300), np.linspace(100, 260, 100)]
