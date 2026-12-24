@@ -35,7 +35,9 @@ jobs:
       - run: python fetch_ownership.py # insider trades and large owners
         continue-on-error: true
       - run: python fetch_funds.py
-        continue-on-error: true # fund data only feeds the Portfolio X-ray, so don't lose the stock refresh
+        continue-on-error: true # fund data only feeds the Portfolio X-ray and Funds, so don't lose the stock refresh
+      - run: python fetch_listings.py # companies that joined the market in the past year
+        continue-on-error: true
       - name: Commit the new data
         run: |
           git config user.name "github-actions[bot]"

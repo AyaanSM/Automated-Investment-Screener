@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 import ownership_engine as ownership
+import price_bars
 import price_signals as signals
 import scan_engine as scans
 import stock_view
@@ -32,8 +33,13 @@ SOURCES = {
     "monthly": DATA_DIR / "monthly_prices.csv.gz",
     "breadth": DATA_DIR / "breadth.csv",
     "commodities": DATA_DIR / "commodities.csv",
+    "fund_list": DATA_DIR / "funds.csv",
+    "fund_holdings": DATA_DIR / "fund_holdings.csv",
+    "fund_monthly": DATA_DIR / "fund_monthly.csv",
+    "new_listings": DATA_DIR / "new_listings.csv",
+    "coming_listings": DATA_DIR / "coming_listings.csv",
 }
-DATED = ("prices", "funds", "monthly", "breadth", "commodities")
+DATED = ("prices", "funds", "monthly", "breadth", "commodities", "fund_monthly")
 EMPTY = {"trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS}
 
 
@@ -94,6 +100,38 @@ def _matches(modified, today):
 
 def scan_matches():
     return _matches(tuple(_modified(name) for name in SOURCES), _today())
+
+
+# Looks for newer bars every few hours. One copy serves every visitor.
+@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=1)
+def _bars_file():
+    return price_bars.newest()
+
+
+@st.cache_data(show_spinner=False, max_entries=200)
+def _bars(ticker, path):
+    return price_bars.read(path, ticker)
+
+
+def load_bars(ticker):
+    """Two years of daily bars for one stock. Empty if there are none."""
+    path = _bars_file()
+    return _bars(ticker, str(path)) if path else pd.DataFrame()
+
+
+# ---------------------------------------------------------------- moving between pages
+
+
+def keep_pages(pages):
+    """app.py calls this on every run, so that a tool can open another one by name."""
+    st.session_state["tool_pages"] = pages
+
+
+def link_to(name, label, icon=None, **params):
+    """A link to another tool with something already filled in. Draws nothing if that page isn't there."""
+    page = st.session_state.get("tool_pages", {}).get(name)
+    if page:
+        st.page_link(page, label=label, icon=icon, query_params=params)
 
 
 # ---------------------------------------------------------------- shared drawing

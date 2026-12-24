@@ -21,19 +21,24 @@ import screener_engine as engine
 import stock_view
 from backtest_view import draw_backtest
 from calculators_view import draw_calculators
+from charts_view import draw_charts
 from compare_view import draw_compare
 from filings_view import draw_filings_page, draw_stock_filings
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
+from funds_view import draw_funds
 from landing_view import draw_landing
+from listings_view import draw_listings
 from markets_view import draw_markets
 from owners_view import draw_owners, draw_stock_owners
 from portfolio_view import draw_portfolio, draw_portfolio_method
+from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_scans_method, draw_stock_scans
 from settings import (
     BRAND, CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, GROWTH_OFF, PE_OFF, PRESETS, ROE_OFF,
     TAGLINE, preset_rules,
 )
-from tool_data import scan_matches
+from tool_data import keep_pages, scan_matches
+from watchlist_view import draw_watchlist
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -975,6 +980,26 @@ def compare_page():
     tool_page(draw_compare, CHART_COLORS)
 
 
+def returns_page():
+    tool_page(draw_returns_page, CHART_COLORS)
+
+
+def charts_page():
+    tool_page(draw_charts, CHART_COLORS)
+
+
+def listings_page():
+    tool_page(draw_listings, CHART_COLORS)
+
+
+def funds_page():
+    tool_page(draw_funds, CHART_COLORS)
+
+
+def watchlist_page():
+    tool_page(draw_watchlist, CHART_COLORS)
+
+
 def owners_page():
     tool_page(draw_owners)
 
@@ -992,12 +1017,18 @@ SCREENER = st.Page(screener_page, title="Screener", url_path="screener")
 TOOL_PAGES = {
     "Scans": st.Page(scans_page, title="Scans", url_path="scans"),
     "Markets": st.Page(markets_page, title="Markets", url_path="markets"),
+    "New listings": st.Page(listings_page, title="New listings", url_path="listings"),
+    "Funds": st.Page(funds_page, title="Funds", url_path="funds"),
+    "Watchlist": st.Page(watchlist_page, title="Watchlist", url_path="watchlist"),
+    "Charts": st.Page(charts_page, title="Charts", url_path="charts"),
+    "Returns": st.Page(returns_page, title="Returns", url_path="returns"),
     "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
     "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
     "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
 }
 
+keep_pages({"Screener": SCREENER, **TOOL_PAGES})
 send_events()
 page = st.navigation([HOME, SCREENER, *TOOL_PAGES.values()], position="top")
 # Every table links to a stock by adding ?stock= to the address, and only the screener page draws one.
