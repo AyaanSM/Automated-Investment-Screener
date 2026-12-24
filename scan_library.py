@@ -279,6 +279,37 @@ SCANS = {
         ("10-year return vs SPY", "Below 52-week high", "Return on equity", "Forward P/E"), "10-year return vs SPY",
     ),
 
+    "busiest-week": Scan(
+        "Busiest week in five years", MOMENTUM, "More shares changed hands over the last five days than in any earlier week for five years.",
+        "Weekly volume record >= 1", ("Weekly volume record", "1-week return", "1-month return", "Days since results"), "Weekly volume record",
+    ),
+    "busiest-month": Scan(
+        "Busiest month in five years", MOMENTUM, "More shares changed hands over the last 21 days than in any earlier month for five years.",
+        "Monthly volume record >= 1", ("Monthly volume record", "1-month return", "3-month return", "Market cap"), "Monthly volume record",
+    ),
+    "gap-up": Scan(
+        "Opened sharply higher", MOMENTUM, "Opened at least 4% above the previous close on the last trading day in the data.",
+        "Opening gap >= 4", ("Opening gap", "1-day return", "Last day's volume", "Days since results"), "Opening gap",
+    ),
+    "heavy-buying": Scan(
+        "Jumped on heavy trading", MOMENTUM, "Rose at least 4% in a day on far more volume than usual, twice or more in ten days.",
+        "Big up days >= 2 AND Big up days > Big down days", ("Big up days", "Big down days", "1-month return", "Volume trend"), "Big up days",
+    ),
+    "quiet-buying": Scan(
+        "Volume is building quietly", MOMENTUM, "Trading picked up, mostly on rising days, while the price has barely moved yet.",
+        "Volume trend > 1.15 AND Volume on rising days > 55 AND 1-month return > -3 AND 1-month return < 8 AND Above 200-day average > 0",
+        ("Volume trend", "Volume on rising days", "1-month return", "Below 52-week high"), "Volume trend",
+    ),
+    "long-wait": Scan(
+        "Highest price in over a year", MOMENTUM, "Last closed this high more than a year ago, so few holders are waiting to break even.",
+        "Days since a higher close > 252", ("Days since a higher close", "3-month return", "Volume trend", "Forward P/E"), "Days since a higher close",
+    ),
+
+    "growth-and-strength": Scan(
+        "Growth is picking up, and so is the price", FAST, "Sales are speeding up, profit is rising and the stock is among the strongest of the market.",
+        "Sales speed-up > 0 AND Profit growth > 20 AND Revenue growth > 10 AND Strength > 75 AND Below 52-week high < 15",
+        ("Sales speed-up", "Profit growth", "Strength", "Below 52-week high"), "Strength",
+    ),
     "rule-of-40": Scan(
         "Growing and generating cash", FAST, "Sales growth plus free cash flow margin comes to over 40, a common test for software companies. Also asks for growth over 15% and high margins.",
         "Revenue growth + 100 * Free cash flow / Sales > 40 AND Revenue growth > 15 AND Operating margin > 10 AND Gross margin > 50 AND Sales > 0.25",
@@ -343,6 +374,14 @@ SCANS = {
         ("5-year return", "5-year worst fall", "Volatility", "Forward P/E"), "5-year return",
     ),
 
+    "gap-down": Scan(
+        "Opened sharply lower", WARNINGS, "Opened at least 4% under the previous close on the last trading day in the data.",
+        "Opening gap <= -4", ("Opening gap", "1-day return", "Last day's volume", "Days since results"), "Opening gap", True, True,
+    ),
+    "heavy-selling": Scan(
+        "Dropped on heavy trading", WARNINGS, "Fell at least 4% in a day on far more volume than usual, at least once in ten days.",
+        "Big down days >= 1 AND Big down days > Big up days", ("Big down days", "1-month return", "Volume trend", "Below 52-week high"), "Big down days", warning=True,
+    ),
     "losing-its-lead": Scan(
         "Leaders losing steam", WARNINGS, "At least 20 points ahead of SPY over the year, but at least 10 behind over the last three months.",
         "1-year return vs SPY > 20 AND 3-month return vs SPY < -10",
@@ -353,6 +392,23 @@ SCANS = {
         "Dividend yield > 4 AND Payout ratio > 100",
         ("Dividend yield", "Payout ratio", "Free cash flow", "Debt to equity"), "Dividend yield", warning=True,
     ),
+}
+
+
+# Sets of columns that a visitor can switch to on any result. "Overview" is the screen's own columns.
+OVERVIEW = "Overview"
+COLUMN_SETS = {
+    "Returns": ("1-day return", "1-week return", "1-month return", "3-month return", "1-year return", "5-year return"),
+    "Against SPY": ("1-month return vs SPY", "3-month return vs SPY", "1-year return vs SPY", "5-year return vs SPY",
+                    "Years ahead of SPY", "Strength"),
+    "Technical": ("Below 52-week high", "Above 50-day average", "Above 200-day average", "RSI", "Volume trend", "Volatility"),
+    "Valuation": ("Market cap", "Forward P/E", "P/E", "PEG", "Price to sales", "EV to EBITDA"),
+    "Growth": ("Revenue growth", "Profit growth", "3-year sales growth", "5-year sales growth", "5-year profit growth", "Sales speed-up"),
+    "Profit": ("Sales", "EBITDA", "Quarterly profit", "Gross margin", "Operating margin", "Net margin"),
+    "Balance sheet": ("Cash", "Total debt", "Debt to equity", "Current ratio", "1-year debt change", "3-year share change"),
+    "Cash flow": ("Free cash flow", "Free cash flow yield", "Years of positive free cash flow", "Dividend yield", "Payout ratio"),
+    "Ratios": ("Return on equity", "ROCE", "Return on assets", "Piotroski score", "Price to book", "Red flags"),
+    "Owners": ("Insider ownership", "Institutional ownership", "Insider buyers", "Insider sellers", "Large owners adding", "Short interest"),
 }
 
 
