@@ -13,6 +13,7 @@ import streamlit as st
 import ownership_engine as ownership
 import price_bars
 import price_signals as signals
+import relative_returns as relative
 import scan_engine as scans
 import stock_view
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
@@ -69,8 +70,12 @@ def _table(modified, today):
     sectors = stocks.set_index("ticker")["sector"]
     market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
     measured = signals.add_sector_gap(signals.measure(prices, market), sectors)
+    against, _ = relative.against_market(prices, monthly, market)
+    # Returns up to a year are the same numbers in both tables, so only the new columns are added.
+    measured = measured.join(against[[column for column in against if column not in measured]])
+    measured = measured.join(relative.steadiness(prices, monthly, market))
     if len(monthly):
-        measured = measured.join(signals.long_returns(monthly, prices.ffill().iloc[-1]))
+        measured = measured.join(signals.over_old_high(monthly, prices.ffill().iloc[-1]))
     if "lastEarnings" in stocks:
         measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
     trades, owners = load("trades"), load("owners")
@@ -81,6 +86,27 @@ def _table(modified, today):
         ownership.insider_summary(trades, today - pd.Timedelta(days=INSIDER_DAYS)) if len(trades) else pd.DataFrame(),
         ownership.institution_changes(owners) if len(owners) else pd.DataFrame(),
         today,
+    )
+
+
+@st.cache_data(show_spinner=False)
+def _race(modified):
+    """The dates and SPY's return for each period, the fall SPY went through, and how often leaders led again."""
+    funds, monthly = load("funds"), load("monthly")
+    market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
+    _, spans = relative.against_market(load("prices"), monthly, market)
+    repeats = {key: relative.repeat_rate(monthly, period.months) for key, period in relative.PERIODS.items()}
+    # Plain tuples, because saved classes stop matching when the code is reloaded after a deploy.
+    fall = relative.market_fall(market)
+    return ({key: tuple(span) for key, span in spans.items()}, tuple(fall) if fall else None,
+            {key: tuple(rate) for key, rate in repeats.items() if rate})
+
+
+def market_race():
+    spans, fall, repeats = _race(tuple(_modified(name) for name in ("prices", "funds", "monthly")))
+    return (
+        {key: relative.Span(*span) for key, span in spans.items()}, relative.Span(*fall) if fall else None,
+        {key: relative.Repeat(*rate) for key, rate in repeats.items()},
     )
 
 
@@ -148,7 +174,7 @@ def missing(script):
 def number_format(unit):
     return {
         scans.PERCENT: "%.1f%%", scans.TIMES: "%.2fx", scans.BILLIONS: "$%,.2fB", "$M": "$%,.1fM",
-        scans.DAYS: "%.0f", scans.COUNT: "%.0f",
+        scans.DAYS: "%.0f", scans.COUNT: "%.0f", scans.LINK: "%.2f",
     }.get(unit, "%,.1f")
 
 

@@ -79,7 +79,7 @@ def draw_coming():
     st.caption("From Yahoo Finance's calendar. Dates slip, offers get cancelled, and some of these only move from another exchange.")
 
 
-def draw_listings(colors=None):
+def draw_listings():
     data.page_title("New listings", "Companies that just joined the stock market, and how they've done since.")
     view = st.segmented_control("Show", [NEW, COMING], default=NEW, required=True, key="listing_view", label_visibility="collapsed")
     if view == NEW:

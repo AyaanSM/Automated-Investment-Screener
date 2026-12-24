@@ -1,6 +1,6 @@
 """One stock's page. Only drawing happens here; the math is in stock_detail.py.
 
-The page has its own address (?stock=AAPL), so a link to it can be shared.
+The page has its own address (/stock?stock=AAPL), so a link to it can be shared.
 """
 
 import html
@@ -16,6 +16,7 @@ from forensic_view import draw_stock_flags
 
 HISTORY_FILE = Path(__file__).resolve().parent / "data" / "company_history.csv.gz"
 PARAM = "stock"
+SECTIONS = ["Summary", "Financials", "Red flags", "Overlap", "Owners", "Filings"]
 NEIGHBORS = 8  # stocks listed as moving most closely with this one
 
 PILLAR_NAMES = {
@@ -56,31 +57,12 @@ METRICS = {
 # ---------------------------------------------------------------- moving between pages
 
 def open_stock(ticker):
-    st.query_params[PARAM] = ticker
-
-
-def close_stock():
-    st.query_params.pop(PARAM, None)
-
-
-def _open_found(key):
-    """Open the stock picked in a search box, then empty the box for the next search."""
-    if st.session_state[key]:
-        open_stock(st.session_state[key])
-        st.session_state[key] = None
+    """Ask for a stock's page. app.py goes there on the redraw that follows."""
+    st.session_state["open_stock"] = ticker
 
 
 def requested_stock():
     return st.query_params.get(PARAM, "").strip().upper()
-
-
-def draw_search(stocks, key, placeholder="Open any stock's page"):
-    names = stocks.set_index("ticker")["company"]
-    st.selectbox(
-        "Open a stock's page", sorted(names.index), index=None, key=key, placeholder=placeholder,
-        label_visibility="collapsed", on_change=_open_found, args=(key,),
-        format_func=lambda ticker: f"{ticker}, {names[ticker]}",
-    )
 
 
 # ---------------------------------------------------------------- data
@@ -415,26 +397,33 @@ def draw_clickable(table, key, **options):
 
 # ---------------------------------------------------------------- the page
 
-def draw_stock_page(ticker, stocks, prices, ranked, passing, filters, weights, preset, limit, colors, draw_more):
-    """Draw the page. ranked is the whole scored universe, best first. draw_more(ticker) adds the last sections."""
+def draw_stock_page(ticker, stocks, prices, screen, limit, colors, draw_scans, draw_owners, draw_filings):
+    """Draw the page. screen holds the visitor's strategy and its results. The draw_ functions fill whole sections."""
+    ranked, passing = screen.universe, screen.passing
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     row = stock.iloc[0]
-    pillars, metrics = detail.explain_score(stocks, ticker, weights)
+    pillars, metrics = detail.explain_score(stocks, ticker, screen.weights)
 
-    back, search = st.columns([3, 2], vertical_alignment="center")
-    back.button("Back to the screener", icon=":material/arrow_back:", on_click=close_stock)
-    with search:
-        draw_search(stocks, "stock_page_search", "Open another stock")
-    draw_opening(stock, pillars, position + 1, len(ranked), preset, filters)
+    draw_opening(stock, pillars, position + 1, len(ranked), screen.preset, screen.filters)
     draw_kpis(row, prices)
 
-    draw_score(pillars, metrics, row["sector"])
-    st.subheader("Red flags in its filings")
-    draw_stock_flags(ticker)
-    draw_trend(load_history(ticker), row["sector"], colors)
-    draw_neighbors(ticker, stocks, passing, _correlations(ticker, prices.index.max(), prices), limit)
-    draw_more(ticker)
+    # Bound to the address, so that a link can open a section.
+    summary, figures, flags, overlap, owners, filings = st.tabs(SECTIONS, key="section", bind="query-params")
+    with summary:
+        st.subheader("Where it stands out")
+        draw_scans()
+        draw_score(pillars, metrics, row["sector"])
+    with figures:
+        draw_trend(load_history(ticker), row["sector"], colors)
+    with flags:
+        draw_stock_flags(ticker)
+    with overlap:
+        draw_neighbors(ticker, stocks, passing, _correlations(ticker, prices.index.max(), prices), limit)
+    with owners:
+        draw_owners()
+    with filings:
+        draw_filings()
     st.caption(
         "Current metrics come from Yahoo Finance and yearly figures from SEC filings. Either can be late or "
         f"wrong, so check the [filings](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K) "

@@ -125,6 +125,6 @@ def draw_charts(colors):
         )
     first, second, _ = st.columns([1, 1, 2])
     with first:
-        data.link_to("Screener", f"Open {ticker}'s page", ":material/description:", stock=ticker)
+        data.link_to("Stock", f"Open {ticker}'s page", ":material/description:", stock=ticker)
     with second:
         data.link_to("Returns", "Compare its returns", ":material/show_chart:", hold=ticker)

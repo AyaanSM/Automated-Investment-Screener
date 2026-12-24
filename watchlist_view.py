@@ -99,7 +99,7 @@ def draw_list(table, tickers):
     data.stock_table(table.loc[tickers], names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
 
 
-def draw_watchlist(colors=None):
+def draw_watchlist():
     data.page_title("Watchlist", "Your stocks, and what's new about them.")
     table = data.scan_table()
     current = saved_list(set(table.index))

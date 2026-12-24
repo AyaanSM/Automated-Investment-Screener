@@ -1,4 +1,4 @@
-"""The Backtest tab. Only drawing happens here; the math is in backtest_engine.py."""
+"""The Backtest page. Only drawing happens here; the math is in backtest_engine.py."""
 
 from pathlib import Path
 
@@ -124,8 +124,7 @@ def draw_limits(coverage):
 
 
 def draw_backtest(strategies, accent, ink, muted):
-    """Draw the tab. strategies maps each preset name to its filters and weights."""
-    st.subheader("How the presets did against SPY")
+    """Draw the page. strategies maps each preset name to its filters and weights."""
     try:
         modified = (SNAPSHOTS_FILE.stat().st_mtime_ns, PRICES_FILE.stat().st_mtime_ns)
         results = load_results(modified, strategies)
