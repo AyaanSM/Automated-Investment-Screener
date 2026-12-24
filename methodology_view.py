@@ -6,6 +6,7 @@ from forensic_view import draw_flag_methodology
 from portfolio_view import draw_portfolio_method
 from scans_view import draw_scans_method
 from settings import CORRELATION_LIMIT, CORRELATION_STOCKS
+from today_view import draw_market_method
 
 
 def draw_methodology(counts_visits):
@@ -81,6 +82,8 @@ Click any row in a table, or use the search at the top of every page. The page h
         )
     draw_scans_method()
     draw_portfolio_method()
+    with st.expander("How the Market page is measured"):
+        draw_market_method()
     with st.expander("Limits to know about"):
         st.markdown(
             """

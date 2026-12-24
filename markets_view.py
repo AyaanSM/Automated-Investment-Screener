@@ -1,4 +1,4 @@
-"""The Markets page: is the whole market healthy, and which parts of it lead?"""
+"""The Market page: today's market first, then its health, its groups and other markets."""
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -6,6 +6,7 @@ import streamlit as st
 
 import price_signals as signals
 import tool_data as data
+from today_view import draw_today
 
 INDEX_FUNDS = {
     "SPY": "Large companies (S&P 500)", "RSP": "S&P 500, every company equal", "QQQ": "Nasdaq-100",
@@ -64,8 +65,7 @@ def two_way_bars(up, down, names, colors):
 def draw_breadth(breadth, colors):
     last, before = breadth.iloc[-1], breadth.iloc[-min(22, len(breadth))]
     mood, detail = describe(last, before)
-    st.subheader(mood, anchor=False)
-    st.markdown(detail)
+    data.page_title(mood, detail)
     tiles = st.container(border=True, key="kpis").columns(4)
     tiles[0].metric("Above 200-day average", f"{last['above200']:.0%}", f"{(last['above200'] - before['above200']) * 100:+.0f} pts in a month", delta_color="off")
     tiles[1].metric("Above 50-day average", f"{last['above50']:.0%}", f"{(last['above50'] - before['above50']) * 100:+.0f} pts in a month", delta_color="off")
@@ -92,7 +92,6 @@ def percent_columns(names):
 
 
 def draw_groups(table):
-    st.subheader("Which parts of the market lead", anchor=False)
     by = st.segmented_control("Group by", ["Sectors", "Industries"], default="Sectors", required=True, label_visibility="collapsed", key="group_by")
     column = "sector" if by == "Sectors" else "industry"
     if not table[column].notna().any():
@@ -139,27 +138,28 @@ def price_list(prices, names, label):
     )
 
 
-def draw_markets(colors):
-    data.page_title("Market", "How many stocks are taking part, and which groups lead.")
-    breadth, funds, commodities = data.load("breadth"), data.load("funds"), data.load("commodities")
-    table = data.scan_table()
+def draw_health(breadth, colors):
     if breadth.empty:
+        data.page_title("Market health", "How many stocks are taking part in the market's moves.")
         data.missing("fetch_data.py")
-    else:
-        draw_breadth(breadth, colors)
-        st.caption(
-            f"Counts cover the {int(breadth['stocks'].iloc[-1]):,} stocks in Offherd, not the whole exchange, "
-            f"through {breadth.index.max():%B %d, %Y}. Today's list is used for past dates, so companies that failed "
-            "or were bought are missing."
-        )
-    draw_groups(table)
+        return
+    draw_breadth(breadth, colors)
+    st.caption(
+        f"Counts cover the {int(breadth['stocks'].iloc[-1]):,} stocks in Offherd, not the whole exchange, "
+        f"through {breadth.index.max():%B %d, %Y}. Today's list is used for past dates, so companies that failed "
+        "or were bought are missing."
+    )
+
+
+def draw_other_markets(funds, commodities):
+    data.page_title("Other markets", "Indexes, bonds, gold and raw materials, best quarter first.")
     left, right = st.columns(2, gap="large")
     with left:
-        st.subheader("Indexes and other markets", anchor=False)
+        st.subheader("Indexes and funds", anchor=False)
         chosen = funds[[ticker for ticker in INDEX_FUNDS if ticker in funds]]
         if len(chosen):
             price_list(chosen, INDEX_FUNDS, "Market")
-            st.caption("Measured with funds that track each market, dividends included.")
+            st.caption(f"Measured with funds that track each market, dividends included, through {chosen.index.max():%B %d, %Y}.")
     with right:
         st.subheader("Raw materials", anchor=False)
         if commodities.empty:
@@ -167,3 +167,22 @@ def draw_markets(colors):
         else:
             price_list(commodities, {}, "Material")
             st.caption("Nearest futures contract. Moving to the next contract can cause a jump that nobody earned or lost.")
+
+
+VIEWS = ("Today", "Market health", "Sectors and industries", "Other markets")
+
+
+def draw_markets(colors):
+    # The choice is kept in the address, so a link or the Back button returns to the same view.
+    view = st.segmented_control(
+        "View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="view", bind="query-params",
+    )
+    if view == "Market health":
+        draw_health(data.load("breadth"), colors)
+    elif view == "Sectors and industries":
+        data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
+        draw_groups(data.scan_table())
+    elif view == "Other markets":
+        draw_other_markets(data.load("funds"), data.load("commodities"))
+    else:
+        draw_today(colors)

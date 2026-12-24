@@ -15,6 +15,7 @@ import portfolio_view
 import screener_engine as engine
 from forensic_view import load_flags
 from settings import BRAND, CORRELATION_LIMIT, PRESETS, preset_rules
+from today_view import draw_market_strip
 
 NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 TOP_PICKS = 3
@@ -320,6 +321,7 @@ def draw_landing(stocks, prices, colors, svg_image, pages, open_view):
     draw_style(colors)
     with st.container(key="landing"):
         draw_hero(stocks, prices, colors, svg_image, open_view)
+        draw_market_strip(colors)
         draw_presets(stocks, prices, open_view)
         draw_red_flags(open_view)
         tests = st.container()
