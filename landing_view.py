@@ -14,6 +14,7 @@ import portfolio_engine as xray
 import portfolio_view
 import screener_engine as engine
 from forensic_view import load_flags
+from holdings_play import draw_holdings
 from settings import BRAND, CORRELATION_LIMIT, PRESETS, preset_rules
 from today_view import draw_market_strip
 
@@ -65,9 +66,8 @@ def draw_style(c):
 .st-key-landing_hero h1 span {{display: block; text-wrap: balance;}}
 .st-key-landing_hero p.pitch {{color: {c["hero_muted"]}; font-size: 1.12rem; line-height: 1.6; margin: 0 0 .6rem;
   max-width: 31em;}}
-.st-key-landing_hero figure {{margin: 0;}}
-.st-key-landing_hero figure img {{display: block; width: 100%; height: auto;}}
-.st-key-landing_hero figcaption {{color: {c["hero_muted"]}; font-size: .88rem; line-height: 1.5; margin-top: .6rem;}}
+.st-key-landing_hero .map-note {{color: {c["hero_muted"]}; font-size: .88rem; line-height: 1.5; margin: 0;}}
+@media (prefers-reduced-motion: reduce) {{.map-note span {{display: none;}}}}
 .st-key-landing_hero .stButton button {{padding: .7rem 1.25rem; border: 1px solid {c["herd"]};
   background: transparent; color: {c["hero_text"]};}}
 .st-key-landing_hero .stButton button:hover {{border-color: {c["glow"]};}}
@@ -133,7 +133,7 @@ def example_portfolio(stocks, prices):
     return weights, xray.measure_risk(weights, returns), returns.corr()
 
 
-def holdings_picture(weights, corr, c, svg_image):
+def draw_holdings_map(weights, corr, c):
     """The holdings start evenly spread, then move to where their correlations put them."""
     width, height, edge = 560, 430, 62
     spots = holdings_map.correlation_map(corr)
@@ -146,44 +146,34 @@ def holdings_picture(weights, corr, c, svg_image):
     turn = np.linspace(-np.pi / 2, 1.5 * np.pi, len(spots), endpoint=False)
     start_x, start_y = width / 2 + 205 * np.cos(turn), height / 2 + 150 * np.sin(turn)
 
-    lines = "".join(
-        '<line x1="{:.0f}" y1="{:.0f}" x2="{:.0f}" y2="{:.0f}"/>'.format(
-            *spots.loc[pair.ticker_a], *spots.loc[pair.ticker_b]
-        )
+    names = list(spots.index)
+    balls = [
+        {
+            "name": name, "x": float(spots.at[name, "x"]), "y": float(spots.at[name, "y"]),
+            "x0": float(x0), "y0": float(y0), "r": float(radius[name]),
+        }
+        for name, x0, y0 in zip(names, start_x, start_y)
+    ]
+    links = [
+        [names.index(pair.ticker_a), names.index(pair.ticker_b)]
         for pair in engine.flag_concentration_risk(corr, CORRELATION_LIMIT).itertuples()
-    )
-    dots = ""
-    for ticker, x0, y0 in sorted(zip(spots.index, start_x, start_y), key=lambda item: -radius[item[0]]):
-        x, y, r = *spots.loc[ticker], radius[ticker]
-        inside = r > 22  # small dots carry their name underneath
-        dots += (
-            f'<g class="dot" style="--from: translate({x0 - x:.0f}px, {y0 - y:.0f}px)">'
-            f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{c["glow"]}" '
-            f'stroke="{c["hero"]}" stroke-width="2"/>'
-            f'<text x="{x:.0f}" y="{y + (5 if inside else r + 16):.0f}" '
-            f'fill="{"#0a2b21" if inside else c["hero_text"]}">{html.escape(ticker)}</text></g>'
-        )
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}"><style>'
-        "@keyframes gather{from{transform:var(--from)}}@keyframes show{from{opacity:0}}"
-        ".dot{animation:gather 1.8s .7s cubic-bezier(.6,0,.2,1) backwards}"
-        ".links{animation:show .5s 2.4s backwards}"
-        "@media (prefers-reduced-motion:reduce){.dot,.links{animation:none}}"
-        "text{font:600 14px system-ui,sans-serif;text-anchor:middle}</style>"
-        f'<g class="links" stroke="{c["glow"]}" stroke-width="3">{lines}</g>{dots}</svg>'
-    )
+    ]
     closest = engine.flag_concentration_risk(corr, -1.1).iloc[0]
-    alt = (
-        f"Map of {len(weights)} holdings: {', '.join(weights.index)}. "
+    label = (
+        f"Map of {len(weights)} holdings: {', '.join(names)}. "
         f"{closest.ticker_a} and {closest.ticker_b} sit closest together."
     )
-    return (
-        f"<figure>{svg_image(svg, alt)}<figcaption>Each dot is a holding, sized by its share of the money. "
-        "The closer two sit, the more they rise and fall together.</figcaption></figure>"
+    draw_holdings(
+        balls, links, (width, height),
+        {"ball": c["glow"], "back": c["hero"], "ink": "#0a2b21", "text": c["hero_text"]}, label,
+    )
+    st.html(
+        '<p class="map-note">Each dot is a holding, sized by its share of the money. The closer two rest, the more '
+        'they rise and fall together. <span>Push or throw them, and they drift back.</span></p>'
     )
 
 
-def draw_hero(stocks, prices, c, svg_image, open_view):
+def draw_hero(stocks, prices, c, open_view):
     example = example_portfolio(stocks, prices)
     with st.container(key="landing_hero"):
         text, picture = st.columns([1.05, 1], gap="large", vertical_alignment="center")
@@ -208,7 +198,7 @@ def draw_hero(stocks, prices, c, svg_image, open_view):
                     open_view("Portfolio")
         if example:
             with picture:
-                st.html(holdings_picture(weights, corr, c, svg_image))
+                draw_holdings_map(weights, corr, c)
                 if st.button("See this example in full", key="hero_example"):
                     portfolio_view.use_example()
                     open_view("Portfolio")
@@ -321,11 +311,11 @@ def draw_tools(pages):
         )
 
 
-def draw_landing(stocks, prices, colors, svg_image, pages, open_view):
+def draw_landing(stocks, prices, colors, pages, open_view):
     """Draw the page. open_view(name=None, preset=None) takes the visitor to a page or a screener view."""
     draw_style(colors)
     with st.container(key="landing"):
-        draw_hero(stocks, prices, colors, svg_image, open_view)
+        draw_hero(stocks, prices, colors, open_view)
         with st.container():
             draw_market_strip(colors)
         draw_presets(stocks, prices, open_view)
