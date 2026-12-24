@@ -17,6 +17,7 @@ import pandas as pd
 NEW_YORK = "America/New_York"
 OPENS, CLOSES = time(9, 30), time(16, 0)
 LATE_AFTER = pd.Timedelta(minutes=10)  # updates come about every minute
+OLD_PRICE = pd.Timedelta(minutes=10)  # Yahoo gives some exchanges' prices about 15 minutes late
 LITTLE_CHANGED = 0.001
 SHARE_OF_MOST = 0.6
 MATCH_TOLERANCE = 0.002
@@ -113,14 +114,13 @@ def stock_table(snapshot):
     return table.set_index("ticker", drop=False)
 
 
-def delayed_note(table):
-    """Says how many of the stocks shown have prices that Yahoo itself gives out late."""
-    late = int(table["delayed"].eq(True).sum()) if "delayed" in table else 0  # older snapshots don't say
+def delayed_note(table, taken):
+    """Says how many of the stocks shown have a price that was already old when it was collected."""
+    late = int((pd.Timestamp(taken).timestamp() - table["time"]).gt(OLD_PRICE.total_seconds()).sum())
     if not late:
         return ""
-    if late == len(table):
-        return "Yahoo gives these prices about 15 minutes late."
-    return f"Yahoo gives {late} of these {len(table)} prices about 15 minutes late."
+    which = "These prices were" if late == len(table) else f"{late} of these {len(table)} prices {'was' if late == 1 else 'were'}"
+    return f"{which} already over 10 minutes old at Yahoo."
 
 
 def breadth(table):

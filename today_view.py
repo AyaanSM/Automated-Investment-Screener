@@ -155,7 +155,7 @@ def draw_movers(snapshot, table):
             note = f"Return over {period.lower()}, dividends included, through {pd.Timestamp(through):%B} {through.day}."
             if through != session:
                 note += " Newer closes haven't been added yet."
-        late = market.delayed_note(shown) if market.is_open(snapshot, now()) else ""
+        late = market.delayed_note(shown, snapshot["taken"]) if market.is_open(snapshot, now()) else ""
         st.caption(" ".join(part for part in (note, late, "Select a stock to open its page.") if part))
     if right:
         with right:
@@ -235,7 +235,7 @@ def draw_market_method():
     st.markdown(
         "**How current it is.** While the market is open, a scheduled job takes the price of every stock about once a "
         "minute, and this page updates by itself. Expect prices one to two minutes old. Yahoo Finance itself gives "
-        "most of these stocks within seconds, but roughly a quarter of them, all listed on the New York Stock "
+        "most of these stocks within seconds, but at least a quarter of them, nearly all listed on the New York Stock "
         "Exchange, about 15 minutes late. Oil and gold are about 10 minutes late. The job runs for free on GitHub, "
         "which can start it late, and the time above the prices always says how old they are. Headlines are renewed "
         "every 15 minutes. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
@@ -319,8 +319,9 @@ def draw_live_price(ticker, colors):
     draw_styles(colors)
     state = market.freshness(snapshot, now())
     detail = state["detail"]
-    if state["open"] and row.get("delayed"):
-        detail += " Yahoo gives this stock about 15 minutes late."
+    if state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
+        traded = market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC"))
+        detail = f"Price from {market.clock(traded)} New York time, {market.age_text(now() - traded)}."
     st.html(
         f'<div class="mk-fresh"><b class="mk-price">${row["price"]:,.2f}</b><b>{row["change"]:+.2%}</b>'
         f'<span>{html.escape(detail)}</span></div>'

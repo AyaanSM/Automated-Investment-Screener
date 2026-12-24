@@ -256,7 +256,9 @@ def test_a_refused_access_code_is_asked_for_again(monkeypatch):
     assert fetch_market.ask(lambda: answers.pop(0), waits=(0,)) == {"fine": True} and forgotten
 
 
-def test_late_prices_are_named(snapshot):
+def test_old_prices_are_named(snapshot):
+    snapshot["stocks"][0]["time"] -= 15 * 60
     table = market.stock_table(snapshot)
-    assert market.delayed_note(table) == ""  # an older snapshot doesn't say
-    assert market.delayed_note(table.assign(delayed=[True, False, False, False])) == "Yahoo gives 1 of these 4 prices about 15 minutes late."
+    assert market.delayed_note(table, CLOSE) == "1 of these 4 prices was already over 10 minutes old at Yahoo."
+    assert market.delayed_note(table[1:], CLOSE) == ""
+    assert market.delayed_note(table[:1], CLOSE) == "These prices were already over 10 minutes old at Yahoo."

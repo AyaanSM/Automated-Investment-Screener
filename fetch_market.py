@@ -8,8 +8,8 @@ Writes  data/market_today.json.gz   quotes for every stock, index moves, headlin
         data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
 Yahoo answers 400 stocks in one request, so a snapshot takes about 25 requests, most of them for
-headlines. Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200, all
-listed on the New York Stock Exchange, 15 minutes late. The "delayed" column says which.
+headlines. Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200, nearly
+all listed on the New York Stock Exchange, about 15 minutes late. The "time" column has the time of each price.
 """
 
 import argparse
@@ -125,7 +125,6 @@ def stock_row(ticker, company, sector, quote, now):
         "daysListed": None if first is None else int((now.timestamp() - first / 1000) // 86400),
         "time": number("regularMarketTime"), "nextEarnings": number("earningsTimestampStart"),
         "nextEarningsIsEstimate": bool(quote.get("isEarningsDateEstimate")),
-        "delayed": quote.get("quoteSourceName") == "Delayed Quote",
     }
 
 
