@@ -1,0 +1,117 @@
+"""Screening math. No Streamlit, no network and no file access, so Stage 2 can import it as is.
+
+Units: returnOnEquity and revenueGrowth are decimals (0.15 = 15%), debtToEquity is a ratio (1.5x).
+"""
+
+import numpy as np
+import pandas as pd
+
+PILLARS = ("valueScore", "qualityScore", "growthScore", "riskScore")
+MIN_RETURN_DAYS = 60  # fewest shared trading days needed to report a correlation
+
+
+def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+    """Keep only the stocks that pass every rule.
+
+    Pass None for any limit to switch that rule off. min_roe and min_rev_growth are decimals.
+
+    Missing data fails a rule, because it cannot be verified. The one exception is Financials with
+    no debt/equity or free cash flow: Yahoo does not report them for most banks, where deposits
+    make both figures meaningless.
+    """
+    keep = pd.Series(True, index=df.index)
+    is_financial = df["sector"].eq("Financials")
+
+    if max_pe is not None:
+        # A negative P/E means expected losses, not a cheap stock.
+        keep &= df["forwardPE"].gt(0) & df["forwardPE"].le(max_pe)
+    if max_de is not None:
+        # Negative debt/equity means negative shareholder equity.
+        within_limit = df["debtToEquity"].ge(0) & df["debtToEquity"].le(max_de)
+        keep &= within_limit | (is_financial & df["debtToEquity"].isna())
+    if min_roe is not None:
+        keep &= df["returnOnEquity"].ge(min_roe)
+    if min_rev_growth is not None:
+        keep &= df["revenueGrowth"].ge(min_rev_growth)
+    if require_positive_fcf:
+        keep &= df["freeCashflow"].gt(0) | (is_financial & df["freeCashflow"].isna())
+
+    return df[keep].copy()
+
+
+def _percentile(series, higher_is_better=True):
+    """Percentile rank from 0 to 100, where 100 is best. Missing values get a neutral 50."""
+    ranks = series.astype(float).rank(pct=True, ascending=higher_is_better)
+    return ranks.mul(100).fillna(50.0)
+
+
+def _multiple_percentile(series):
+    """Rank a valuation multiple: lower is better, but zero or negative counts as the worst."""
+    values = series.astype(float)
+    return _percentile(values.mask(values <= 0, np.inf), higher_is_better=False)
+
+
+def normalize_weights(w_val, w_qual, w_growth, w_risk):
+    """Scale the four weights to sum to 1. All zeros means equal weights."""
+    weights = np.array([w_val, w_qual, w_growth, w_risk], dtype=float)
+    if not np.isfinite(weights).all() or (weights < 0).any():
+        raise ValueError("Weights must be zero or positive numbers.")
+    if weights.sum() == 0:
+        return np.full(4, 0.25)
+    return weights / weights.sum()
+
+
+def compute_composite_score(df, w_val, w_qual, w_growth, w_risk):
+    """Add four pillar scores and a 0-100 compositeScore, sorted best first.
+
+    Score the full universe first and filter afterwards. Ranks are relative to the rows passed in,
+    so this keeps a stock's score steady while the filters change.
+    """
+    out = df.copy()
+    market_cap = out["marketCap"].where(out["marketCap"] > 0)
+    fcf_yield = out["freeCashflow"] / market_cap
+
+    out["valueScore"] = (
+        _multiple_percentile(out["forwardPE"])
+        + _multiple_percentile(out["pegRatio"])
+        + _multiple_percentile(out["priceToBook"])
+        + _percentile(fcf_yield)
+    ) / 4
+    out["qualityScore"] = (
+        _percentile(out["returnOnEquity"]) + _percentile(out["operatingMargins"])
+    ) / 2
+    out["growthScore"] = _percentile(out["revenueGrowth"])
+    # Beta counts double: it measures how much the stock itself moves.
+    debt = out["debtToEquity"].mask(out["debtToEquity"] < 0, np.inf)
+    out["riskScore"] = (
+        2 * _percentile(out["beta"], higher_is_better=False)
+        + _percentile(debt, higher_is_better=False)
+    ) / 3
+
+    weights = normalize_weights(w_val, w_qual, w_growth, w_risk)
+    out["compositeScore"] = sum(out[pillar] * w for pillar, w in zip(PILLARS, weights))
+    out[[*PILLARS, "compositeScore"]] = out[[*PILLARS, "compositeScore"]].round(1)
+    return out.sort_values(
+        ["compositeScore", "marketCap"], ascending=False, kind="stable"
+    ).reset_index(drop=True)
+
+
+def compute_correlation_matrix(prices_df, top_tickers):
+    """Pairwise correlation of daily returns. Tickers without price history are left out."""
+    available = [ticker for ticker in top_tickers if ticker in prices_df.columns]
+    returns = prices_df[available].pct_change(fill_method=None)
+    return returns.corr(min_periods=MIN_RETURN_DAYS)
+
+
+def flag_concentration_risk(corr_matrix, threshold=0.75):
+    """List each pair whose correlation is above the threshold, highest first."""
+    tickers = list(corr_matrix.columns)
+    values = corr_matrix.to_numpy()
+    pairs = [
+        (tickers[i], tickers[j], float(values[i, j]))
+        for i in range(len(tickers))
+        for j in range(i + 1, len(tickers))
+        if values[i, j] > threshold
+    ]
+    pairs.sort(key=lambda pair: pair[2], reverse=True)
+    return pd.DataFrame(pairs, columns=["ticker_a", "ticker_b", "correlation"])

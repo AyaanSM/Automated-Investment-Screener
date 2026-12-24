@@ -1,0 +1,5 @@
+streamlit==1.69.0
+yfinance==1.9.0
+pandas==3.1.2
+numpy==2.3.5
+plotly==7.3.0
