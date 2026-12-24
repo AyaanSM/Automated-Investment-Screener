@@ -64,12 +64,24 @@ def test_cash_gap(cash, expected):
     assert outcomes(facts)["cash_gap"] == expected
 
 
+def test_proxy_statement_numbers_are_ignored():
+    """Kymera's 2026 proxy statement listed its loss as a profit."""
+    entry = {"start": "2025-01-01", "end": "2025-12-31", "val": -311}
+    entries = [entry | {"filed": "2026-02-26", "form": "10-K"},
+               entry | {"filed": "2026-04-29", "form": "DEF 14A", "val": 311}]
+    facts = pit.tidy_facts({"facts": {"us-gaap": {"NetIncomeLoss": {"units": {"USD": entries}}}}})
+    assert facts["val"].tolist() == [-311]
+
+
 def test_negative_fcf_needs_two_years_and_skips_utilities():
     capex = "PaymentsToAcquirePropertyPlantAndEquipment"
     assert outcomes(filings(**{capex: (30, 30, 30, 200)}))["negative_fcf"] == "clear"
     twice = filings(**{capex: (30, 30, 200, 200)})
     assert outcomes(twice)["negative_fcf"] == "watch"
     assert outcomes(twice, "Utilities")["negative_fcf"] == forensic.NOT_APPLICABLE
+    no_cash = twice.copy()
+    no_cash.loc[no_cash["tag"].eq("NetCashProvidedByUsedInOperatingActivities"), "val"] = -10
+    assert outcomes(no_cash)["cash_gap"] == "high" and outcomes(no_cash)["negative_fcf"] == "clear"
 
 
 @pytest.mark.parametrize("name, tag", [
@@ -78,6 +90,9 @@ def test_negative_fcf_needs_two_years_and_skips_utilities():
 def test_buildup_is_measured_against_sales(name, tag):
     assert outcomes(filings(**{tag: (100, 100, 100, 125)}))[name] == "watch"
     assert outcomes(filings(**{tag: (100, 100, 100, 160)}))[name] == "high"
+    # Money owed can grow 452% against sales of 378% without being out of line.
+    fast = filings(**{tag: (100, 100, 100, 552)}, Revenues=(1000, 1000, 1000, 4780))
+    assert outcomes(fast)[name] == "clear"
     # The same rise is fine when sales kept up, or when the balance is tiny next to sales.
     assert outcomes(filings(**{tag: (100, 100, 100, 160)}, Revenues=(1000, 1000, 1000, 1600)))[name] == "clear"
     assert outcomes(filings(**{tag: (5, 5, 5, 10)}))[name] == "clear"

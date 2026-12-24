@@ -20,6 +20,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python fetch_data.py
+      - run: python fetch_forensic_data.py # keeps the old red flags if the SEC can't be reached
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }} # optional: "name email", as the SEC asks
+      - run: python fetch_history.py # reuses the filings downloaded by the step before
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - name: Commit the new data
         run: |
           git config user.name "github-actions[bot]"

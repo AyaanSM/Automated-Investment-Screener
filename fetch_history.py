@@ -31,11 +31,16 @@ def load_filings(job):
 
 
 def build(job):
+    """One company's yearly figures, or None. A filing that can't be read never stops the run."""
     ticker, cik, today = job
-    facts = sec_filings.load_facts(cik, company_history.TAGS)
-    if facts is None:
+    try:
+        facts = sec_filings.load_facts(cik, company_history.TAGS)
+        if facts is None:
+            return None
+        history = company_history.yearly_history(facts, today)
+    except Exception as exc:
+        print(f"    {ticker}: {type(exc).__name__}: {exc}", flush=True)
         return None
-    history = company_history.yearly_history(facts, today)
     history.insert(0, "ticker", ticker)
     return history
 
@@ -43,6 +48,11 @@ def build(job):
 def main():
     ciks = sec_filings.load_ciks()
     print(f"Reading filings for {len(ciks)} companies")
+    # Problems here return 0, so that a weekly refresh still saves the market data it fetched before this.
+    problem = load_filings(next(iter(ciks.items())))
+    if problem:
+        print(f"NOT SAVED: the SEC can't be reached ({problem}). The existing file was left untouched.")
+        return 0
     # The SEC allows ten requests a second, and three at a time stays well below that.
     with ThreadPoolExecutor(3) as pool:
         problems = dict(zip(ciks, pool.map(load_filings, ciks.items())))
@@ -56,7 +66,7 @@ def main():
     if len(tables) < MIN_COVERAGE * len(ciks):
         print(f"NOT SAVED: only {len(tables)} of {len(ciks)} companies had yearly figures. "
               "The existing file was left untouched.")
-        return 1
+        return 0
     # mtime=0 makes identical data give an identical file.
     pd.concat(tables).to_csv(HISTORY_FILE, index=False, compression={"method": "gzip", "mtime": 0})
     print(f"Saved the yearly figures of {len(tables)} companies to {HISTORY_FILE}")

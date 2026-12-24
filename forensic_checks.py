@@ -32,12 +32,13 @@ NOT_APPLICABLE = "not applicable"  # the check makes no sense for this company
 CASH_SHARE = 0.6  # operating cash flow below this share of profit
 CASH_GAP_ASSETS = 0.02  # and the gap is at least this share of total assets
 FCF_MARGIN = -0.01  # free cash flow below this share of revenue
-GROWTH_GAP, GROWTH_GAP_HIGH = 0.15, 0.30  # growth ahead of sales, in decimals
-EXCESS, EXCESS_HIGH = 0.02, 0.05  # the build-up beyond sales growth, as a share of yearly revenue
+BUILDUP, BUILDUP_HIGH = 0.20, 0.40  # balance beyond what a year of sales growth explains, in decimals
+EXCESS, EXCESS_HIGH = 0.02, 0.05  # the same excess as a share of yearly revenue
 DILUTION = 0.05  # yearly growth in the share count
 MOST_DILUTION = 2.0  # above this it is a listing, a merger or a units mistake
 OTHER_INCOME, OTHER_INCOME_HIGH = 0.25, 0.50  # share of pretax profit from outside operations
 
+BORROW_TO_BUILD = ("Utilities", "Real Estate")
 RECENT_LISTING_DAYS = 550  # share counts jump when a company lists, so wait until that has passed
 LOOKBACK_DAYS = 730  # how far back to look for the filing that first raised a flag
 
@@ -88,20 +89,20 @@ CHECKS = {
     ),
     "negative_fcf": Check(
         "Profitable, but spending more cash than it makes",
-        "Net income is positive and free cash flow is negative, two years in a row. Utilities are left out, "
-        "because they normally borrow to build.",
+        "Net income is positive and free cash flow is negative, two years in a row, and the first red flag wasn't "
+        "raised. Utilities and real estate are left out, because they normally borrow to build and buy.",
         "Heavy investment in new plants, stores or data centers.",
     ),
     "receivables": Check(
         "Unpaid bills are growing faster than sales",
-        f"Receivables grew at least {GROWTH_GAP * 100:.0f} points faster than sales in a year, and the extra is "
-        f"at least {EXCESS:.0%} of yearly sales. High at {GROWTH_GAP_HIGH * 100:.0f} points and {EXCESS_HIGH:.0%}.",
+        f"Receivables are at least {BUILDUP:.0%} larger than a year of sales growth explains, and the extra is "
+        f"at least {EXCESS:.0%} of yearly sales. High at {BUILDUP_HIGH:.0%} and {EXCESS_HIGH:.0%}.",
         "An acquisition, or a large order billed just before the quarter ended.",
     ),
     "inventory": Check(
         "Unsold stock is growing faster than sales",
-        f"Inventory grew at least {GROWTH_GAP * 100:.0f} points faster than sales in a year, and the extra is "
-        f"at least {EXCESS:.0%} of yearly sales. High at {GROWTH_GAP_HIGH * 100:.0f} points and {EXCESS_HIGH:.0%}.",
+        f"Inventory is at least {BUILDUP:.0%} larger than a year of sales growth explains, and the extra is "
+        f"at least {EXCESS:.0%} of yearly sales. High at {BUILDUP_HIGH:.0%} and {EXCESS_HIGH:.0%}.",
         "An acquisition, or stocking up before a product launch.",
     ),
     "dilution": Check(
@@ -249,17 +250,18 @@ def check_negative_fcf(income, cash, capex, revenue):
 def check_buildup(balance, revenue, growth, noun):
     """Receivables or inventory growing ahead of sales. balance is (latest, a year earlier)."""
     now, before = balance
-    if not _finite(now, before, revenue, growth) or before <= 0 or revenue <= 0:
+    if not _finite(now, before, revenue, growth) or before <= 0 or revenue <= 0 or growth <= -1:
         return Result(SKIPPED)
-    rate = now / before - 1
-    gap, excess = rate - growth, (now - before * (1 + growth)) / revenue
-    if gap < GROWTH_GAP or excess < EXCESS:
-        return Result(CLEAR, gap)
+    # Compared as a ratio, because 15 points matter at 5% growth and mean little at 400%.
+    explained = before * (1 + growth)
+    rate, buildup, excess = now / before - 1, now / explained - 1, (now - explained) / revenue
+    if buildup < BUILDUP or excess < EXCESS:
+        return Result(CLEAR, buildup)
     sales = f"sales grew {growth:.0%}" if growth >= 0.005 else (
         f"sales fell {-growth:.0%}" if growth <= -0.005 else "sales were flat"
     )
-    outcome = HIGH if gap >= GROWTH_GAP_HIGH and excess >= EXCESS_HIGH else WATCH
-    return Result(outcome, gap, (
+    outcome = HIGH if buildup >= BUILDUP_HIGH and excess >= EXCESS_HIGH else WATCH
+    return Result(outcome, buildup, (
         f"{noun} grew {rate:.0%} in a year to {money(now)}, while {sales}."
     ))
 
@@ -335,11 +337,13 @@ def run_checks(facts, date, sector):
 
     if _same_period(known, (pit.NET_INCOME, pit.OPERATING_CASH), date):
         results["cash_gap"] = check_cash_gap(income, cash, pit.balance(known, ASSETS, date)[0])
-        if sector != "Utilities":
-            results["negative_fcf"] = check_negative_fcf(income, cash, capex, revenue)
+        if sector not in BORROW_TO_BUILD:
+            result = check_negative_fcf(income, cash, capex, revenue)
+            # Cash that never arrived explains both flags, so it only counts once.
+            results["negative_fcf"] = Result(CLEAR, result.value) if results["cash_gap"].raised else result
     else:
         results["cash_gap"] = Result(SKIPPED)
-        if sector != "Utilities":
+        if sector not in BORROW_TO_BUILD:
             results["negative_fcf"] = Result(SKIPPED)
 
     for name, tags, noun in (

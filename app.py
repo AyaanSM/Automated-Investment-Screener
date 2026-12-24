@@ -16,6 +16,7 @@ import streamlit as st
 import screener_engine as engine
 import stock_view
 from backtest_view import draw_backtest
+from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -26,6 +27,7 @@ TAGLINE = "Find the stocks that stand apart"
 
 CORRELATION_LIMIT = 0.75
 CORRELATION_STOCKS = 10
+FLAG_STOCKS = 20  # how many of the top stocks the Red flags tab opens with
 STALE_AFTER_DAYS = 14
 
 # Growth settings. Leave either one empty to switch that feature off.
@@ -478,7 +480,7 @@ def notice(title, body):
 
 def build_shortlist(top, prices):
     """Every metric with units in the headers, used for the table and the CSV download."""
-    return pd.DataFrame({
+    table = pd.DataFrame({
         "Rank": range(1, len(top) + 1),
         "Ticker": top["ticker"].to_numpy(),
         "Company": top["company"].to_numpy(),
@@ -502,6 +504,10 @@ def build_shortlist(top, prices):
         "Div. yield (%)": (top["dividendYield"] * 100).round(2).to_numpy(),
         "Moves with": find_twins(top["ticker"].tolist(), prices),
     })
+    flags = flag_labels(top["ticker"])
+    if flags is not None:
+        table["Red flags"] = flags
+    return table
 
 
 AUDIT_PROMPT = """\
@@ -511,7 +517,7 @@ Finance and may be late or wrong.
 For each of the top 5 stocks, use its latest 10-K and 10-Q to:
 1. Confirm revenue growth, return on equity, debt and free cash flow. Point out any figure that differs.
 2. Compare net income with operating cash flow over the last three years.
-3. Look for red flags: receivables or inventory growing faster than sales, unusual other income, \
+3. Explain anything in the "Red flags" column, then look for more: receivables or inventory growing faster than sales, unusual other income, \
 share dilution, one-off gains, and changes of auditor or accounting policy.
 4. Give the strongest argument against owning the stock.
 
@@ -554,12 +560,16 @@ def draw_shortlist(passing, prices):
         ),
         "Debt/Equity (x)": number("D/E", format="%.2f", width=55),
         "FCF ($B)": number("FCF ($B)", format="%.1f", width=75),
+        "Red flags": text(
+            width=110, help="Accounting warning signs in the company's SEC filings. See the Red flags tab.",
+        ),
         "Moves with": text(
             width=150, help=f"Listed stocks whose daily returns correlate above {CORRELATION_LIMIT}",
         ),
     }
     stock_view.draw_clickable(
-        shortlist, "shortlist", column_config=config, column_order=list(config),
+        shortlist, "shortlist", column_config=config,
+        column_order=[name for name in config if name in shortlist],
         row_height=36, placeholder="n/a", height=36 * (len(shortlist) + 1) + 3,
     )
     st.caption(
@@ -775,6 +785,8 @@ flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together beha
 the same test to every stock shown in the shortlist.
             """
         )
+    with st.expander("4. Look for red flags in the filings"):
+        draw_flag_methodology()
     with st.expander("How to read a stock's page"):
         st.markdown(
             f"""
@@ -809,7 +821,7 @@ Click any row in the shortlist, or search above the tabs. The page has its own a
   hard filters are what remove them.
 - **Foreign reporters have gaps.** Price/book and free cash flow are left blank for the few companies
   that don't report in US dollars, such as ASML.
-- **This screen doesn't detect accounting problems.** Check cash flow and red flags in the filings.
+- **Red flags are only a first look.** They catch six patterns in reported numbers and never affect the score.
             """
         )
     if GOATCOUNTER_CODE:
@@ -892,8 +904,8 @@ def main():
     draw_kpis(ranked, passing)
     stock_view.draw_search(stocks, "screen_search")
 
-    shortlist_tab, valuation_tab, diversification_tab, backtest_tab, method_tab = st.tabs(
-        ["Shortlist", "Valuation", "Diversification", "Backtest", "Methodology"]
+    shortlist_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
+        ["Shortlist", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
     )
     with method_tab:
         draw_methodology()
@@ -901,7 +913,7 @@ def main():
     if passing.empty:
         with shortlist_tab:
             draw_empty_state()
-        for tab in (valuation_tab, diversification_tab):
+        for tab in (valuation_tab, diversification_tab, flags_tab):
             tab.caption("Nothing to show until at least one stock passes the filters.")
     else:
         with shortlist_tab:
@@ -912,6 +924,8 @@ def main():
         with diversification_tab:
             st.subheader(f"How the top {min(CORRELATION_STOCKS, len(passing))} move together")
             draw_correlation(passing, matrix, pairs)
+        with flags_tab:
+            draw_red_flags(passing, FLAG_STOCKS)
 
     # Last, because its first run takes a few seconds and the other tabs shouldn't wait for it.
     with backtest_tab:
