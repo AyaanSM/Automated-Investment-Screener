@@ -150,7 +150,7 @@ Scans, Markets, Compare, Owners, Filings and Calculators
 
 Pages beside the screener, reached from the bar at the top.
 
-- Scans: 36 ready-made scans, a query builder ("Return on equity > 15 AND Forward P/E < 20") and Scan match, which shows the stocks found by the most scans. A scan's address holds its rules, so a bookmark saves it.
+- Discover: 56 ready-made screens in nine collections, and the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side, their returns against SPY, and an index built from them.
 - Owners: open-market trades by insiders, and a search by investor name.
@@ -159,12 +159,14 @@ Pages beside the screener, reached from the bar at the top.
 
 Files
 
+- scan_library.py: the ready-made screens. Add one by adding an entry
+- relative_returns.py: returns against SPY, how stocks behave when it falls, and how often a lead repeats
 - scan_engine.py, price_signals.py, long_term.py, ownership_engine.py, filings_engine.py, valuation.py: the math (no UI, no network)
 - fetch_sec_scans.py: long-run numbers and filings from the SEC
 - fetch_ownership.py: insider trades and large owners from Yahoo Finance
 - tool_data.py: loads and joins the saved files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py: draw the pages
-- tests/test_scans.py: run with pytest
+- tests/test_scans.py, tests/test_relative_returns.py: run with pytest
 
 The weekly refresh runs every fetch script. If a source can't be reached, the last good file is kept.
 

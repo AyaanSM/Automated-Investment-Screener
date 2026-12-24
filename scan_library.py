@@ -1,0 +1,361 @@
+"""The ready-made screens: what each one looks for, in words and in the query language of scan_engine.py.
+
+Pure data: no Streamlit, no network and no file access. To add a screen, add an entry to SCANS. Its
+query, columns and sort order must use metric names from scan_engine.FIELDS, which the tests check.
+
+Every limit here is a judgment, not a tested rule. None of these screens has been backtested.
+"""
+
+from typing import NamedTuple
+
+
+class Scan(NamedTuple):
+    name: str
+    group: str  # a key of COLLECTIONS
+    about: str
+    query: str
+    columns: tuple
+    sort: str
+    ascending: bool = False
+    warning: bool = False  # a list of trouble, so it doesn't count as a point in a stock's favor
+
+
+class Collection(NamedTuple):
+    question: str  # the question a visitor has in mind
+    caution: str   # what the screens in it can't tell
+
+
+AHEAD, MOMENTUM, FAST, QUALITY, CHEAP, INCOME, STEADY, OWNERSHIP, WARNINGS = (
+    "Beating the market", "Trends", "Growth", "Strong businesses", "Bargains", "Income", "Steadier stocks",
+    "Owners and results", "Warnings",
+)
+
+COLLECTIONS = {
+    AHEAD: Collection(
+        "How did they get ahead?",
+        "Past winners often don't keep winning. Use these to find companies worth a look, then check why they rose.",
+    ),
+    MOMENTUM: Collection(
+        "What is moving, and what may be turning?",
+        "Price patterns have a weak record at predicting returns, and they can reverse without warning.",
+    ),
+    FAST: Collection(
+        "Which businesses are growing quickly?",
+        "Fast growth tends to slow, and the price often assumes that it won't.",
+    ),
+    QUALITY: Collection(
+        "Which companies are financially strong?",
+        "A strong company can still be a poor investment if you pay too much for it.",
+    ),
+    CHEAP: Collection(
+        "What looks cheap for what you get?",
+        "Stocks are often cheap for a reason. Look for the reason before you buy.",
+    ),
+    INCOME: Collection(
+        "Which stocks pay you to own them?",
+        "Dividends can be cut, and a very high yield often means that the price has fallen.",
+    ),
+    STEADY: Collection(
+        "What has held up when the market fell?",
+        "Calm is measured over the past, and a calm stock can still fall hard on bad news of its own.",
+    ),
+    OWNERSHIP: Collection(
+        "Who is buying, and who reports next?",
+        "Owners buy and sell for many reasons, and their filings arrive days or months after the trade.",
+    ),
+    WARNINGS: Collection(
+        "What deserves a closer look before buying?",
+        "A warning is a reason to read further, not proof that something is wrong.",
+    ),
+}
+
+SCANS = {
+    "yearly-highs": Scan(
+        "Fresh yearly highs", MOMENTUM, "Closed at a new 52-week high this week.",
+        "Days since 52-week high <= 4", ("1-month return", "3-month return vs SPY", "Volume surge", "Strength"), "Strength",
+    ),
+    "steady-uptrend": Scan(
+        "Steady uptrend", MOMENTUM, "Price over its 50-day average, that average over the 200-day, and all of it rising.",
+        "Above 50-day average > 0 AND 50-day over 200-day average > 0 AND 200-day average slope > 0 "
+        "AND Below 52-week high < 25 AND Above 52-week low > 30 AND Strength > 70",
+        ("Strength", "3-month return", "1-year return", "Below 52-week high"), "Strength",
+    ),
+    "early-uptrend": Scan(
+        "Golden cross", MOMENTUM, "The 50-day average just rose above the 200-day, a classic sign that a trend is turning up.",
+        "Days since golden cross <= 10 AND Above 200-day average > 0",
+        ("Days since golden cross", "Above 200-day average", "3-month return", "Strength"), "Days since golden cross", True,
+    ),
+    "multi-year-breakout": Scan(
+        "Multi-year breakout", MOMENTUM, "Back above a ceiling that held for three years, and not yet far past it.",
+        "Above old 3-year high > 0 AND Above old 3-year high < 15 AND 3-month return > 0",
+        ("Above old 3-year high", "3-month return", "Volume surge", "3-year return"), "Above old 3-year high",
+    ),
+    "volume-surge": Scan(
+        "Rising on heavy trading", MOMENTUM, "Up over the month while far more shares than usual changed hands.",
+        "Volume surge > 1.4 AND 1-month return > 5", ("Volume surge", "1-month return", "3-month return vs SPY", "Strength"), "Volume surge",
+    ),
+    "beating-market": Scan(
+        "Ahead by ten points", AHEAD, "At least 10 points ahead of SPY over both three months and a year.",
+        "3-month return vs SPY > 10 AND 1-year return vs SPY > 10",
+        ("3-month return vs SPY", "1-year return vs SPY", "Strength", "Volatility"), "1-year return vs SPY",
+    ),
+    "beating-sector": Scan(
+        "Beating its sector", AHEAD, "At least 10 points ahead of the sector's median stock over both three months and a year.",
+        "3-month return vs sector > 10 AND 1-year return vs sector > 10",
+        ("3-month return vs sector", "1-year return vs sector", "Strength", "Volatility"), "1-year return vs sector",
+    ),
+    "going-sideways": Scan(
+        "Quiet and going sideways", STEADY, "Barely moved for six months while staying above its long-term average.",
+        "6-month return > -5 AND 6-month return < 5 AND Above 200-day average > -3 AND Volatility < 30 AND Below 52-week high < 12",
+        ("6-month return", "Volatility", "Below 52-week high", "Forward P/E"), "Volatility", True,
+    ),
+    "oversold": Scan(
+        "Oversold but profitable", MOMENTUM, "Fell fast lately, although the business still earns a decent return.",
+        "RSI < 30 AND Return on equity > 10 AND Free cash flow > 0", ("RSI", "1-month return", "Forward P/E", "Return on equity"), "RSI", True,
+    ),
+
+    "fast-growers": Scan(
+        "Fast growers", FAST, "Sales and profit both up at least 20% on the year, at a profit.",
+        "Revenue growth > 20 AND Profit growth > 20 AND Net margin > 5",
+        ("Revenue growth", "Profit growth", "Net margin", "Forward P/E"), "Revenue growth",
+    ),
+    "speeding-up": Scan(
+        "Growth is speeding up", FAST, "The latest quarter grew faster than the year as a whole, and margins widened.",
+        "Sales speed-up > 3 AND Revenue growth > 10 AND Operating margin change > 0 AND Operating margin > 0 AND Sales > 0.25",
+        ("Sales speed-up", "Revenue growth", "Operating margin change", "Forward P/E"), "Sales speed-up",
+    ),
+    "wider-margins": Scan(
+        "Margins are widening", FAST, "Keeps at least 3 more cents of every sales dollar than a year ago, with sales still growing.",
+        "Operating margin change > 3 AND Revenue growth > 5 AND Operating margin > 10 AND Sales > 0.25",
+        ("Operating margin change", "Operating margin", "Revenue growth", "Forward P/E"), "Operating margin change",
+    ),
+    "turned-profitable": Scan(
+        "Turned profitable", FAST, "Made money in the latest quarter after a loss in the same quarter a year earlier.",
+        "Quarterly profit > 0 AND Quarterly profit a year ago < 0",
+        ("Quarterly profit", "Quarterly profit a year ago", "Revenue growth", "3-month return"), "Quarterly profit",
+    ),
+    "growth-without-dilution": Scan(
+        "Growth without new shares", FAST, "Sales up at least 10% a year for five years, with no more shares than three years ago.",
+        "5-year sales growth > 10 AND 3-year share change <= 0 AND Return on equity > 10",
+        ("5-year sales growth", "3-year share change", "Return on equity", "Forward P/E"), "5-year sales growth",
+    ),
+
+    "strong-finances": Scan(
+        "Finances improving across the board", QUALITY, "Scores 8 or 9 out of 9 on Joseph Piotroski's checklist of improving finances.",
+        "Piotroski score >= 8", ("Piotroski score", "ROCE", "Operating margin change", "Forward P/E"), "Piotroski score",
+    ),
+    "steady-decade": Scan(
+        "Ten good years", QUALITY, "Never had a year of falling sales or a return on equity under 12%, over 5 to 10 years on file.",
+        "Weakest yearly sales growth > 0 AND Weakest yearly ROE > 12",
+        ("Weakest yearly sales growth", "Weakest yearly ROE", "5-year sales growth", "Forward P/E"), "Weakest yearly ROE",
+    ),
+    "high-returns": Scan(
+        "High returns on capital", QUALITY, "Earns over 20% on the money invested in it, without heavy debt or red flags.",
+        "ROCE > 20 AND Total debt < 2 * EBITDA AND Free cash flow > 0 AND Red flags = 0",
+        ("ROCE", "Gross margin", "Free cash flow yield", "Forward P/E"), "ROCE",
+    ),
+    "magic-formula": Scan(
+        "Magic formula", QUALITY, "Joel Greenblatt's ranking: good businesses at low prices, judged by operating income.",
+        "Magic formula rank <= 30 AND Market cap > 1", ("Magic formula rank", "Earnings yield", "ROCE", "Forward P/E"), "Magic formula rank", True,
+    ),
+
+    "cash-machines": Scan(
+        "High free cash flow yield", CHEAP, "Produces at least 8% of its market value in free cash each year, and has done so reliably.",
+        "Free cash flow yield > 8 AND Years of positive free cash flow >= 5 AND Total debt < 4 * EBITDA AND ROCE > 5",
+        ("Free cash flow yield", "Years of positive free cash flow", "Forward P/E", "Revenue growth"), "Free cash flow yield",
+    ),
+    "classic-value": Scan(
+        "Classic value", CHEAP, "Benjamin Graham's limit: P/E times price to book under 22.5, with bills well covered.",
+        "P/E > 0 AND Price to book > 0 AND P/E * Price to book < 22.5 AND Current ratio > 1.5 AND Debt to equity < 1",
+        ("P/E", "Price to book", "Current ratio", "Debt to equity"), "P/E", True,
+    ),
+    "covered-dividends": Scan(
+        "Well-covered dividends", INCOME, "Yields at least 3% and pays out under 70% of earnings.",
+        "Dividend yield > 3 AND Payout ratio > 0 AND Payout ratio < 70 AND Return on equity > 8",
+        ("Dividend yield", "Payout ratio", "Return on equity", "Debt to equity"), "Dividend yield",
+    ),
+    "reasonable-growth": Scan(
+        "Growth at a fair price", CHEAP, "PEG between 0.2 and 1.5, with real growth and profitability behind it.",
+        "PEG > 0.2 AND PEG < 1.5 AND Revenue growth > 8 AND Return on equity > 15 AND Forward P/E < 30",
+        ("PEG", "Forward P/E", "Revenue growth", "Return on equity"), "PEG", True,
+    ),
+
+    "paying-down-debt": Scan(
+        "Paying down debt", QUALITY, "Cut its debt by at least a fifth in a year, out of its own cash flow.",
+        "1-year debt change < -20 AND Free cash flow > 0 AND 1-year share change < 2 AND Total debt > 0.1",
+        ("1-year debt change", "3-year debt change", "Debt to equity", "Free cash flow yield"), "1-year debt change", True,
+    ),
+    "building-capacity": Scan(
+        "Building capacity", QUALITY, "Plants, stores and equipment up at least 25% in a year, while sales are growing.",
+        "1-year plant growth > 25 AND Revenue growth > 10 AND ROCE > 8",
+        ("1-year plant growth", "3-year plant growth", "Revenue growth", "ROCE"), "1-year plant growth",
+    ),
+    "net-cash": Scan(
+        "More cash than debt", QUALITY, "Could repay all its debt today and still have cash worth 10% of its market value. Leaves out banks and insurers.",
+        "Cash - Total debt > 0.1 * Market cap AND Free cash flow > 0 AND ROCE > 5",
+        ("Cash", "Total debt", "Market cap", "Free cash flow yield"), "Cash",
+    ),
+    "buybacks": Scan(
+        "Shrinking share count", QUALITY, "Bought back at least 8% of its shares in three years, paid for with free cash.",
+        "3-year share change < -8 AND Free cash flow > 0", ("3-year share change", "Free cash flow yield", "Forward P/E", "Debt to equity"), "3-year share change", True,
+    ),
+
+    "insider-buying": Scan(
+        "Insiders are buying", OWNERSHIP, "At least two insiders bought on the open market in the past 90 days, and bought more than was sold.",
+        "Insider buyers >= 2 AND Insider buying > Insider selling AND Insider buying > 0.1",
+        ("Insider buyers", "Insider buying", "Insider selling", "3-month return"), "Insider buying",
+    ),
+    "large-owners-adding": Scan(
+        "Large owners are adding", OWNERSHIP, "At least seven of the ten largest institutions raised their stake last quarter.",
+        "Large owners adding >= 7", ("Large owners adding", "Large owners cutting", "Institutional ownership", "3-month return"), "Large owners adding",
+    ),
+    "owner-run": Scan(
+        "Insiders own a big stake", OWNERSHIP, "Insiders hold over 15% of a profitable company.",
+        "Insider ownership > 15 AND Return on equity > 12 AND Free cash flow > 0",
+        ("Insider ownership", "Return on equity", "Revenue growth", "Forward P/E"), "Insider ownership",
+    ),
+
+    "reporting-soon": Scan(
+        "Reporting soon", OWNERSHIP, "Quarterly results expected within three weeks. Dates are often estimates.",
+        "Days to results >= 0 AND Days to results <= 21", ("Days to results", "Revenue growth", "Profit growth", "Forward P/E"), "Days to results", True,
+    ),
+    "results-momentum": Scan(
+        "Still climbing after good results", FAST, "Rose at least 5% since a strong report. Good surprises tend to be absorbed slowly.",
+        "Days since results <= 60 AND Return since results > 5 AND Profit growth > 15 AND Revenue growth > 8",
+        ("Days since results", "Return since results", "Profit growth", "Revenue growth"), "Return since results",
+    ),
+
+    "heavily-shorted": Scan(
+        "Heavily shorted", WARNINGS, "Over 15% of the traded shares are sold short, a bet that the price will fall.",
+        "Short interest > 15", ("Short interest", "3-month return", "Debt to equity", "Red flags"), "Short interest", warning=True,
+    ),
+    "insider-selling": Scan(
+        "Insiders are selling", WARNINGS, "At least four insiders sold, and nobody bought. Many sales are planned long ahead, so read them with care.",
+        "Insider sellers >= 4 AND Insider buyers = 0", ("Insider sellers", "Insider selling", "3-month return", "Forward P/E"), "Insider selling", warning=True,
+    ),
+    "death-cross": Scan(
+        "Death cross", WARNINGS, "The 50-day average just fell below the 200-day, a classic sign that a trend is turning down.",
+        "Days since death cross <= 10 AND Above 200-day average < 0",
+        ("Days since death cross", "Above 200-day average", "3-month return", "Strength"), "Days since death cross", True, True,
+    ),
+    "fallen-newcomers": Scan(
+        "Newcomers that fell hard", WARNINGS, "Listed within three years and at least 40% under its high.",
+        "Years listed < 3 AND Below all-time high > 40", ("Years listed", "Below all-time high", "Revenue growth", "Free cash flow"), "Below all-time high", warning=True,
+    ),
+    "expensive-and-flagged": Scan(
+        "Expensive with red flags", WARNINGS, "Priced over 35 times expected earnings, with at least one warning sign in its filings.",
+        "Forward P/E > 35 AND Red flags >= 1", ("Forward P/E", "Red flags", "Revenue growth", "Free cash flow yield"), "Forward P/E", warning=True,
+    ),
+
+    "every-period": Scan(
+        "Ahead over every period", AHEAD, "Beat SPY over 1, 3 and 6 months, and over 1, 3 and 5 years.",
+        "1-month return vs SPY > 0 AND 3-month return vs SPY > 0 AND 6-month return vs SPY > 0 "
+        "AND 1-year return vs SPY > 0 AND 3-year return vs SPY > 0 AND 5-year return vs SPY > 0",
+        ("3-month return vs SPY", "1-year return vs SPY", "5-year return vs SPY", "Forward P/E"), "5-year return vs SPY",
+    ),
+    "years-running": Scan(
+        "Ahead year after year", AHEAD, "Beat SPY in at least four of the last five stretches of 12 months.",
+        "Years ahead of SPY >= 4",
+        ("Years ahead of SPY", "5-year return vs SPY", "5-year worst fall", "Forward P/E"), "5-year return vs SPY",
+    ),
+    "calm-winners": Scan(
+        "Ahead without the drama", AHEAD, "Beat SPY over one and three years, with a beta under 1 and modest price swings.",
+        "1-year return vs SPY > 0 AND 3-year return vs SPY > 0 AND Beta < 1 AND Volatility < 28",
+        ("3-year return vs SPY", "1-year return vs SPY", "Volatility", "Beta"), "3-year return vs SPY",
+    ),
+    "earned-its-lead": Scan(
+        "Ahead because the business grew", AHEAD, "Beat SPY over three years while profit grew quickly, and still isn't priced at an extreme.",
+        "3-year return vs SPY > 0 AND 5-year profit growth > 12 AND 3-year sales growth > 8 AND Forward P/E > 0 AND Forward P/E < 30",
+        ("3-year return vs SPY", "5-year profit growth", "3-year sales growth", "Forward P/E"), "3-year return vs SPY",
+    ),
+    "catching-up": Scan(
+        "Behind, but catching up", AHEAD, "Trailed SPY over the year, then moved ahead over both the last three months and the last month.",
+        "1-year return vs SPY < -5 AND 3-month return vs SPY > 5 AND 1-month return vs SPY > 0 AND Free cash flow > 0",
+        ("1-year return vs SPY", "3-month return vs SPY", "1-month return vs SPY", "Forward P/E"), "3-month return vs SPY",
+    ),
+    "leaders-in-a-slump": Scan(
+        "Long-run winners in a slump", AHEAD, "Beat SPY over ten years, but now sit at least 25% under their yearly high. The business still earns a good return.",
+        "10-year return vs SPY > 0 AND Below 52-week high > 25 AND Return on equity > 12 AND Free cash flow > 0",
+        ("10-year return vs SPY", "Below 52-week high", "Return on equity", "Forward P/E"), "10-year return vs SPY",
+    ),
+
+    "rule-of-40": Scan(
+        "Growing and generating cash", FAST, "Sales growth plus free cash flow margin comes to over 40, a common test for software companies. Also asks for growth over 15% and high margins.",
+        "Revenue growth + 100 * Free cash flow / Sales > 40 AND Revenue growth > 15 AND Operating margin > 10 AND Gross margin > 50 AND Sales > 0.25",
+        ("Revenue growth", "Free cash flow", "Sales", "Forward P/E"), "Revenue growth",
+    ),
+    "small-and-growing": Scan(
+        "Smaller companies on the rise", FAST, "Worth under $5 billion, with sales up at least 10% and a real profit.",
+        "Market cap < 5 AND Revenue growth > 10 AND Net margin > 5 AND Return on equity > 10 AND Free cash flow > 0",
+        ("Market cap", "Revenue growth", "Return on equity", "Forward P/E"), "Revenue growth",
+    ),
+
+    "quality-on-sale": Scan(
+        "Good businesses marked down", CHEAP, "High returns, free cash flow and no red flags, at least 20% under the yearly high.",
+        "ROCE > 15 AND Below 52-week high > 20 AND Free cash flow > 0 AND Red flags = 0 AND Revenue growth > 0",
+        ("Below 52-week high", "ROCE", "Forward P/E", "Revenue growth"), "Below 52-week high",
+    ),
+    "giants-fair-price": Scan(
+        "Giants at a modest price", CHEAP, "Worth over $100 billion and priced under 18 times expected earnings.",
+        "Market cap > 100 AND Forward P/E > 0 AND Forward P/E < 18",
+        ("Market cap", "Forward P/E", "Free cash flow yield", "Return on equity"), "Forward P/E", True,
+    ),
+    "analyst-upside": Scan(
+        "Analysts see room to rise", CHEAP, "The average target is at least 30% above the price, and the company makes money. Analysts lean optimistic.",
+        "Upside to analyst target > 30 AND Forward P/E > 0 AND Free cash flow > 0 AND Return on equity > 10",
+        ("Upside to analyst target", "Forward P/E", "3-month return", "Revenue growth"), "Upside to analyst target",
+    ),
+
+    "growing-payers": Scan(
+        "Dividends with growth behind them", INCOME, "Yields at least 1.5%, pays out under 60% of earnings, and sales have grown for five years.",
+        "Dividend yield > 1.5 AND Payout ratio > 0 AND Payout ratio < 60 AND 5-year sales growth > 5 AND Free cash flow > 0",
+        ("Dividend yield", "Payout ratio", "5-year sales growth", "5-year return vs SPY"), "Dividend yield",
+    ),
+    "calm-income": Scan(
+        "Calm dividend payers", INCOME, "Yields at least 2.5% with smaller price swings than most stocks.",
+        "Dividend yield > 2.5 AND Volatility < 25 AND Beta < 0.8 AND Payout ratio < 90",
+        ("Dividend yield", "Payout ratio", "Volatility", "Beta"), "Dividend yield",
+    ),
+    "paid-twice": Scan(
+        "Dividends and buybacks together", INCOME, "Yields at least 1.5% and has cut its share count by over 5% in three years, out of free cash.",
+        "Dividend yield > 1.5 AND 3-year share change < -5 AND Free cash flow > 0 AND Payout ratio < 70",
+        ("Dividend yield", "3-year share change", "Payout ratio", "Forward P/E"), "Dividend yield",
+    ),
+
+    "held-up": Scan(
+        "Rose while the market fell", STEADY, "Gained at least 10% during SPY's deepest fall of the past year.",
+        "Return in SPY's last big fall > 10",
+        ("Return in SPY's last big fall", "1-year return", "Beta", "Forward P/E"), "Return in SPY's last big fall",
+    ),
+    "smaller-falls": Scan(
+        "Falls less, keeps most of the gains", STEADY, "On an average down day it lost under 40% of what SPY did, yet it gained over the year.",
+        "Downside capture < 40 AND Upside capture > Downside capture AND 1-year return > 0 AND Volatility < 30",
+        ("Downside capture", "Upside capture", "1-year return", "Volatility"), "Downside capture", True,
+    ),
+    "own-path": Scan(
+        "Goes its own way", STEADY, "Barely moves with SPY, so it may spread your risk. It has also returned over 5% a year for five years.",
+        "Correlation with SPY < 0.15 AND 5-year return > 5 AND Volatility < 40",
+        ("Correlation with SPY", "5-year return", "Volatility", "Dividend yield"), "Correlation with SPY", True,
+    ),
+    "steady-climb": Scan(
+        "Steady five-year climb", STEADY, "Returned over 8% a year for five years without ever falling more than 25% from a month-end high.",
+        "5-year return > 8 AND 5-year worst fall < 25",
+        ("5-year return", "5-year worst fall", "Volatility", "Forward P/E"), "5-year return",
+    ),
+
+    "losing-its-lead": Scan(
+        "Leaders losing steam", WARNINGS, "At least 20 points ahead of SPY over the year, but at least 10 behind over the last three months.",
+        "1-year return vs SPY > 20 AND 3-month return vs SPY < -10",
+        ("1-year return vs SPY", "3-month return vs SPY", "Below 52-week high", "Forward P/E"), "3-month return vs SPY", True, True,
+    ),
+    "stretched-dividends": Scan(
+        "Dividends under strain", WARNINGS, "Yields at least 4% while paying out more than it earns. Real estate trusts often look like this without being in trouble.",
+        "Dividend yield > 4 AND Payout ratio > 100",
+        ("Dividend yield", "Payout ratio", "Free cash flow", "Debt to equity"), "Dividend yield", warning=True,
+    ),
+}
+
+
+def by_collection():
+    """Screen keys grouped by collection, in the order of COLLECTIONS."""
+    return {name: [key for key, scan in SCANS.items() if scan.group == name] for name in COLLECTIONS}

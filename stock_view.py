@@ -61,24 +61,8 @@ def open_stock(ticker):
     st.session_state["open_stock"] = ticker
 
 
-def _open_found(key):
-    """Open the stock picked in a search box, then empty the box for the next search."""
-    if st.session_state[key]:
-        open_stock(st.session_state[key])
-        st.session_state[key] = None
-
-
 def requested_stock():
     return st.query_params.get(PARAM, "").strip().upper()
-
-
-def draw_search(stocks, key, placeholder="Open any stock's page"):
-    names = stocks.set_index("ticker")["company"]
-    st.selectbox(
-        "Open a stock's page", sorted(names.index), index=None, key=key, placeholder=placeholder,
-        label_visibility="collapsed", on_change=_open_found, args=(key,),
-        format_func=lambda ticker: f"{ticker}, {names[ticker]}",
-    )
 
 
 # ---------------------------------------------------------------- data

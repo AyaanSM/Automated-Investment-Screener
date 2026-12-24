@@ -11,7 +11,9 @@ import streamlit as st
 
 import fresh_code
 
-fresh_code.forget_changed_modules()  # before the app's own imports, so a deploy never mixes old and new code
+# Before the app's own imports, so a deploy never mixes old and new code, or new code and results cached by the old.
+if fresh_code.forget_changed_modules():
+    st.cache_data.clear()
 
 import look
 import screener_view
@@ -28,6 +30,7 @@ from owners_view import draw_owners, draw_stock_owners
 from portfolio_view import draw_portfolio
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE, preset_rules
+from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -39,8 +42,7 @@ st.set_page_config(page_title=f"{BRAND}: {TAGLINE.lower()}", page_icon="🐑", l
 
 COLORS = look.colors(st.context.theme.type == "dark")
 CHART_COLORS = COLORS  # the name the tool pages know it by
-st.html(look.style(COLORS, BRAND))
-st.logo(look.logo(COLORS), size="large")
+st.html(look.style(COLORS))
 
 
 # ---------------------------------------------------------------- data
@@ -135,12 +137,15 @@ def screener_page():
 def stock_page():
     stocks, prices = load_data()
     ticker = stock_view.requested_stock()
+    if not ticker and "last_stock" in st.session_state:  # the browser's Back button drops the address's ending
+        ticker = st.query_params[stock_view.PARAM] = st.session_state["last_stock"]
     if ticker not in set(stocks["ticker"]):
         tool_data.page_title(
             "Find a stock", f"{ticker} isn't one of the {len(stocks):,} stocks covered here." if ticker
             else "Search for a ticker or company at the top of the page.",
         )
         return
+    st.session_state["last_stock"] = ticker
     screen = screener_view.run_screen(stocks)
     came_from, params = st.session_state.get("came_from", ("Screener", {}))
     if st.button(f"Back to {came_from}", icon=":material/arrow_back:", type="tertiary"):
@@ -170,7 +175,7 @@ def methodology_page():
 
 
 def scans_page():
-    draw_scans()
+    draw_scans(CHART_COLORS)
 
 
 def markets_page():
@@ -193,26 +198,21 @@ def calculators_page():
     draw_calculators(CHART_COLORS)
 
 
-# The main jobs come first. Everything for a closer look sits in one menu.
-MENU = {
-    "": {
-        "Home": st.Page(landing_page, title="Home", default=True, visibility="hidden"),  # the logo leads here
-        "Market": st.Page(markets_page, title="Market", url_path="markets"),
-        "Discover": st.Page(scans_page, title="Discover", url_path="scans"),
-        "Screener": st.Page(screener_page, title="Screener", url_path="screener"),
-        "Portfolio": st.Page(portfolio_page, title="Portfolio", url_path="portfolio"),
-        "Stock": st.Page(stock_page, title="Stock", url_path="stock", visibility="hidden"),
-    },
-    "Research": {
-        "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
-        "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
-        "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
-        "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
-        "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),
-        "How it works": st.Page(methodology_page, title="How it works", url_path="methodology"),
-    },
+# Every page, by the name the menu and the search show. The logo leads Home, and tables lead to a Stock.
+PAGES = {
+    "Home": st.Page(landing_page, title="Home", default=True),
+    "Stock": st.Page(stock_page, title="Stock", url_path="stock"),
+    "Market": st.Page(markets_page, title="Market", url_path="markets"),
+    "Discover": st.Page(scans_page, title="Discover", url_path="scans"),
+    "Screener": st.Page(screener_page, title="Screener", url_path="screener"),
+    "Portfolio": st.Page(portfolio_page, title="Portfolio", url_path="portfolio"),
+    "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
+    "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
+    "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
+    "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
+    "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),
+    "How it works": st.Page(methodology_page, title="How it works", url_path="methodology"),
 }
-PAGES = {name: page for group in MENU.values() for name, page in group.items()}
 
 
 def go_to_stock(page):
@@ -230,9 +230,8 @@ def go_to_stock(page):
 
 restore_choices()
 send_events()
-page = st.navigation({title: list(group.values()) for title, group in MENU.items()}, position="top")
+page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
 go_to_stock(page)
-with st.container(key="find_stock"):
-    stock_view.draw_search(load_data()[0], "stock_search", "Find a stock")
+draw_top_bar(load_data()[0], PAGES, page)
 page.run()
 keep_choices()

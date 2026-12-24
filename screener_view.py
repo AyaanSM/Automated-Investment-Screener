@@ -105,7 +105,8 @@ def draw_style(c):
   padding: .85rem 1rem; margin: 0; height: 100%;}}
 .st-key-preset [role="radiogroup"] > div:hover {{border-color: {c["faded"]};}}
 .st-key-preset [role="radiogroup"] > div[data-selected] {{border-color: {c["accent"]}; background: {c["tint"]};}}
-.st-key-preset [data-testid="stRadioOption"]::after {{content: ""; position: absolute; inset: 0; cursor: pointer;}}
+.st-key-preset [data-testid="stRadioOption"] {{position: static;}}
+.st-key-preset [data-testid="stRadioOption"]::after {{content: ""; position: absolute; inset: 0; z-index: 1; cursor: pointer;}}
 .st-key-preset [data-testid="stRadioOption"] p {{font-weight: 600;}}
 .st-key-preset [data-testid="stRadioCaption"] {{padding: 0; margin: .15rem 0 0;}}
 .st-key-preset [data-testid="stRadioCaption"] p {{line-height: 1.4;}}
