@@ -5,6 +5,7 @@ Usage:  python fetch_sec_scans.py
 Reads   tickers.csv, data/stock_data.csv (for sectors), data/company_ciks.csv
 Writes  data/long_term.csv      one row per stock: growth over years, latest quarter, quality scores
         data/filings.csv.gz     one row per notable filing of the past few months
+        data/reports.csv.gz     one row per annual report, quarterly report and results announcement
 
 The math is in long_term.py and filings_engine.py. If the SEC can't be reached, the old files are kept
 and the script still ends normally, so that it never holds up the rest of a data refresh.
@@ -24,14 +25,16 @@ from fetch_forensic_data import DOWNLOADS, MIN_COVERAGE, RECORD_URL
 
 LONG_TERM_FILE = DATA_DIR / "long_term.csv"
 FILINGS_FILE = DATA_DIR / "filings.csv.gz"
+REPORTS_FILE = DATA_DIR / "reports.csv.gz"
 
 
 def download(job, today):
-    """Put one company's numbers in the day's cache and return its filing rows, or None on failure."""
+    """Put one company's numbers in the day's cache and return (filing rows, report rows), or None on failure."""
     ticker, cik = job
     try:
         sec_filings.load_facts(cik, long_term.TAGS)
-        return filings_engine.tidy_filings(ticker, cik, sec_filings.get_json(RECORD_URL.format(cik)), today)
+        record = sec_filings.get_json(RECORD_URL.format(cik))
+        return filings_engine.tidy_filings(ticker, cik, record, today), filings_engine.tidy_reports(ticker, cik, record)
     except Exception as error:
         print(f"    {ticker}: {type(error).__name__}: {error}", flush=True)
         return None
@@ -65,7 +68,7 @@ def main():
     if len(ready) < MIN_COVERAGE * len(universe):
         print("NOT SAVED: too many downloads failed. Existing files were left untouched.")
         return 0
-    filings = pd.DataFrame([row for rows in ready.values() for row in rows], columns=filings_engine.COLUMNS)
+    filings = pd.DataFrame([row for rows, _ in ready.values() for row in rows], columns=filings_engine.COLUMNS)
     filings = filings.sort_values(["filed", "ticker"], ascending=[False, True], kind="stable")
 
     print("Working out the long-term numbers")
@@ -79,8 +82,10 @@ def main():
         return 0
     table = pd.DataFrame(rows, columns=["ticker", *long_term.COLUMNS])
     table.to_csv(LONG_TERM_FILE, index=False, float_format="%.6g")
-    # mtime=0 makes identical data give an identical file.
-    filings.to_csv(FILINGS_FILE, index=False, compression={"method": "gzip", "mtime": 0})
+    reports = pd.DataFrame([row for _, rows in ready.values() for row in rows], columns=filings_engine.REPORT_COLUMNS)
+    for path, rows in ((FILINGS_FILE, filings), (REPORTS_FILE, reports)):
+        # mtime=0 makes identical data give an identical file.
+        rows.to_csv(path, index=False, compression={"method": "gzip", "mtime": 0})
     print(f"Saved {len(table)} stocks and {len(filings)} filings to {DATA_DIR}")
     print(table.notna().mean().round(2).to_string())
     return 0

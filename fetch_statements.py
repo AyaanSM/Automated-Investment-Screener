@@ -1,10 +1,11 @@
-"""Data ingestion for the yearly charts on each stock's page.
+"""Data ingestion for the financial statements on each stock's page.
 
-Usage:  python fetch_history.py
+Usage:  python fetch_statements.py
 
 Source  SEC EDGAR companyfacts, read through sec_filings.py
-Writes  data/company_history.csv.gz  one row per ticker and fiscal year, in US dollars. A ticker with
-                                     no usable filings has no rows.
+Reads   data/stock_data.csv, for earnings per share and share counts that show a very recent split
+Writes  data/statements.parquet  one row per ticker and period, in millions of dollars. A ticker with no
+                                 usable filings has no rows.
 """
 
 import sys
@@ -13,10 +14,11 @@ from pathlib import Path
 
 import pandas as pd
 
-import company_history
 import sec_filings
+import statements
 
-HISTORY_FILE = Path(__file__).resolve().parent / "data" / "company_history.csv.gz"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+STATEMENTS_FILE = DATA_DIR / "statements.parquet"
 MIN_COVERAGE = 0.85  # below this share of tickers, keep the old file instead of saving
 
 
@@ -24,25 +26,25 @@ def load_filings(job):
     """Download one company's filings into the cache. Returns an error message, or None."""
     ticker, cik = job
     try:
-        sec_filings.load_facts(cik, company_history.TAGS)
+        sec_filings.load_facts(cik, statements.TAGS)
     except Exception as exc:
         return f"{ticker}: {type(exc).__name__}: {exc}"
     return None
 
 
 def build(job):
-    """One company's yearly figures, or None. A filing that can't be read never stops the run."""
-    ticker, cik, today = job
+    """One company's statements, or None. A filing that can't be read never stops the run."""
+    ticker, cik, today, quoted_eps, quoted_shares = job
     try:
-        facts = sec_filings.load_facts(cik, company_history.TAGS)
+        facts = sec_filings.load_facts(cik, statements.TAGS)
         if facts is None:
             return None
-        history = company_history.yearly_history(facts, today)
+        periods = statements.build(facts, today, quoted_eps, quoted_shares)
     except Exception as exc:
         print(f"    {ticker}: {type(exc).__name__}: {exc}", flush=True)
         return None
-    history.insert(0, "ticker", ticker)
-    return history
+    periods.insert(0, "ticker", ticker)
+    return periods
 
 
 def main():
@@ -60,16 +62,20 @@ def main():
         print(f"    {problem}")
 
     today = pd.Timestamp.now().normalize()
-    jobs = [(ticker, cik, today) for ticker, cik in ciks.items() if not problems[ticker]]
+    quoted = pd.read_csv(DATA_DIR / "stock_data.csv", keep_default_na=False, na_values=[""]).set_index("ticker")
+    quoted = quoted[["trailingEps", "sharesOutstanding"]].reindex(list(ciks))
+    jobs = [(ticker, cik, today, *quoted.loc[ticker]) for ticker, cik in ciks.items() if not problems[ticker]]
     with ProcessPoolExecutor() as pool:
         tables = [table for table in pool.map(build, jobs, chunksize=8) if table is not None and len(table)]
     if len(tables) < MIN_COVERAGE * len(ciks):
-        print(f"NOT SAVED: only {len(tables)} of {len(ciks)} companies had yearly figures. "
+        print(f"NOT SAVED: only {len(tables)} of {len(ciks)} companies had statements. "
               "The existing file was left untouched.")
         return 0
-    # mtime=0 makes identical data give an identical file.
-    pd.concat(tables).to_csv(HISTORY_FILE, index=False, compression={"method": "gzip", "mtime": 0})
-    print(f"Saved the yearly figures of {len(tables)} companies to {HISTORY_FILE}")
+    # Sorted by ticker, so that a page can read one company without loading the rest.
+    pd.concat(tables).sort_values("ticker", kind="stable").to_parquet(
+        STATEMENTS_FILE, index=False, compression="zstd", row_group_size=5000,
+    )
+    print(f"Saved the statements of {len(tables)} companies to {STATEMENTS_FILE}")
     return 0
 
 

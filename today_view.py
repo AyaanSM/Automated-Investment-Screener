@@ -312,11 +312,17 @@ def draw_market_strip(colors):
 # ---------------------------------------------------------------- live prices for other pages
 
 @st.fragment(run_every=REDRAW_EVERY)
-def draw_live_price(ticker, colors):
-    """One line with a stock's price, for its own page. Draws nothing for a stock without a quote."""
+def quote(ticker):
+    """The stock's line in the newest snapshot, or None."""
     snapshot = latest()
     row = next((row for row in snapshot["stocks"] if row["ticker"] == ticker), None) if snapshot else None
-    if not row or row["price"] is None or row["change"] is None:
+    return None if not row or row["price"] is None or row["change"] is None else row
+
+
+def draw_live_price(ticker, colors):
+    """One line with a stock's price, for its own page. Draws nothing for a stock without a quote."""
+    snapshot, row = latest(), quote(ticker)
+    if row is None:
         return
     draw_styles(colors)
     state = market.freshness(snapshot, now())

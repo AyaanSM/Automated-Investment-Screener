@@ -69,13 +69,20 @@ the same test to every stock shown in the shortlist.
             f"""
 Click any row in a table, or use the search at the top of every page. The page has its own address, so you can share it.
 
-- **Why it scores this way** splits the score into the points each pillar adds, using your weights.
-- **The last several years** uses annual figures from SEC filings, restated where the company restated
-  them. Years after a merger or spin-off may not compare with the years before.
-- **Return on equity by year** divides by year-end equity, so it can differ from the current figure, which
-  comes from Yahoo Finance.
-- **Some companies have no yearly history:** recent listings, and foreign companies that don't file US-style
-  accounts in dollars. A figure filed under an unusual label is left blank, not guessed.
+- **Quarterly results, Profit & Loss, Balance Sheet and Cash Flows** come from SEC filings, restated where the company
+  restated them. Years after a merger or spin-off may not compare with the years before. A figure filed under an
+  unusual label is left blank, not guessed. Annual reports leave out the fourth quarter, so it is the year less the
+  first nine months.
+- **Operating Profit** is before interest, tax and depreciation. US companies report it after depreciation, so
+  depreciation is added back and taken out of Expenses. **Other Income** is what is left between the reported lines.
+- **EPS** is net profit divided by diluted shares, adjusted for splits. It can differ by a few cents from what the company reports.
+- **Pros and cons** follow fixed rules of thumb, such as 15% yearly growth or debt above twice equity. They haven't been
+  tested for predicting returns.
+- **PE ratio and other multiples over time** use the results that were out by then, taken as 45 days after a period
+  ends. Prices there leave dividends out.
+- **ROCE and return on equity by year** use the balance sheet at year end, so they can differ from the current figures.
+- **Some companies have no statements:** recent listings, and foreign companies that don't file US-style accounts in dollars.
+- **Offherd score** splits the score into the points each pillar adds, using your weights.
 - **What it moves with** compares one year of daily returns with every other stock covered. Above
   {CORRELATION_LIMIT} counts as close. Among about 1,200 stocks, a few matches will be coincidence.
             """

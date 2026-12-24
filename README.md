@@ -141,15 +141,17 @@ The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The S
 
 Stock Pages
 
-Click a row in the shortlist, or search for any stock, to see why it scored the way it did, its red flags, up to six years of figures from SEC filings, and which stocks it moves with. Each page has its own address, such as ?stock=AAPL, so it can be shared.
+Click a stock in any table, or search for it, to see one long page: key ratios, chart, pros and cons, peers, quarterly results, profit and loss, balance sheet, cash flows, ratios, investors, documents, its score and what it moves with. The bar under the summary jumps between sections. Each page has its own address, such as /stock?stock=AAPL, and a section can be added to it, as in #balance-sheet.
 
-- stock_detail.py: score breakdown, correlations and growth rates (no UI, no network)
-- company_history.py: turns SEC filings into yearly figures (no UI, no network)
-- fetch_history.py: runs it on every stock and writes data/company_history.csv.gz
-- stock_view.py: draws the page
-- tests/test_stock_detail.py: run with pytest
+- company_history.py: finds fiscal years and total revenue in SEC filings (no UI, no network)
+- statements.py: every line of the statements, by year and by quarter, adjusted for splits (no UI, no network)
+- statement_tables.py: turns them into tables, growth rates, pros and cons, and multiples over time (no UI, no network)
+- fetch_statements.py: runs statements.py on every stock and writes data/statements.parquet
+- stock_detail.py: score breakdown and correlations (no UI, no network)
+- company_page.py: draws the page, with stock_view.py for the score and overlap sections
+- tests/test_stock_detail.py and tests/test_statements.py: run with pytest
 
-The weekly refresh also runs python fetch_history.py.
+The weekly refresh also runs python fetch_statements.py. Links to annual and quarterly reports come from fetch_sec_scans.py.
 
 Portfolio X-ray
 

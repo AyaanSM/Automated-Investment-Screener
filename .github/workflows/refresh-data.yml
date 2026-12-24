@@ -26,7 +26,7 @@ jobs:
         continue-on-error: true
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }} # optional: "name email", as the SEC asks
-      - run: python fetch_history.py # reuses the filings downloaded by the red flags step
+      - run: python fetch_statements.py # the statements on each stock's page; reuses the filings downloaded by the red flags step
         continue-on-error: true
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
