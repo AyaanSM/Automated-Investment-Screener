@@ -7,6 +7,7 @@ Writes  data/stock_data.csv  one row of fundamentals per ticker
         data/prices.csv      one year of daily adjusted closes, one column per ticker
         data/breadth.csv     how many stocks took part in each day's moves, over the same year
         data/monthly_prices.csv.gz  ten years of month-end adjusted closes, plus SPY
+        data/monthly_closes.csv.gz  the same months at the price that was quoted, adjusted for splits only
         data/commodities.csv one year of daily futures prices for raw materials
 
 Units in stock_data.csv
@@ -72,6 +73,13 @@ EXTRA_FIELDS = {
     "sharesOutstanding": "sharesOutstanding",
     "analystTarget": "targetMeanPrice",
     "analystCount": "numberOfAnalystOpinions",
+    "yearHigh": "fiftyTwoWeekHigh",
+    "yearLow": "fiftyTwoWeekLow",
+    "employees": "fullTimeEmployees",
+}
+# Plain facts about the company, for the top of its page.
+TEXT_FIELDS = {
+    "website": "website", "city": "city", "state": "state", "country": "country", "exchange": "fullExchangeName",
 }
 # These set the share price or market value, in dollars, against the company's own accounts.
 DOLLAR_FIELDS = {
@@ -94,7 +102,7 @@ STOCK_COLUMNS = [
     "ticker", "company", "sector", "marketCap", "forwardPE", "trailingPE", "pegRatio",
     "priceToBook", "debtToEquity", "returnOnEquity", "operatingMargins", "revenueGrowth",
     "freeCashflow", "beta", "dividendYield", "industry", *EXTRA_FIELDS, *DOLLAR_FIELDS, *DATE_FIELDS,
-    "nextEarningsIsEstimate", "listedSince",
+    "nextEarningsIsEstimate", "listedSince", *TEXT_FIELDS,
 ]
 
 # Yahoo uses its own sector names. These are the GICS equivalents.
@@ -199,6 +207,7 @@ def parse_info(ticker, info, company="", sector=""):
         **{name: to_date(info.get(field)) for name, field in DATE_FIELDS.items()},
         "nextEarningsIsEstimate": bool(info.get("isEarningsDateEstimate")),
         "listedSince": to_date((to_number(info.get("firstTradeDateMilliseconds")) or math.nan) / 1000),
+        **{name: str(info.get(field) or "").strip() or None for name, field in TEXT_FIELDS.items()},
     }
 
 
@@ -272,12 +281,15 @@ def fetch_fundamentals(universe):
     return pd.DataFrame(ordered, columns=STOCK_COLUMNS)
 
 
-def download_closes(tickers, interval="1d", **span):
-    """Adjusted closes for a batch, for a span such as period="2y" or start=date. Empty on failure."""
+def download_closes(tickers, interval="1d", dividends=True, **span):
+    """Closes for a batch, for a span such as period="2y" or start=date. Empty on failure.
+
+    Always adjusted for splits. With dividends, earlier prices are also lowered by what was paid out since,
+    which is right for returns and wrong for comparing a price with that year's earnings.
+    """
     try:
-        # auto_adjust=True makes "Close" the split- and dividend-adjusted price.
         raw = yf.download(
-            tickers, interval=interval, auto_adjust=True, progress=False, threads=False, **span
+            tickers, interval=interval, auto_adjust=dividends, progress=False, threads=False, **span
         )
         if raw is None or raw.empty:
             return pd.DataFrame()
@@ -347,13 +359,13 @@ def fetch_prices(tickers, period="1y"):
     return prices[[t for t in tickers if t in prices.columns]].round(4)
 
 
-def fetch_monthly(tickers):
+def fetch_monthly(tickers, dividends=True):
     """Ten years of month-end closes, with SPY. Stocks that fail are left out."""
     wanted = [*tickers, "SPY"]
     start_date = f"{pd.Timestamp.now() - pd.DateOffset(years=10, months=3):%Y-%m-%d}"  # ten full years, with room
     frames = []
     for start in range(0, len(wanted), PRICE_BATCH_SIZE):
-        frames.append(download_closes(wanted[start:start + PRICE_BATCH_SIZE], "1mo", start=start_date))
+        frames.append(download_closes(wanted[start:start + PRICE_BATCH_SIZE], "1mo", dividends, start=start_date))
         time.sleep(REQUEST_DELAY)
     frames = [frame for frame in frames if not frame.empty]
     if not frames:
@@ -397,12 +409,13 @@ def save_commodities():
 def save_market_files(prices, tickers):
     """Everything that is worked out from prices. prices holds two years."""
     save_daily_prices(prices)
-    monthly = fetch_monthly(tickers)
-    if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
-        # mtime=0 makes identical data give an identical file.
-        monthly.to_csv(DATA_DIR / "monthly_prices.csv.gz", compression={"method": "gzip", "mtime": 0})
-    else:
-        print("Kept the old monthly prices: too few stocks answered")
+    for name, dividends in (("monthly_prices", True), ("monthly_closes", False)):
+        monthly = fetch_monthly(tickers, dividends)
+        if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
+            # mtime=0 makes identical data give an identical file.
+            monthly.to_csv(DATA_DIR / f"{name}.csv.gz", compression={"method": "gzip", "mtime": 0})
+        else:
+            print(f"Kept the old {name}: too few stocks answered")
     save_commodities()
 
 

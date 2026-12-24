@@ -111,16 +111,3 @@ def draw_filings_page():
         draw_upcoming(table)
     with third:
         draw_recent(table)
-
-
-def draw_stock_filings(ticker):
-    """One company's latest filings, for the stock page."""
-    listed = data.load("filings")
-    mine = listed[listed["ticker"].eq(ticker)] if len(listed) else listed
-    if mine.empty:
-        st.caption("No recent filings on record.")
-        return
-    st.dataframe(
-        pd.DataFrame({"Filed": pd.to_datetime(mine["filed"]), "About": mine["topic"], "Also": mine["alsoAbout"].fillna(""), "Form": mine["form"], "Read it": mine["url"]}),
-        hide_index=True, row_height=36, height=36 * (min(len(mine), 8) + 1) + 3, column_config=LINK,
-    )

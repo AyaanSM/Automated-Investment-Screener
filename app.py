@@ -23,8 +23,9 @@ import tool_data
 from backtest_view import draw_backtest
 from calculators_view import draw_calculators
 from charts_view import draw_charts
+from company_page import draw_company_page
 from compare_view import draw_compare
-from filings_view import draw_filings_page, draw_stock_filings
+from filings_view import draw_filings_page
 from funds_view import draw_funds
 from landing_view import draw_landing
 from listings_view import draw_listings
@@ -35,7 +36,6 @@ from portfolio_view import draw_portfolio
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE, preset_rules
-from today_view import draw_live_price
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
@@ -163,17 +163,14 @@ def stock_page():
     st.session_state["last_stock"] = ticker
     screen = screener_view.run_screen(stocks)
     came_from, params = st.session_state.get("came_from", ("Screener", {}))
-    with st.container(horizontal=True, vertical_alignment="center", key="stock_actions"):
+
+    def back():
         if st.button(f"Back to {came_from}", icon=":material/arrow_back:", type="tertiary"):
             st.switch_page(PAGES[came_from], query_params=params)
-        if st.button("Chart", icon=":material/candlestick_chart:"):
-            st.switch_page(PAGES["Charts"], query_params={"symbol": ticker})
-        watch_button(ticker)
-    draw_live_price(ticker, COLORS)
-    stock_view.draw_stock_page(
-        ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS,
-        draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()),
-        draw_owners=lambda: draw_stock_owners(ticker), draw_filings=lambda: draw_stock_filings(ticker),
+
+    draw_company_page(
+        ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS, came_back=back, watch_button=watch_button,
+        draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()), draw_owners=lambda: draw_stock_owners(ticker),
     )
 
 

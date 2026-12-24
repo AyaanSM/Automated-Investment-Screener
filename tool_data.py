@@ -31,7 +31,9 @@ SOURCES = {
     "trades": DATA_DIR / "insider_trades.csv.gz",
     "owners": DATA_DIR / "institutional_owners.csv.gz",
     "filings": DATA_DIR / "filings.csv.gz",
+    "reports": DATA_DIR / "reports.csv.gz",
     "monthly": DATA_DIR / "monthly_prices.csv.gz",
+    "monthly_closes": DATA_DIR / "monthly_closes.csv.gz",
     "breadth": DATA_DIR / "breadth.csv",
     "commodities": DATA_DIR / "commodities.csv",
     "fund_list": DATA_DIR / "funds.csv",
@@ -42,7 +44,7 @@ SOURCES = {
     "volume": DATA_DIR / "volume.csv",
     "universe": DATA_DIR.parent / "tickers.csv",
 }
-DATED = ("prices", "funds", "monthly", "breadth", "commodities", "fund_monthly")
+DATED = ("prices", "funds", "monthly", "monthly_closes", "breadth", "commodities", "fund_monthly")
 EMPTY = {"trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS}
 
 

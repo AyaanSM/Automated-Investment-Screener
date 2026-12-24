@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import company_history
+import statements
 import point_in_time as pit
 import screener_engine as engine
 import stock_detail as detail
@@ -73,15 +73,10 @@ def test_correlations_are_sorted_and_skip_short_histories():
     assert detail.correlations_with(prices, "GONE").empty
 
 
-def test_growth_needs_positive_ends():
-    history = pd.DataFrame({
-        "fiscalYearEnd": ["2022-12-31", "2023-12-31", "2024-12-31"],
-        "revenue": [100.0, 90.0, 121.0], "netIncome": [-5.0, 1.0, 2.0],
-    })
-    growth, years = detail.yearly_growth(history, "revenue")
-    assert (growth, years) == (pytest.approx(0.1), 2)
-    assert np.isnan(detail.yearly_growth(history, "netIncome")[0])
-    assert np.isnan(detail.yearly_growth(history.head(2), "revenue")[0])
+def yearly_history(facts):
+    # Statements are kept in millions of dollars.
+    periods = statements.build(facts.assign(val=facts["val"] * 1e6), "2026-12-24")
+    return periods[periods["kind"].eq(statements.YEAR)]
 
 
 def filed(*rows):
@@ -103,24 +98,15 @@ def test_history_uses_fiscal_years_not_rolling_twelve_months():
         ("Revenues", "2025-07-01", "2026-06-30", "2026-08-01", 125.0),  # a utility's rolling year
         ("SalesRevenueNet", "2025-01-01", "2025-12-31", "2026-02-10", 30.0),  # one business line
     )
-    history = company_history.yearly_history(facts, "2026-12-24")
-    assert history["fiscalYearEnd"].tolist() == ["2023-12-31", "2024-12-31", "2025-12-31"]
+    history = yearly_history(facts)
+    assert history["periodEnd"].tolist() == ["2023-12-31", "2024-12-31", "2025-12-31"]
     assert history["revenue"].tolist() == [100, 108, 120]
     assert history["netIncome"].isna().all()
 
 
 def test_history_is_empty_for_a_company_that_stopped_filing():
     facts = filed(("Revenues", "2020-01-01", "2020-12-31", "2021-02-10", 100.0))
-    assert company_history.yearly_history(facts, "2026-12-24").empty
-
-
-def test_price_change_says_when_a_stock_listed_late():
-    days = pd.date_range("2026-01-01", periods=200)
-    prices = pd.DataFrame({"OLD": np.linspace(100, 150, 200), "NEW": np.linspace(100, 150, 200)}, index=days)
-    prices.loc[days[:50], "NEW"] = np.nan
-    assert detail.price_change(prices, "OLD") == (pytest.approx(0.5), None)
-    assert detail.price_change(prices, "NEW")[1] == days[50]
-    assert np.isnan(detail.price_change(prices.tail(20), "OLD")[0])
+    assert yearly_history(facts).empty
 
 
 def years_of(tag, values, first=2022):
@@ -135,16 +121,14 @@ def test_quarter_labeled_as_a_full_year_is_ignored():
         *years_of("Revenues", [100.0, 110.0, 120.0, 130.0]),
         ("Revenues", "2025-01-01", "2025-12-31", "2026-04-23", 30.0),
     )
-    assert company_history.yearly_history(facts, "2026-12-24")["revenue"].tolist() == [100, 110, 120, 130]
+    assert yearly_history(facts)["revenue"].tolist() == [100, 110, 120, 130]
 
 
 CONTRACTS = "RevenueFromContractWithCustomerExcludingAssessedTax"
 
 
 def revenue_of(*rows):
-    history = company_history.yearly_history(
-        filed(*rows, *years_of("NetIncomeLoss", [1.0] * 4)), "2026-12-24"
-    )
+    history = yearly_history(filed(*rows, *years_of("NetIncomeLoss", [1.0] * 4)))
     return history["revenue"].tolist()
 
 
@@ -174,7 +158,7 @@ def test_bank_revenue_is_the_sum_of_its_two_parts():
         *years_of("NoninterestIncome", [30.0, 30.0, 30.0, 30.0]),
         *years_of("Revenues", [150.0, 160.0]),
     )
-    assert company_history.yearly_history(facts, "2026-12-24")["revenue"].tolist() == [100, 105, 110, 115]
+    assert yearly_history(facts)["revenue"].tolist() == [100, 105, 110, 115]
 
 
 def test_revenue_is_blank_when_rent_is_larger_than_the_total():

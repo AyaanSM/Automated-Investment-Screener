@@ -9,6 +9,9 @@ import pandas as pd
 
 COLUMNS = ["ticker", "filed", "form", "topic", "alsoAbout", "serious", "url"]
 KEEP_DAYS = 120  # how much history the list holds
+REPORT_COLUMNS = ["ticker", "kind", "filed", "period", "url"]
+ANNUAL, QUARTERLY, RELEASE = "annual", "quarterly", "release"
+KEEP_REPORTS = {ANNUAL: 12, QUARTERLY: 12, RELEASE: 12}  # newest of each kind, for the stock page
 
 RESULTS, INVESTORS, OTHER = "Quarterly results", "Investor update", "Other news"
 # Most important first: a filing with several items is listed under the first one.
@@ -64,6 +67,11 @@ def classify(form, items):
     return (topics[0], topics[1:]) if topics else (OTHER, [])
 
 
+def _address(cik, number, document):
+    folder = f"https://www.sec.gov/Archives/edgar/data/{cik}/{number.replace('-', '')}/"
+    return folder + (document or f"{number}-index.htm")
+
+
 def tidy_filings(ticker, cik, record, today):
     """Rows for one company from the SEC's submissions JSON, newest first.
 
@@ -79,10 +87,28 @@ def tidy_filings(ticker, cik, record, today):
         seen.add(form)
         if topic is None or (filed < since and not latest_report):
             continue
-        folder = f"https://www.sec.gov/Archives/edgar/data/{cik}/{number.replace('-', '')}/"
         rows.append({
             "ticker": ticker, "filed": filed, "form": form, "topic": topic, "alsoAbout": "; ".join(others),
             "serious": topic in SERIOUS or any(other in SERIOUS for other in others),
-            "url": folder + (document or f"{number}-index.htm"),
+            "url": _address(cik, number, document),
         })
+    return rows
+
+
+def tidy_reports(ticker, cik, record):
+    """One company's annual reports, quarterly reports and results announcements, newest first.
+
+    The SEC lists at least the latest year or 1,000 filings here, so a company that files a lot, such as a
+    large bank, has fewer of them.
+    """
+    recent = (record or {}).get("filings", {}).get("recent", {})
+    rows, left = [], dict(KEEP_REPORTS)
+    fields = ("filingDate", "reportDate", "form", "items", "accessionNumber", "primaryDocument")
+    for filed, period, form, items, number, document in zip(*(recent.get(field, []) for field in fields)):
+        kind = {"10-K": ANNUAL, "10-Q": QUARTERLY}.get(form)
+        if form == "8-K" and "2.02" in str(items).split(","):
+            kind = RELEASE
+        if kind and left[kind]:
+            left[kind] -= 1
+            rows.append({"ticker": ticker, "kind": kind, "filed": filed, "period": period, "url": _address(cik, number, document)})
     return rows
