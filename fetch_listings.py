@@ -3,7 +3,6 @@
 Usage:  python fetch_listings.py
 
 Writes  data/new_listings.csv      companies that began trading in the past year, with their first and latest prices
-        data/listing_prices.csv.gz their daily closes
         data/coming_listings.csv   companies on the calendar for the coming weeks
 
 Yahoo's calendar mixes new companies with new funds, companies that only moved exchange, and blank-check
@@ -114,8 +113,6 @@ def main():
         print(f"NOT SAVED: only {len(listings)} listings could be described. The old files were left alone.")
         return 1
     source.save_csv(listings, source.DATA_DIR / "new_listings.csv", index=False)
-    closes = prices[listings["ticker"]].dropna(how="all").rename_axis("date").round(3)
-    closes.to_csv(source.DATA_DIR / "listing_prices.csv.gz", compression={"method": "gzip", "mtime": 0})
     coming = calendar[calendar["date"] > pd.Timestamp(today)].sort_values("date")
     source.save_csv(coming, source.DATA_DIR / "coming_listings.csv", index=False)
     print(f"Saved {len(listings)} new listings and {len(coming)} expected ones")

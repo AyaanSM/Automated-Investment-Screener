@@ -45,7 +45,7 @@ def draw_new(known):
     shown = pd.DataFrame({
         "Ticker": found["ticker"], "Company": found["company"], "Industry": found["industry"], "First day": found["listed"],
         "Since first day": found["sinceFirst"] * 100, "Against SPY": found["vsMarket"] * 100,
-        "Below high": found["belowHigh"] * 100, "Size": found["marketCap"] / 1e9,
+        "Below high": found["belowHigh"] * 100, "Size": found["marketCap"] / 1e6,
     })
     number = st.column_config.NumberColumn
     st.dataframe(
@@ -56,7 +56,7 @@ def draw_new(known):
             "First day": st.column_config.DateColumn(format="MMM D, YYYY"),
             "Since first day": number(format="%+.0f%%", help="From the first day's close to the latest one"),
             "Against SPY": number(format="%+.0f%%", help="Percentage points ahead of or behind SPY since that day"),
-            "Below high": number(format="%.0f%%", help="Below the highest close so far"), "Size": number(format="$%,.1fB"),
+            "Below high": number(format="%.0f%%", help="Below the highest close so far"), "Size": number(format="$%,.0fM", help="Company value in millions"),
         },
     )
     st.caption(

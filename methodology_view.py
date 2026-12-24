@@ -84,6 +84,20 @@ Click any row in a table, or use the search at the top of every page. The page h
     draw_portfolio_method()
     with st.expander("How the Market page is measured"):
         draw_market_method()
+    with st.expander("Charts, returns, new listings, funds and watchlists"):
+        st.markdown("""
+- **Charts** use daily prices adjusted for splits and dividends, updated after each close. The ten-year view uses month-ends.
+  Averages and RSI describe the past and have a weak record as forecasts.
+- **Your index** buys on the first day and never trades. Weighing it by company size uses today's sizes, which favors past
+  winners. The year-by-year table goes back to the starting weights every January.
+- **New listings** come from Yahoo Finance's calendar. A company counts as new when its first price ever is within a week of
+  its calendar date. Returns start at the first day's close, because offer prices aren't in the data.
+- **Funds** are about a hundred large ETFs and mutual funds picked by hand, so funds that closed are missing. Returns are after
+  costs and before taxes and sales charges. Yahoo lists only the ten largest holdings of each fund.
+- **Mutual fund payouts** can take days to reach the data. Until then, that fund's last days are left out, so that a payout
+  doesn't look like a loss.
+- **Your watchlist** stays in your own browser. Offherd never receives a copy to keep.
+""")
     with st.expander("Limits to know about"):
         st.markdown(
             """
