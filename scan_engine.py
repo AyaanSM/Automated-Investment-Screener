@@ -31,9 +31,9 @@ class Field(NamedTuple):
     aliases: tuple = ()
 
 
-PRICE, TREND, VALUE, PROFIT, GROWTH, BALANCE, OWNERS, EVENTS, RISK, MARKET = (
+PRICE, TREND, VALUE, PROFIT, GROWTH, BALANCE, OWNERS, EVENTS, RISK, MARKET, TRADING = (
     "Price and returns", "Trend", "Valuation", "Profitability", "Growth", "Balance sheet", "Owners",
-    "Results and events", "Risk", "Against the market",
+    "Results and events", "Risk", "Against the market", "Trading",
 )
 
 FIELDS = {
@@ -69,6 +69,16 @@ FIELDS = {
     "Volume surge": Field("volumeSurge", TIMES, TREND, "Shares traded a day over 10 days, against the 3-month average"),
     "3-month return vs sector": Field("vsSector3m", PERCENT, TREND, "Points ahead of the sector's median stock over 3 months"),
     "1-year return vs sector": Field("vsSector1y", PERCENT, TREND, "Points ahead of the sector's median stock over a year"),
+
+    "Opening gap": Field("openGap", PERCENT, TRADING, "Opening price on the last trading day against the close before it"),
+    "Last day's volume": Field("dayVolume", TIMES, TRADING, "Shares traded on the last day, against the average of the 50 days before"),
+    "Weekly volume record": Field("weekVolumeRecord", TIMES, TRADING, "Shares traded over 5 days, against the busiest earlier 5 days in five years. 1 or more is a record"),
+    "Monthly volume record": Field("monthVolumeRecord", TIMES, TRADING, "Shares traded over 21 days, against the busiest earlier 21 days in five years. 1 or more is a record"),
+    "Volume trend": Field("volumeTrend", TIMES, TRADING, "Average volume over the last month, against the 3 months before it"),
+    "Volume on rising days": Field("upVolumeShare", PERCENT, TRADING, "Share of the last 50 days' volume that traded on days when the price rose"),
+    "Big up days": Field("bigUpDays", COUNT, TRADING, "Of the last 10 trading days, those up at least 4% on 1.5 times the usual volume"),
+    "Big down days": Field("bigDownDays", COUNT, TRADING, "Of the last 10 trading days, those down at least 4% on 1.5 times the usual volume"),
+    "Days since a higher close": Field("highestInDays", DAYS, TRADING, "Trading days since it last closed above today's price. Counts back five years at most, dividends left out"),
 
     "1-week return vs SPY": Field("vsMarket1w", PERCENT, MARKET, "Points ahead of SPY over a week"),
     "1-month return vs SPY": Field("vsMarket1m", PERCENT, MARKET, "Points ahead of SPY over a month"),
@@ -206,7 +216,7 @@ def build_table(stocks, signals, long_term, flags, insiders, institutions, today
     pair = out.loc[eligible, ["earningsYield", "returnOnCapital"]].dropna().astype(float)
     if len(pair):
         out["magicRank"] = pair.rank(ascending=False).sum(axis=1).rank(method="min")
-    return out
+    return out.copy()  # joins the many columns added above into one block
 
 
 def in_units(table, name):
@@ -372,6 +382,27 @@ class _Parser:
             self.depth -= 1
 
 
+def split_rules(text):
+    """The separate rules of a query, for showing them one by one. A query with OR stays in one piece."""
+    tokens, depth, starts, words = _tokens(text), 0, [0], []
+    for position, (kind, value) in enumerate(tokens):
+        depth += {"(": 1, ")": -1}.get(value, 0) if kind == "symbol" else 0
+        if kind == "word" and depth == 0:
+            words.append(value.upper())
+            if value.upper() == "AND":
+                starts.append(position + 1)
+    if "OR" in words:
+        return [" ".join(value for _, value in tokens)]
+    ends = [*(start - 1 for start in starts[1:]), len(tokens)]
+    pieces = (" ".join(value for _, value in tokens[a:b]) for a, b in zip(starts, ends))
+    return [piece.replace("( ", "(").replace(" )", ")") for piece in pieces]
+
+
+def metrics_in(text):
+    """Names of the metrics a query uses, in order, without running it."""
+    return list(dict.fromkeys(NAMES[" ".join(value.lower().split())] for kind, value in _tokens(text) if kind == "field"))
+
+
 def run_query(table, text):
     """(matching rows, names of the metrics used, rows that couldn't be fully checked)."""
     if not text.strip():
@@ -380,6 +411,19 @@ def run_query(table, text):
     holds, known = parser.any_of()
     parser.finish()
     return table[holds], list(dict.fromkeys(parser.used)), int((~known).sum())
+
+
+def find_screens(text):
+    """Keys of the ready-made screens that mention every word, in the name, description, group or metrics."""
+    words = text.lower().split()
+    # Words match from their start, so "div" finds dividends but "row" doesn't find growth.
+    def score(scan):
+        name, rest = scan.name.lower(), " ".join([scan.about, scan.group, *metrics_in(scan.query)]).lower()
+        in_name = [bool(re.search(rf"\b{re.escape(word)}", name)) for word in words]
+        found = all(hit or re.search(rf"(?<!\w){re.escape(word)}", rest) for hit, word in zip(in_name, words))
+        return (sum(in_name) + 1) if found else 0
+    scores = {key: score(scan) for key, scan in SCANS.items()}
+    return sorted((key for key in scores if scores[key]), key=lambda key: -scores[key])
 
 
 def compute_ratio(table, text):
