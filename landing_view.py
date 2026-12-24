@@ -9,6 +9,7 @@ import streamlit as st
 import backtest_engine as backtest
 import backtest_view
 import forensic_checks as forensic
+import holdings_map
 import portfolio_engine as xray
 import portfolio_view
 import screener_engine as engine
@@ -126,31 +127,16 @@ def example_portfolio(stocks, prices):
     return weights, xray.measure_risk(weights, returns), returns.corr()
 
 
-def keep_apart(spots, radius):
-    """Nudge overlapping dots until they only touch, so that every name stays readable."""
-    points, sizes = spots.to_numpy(copy=True), radius.reindex(spots.index).to_numpy()
-    for _ in range(60):
-        for a in range(len(points)):
-            for b in range(a):
-                gap = points[a] - points[b]
-                distance = max(np.hypot(*gap), 1e-6)
-                overlap = sizes[a] + sizes[b] - distance
-                if overlap > 0:
-                    points[a] += gap / distance * overlap / 2
-                    points[b] -= gap / distance * overlap / 2
-    return pd.DataFrame(points, index=spots.index, columns=spots.columns)
-
-
 def holdings_picture(weights, corr, c, svg_image):
     """The holdings start evenly spread, then move to where their correlations put them."""
     width, height, edge = 560, 430, 62
-    spots = xray.correlation_map(corr)
+    spots = holdings_map.correlation_map(corr)
     spots = (spots - spots.min()) / (spots.max() - spots.min())
     spots = pd.DataFrame({
         "x": edge + spots["x"] * (width - 2 * edge), "y": edge + spots["y"] * (height - 2 * edge),
     })
     radius = 82 * np.sqrt(weights / weights.sum())
-    spots = keep_apart(spots, radius)
+    spots = holdings_map.keep_apart(spots, radius)
     turn = np.linspace(-np.pi / 2, 1.5 * np.pi, len(spots), endpoint=False)
     start_x, start_y = width / 2 + 205 * np.cos(turn), height / 2 + 150 * np.sin(turn)
 
