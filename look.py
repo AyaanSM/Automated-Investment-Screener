@@ -46,41 +46,52 @@ def style(c):
     logo_url = "data:image/svg+xml;base64," + base64.b64encode(logo(c).encode()).decode()
     return f"""
 <style>
-.block-container {{max-width: 1240px; padding: 5.6rem 2.5rem 5rem;}}
+.block-container {{max-width: 1240px; padding: 6.8rem 2.5rem 5rem;}}
 h1, h2, h3, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
 
 /* The bar across the top of every page. Streamlit's own bar keeps only its settings menu. */
-[data-testid="stHeader"] {{background: transparent;}}
+[data-testid="stHeader"] {{background: transparent; height: 4.8rem;}}
 [data-testid="stHeader"], [data-testid="stHeader"] * {{pointer-events: none;}}
 [data-testid="stHeader"] :is(button, button *) {{pointer-events: auto;}}
 /* The "running" sign would cover the menu button while a page loads */
 [data-testid="stStatusWidget"] {{position: fixed; top: auto; bottom: 1rem; right: 1.2rem;}}
-.st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: 3.75rem; padding: 0 4rem 0 2.5rem; z-index: 999980;
+.st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: 4.8rem; padding: 0 4rem 0 2.5rem; z-index: 999980;
   background: {c["surface"]}; border-bottom: 1px solid {c["line"]}; flex-wrap: nowrap; gap: 1.6rem;}}
 /* The app's owner sees extra buttons on Streamlit Cloud, so make room for them */
 body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 16rem;}}
 .st-key-top_bar > * {{width: auto; flex: 0 0 auto;}}
-.st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 380px; min-width: 0;}}
+.st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 400px; min-width: 0;}}
+.st-key-search .react-aria-ComboBox > div {{height: 2.95rem;}}
+.st-key-search input {{height: 100%; font-size: 1.08rem;}}
 .st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
 .st-key-logo a {{padding: 0; background: none; gap: .5rem;}}
-.st-key-logo a::before {{content: ""; width: 30px; height: 30px; background: url("{logo_url}") center / contain no-repeat;}}
-.st-key-logo a p {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.4rem; font-weight: 700;
+.st-key-logo a::before {{content: ""; width: 36px; height: 36px; background: url("{logo_url}") center / contain no-repeat;}}
+.st-key-logo a p {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.7rem; font-weight: 700;
   letter-spacing: -.03em; color: {c["ink"]};}}
 .st-key-main_pages {{flex-wrap: nowrap; gap: .3rem;}}
-.st-key-main_pages a {{padding: .35rem .7rem; border-radius: 9px;}}
-.st-key-main_pages a p {{white-space: nowrap;}}
-.st-key-open_page a {{background: {c["tint"]};}}
-.st-key-open_page a p {{font-weight: 600; color: {c["accent"]};}}
+.st-key-main_pages a {{padding: .6rem .95rem; border-radius: 12px;}}
+.st-key-main_pages a:hover {{background: {c["panel"]};}}
+.st-key-main_pages a p {{white-space: nowrap; font-size: 1.2rem; font-weight: 600; color: {c["ink"]};}}
+.st-key-open_page a, .st-key-open_page a:hover {{background: {c["tint"]};}}
+.st-key-main_pages .st-key-open_page a p {{color: {c["accent"]};}}
+
+/* All tools is the one solid button in the bar */
+.st-key-all_pages [data-testid="stPopoverButton"] {{background: {c["accent"]}; color: {c["on_accent"]};
+  padding: .6rem 1.1rem; border-radius: 12px;}}
+.st-key-all_pages [data-testid="stPopoverButton"]:is(:hover, :focus, :active) {{color: {c["on_accent"]};
+  filter: brightness(1.12);}}
+.st-key-all_pages [data-testid="stPopoverButton"] :is(p, span) {{color: inherit;}}
+.st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: 1.2rem; font-weight: 600; white-space: nowrap;}}
 
 /* The menu behind All tools */
 .st-key-menu {{gap: 2.2rem; flex-wrap: nowrap; align-items: flex-start; padding: .3rem .4rem;}}
 .st-key-menu > div {{width: 235px; gap: .1rem;}}
 .st-key-menu :is([data-testid="stElementContainer"], [data-testid="stPageLink"]) {{width: 100%;}}
-.st-key-menu a {{width: 100%; padding: .45rem .5rem; border-radius: 9px;}}
+.st-key-menu a {{width: 100%; padding: .3rem .5rem; border-radius: 9px;}}
 .st-key-menu a > span:last-child {{overflow: visible;}}
 .st-key-menu a:hover {{background: {c["panel"]};}}
-.st-key-menu a p {{font-weight: 500;}}
-.menu-group {{color: {c["muted"]}; font-size: .92rem; padding: 0 .5rem; margin-bottom: .35rem;}}
+.st-key-menu a p {{font-size: 1.1rem; font-weight: 500;}}
+.menu-group {{color: {c["muted"]}; font-size: 1rem; padding: 0 .5rem; margin-bottom: .35rem;}}
 
 /* Titles */
 .page-title {{font-size: clamp(1.9rem, 3vw, 2.4rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.05;
@@ -132,9 +143,12 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
   .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: auto;}}
 }}
 @media (max-width: 640px) {{
-  .block-container {{padding: 5rem 1.1rem 3rem;}}
+  .block-container {{padding: 6.1rem 1.1rem 3rem;}}
   .st-key-top_bar {{padding: 0 3.1rem 0 1rem; gap: .7rem;}}
   .st-key-logo a p {{display: none;}}
+  .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .5rem .75rem;}}
+  .st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: 1.08rem;}}
+  .st-key-menu a p {{font-size: 1.05rem;}}
   .st-key-menu {{gap: 1rem;}}
   .st-key-menu > div {{width: 10.2rem;}}
   .st-key-kpis [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
