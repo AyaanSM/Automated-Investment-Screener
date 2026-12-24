@@ -13,6 +13,10 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+import fresh_code
+
+fresh_code.forget_changed_modules()  # before the app's own imports, so a deploy never mixes old and new code
+
 import screener_engine as engine
 import stock_view
 from backtest_view import draw_backtest
