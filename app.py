@@ -585,6 +585,8 @@ months times share price.
 - **Stocks without usable Yahoo data are skipped**, so the number scanned can be slightly lower.
 - **Sectors** are the official GICS ones for the S&P 500 and Yahoo's closest match for the rest.
 - **Index lists are free community copies** and can lag an official change by a few days.
+- **Only today's members and most-traded names are here**, so companies that failed or were bought are
+  missing. That is survivorship bias.
             """
         )
     with st.expander("1. Score every stock from 0 to 100", expanded=True):
@@ -634,13 +636,12 @@ the same test to every stock shown in the shortlist.
   can show negative free cash flow while still being profitable. Turn the toggle off to include them.
 - **The data comes from Yahoo Finance** and can be late or wrong. Confirm key figures in SEC filings.
 - **The weights are judgment calls** and have not been backtested.
-- **Survivorship bias:** the list holds companies that are in an index or heavily traded today, so past
-  failures are missing.
+- **Survivorship bias:** the list holds companies that are large today, so past failures are missing.
+- **Correlation is backward-looking.** It covers one year, and stocks often move together more in a crash.
 - **Heavy trading isn't quality.** Some of the most-traded stocks are speculative or unprofitable. The
   hard filters are what remove them.
 - **Foreign reporters have gaps.** Price/book and free cash flow are left blank for the few companies
   that don't report in US dollars, such as ASML.
-- **Correlation is backward-looking.** It covers one year, and stocks often move together more in a crash.
 - **This screen doesn't detect accounting problems.** Check cash flow and red flags in the filings.
             """
         )
