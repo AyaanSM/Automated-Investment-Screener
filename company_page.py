@@ -7,6 +7,7 @@ can be linked to, as in /stock?stock=AAPL#balance-sheet.
 
 import html
 import io
+import re
 
 import numpy as np
 import pandas as pd
@@ -23,20 +24,21 @@ import tool_data as data
 from compare_view import closest_peers, show
 from forensic_view import draw_stock_flags
 from statements import LATEST, QUARTER, YEAR
-from stock_view import draw_clickable, dollars
-from today_view import draw_live_price, quote
+from stock_view import dollars
+from today_view import price_now, quote
 
 STATEMENTS_FILE = data.DATA_DIR / "statements.parquet"
 SECTIONS = {
     "chart": "Chart", "analysis": "Analysis", "peers": "Peers", "quarters": "Quarters", "profit-loss": "Profit & Loss",
     "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios", "investors": "Investors",
-    "documents": "Documents", "flags": "Red flags", "score": "Score", "overlap": "Overlap",
+    "documents": "Documents", "score": "Score",
 }
-PEERS = 8
+QUIET_ROWS = {"Free Cash Flow", "CFO/OP %"}  # rows in gray, because they are worked out from the ones above
+PEERS = 6
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 SPANS = {"1M": 1, "6M": 6, "1Yr": 12, "3Yr": 36, "5Yr": 60, "10Yr": 120}
 DAILY_MONTHS = 24  # daily bars cover two years; longer charts use month ends
-PRICE, SALES = "Price", "Sales & margin"
+PRICE, PE, SALES = "Price", "PE ratio", "Sales & margin"
 MULTIPLES = {"PE ratio": "pe", "EV / EBITDA": "evEbitda", "Price to book": "pb", "Market cap / Sales": "ps"}
 ABOUT_MULTIPLES = {
     "pe": "Price against the last twelve months' earnings per share. Losses and multiples above 200 are left blank.",
@@ -76,87 +78,155 @@ def at_live_price(table, ticker):
 
 
 def _style(c):
+    """Sizes, spacing and grays follow Screener.in's company page, measured in a browser. The colors are Offherd's."""
     st.html(f"""<style>
-    /* Blocks stand out from a slightly darker page, under a bar of links as wide as the window */
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
     [data-testid="stMain"] {{background: {c["page"]};}}
-    [class*="st-key-block_"] {{background: {c["surface"]}; border-radius: 8px; padding: 1.5rem 2rem 1.7rem; gap: 1rem;}}
-    .st-key-company {{gap: 1.5rem;}}
-    [data-testid="stElementContainer"]:has(.co-nav) {{position: sticky; top: 4.8rem; z-index: 90;}}
-    .co-nav {{display: flex; gap: .15rem 1.25rem; overflow-x: auto; scrollbar-width: none; background: {c["surface"]};}}
-    .co-bar {{background: {c["surface"]}; box-shadow: 0 0 0 100vmax {c["surface"]}, 0 1px 0 100vmax {c["line"]}; clip-path: inset(0 -100vmax -1px);}}
-    .co-nav a {{flex: none; padding: .75rem 0 .65rem; font-size: .92rem; font-weight: 500; color: {c["muted"]}; text-decoration: none;
-      border-bottom: 2px solid transparent;}}
+    .block-container:has(.co-nav) {{max-width: 1360px; padding: 4.8rem 48px 4rem;}}
+    .block-container:has(.co-nav) > [data-testid="stVerticalBlock"] {{gap: 0;}}
+    .st-key-company {{gap: 32px;}}
+    .st-key-company :is(h1, h2, h3, p, li, a, span, b, small, label, td, th, input, button, button p, [data-testid="stCaptionContainer"] p):not([data-testid="stIconMaterial"]) {{font-family: Inter, sans-serif;}}
+
+    /* The bar of links under the app's own bar */
+    .st-key-co_bar {{position: sticky; top: 4.8rem; z-index: 90; height: 36px; gap: 0; margin-bottom: -8px; background: {c["stripe"]};
+      box-shadow: 0 0 0 100vmax {c["stripe"]}; clip-path: inset(0 -100vmax);}}
+    .st-key-co_bar > :has(.co-nav) {{min-width: 0; flex: 1 1 0;}}
+    .co-nav {{display: flex; overflow-x: auto; scrollbar-width: none; height: 36px;}}
+    .co-nav a {{flex: none; padding: 8px 16px 4px; font-size: 14px; line-height: 22px; color: {c["soft"]}; text-decoration: none; border-bottom: 2px solid transparent;}}
     .co-nav a:hover {{color: {c["ink"]};}}
-    .co-nav a.on {{color: {c["accent"]}; border-color: {c["accent"]};}}
-    .co-nav a:first-child {{font-weight: 700; color: {c["ink"]};}}
+    .co-nav a.on {{color: {c["accent"]}; font-weight: 500; border-color: {c["accent"]};}}
+    .st-key-co_bar button {{min-height: 36px; height: 36px; padding: 0 0 0 12px; color: {c["soft"]};}}
+    .st-key-co_bar button p {{font-size: 14px;}}
+
+    /* Blocks */
+    [class*="st-key-block_"] {{background: {c["surface"]}; border: 0; border-radius: 16px; padding: 24px; gap: 8px; box-shadow: 0 23px 20px -24px {c["shadow"]};}}
+    .co-anchor, .co-head {{scroll-margin-top: calc(4.8rem + 84px);}}
+    [data-testid="stElementContainer"]:has(> * > .co-anchor), [data-testid="stElementContainer"]:has(> .co-anchor) {{position: absolute;}}
+    .co-head h2 {{font-size: 28px; font-weight: 500; letter-spacing: normal; line-height: 33.6px; margin: 0 0 10px; padding: 0; color: {c["ink"]};}}
+    .co-head p {{color: {c["muted"]}; font-size: 16px; line-height: 25px; margin: 0;}}
+    .co-note {{color: {c["muted"]}; font-size: 14px; font-weight: 500; line-height: 22px; margin: 8px 0 0;}}
+
+    /* The top block */
+    .st-key-block_top > [data-testid="stHorizontalBlock"]:first-child {{align-items: flex-start;}}
+    .co-top {{display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px;}}
+    .co-top h1 {{font-size: 40px; font-weight: 500; letter-spacing: normal; line-height: 48px; margin: 0; padding: 0; color: {c["ink"]};}}
+    .co-top i {{width: 4px; height: 4px; border-radius: 50%; background: {c["faded"]};}}
+    .co-price b {{font-size: 18px; font-weight: 600; line-height: 25px; margin-right: 6px;}}
+    .co-price span {{font-size: 12px; font-weight: 600; color: {c["muted"]};}}
+    .co-price span.up {{color: {c["accent"]};}}
+    .co-price small {{display: block; font-size: 11px; line-height: 16px; color: {c["muted"]};}}
+    .co-links {{display: flex; flex-wrap: wrap; gap: 4px 36px; font-size: 16px; font-weight: 500; line-height: 28px; color: {c["muted"]};}}
+    .co-links a, .co-doc a, .co-sub a {{color: {c["accent"]}; text-decoration: none;}}
+    .co-links a:hover, .co-doc a:hover, .co-sub a:hover {{text-decoration: underline;}}
     /* The watchlist's hidden link to the browser takes no room between the buttons */
+    .st-key-stock_actions {{gap: 8px; flex-wrap: nowrap;}}
     .st-key-stock_actions > :has(.st-key-browser-store-watchlist) {{position: absolute;}}
-    .co-top {{display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .9rem;}}
-    .co-top h1 {{font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.1; margin: 0; padding: 0;}}
-    .co-links {{display: flex; flex-wrap: wrap; gap: .25rem 1.2rem; font-size: .95rem; color: {c["muted"]};}}
-    .co-links a, .co-doc a, .co-note a {{color: {c["accent"]}; text-decoration: none; font-weight: 500;}}
-    .co-links a:hover, .co-doc a:hover, .co-note a:hover {{text-decoration: underline;}}
-    .co-head {{scroll-margin-top: 10rem;}}
-    .co-head h2 {{font-size: 1.55rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; margin: 0; padding: 0;}}
-    .co-head p, .co-note {{color: {c["muted"]}; font-size: .9rem; line-height: 1.45; margin: .2rem 0 0;}}
+    .st-key-stock_actions button {{min-height: 44px; padding: 10px 16px; border-radius: 6px; color: {c["muted"]};}}
+    .st-key-stock_actions button p {{font-size: 14px; font-weight: 600; letter-spacing: 1.12px; text-transform: uppercase; white-space: nowrap;}}
+    .st-key-stock_actions [class*="st-key-watch_"] button {{background: {c["accent"]}; border-color: {c["accent"]}; color: {c["on_accent"]};}}
+    .st-key-co_facts > [data-testid="stHorizontalBlock"] {{gap: 0;}}
+    .st-key-co_ratios {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 24px 16px; margin-top: 16px; gap: 28px;}}
+    .st-key-co_ratios [data-testid="stMultiSelect"] {{max-width: 480px;}}
+    .st-key-co_ratios [data-testid="stWidgetLabel"] p {{font-size: 15px; font-weight: 500;}}
+    .st-key-co_ratios [data-testid="stMultiSelect"] [role="group"] {{border: 1px solid {c["edge"]}; border-radius: 6px; min-height: 46px; padding-left: 8px; background: transparent;}}
+    .st-key-co_ratios [data-testid="stMultiSelect"] input {{font-size: 15px;}}
+    .co-ratios {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 24px; margin: 0 !important; padding: 0 !important; list-style: none;}}
+    .co-ratios li {{display: flex; justify-content: space-between; gap: 8px; padding: 12px; margin: 0; border-radius: 6px; font-size: 15px; line-height: 23.4px; color: {c["muted"]};}}
+    .co-ratios b {{font-weight: 500; white-space: nowrap; color: {c["ink"]};}}
+    .co-ratios b u {{font-weight: 400; text-decoration: none; color: {c["soft"]};}}
+    .co-about {{padding: 32px 16px 0 48px; font-size: 15px; line-height: 23.4px; color: {c["muted"]};}}
+    .co-about h3 {{font-size: 15px; font-weight: 600; letter-spacing: 1.5px; line-height: 23.4px; text-transform: uppercase; color: {c["ink"]}; margin: 0 0 8px; padding: 0;}}
+    .co-about p {{font-size: 15px; line-height: 23.4px; margin: 0 0 16px;}}
+    .co-about ul {{margin: 0; padding-left: 18px;}}
+    .co-about li {{margin: 0 0 4px; font-size: 15px; line-height: 23.4px;}}
 
-    .co-ratios {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 2.2rem; margin: 0 !important; padding: 0 !important; list-style: none;}}
-    .co-ratios li {{display: flex; justify-content: space-between; gap: .6rem; padding: .72rem 0; margin: 0; border-bottom: 1px solid {c["line"]};}}
-    .co-ratios span {{color: {c["muted"]};}}
-    .co-ratios b {{font-weight: 600; white-space: nowrap;}}
-    .co-about h3 {{font-size: .82rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: {c["muted"]}; margin: 0 0 .3rem; padding: 0;}}
-    .co-about p {{margin: 0 0 .9rem; line-height: 1.5;}}
-    .co-about ul {{margin: 0; padding-left: 1.05rem; line-height: 1.5;}}
-    .co-about li {{margin: 0 0 .25rem; font-size: 1rem;}}
+    /* The chart's switches */
+    .st-key-co_switches [data-testid="stButtonGroup"] button {{height: 40px; min-height: 40px; padding: 8px 16px; border-color: {c["edge"]}; color: {c["muted"]}; border-left-width: 0; border-right-width: 0; border-radius: 0;}}
+    .st-key-co_switches [data-testid="stButtonGroup"] button:first-of-type {{border-left-width: 1px; border-radius: 3px 0 0 3px;}}
+    .st-key-co_span [data-testid="stButtonGroup"] button:last-of-type {{border-right-width: 1px;}}
+    .st-key-co_switches [data-testid="stButtonGroup"] button[aria-checked="true"] {{border-color: {c["edge"]}; background: {c["tint"]}; color: {c["accent"]};}}
+    .st-key-co_switches button p {{font-size: 14px; font-weight: 500;}}
+    .st-key-co_switches > [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] {{gap: 0;}}
+    .st-key-co_menu button {{height: 40px; min-height: 40px; padding: 8px 16px; border-radius: 0 3px 3px 0; border: 1px solid {c["edge"]}; border-left: 0; color: {c["muted"]};}}
+    .st-key-co_menu_on button {{background: {c["tint"]}; color: {c["accent"]};}}
+    .co-change {{height: 40px; padding: 0 16px; border: 1px solid {c["edge"]}; margin-left: -1px; border-radius: 0 3px 3px 0; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: {c["muted"]}; white-space: nowrap;}}
+    .co-change.up {{color: {c["accent"]};}}
+    .co-change small {{font-size: 11px; color: {c["muted"]};}}
 
-    .co-table {{overflow-x: auto;}}
-    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; margin: 0;}}
-    .co-table :is(th, td) {{padding: .5rem .56rem; text-align: right; white-space: nowrap; border: 0; background: {c["surface"]};}}
-    .co-table thead th {{color: {c["muted"]}; font-weight: 600; border-bottom: 1px solid {c["line"]};}}
-    .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 500; min-width: 11.4rem; color: {c["ink"]};}}
-    .co-table tr.odd > * {{background: {c["panel"]};}}
-    .co-table tr.strong > * {{font-weight: 700;}}
-    .co-table tr:hover > * {{background: {c["tint"]};}}
+    /* Tables reach the block's edges */
+    .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
+    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; margin: 0;}}
+    .co-table :is(th, td) {{padding: 9px 8px; text-align: right; white-space: nowrap; border: 0; font-size: 14px; line-height: 17.5px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
+    .co-table thead th {{color: {c["muted"]}; font-weight: 500; border-bottom: 1px solid {c["rule"]}; vertical-align: bottom;}}
+    .co-table thead small {{display: block; font-size: 12px; font-weight: 400;}}
+    .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 24px; min-width: 152px; max-width: 200px; white-space: normal;}}
+    .co-table :is(th, td):last-child {{padding-right: 24px;}}
+    .co-table tr.odd > * {{background: {c["stripe"]};}}
+    .co-table :is(th, td).q {{background: {c["stripe"]};}}
+    .co-table tr.odd > td.q {{background: {c["stripe2"]};}}
+    .co-table tr.strong > * {{font-weight: 600; border-top: 2px solid {c["rule"]};}}
+    .co-table tr.quiet > * {{color: {c["muted"]};}}
     .co-table tbody.more {{display: none;}}
     .co-table tbody:has(input:checked) + tbody.more {{display: table-row-group;}}
-    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: .86rem; font-weight: 400;}}
-    .co-table tbody.more th:first-child {{padding-left: 1.6rem;}}
+    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: 13px;}}
+    .co-table tbody.more th:first-child {{padding-left: 36px;}}
     .co-table label {{cursor: pointer; display: block;}}
-    .co-table label::after {{content: "+"; color: {c["accent"]}; font-weight: 700; margin-left: .35rem;}}
+    .co-table label::after {{content: "+"; color: {c["accent"]}; margin-left: 4px;}}
     .co-table label:has(input:checked)::after {{content: "\\2212";}}
     .co-table input {{position: absolute; opacity: 0; width: 1px; height: 1px;}}
     .co-table label:has(input:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px; border-radius: 4px;}}
-    .co-table td a {{color: {c["accent"]}; text-decoration: none; font-weight: 500;}}
+    .co-table :is(th, td) a {{color: {c["accent"]}; text-decoration: none;}}
+    .co-table :is(th, td) a:hover {{text-decoration: underline;}}
+    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: 13px; font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 16px; padding-bottom: 16px;}}
+    .co-table tr.own > * {{font-weight: 500;}}
+    .co-table tr.quiet a {{color: {c["muted"]};}}
+    .st-key-co_peer_buttons {{display: none;}}
 
-    .co-boxes {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem 2.4rem;}}
-    .co-boxes table {{width: 100%; border-collapse: collapse; margin: 0; font-size: .95rem; font-variant-numeric: tabular-nums;}}
-    .co-boxes :is(th, td) {{padding: .32rem 0; border: 0; text-align: left;}}
-    .co-boxes th {{font-weight: 600; padding-bottom: .5rem;}}
-    .co-boxes tbody td {{color: {c["muted"]};}}
-    .co-boxes tbody td:last-child {{text-align: right; font-weight: 600; color: {c["ink"]};}}
-    .co-sides {{display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;}}
-    .co-side {{border: 1px solid {c["line"]}; border-top: 3px solid {c["faded"]}; border-radius: 12px; padding: 1rem 1.3rem;}}
-    .co-side.good {{border-top-color: {c["accent"]};}}
-    .co-side h3 {{font-size: .95rem; font-weight: 700; margin: 0 0 .5rem; padding: 0;}}
-    .co-side ul {{margin: 0; padding-left: 1.1rem; line-height: 1.55;}}
-    .co-side li {{margin: 0 0 .3rem; font-size: 1rem;}}
-    .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;}}
-    .co-doc {{border: 1px solid {c["line"]}; border-radius: 12px; padding: .9rem 0 .4rem 1.1rem; min-width: 0;}}
-    .co-doc h3 {{font-size: 1rem; font-weight: 700; margin: 0 0 .4rem; padding: 0;}}
-    .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 .8rem 0 0 !important; max-height: 19rem; overflow-y: auto; scrollbar-width: thin;}}
-    .co-doc li {{margin: 0; padding: .5rem 0; border-top: 1px solid {c["line"]}; font-size: .95rem; line-height: 1.35;}}
-    .co-doc small {{display: block; color: {c["muted"]}; font-size: .84rem;}}
+    .co-boxes {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;}}
+    .co-boxes > div {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 16px 20px;}}
+    .co-boxes table {{width: 100%; border-collapse: collapse; margin: 0;}}
+    .co-boxes :is(th, td) {{padding: 4px 0; border: 0; text-align: left; font-size: 14px; line-height: 14px; color: {c["muted"]};}}
+    .co-boxes th {{font-size: 16px; font-weight: 500; line-height: 16px; padding: 0 0 6px; color: {c["ink"]};}}
+    .co-boxes tbody td:last-child {{text-align: right; font-weight: 500; color: {c["ink"]};}}
+    .co-sides {{display: grid; grid-template-columns: 1fr 1fr; gap: 32px;}}
+    .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 16px 16px 12px;}}
+    .co-side.good {{border-color: {c["good"]};}}
+    .co-side h3 {{font-size: 16px; font-weight: 600; letter-spacing: 1.6px; line-height: 25px; text-transform: uppercase; margin: 0 0 14px; padding: 0; color: {c["ink"]};}}
+    .co-side ul {{margin: 0; padding-left: 16px;}}
+    .co-side li {{margin: 0 0 4px; font-size: 16px; line-height: 25px; color: {c["muted"]};}}
+    .co-docs {{display: grid; grid-template-columns: 368fr 260fr 260fr 260fr; gap: 24px;}}
+    .co-docs.three {{grid-template-columns: 1fr 1.3fr 1.3fr; margin-top: 16px;}}
+    .co-doc {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 0 12px 16px; min-width: 0;}}
+    .co-doc h3 {{font-size: 19px; font-weight: 500; letter-spacing: normal; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
+    .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 16px 0 0 !important; max-height: 300px; overflow-y: auto; scrollbar-width: thin;}}
+    .co-doc li {{margin: 0; padding: 8px 0; font-size: 16px; line-height: 25px; color: {c["ink"]};}}
+    .co-doc li.pair {{display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px;}}
+    .co-doc li.pair b {{font-weight: 500; white-space: nowrap; text-align: right;}}
+    .co-doc small {{display: block; color: {c["muted"]}; font-size: 14px; line-height: 20px;}}
+    @media (min-width: 1001px) {{ .co-ratios li:is(:nth-child(6n+4), :nth-child(6n+5), :nth-child(6n)) {{background: {c["stripe"]};}} }}
+    @media (max-width: 1500px) {{ .st-key-co_bar button p {{display: none;}} }}
     @media (max-width: 1000px) {{
-      .co-boxes, .co-docs {{grid-template-columns: 1fr 1fr;}}
-      .co-ratios {{grid-template-columns: 1fr 1fr;}}
+      .co-boxes, .co-docs, .co-docs.three {{grid-template-columns: 1fr 1fr;}}
+      .co-ratios {{grid-template-columns: 1fr;}}
+      .co-ratios li {{padding: 9px 0; border-radius: 0; border-bottom: 1px solid {c["rule"]};}}
+      .co-about {{padding: 24px 0 0;}}
     }}
     @media (max-width: 640px) {{
-      [class*="st-key-block_"] {{padding: 1rem;}}
-      .co-sides, .co-docs {{grid-template-columns: 1fr;}}
-      .co-ratios {{gap: 0 1.2rem;}}
-      .co-ratios li {{flex-direction: column; gap: .05rem; padding: .5rem 0;}}
-      .co-table :is(th, td):first-child {{min-width: 9.5rem; max-width: 9.5rem; white-space: normal;}}
-      .co-boxes {{gap: 1.4rem 1.2rem;}}
+      .block-container:has(.co-nav) {{padding: 4.8rem 0 2rem;}}
+      .st-key-company {{gap: 20px;}}
+      .st-key-co_bar {{padding-right: 12px;}}
+      [class*="st-key-block_"] {{padding: 20px; border-radius: 0;}}
+      .co-table {{margin: 0 -20px 8px;}}
+      .co-table :is(th, td):first-child {{padding-left: 20px; min-width: 113px; max-width: 113px;}}
+      .co-top h1 {{font-size: 28px; line-height: 34px;}}
+      .co-head h2 {{font-size: 22px; line-height: 26px;}}
+      .co-links {{gap: 2px 20px;}}
+      .co-boxes, .co-sides, .co-docs, .co-docs.three {{grid-template-columns: 1fr;}}
+      .st-key-stock_actions {{justify-content: flex-start; flex-wrap: wrap;}}
+      .co-top i {{display: none;}}
+      .co-top {{flex-direction: column; align-items: flex-start;}}
+      .st-key-co_switches [data-testid="stHorizontalBlock"] {{justify-content: flex-start;}}
+      .st-key-company > [data-testid="stElementContainer"]:last-child {{padding: 0 20px;}}
     }}
     </style>""")
 
@@ -170,7 +240,7 @@ _SCRIPT = """<script>
   const heads = () => links.map(a => document.getElementById(a.hash.slice(1)));
   const mark = () => {
     let open = 0;
-    heads().forEach((head, i) => { if (head && head.getBoundingClientRect().top < 190) open = i; });
+    heads().forEach((head, i) => { if (head && head.getBoundingClientRect().top < 210) open = i; });
     const page = document.querySelector('[data-testid="stMain"]');
     if (page && page.scrollTop > 0 && page.scrollTop + page.clientHeight >= page.scrollHeight - 4) open = links.length - 1;
     links.forEach((a, i) => {
@@ -181,9 +251,17 @@ _SCRIPT = """<script>
   };
   window.offherdMark && document.removeEventListener('scroll', window.offherdMark, true);
   window.offherdMark = mark;
+  // A company in the peer table opens through a hidden button, so that the app keeps the visitor's choices.
+  window.offherdPeer && document.removeEventListener('click', window.offherdPeer, true);
+  window.offherdPeer = event => {
+    const link = event.target.closest?.('a[data-peer]');
+    const button = link && document.querySelector(`.st-key-peer_${link.dataset.peer} button`);
+    if (button) { event.preventDefault(); button.click(); }
+  };
+  document.addEventListener('click', window.offherdPeer, true);
   document.addEventListener('scroll', mark, true);
   const settle = () => {
-    document.querySelectorAll('.co-table:not([data-set])').forEach(box => { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; });
+    document.querySelectorAll('.co-table:not([data-set]):not(:has(tfoot))').forEach(box => { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; });
     mark();
   };
   // A newly opened stock starts at the top, or at the section named in the address.
@@ -196,7 +274,11 @@ _SCRIPT = """<script>
     // The sections below are still being drawn, so the place moves for a moment.
     if (aim) [800, 1800, 3000].forEach(wait => setTimeout(() => document.getElementById(aim)?.scrollIntoView(), wait));
   }
-  [100, 600, 1500, 3000].forEach(wait => setTimeout(settle, wait));
+  // Tables can arrive late on a slow connection, so the page is watched instead of timed.
+  window.offherdWatch && window.offherdWatch.disconnect();
+  window.offherdWatch = new MutationObserver(() => requestAnimationFrame(settle));
+  window.offherdWatch.observe(document.querySelector('[data-testid="stMain"]') || document.body, {childList: true, subtree: true});
+  settle();
 })();
 </script>"""
 
@@ -205,16 +287,19 @@ def _nav(ticker, company):
     links = f'<a href="#top" target="_self">{html.escape(company)}</a>'
     links += "".join(f'<a href="#{key}" target="_self">{html.escape(name)}</a>' for key, name in SECTIONS.items())
     # Only the ticker, checked against the saved list, comes from outside this file.
-    st.html(f'<div class="co-bar"><nav class="co-nav" aria-label="Sections">{links}</nav></div>{_SCRIPT}', unsafe_allow_javascript=True)
+    st.html(f'<nav class="co-nav" aria-label="Sections">{links}</nav>{_SCRIPT}', unsafe_allow_javascript=True)
 
 
-def heading(key, title, note=""):
+def heading(key, title="", note=""):
+    if not title:
+        st.html(f'<div class="co-anchor" id="{key}"></div>')
+        return
     note = f"<p>{note}</p>" if note else ""
     st.html(f'<div class="co-head" id="{key}"><h2>{html.escape(title)}</h2>{note}</div>')
 
 
-def block(key, title, note=""):
-    """A framed part of the page with its own heading, for use in a with statement."""
+def block(key, title="", note=""):
+    """A framed part of the page, for use in a with statement."""
     frame = st.container(border=True, key=f"block_{key}")
     with frame:
         heading(key, title, note)
@@ -240,27 +325,33 @@ def _figure(value, unit, small=False):
     return f"{round(value, 1) + 0.0:,.1f}" if small and unit != tables.DAYS else f"{round(value) + 0.0:,.0f}"
 
 
-def table_html(table, links=None):
-    """A statement with periods across and a + on rows that open. links holds an address for each column."""
+def table_html(table, links=None, seasons=False):
+    """A statement with periods across and a + on rows that open.
+
+    links holds an address for each column. seasons shades the quarters that match the newest one.
+    """
+    last = len(table.columns) - 1
+    shade = [' class="q"' if seasons and (last - i) % 4 == 0 else "" for i in range(last + 1)]
+
     def line(row, odd=False):
         about = f' title="{html.escape(row.about)}"' if row.about else ""
         name = html.escape(row.label)
         if row.parts:
             name = f'<label><input type="checkbox" aria-label="Show what is in {name}">{name}</label>'
         small = np.nanmax(np.abs(row.values)) < 100
-        cells = "".join(f"<td>{_figure(value, row.unit, small)}</td>" for value in row.values)
-        kind = " ".join(name for name, wanted in (("strong", row.strong), ("odd", odd)) if wanted)
+        cells = "".join(f"<td{q}>{_figure(value, row.unit, small)}</td>" for value, q in zip(row.values, shade))
+        kind = " ".join(name for name, wanted in (("strong", row.strong and row.label not in QUIET_ROWS), ("quiet", row.label in QUIET_ROWS), ("odd", odd)) if wanted)
         return f'<tr{f' class="{kind}"' if kind else ""}><th scope="row"{about}>{name}</th>{cells}</tr>'
 
-    head = "".join(f'<th scope="col">{_month(column)}</th>' for column in table.columns)
+    head = "".join(f'<th scope="col"{q}>{_month(column)}</th>' for column, q in zip(table.columns, shade))
     body = ""
     for i, row in enumerate(table.rows):
         body += f"<tbody>{line(row, i % 2 == 0)}</tbody>"
         if row.parts:
             body += f'<tbody class="more">{"".join(line(part) for part in row.parts)}</tbody>'
     if links and any(links):
-        cells = "".join(f'<td>{_link(url, "Open") if url else ""}</td>' for url in links)
-        body += f'<tbody><tr><th scope="row">Filing</th>{cells}</tr></tbody>'
+        cells = "".join(f'<td{q}>{_link(url, "Open") if url else ""}</td>' for url, q in zip(links, shade))
+        body += f'<tbody><tr class="quiet"><th scope="row">Filing</th>{cells}</tr></tbody>'
     return f'<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead>{body}</table></div>'
 
 
@@ -268,11 +359,11 @@ def _link(url, text):
     return f'<a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(text)}</a>'
 
 
-def draw_table(table, links=None, empty="These figures can't be read from the company's filings."):
+def draw_table(table, links=None, seasons=False, empty="These figures can't be read from the company's filings."):
     if not table.rows:
         st.caption(empty)
         return
-    st.html(table_html(table, links))
+    st.html(table_html(table, links, seasons))
     if table.notes:
         st.html(f'<p class="co-note">{html.escape(" ".join(table.notes))}</p>')
 
@@ -343,6 +434,10 @@ def key_points(table, ticker, today):
             points.append(f"{place} of the {len(peers)} companies here in {_industry(row)}.")
     if pd.notna(row.get("indexes")):
         names = [name.strip() for name in str(row["indexes"]).split(";")]
+        names = [name for name in names if name != "Most traded"]  # a group of our own, not an index
+    else:
+        names = []
+    if names:
         points.append(f"Part of the {' and '.join([', '.join(names[:-1]), names[-1]] if len(names) > 1 else names)}.")
     listed = pd.to_datetime(row.get("listedSince"))
     if pd.notna(listed):
@@ -373,17 +468,32 @@ def ratio_grid(row, extra):
     ]
     frame = row.to_frame().T
     pairs += [(name, show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
-    st.html('<ul class="co-ratios">' + "".join(f"<li><span>{html.escape(a)}</span><b>{html.escape(b)}</b></li>" for a, b in pairs) + "</ul>")
+    st.html('<ul class="co-ratios">' + "".join(f"<li><span>{html.escape(a)}</span><b>{_with_units(b)}</b></li>" for a, b in pairs) + "</ul>")
+
+
+def _with_units(value):
+    """The figure in ink, and its currency sign, scale or percent sign in gray."""
+    sign, figure, unit = re.fullmatch(r"([-+]?\$?)(.*?)([BMT%x]?)", value).groups()
+    return f"{f'<u>{sign}</u> ' if sign == '$' else sign}{html.escape(figure)}{f' <u>{unit}</u>' if unit else ''}"
 
 
 def _keep_ratios():
     browser_store.write("ratios", st.session_state["extra_ratios"])
 
 
-def draw_top(ticker, table, sheets, score, watch_button, colors, today):
+def _price_line(ticker):
+    now = price_now(ticker)
+    if now is None:
+        return ""
+    price, change, detail = now
+    kind = ' class="up"' if change > 0 else ""
+    return f'<i></i><div class="co-price"><b>${price:,.2f}</b><span{kind}>{change:+.2%}</span><small>{html.escape(detail)}</small></div>'
+
+
+def draw_top(ticker, table, sheets, score, watch_button, today):
     row = table.loc[ticker]
-    title, buttons = st.columns([1.5, 1], vertical_alignment="center")
-    title.html(f'<div class="co-top"><h1>{html.escape(row["company"])}</h1></div>')
+    title, buttons = st.columns([1.6, 1])
+    title.html(f'<div class="co-top"><h1>{html.escape(row["company"])}</h1>{_price_line(ticker)}</div>')
     with buttons.container(horizontal=True, horizontal_alignment="right", key="stock_actions"):
         st.download_button(
             "Export to Excel", lambda: export(ticker, row["company"], sheets), f"{ticker}-statements.xlsx",
@@ -391,7 +501,6 @@ def draw_top(ticker, table, sheets, score, watch_button, colors, today):
             disabled=not any(sheet.rows for sheet in sheets.values()),
         )
         watch_button(ticker)
-    draw_live_price(ticker, colors)
     site = row.get("website")
     links = [_link(site, site.split("//")[-1].removeprefix("www.").strip("/"))] if isinstance(site, str) and site.startswith("http") else []
     market = row.get("exchange")
@@ -407,17 +516,16 @@ def draw_top(ticker, table, sheets, score, watch_button, colors, today):
     saved = [name for name in saved if name in names][:MOST_EXTRA] if isinstance(saved, list) else []
     if st.session_state.get("extra_ratios_from") != saved:
         st.session_state["extra_ratios"] = st.session_state["extra_ratios_from"] = saved
-    left, right = st.columns([2, 1], gap="large")
-    with left:
+    with st.container(key="co_facts"):
+        left, right = st.columns([815, 401], gap=None)
+    with left.container(key="co_ratios"):
         ratio_grid(row, saved)
-        with st.popover("Add ratios", icon=":material/add:", type="tertiary"):
-            st.multiselect(
-                "Ratios to add", names, key="extra_ratios", max_selections=MOST_EXTRA, on_change=_keep_ratios,
-                placeholder="Search 90 ratios", help="Shown on every stock's page, and kept in this browser",
-            )
-    with right:
-        points = "".join(f"<li>{html.escape(point)}</li>" for point in key_points(table, ticker, today))
-        st.html(f'<div class="co-about"><h3>About</h3><p>{html.escape(about(row))}</p>' + (f"<h3>Key points</h3><ul>{points}</ul>" if points else "") + "</div>")
+        st.multiselect(
+            "Add ratio to table", names, key="extra_ratios", max_selections=MOST_EXTRA, on_change=_keep_ratios,
+            placeholder="Such as operating margin",
+        )
+    points = "".join(f"<li>{html.escape(point)}</li>" for point in key_points(table, ticker, today))
+    right.html(f'<div class="co-about"><h3>About</h3><p>{html.escape(about(row))}</p>' + (f"<h3>Key points</h3><ul>{points}</ul>" if points else "") + "</div>")
 
 
 # ---------------------------------------------------------------- sections
@@ -432,18 +540,16 @@ def _price_figure(ticker, months, colors):
             return None, ""
         since = bars.index[-1] - pd.DateOffset(months=months)
         shown = bars[bars.index >= since]
-        figure.add_bar(x=shown.index, y=shown["volume"], name="Volume", marker={"color": colors["line"], "line": {"width": 0}},
-                       hovertemplate="%{y:.3s}")
-        for count, dash in ((50, "dash"), (200, "dot")):
+        figure.add_bar(x=shown.index, y=shown["volume"], name="Volume", marker={"color": colors["bars"], "line": {"width": 0}, "cornerradius": 2},
+                       hovertemplate="%{y:.3s}", legendrank=1004)  # price first, volume last, as drawn order is the reverse
+        figure.update_xaxes(rangebreaks=[{"bounds": ["sat", "mon"]}])
+        for count, dash in ((50, "solid"), (200, "dash")):
             average = charts.average(bars["close"], count)[bars.index >= since]
             if average.notna().any() and months >= 6:
-                figure.add_scatter(x=shown.index, y=average, name=f"{count}-day average", mode="lines", yaxis="y2",
+                figure.add_scatter(x=shown.index, y=average, name=f"{count} DMA", mode="lines", yaxis="y2", visible="legendonly", legendrank=1001 + (count > 50),
                                    line={"width": 1.4, "dash": dash, "color": colors["muted"]}, hovertemplate="$%{y:,.2f}")
         closes = shown["close"]
-        busiest = shown["volume"].max() or 1
-        # Volume keeps to the bottom quarter and has no scale of its own: it is there for its shape.
-        figure.update_layout(yaxis={"range": [0, busiest * 4], "visible": False}, yaxis2={"overlaying": "y", "side": "left", "tickmode": "auto"})
-        note = "Daily closes, adjusted for splits and dividends. Gray bars show shares traded."
+        note = "Daily closes, adjusted for splits and dividends. Click a name under the chart to show or hide it."
     else:
         closes = data.load("monthly_closes")
         closes = closes[ticker].dropna().iloc[-months - 1:] if ticker in closes else pd.Series(dtype=float)
@@ -452,9 +558,10 @@ def _price_figure(ticker, months, colors):
         note = "Month-end prices, adjusted for splits. Dividends are left out."
         if len(closes) < months:
             note += f" Trading began in {closes.index[0]:%B %Y}."
-    figure.add_scatter(x=closes.index, y=closes, name="Price", mode="lines", yaxis="y2" if months <= DAILY_MONTHS else "y", line={"width": 2.2, "color": colors["accent"]}, hovertemplate="$%{y:,.2f}")
-    figure.update_yaxes(tickprefix="$")
-    return figure, f"{closes.iloc[-1] / closes.iloc[0] - 1:+.0%} over the period shown. {note}"
+    figure.add_scatter(x=closes.index, y=closes, name="Price", mode="lines", yaxis="y2", line={"width": 2, "color": colors["accent"]}, hovertemplate="$%{y:,.2f}", legendrank=1000)
+    # Two scales, as on Screener.in: volume on the left and price on the right, each with its name.
+    figure.update_layout(yaxis2={"overlaying": "y", "side": "right", "tickprefix": "$", "tickmode": "auto"}, meta=float(closes.iloc[-1] / closes.iloc[0] - 1))
+    return figure, note
 
 
 def _multiple_figure(ticker, periods, name, months, colors):
@@ -499,28 +606,55 @@ def _sales_figure(periods, colors):
     return figure, "Each quarter's sales, with margins underneath."
 
 
+def _pick_more():
+    st.session_state["co_more"], st.session_state["co_kind"] = st.session_state["co_menu"], None
+
+
+def _drop_more():
+    st.session_state["co_more"] = None
+
+
 @st.fragment
 def draw_chart(ticker, periods, colors):
-    spans, kinds = st.columns([1, 1.9], vertical_alignment="center")
-    kind = kinds.segmented_control("Show", [PRICE, *list(MULTIPLES)[:1], SALES, *list(MULTIPLES)[1:]], default=PRICE, required=True, key="co_kind", label_visibility="collapsed")
-    span = spans.segmented_control("Time", list(SPANS), default="1Yr", required=True, key="co_span", label_visibility="collapsed", disabled=kind == SALES)
-    months = SPANS[span]
+    more = st.session_state.get("co_more")
+    if not more and not st.session_state.get("co_kind"):
+        st.session_state["co_kind"] = PRICE
+    with st.container(key="co_switches"):
+        spans, kinds = st.columns([1.4, 1])
+        with spans.container(horizontal=True, gap=None):
+            with st.container(key="co_span_box", width="content"):
+                span = st.segmented_control("Time", list(SPANS), default="1Yr", required=True, key="co_span", label_visibility="collapsed", disabled=more == SALES)
+            change = st.container(width="content").empty()
+        with kinds.container(horizontal=True, horizontal_alignment="right", gap=None):
+            kind = st.segmented_control("Show", [PRICE, PE], key="co_kind", label_visibility="collapsed", on_change=_drop_more)
+            with st.container(key="co_menu_on" if more else "co_menu_off", width="content"):
+                st.menu_button(more or "More", [SALES, *list(MULTIPLES)[1:]], key="co_menu", on_click=_pick_more)
+    kind, months = more or kind or PRICE, SPANS[span]
     if kind == PRICE:
         figure, note = _price_figure(ticker, months, colors)
     elif kind == SALES:
         figure, note = _sales_figure(periods, colors)
     else:
-        if months < 12:
-            months = 12
-        figure, note = _multiple_figure(ticker, periods, kind, months, colors)
+        figure, note = _multiple_figure(ticker, periods, kind, max(months, 12), colors)
     if figure is None:
         st.info("There isn't enough data for this chart. The company may be newly listed, or its filings can't be read.")
         return
-    data.plain_layout(figure, colors, 430, top=34)
-    figure.update_layout(showlegend=len(figure.data) > 1)
+    data.plain_layout(figure, colors, 470, top=30)
+    figure.update_layout(
+        showlegend=len(figure.data) > 1, font={"family": "Inter, sans-serif", "size": 12},
+        legend={"orientation": "h", "x": 0.5, "xanchor": "center", "y": -0.12, "yanchor": "top", "font": {"size": 14}},
+    )
+    if kind == PRICE:
+        moved = figure.layout.meta
+        change.html(f'<div class="co-change{" up" if moved > 0 else ""}">{moved:+.1%} <small>in {span}</small></div>')
+        figure.update_layout(yaxis2={"showgrid": False, "title": {"text": "Price", "standoff": 8}, "nticks": 8}, yaxis={"nticks": 8, "title": {"text": "Volume", "standoff": 8}})
+        if months > DAILY_MONTHS:
+            figure.update_layout(yaxis2={"overlaying": None, "showgrid": True})
     st.plotly_chart(figure, key="co_chart")
-    st.caption(note)
-    data.link_to("Charts", "Open the full chart, with candles and more averages", ":material/candlestick_chart:", symbol=ticker)
+    left, right = st.columns([2, 1], vertical_alignment="center")
+    left.caption(note)
+    with right.container(horizontal=True, horizontal_alignment="right"):
+        data.link_to("Charts", "Open the full chart", ":material/candlestick_chart:", symbol=ticker)
 
 
 def draw_analysis(periods, row):
@@ -533,7 +667,7 @@ def draw_analysis(periods, row):
 
     st.html('<div class="co-sides">' + box("Pros", good, unread or "Nothing stood out in these checks.", "good")
             + box("Cons", bad, unread or "Nothing stood out. That doesn't make it safe.", "bad") + "</div>")
-    st.html('<p class="co-note">Written by fixed rules from the figures below, not by an analyst. A starting point for questions, not advice.</p>')
+    st.html('<p class="co-note">Written by fixed rules from the figures below, not by an analyst.</p>')
 
 
 def _trail(row):
@@ -543,37 +677,40 @@ def _trail(row):
 def draw_peers(ticker, table):
     row = table.loc[ticker]
     same = table[table["industry"].eq(row["industry"])] if pd.notna(row.get("industry")) else table.iloc[0:0]
-    group, name = (same, row["industry"]) if len(same) > 2 else (table[table["sector"].eq(row["sector"])], row["sector"])
-    count = len(group)
-    everyone = count > PEERS + 1 and st.toggle(f"Show all {count} in {_industry(row) if name == row['industry'] else name.lower()}", key="co_all_peers")
+    group = same if len(same) > 2 else table[table["sector"].eq(row["sector"])]
+    everyone = st.session_state.get("co_all_peers", False) and len(group) > PEERS + 1
     chosen = group if everyone else table.loc[[ticker, *closest_peers(table, ticker, PEERS)]]
     chosen = chosen.sort_values("marketCap", ascending=False)
-    columns = {
-        "Price": chosen["price"], "P/E": chosen["trailingPE"].where(chosen["trailingPE"] > 0), "Market cap": chosen["marketCap"] / 1e9,
-        "Div yield": chosen["dividendYield"] * 100, "Profit, quarter": chosen["quarterIncome"] / 1e6,
-        "Profit growth": chosen["quarterIncomeGrowth"] * 100, "Sales, quarter": chosen["quarterSales"] / 1e6,
-        "Sales growth": chosen["quarterSalesGrowth"] * 100, "ROCE": chosen["roce"] * 100,
-    }
-    shown = pd.DataFrame({"No.": [str(n) for n in range(1, len(chosen) + 1)], "Ticker": chosen.index, "Company": chosen["company"].to_numpy(),
-                          **{title: pd.to_numeric(values).to_numpy() for title, values in columns.items()}})
-    median = {"No.": "", "Ticker": "", "Company": f"Median of {len(chosen)}", **shown[list(columns)].median().to_dict()}
-    shown = pd.concat([shown, pd.DataFrame([median])], ignore_index=True)
-    number = st.column_config.NumberColumn
-    percent = {title: number(format="%.1f%%", width=78) for title in ("Div yield", "ROCE")}
-    growth = {title: number(format="%+.1f%%", width=95, help="Latest quarter against the same one a year earlier") for title in ("Profit growth", "Sales growth")}
-    styled = shown.style.apply(lambda line: ["font-weight: 700" if line["Ticker"] in ("", ticker) else ""] * len(line), axis=1)
-    draw_clickable(
-        shown, f"peers_{ticker}", styled=styled, row_height=36, placeholder="n/a", height=36 * (min(len(shown), 16) + 1) + 3,
-        column_config={
-            "No.": st.column_config.TextColumn(width=38), "Ticker": st.column_config.TextColumn(width=60),
-            "Company": st.column_config.TextColumn(width=170), "Price": number(format="$%,.2f", width=80), "P/E": number(format="%,.1f", width=60),
-            "Market cap": number(format="$%,.1fB", width=88), "Profit, quarter": number(format="$%,.0fM", width=98),
-            "Sales, quarter": number(format="$%,.0fM", width=98), **percent, **growth,
-        },
-    )
-    st.caption("Click a row to open that company." if everyone or count <= PEERS + 1 else f"The {PEERS} closest in size. Click a row to open that company.")
+    columns = [
+        ("$", "Price", chosen["price"], "{:,.2f}"), ("", "P/E", chosen["trailingPE"].where(chosen["trailingPE"] > 0), "{:,.1f}"),
+        ("$ billion", "Mar Cap", chosen["marketCap"] / 1e9, "{:,.1f}"), ("", "Div Yld", chosen["dividendYield"] * 100, "{:.1f}%"),
+        ("$ million", "Profit Qtr", chosen["quarterIncome"] / 1e6, "{:,.0f}"), ("a year", "Profit growth", chosen["quarterIncomeGrowth"] * 100, "{:,.0f}%"),
+        ("$ million", "Sales Qtr", chosen["quarterSales"] / 1e6, "{:,.0f}"), ("a year", "Sales growth", chosen["quarterSalesGrowth"] * 100, "{:,.0f}%"),
+        ("", "ROCE", chosen["roce"] * 100, "{:.0f}%"),
+    ]
+
+    def cells(at):
+        found = (pd.to_numeric(values).pipe(at) for _, _, values, _ in columns)
+        return "".join(f"<td>{'' if pd.isna(value) else form.format(value)}</td>" for value, (*_, form) in zip(found, columns))
+
+    head = "".join(f'<th scope="col"><small>{unit}</small>{name}</th>' for unit, name, *_ in columns)
+    body = ""
+    for i, (other, line) in enumerate(chosen.iterrows()):
+        name = html.escape(str(line["company"]))
+        name = name if other == ticker else f'<a href="?stock={html.escape(other)}" data-peer="{i}" target="_self">{name}</a>'
+        kind = " ".join(word for word, wanted in (("odd", i % 2 == 0), ("own", other == ticker)) if wanted)
+        body += f'<tr class="{kind}"><th scope="row">{name}</th>{cells(lambda values, i=i: values.iloc[i])}</tr>'
+    foot = f'<tr><th scope="row">Median of {len(chosen)}</th>{cells(lambda values: values.median())}</tr>'
+    st.html(f'<div class="co-table"><table><thead><tr><th>Company</th>{head}</tr></thead><tbody>{body}</tbody><tfoot>{foot}</tfoot></table></div>')
+    with st.container(key="co_peer_buttons"):
+        for i, other in enumerate(chosen.index):
+            st.button(other, key=f"peer_{i}", on_click=stock_view.open_stock, args=(other,))
+    left, right = st.columns(2, vertical_alignment="center")
+    if len(group) > PEERS + 1:
+        left.toggle(f"Show all {len(group)}", key="co_all_peers")
     others = [t for t in chosen.index if t != ticker][:5]
-    data.link_to("Compare", "Detailed comparison", ":material/compare_arrows:", stocks=",".join([ticker, *others]))
+    with right.container(horizontal=True, horizontal_alignment="right"):
+        data.link_to("Compare", "Detailed comparison", ":material/compare_arrows:", stocks=",".join([ticker, *others]))
 
 
 def reports_of(ticker):
@@ -597,26 +734,32 @@ def draw_boxes(periods, ticker, price):
     closes = closes[ticker] if ticker in closes else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     out = ""
     for title, rates in tables.growth_boxes(periods, closes, price).items():
-        lines = "".join(f"<tr><td>{label}</td><td>{'n/a' if pd.isna(rate) else f'{rate:.0%}'}</td></tr>" for label, rate in rates)
-        out += f'<table><thead><tr><th colspan="2">{title}</th></tr></thead><tbody>{lines}</tbody></table>'
+        lines = "".join(f"<tr><td>{label}:</td><td>{'n/a' if pd.isna(rate) else f'{rate:.0%}'}</td></tr>" for label, rate in rates)
+        out += f'<div><table><thead><tr><th colspan="2">{title}</th></tr></thead><tbody>{lines}</tbody></table></div>'
     st.html(f'<div class="co-boxes">{out}</div>')
 
 
-def draw_investors(ticker, table, periods, draw_owners):
-    row = table.loc[ticker]
-    insiders, funds = row.get("insiderShare"), row.get("institutionShare")
-    if pd.notna(insiders) and pd.notna(funds):
-        # Shares lent to short sellers are counted twice, so institutions can add up to more than everything.
-        rest = max(1 - insiders - funds, 0)
-        parts = {"Insiders": insiders, "Institutions": min(funds, 1), "Public and others": rest}
-        st.html('<ul class="co-ratios">' + "".join(f"<li><span>{name}</span><b>{value:.1%}</b></li>" for name, value in parts.items()) + "</ul>")
-    draw_owners()
+def draw_investors(ticker, table, periods):
+    """The share count over the years, then who holds the shares now."""
+    row, trades, owners = table.loc[ticker], data.load("trades"), data.load("owners")
     if len(periods):
         shares = tables.share_table(periods)
         if shares.rows:
-            st.markdown("**Shares and what was paid to shareholders**")
             draw_table(shares)
-    st.caption("US companies don't publish who owned them quarter by quarter in one place, so this shows the latest holdings and the share count over the years.")
+
+    def box(title, pairs, empty):
+        lines = "".join(f'<li class="pair"><span>{html.escape(a)}<small>{html.escape(note)}</small></span><b>{b}</b></li>' for a, note, b in pairs)
+        return f'<div class="co-doc"><h3>{title}</h3><ul>{lines or f"<li><small>{empty}</small></li>"}</ul></div>'
+
+    insiders, funds, parts = row.get("insiderShare"), row.get("institutionShare"), []
+    if pd.notna(insiders) and pd.notna(funds):
+        # Shares lent to short sellers are counted twice, so institutions can add up to more than everything.
+        rest = max(1 - insiders - funds, 0)
+        parts = [("Insiders", "Managers and directors", f"{insiders:.1%}"), ("Institutions", "Funds, banks and pensions", f"{min(funds, 1):.1%}"), ("Public", "Everyone else", f"{rest:.1%}")]
+    held = [(str(r.holder), "" if pd.isna(r.change) else f"{r.change:+.1%} since the quarter before", f"{r.share:.1%}") for r in owners[owners["ticker"].eq(ticker)].itertuples()]
+    traded = [(str(r.insider), f"{r.kind}, {pd.Timestamp(r.date):%b} {pd.Timestamp(r.date).day}", dollars(r.value)) for r in trades[trades["ticker"].eq(ticker)].itertuples()]
+    st.html('<div class="co-docs three">' + box("Who owns it", parts, "Not on record.") + box("Largest institutions", held, "No owners on record.")
+            + box("Insider trades", traded, "No open-market trades in the past six months.") + "</div>")
 
 
 def draw_documents(ticker, reports):
@@ -647,7 +790,7 @@ def draw_documents(ticker, reports):
 # ---------------------------------------------------------------- the page
 
 
-def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans, draw_owners):
+def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans):
     """screen holds the visitor's strategy and its results. The functions passed in draw parts that other files own."""
     _style(colors)
     today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
@@ -677,22 +820,22 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
-    units = "In millions of dollars, from SEC filings. Click a row with a + to open it."
+    units = "Figures in millions of dollars, from SEC filings"
 
     with st.container(key="company"):
-        _nav(ticker, row["company"])
-        came_back()
-        with st.container(border=True, key="block_top"):
-            st.html('<div id="top" style="scroll-margin-top: 14rem"></div>')
-            draw_top(ticker, table, sheets, score, watch_button, colors, today)
-        with block("chart", "Chart"):
+        with st.container(key="co_bar", horizontal=True, vertical_alignment="center"):
+            _nav(ticker, row["company"])
+            came_back()
+        with block("top"):
+            draw_top(ticker, table, sheets, score, watch_button, today)
+        with block("chart"):
             draw_chart(ticker, periods, colors)
-        with block("analysis", "Pros and cons"):
+        with block("analysis"):
             draw_analysis(periods, row)
         with block("peers", "Peer comparison", _trail(row)):
             draw_peers(ticker, table)
-        with block("quarters", "Quarterly results", units):
-            draw_table(sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports))
+        with block("quarters", "Quarterly Results", units):
+            draw_table(sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports), seasons=True)
         with block("profit-loss", "Profit & Loss", units):
             draw_table(sheets["Profit and loss"])
             if has:
@@ -701,25 +844,25 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             draw_table(sheets["Balance sheet"])
         with block("cash-flow", "Cash Flows", units):
             draw_table(sheets["Cash flow"])
-        with block("ratios", "Ratios", "From the statements above, at each fiscal year end."):
+        with block("ratios", "Ratios", "From the statements above, at each fiscal year end"):
             draw_table(sheets["Ratios"])
-        with block("investors", "Investors"):
-            draw_investors(ticker, table, periods, draw_owners)
-        with block("documents", "Documents", "Straight from the SEC."):
+        with block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings. US companies don't publish holdings by quarter in one place."):
+            draw_investors(ticker, table, periods)
+        with block("documents", "Documents"):
             draw_documents(ticker, reports)
 
         # What Screener.in doesn't have comes after everything it does.
-        with block("flags", "Red flags in the filings"):
-            draw_stock_flags(ticker)
         with block("score", "Offherd score"):
             stock_view.draw_verdict(stock, position + 1, len(ranked), screen.preset, screen.filters)
             pillars, metrics = detail.explain_score(stocks, ticker, screen.weights)
             stock_view.draw_score(pillars, metrics, row["sector"])
             with st.expander("Ready-made screens it is in"):
                 draw_scans()
+        with block("flags", "Red flags in the filings"):
+            draw_stock_flags(ticker)
         with block("overlap", "What it moves with"):
             stock_view.draw_neighbors(ticker, stocks, screen.passing, prices, limit)
-    st.caption(
-        "Prices and ratios come from Yahoo Finance and statements from SEC filings. Either can be late or wrong, "
-        "so check the filings before acting. This is a starting point for research, not advice."
-    )
+        st.caption(
+            "Prices and ratios come from Yahoo Finance and statements from SEC filings. Either can be late or wrong, "
+            "so check the filings before acting. This is a starting point for research, not advice."
+        )

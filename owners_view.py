@@ -108,31 +108,3 @@ def draw_owners():
         draw_trades(table, trades)
     with second:
         draw_search(table, owners)
-
-
-def draw_stock_owners(ticker):
-    """One company's insider trades and largest owners, for the stock page."""
-    trades, owners = data.load("trades"), data.load("owners")
-    left, right = st.columns(2, gap="large")
-    with left:
-        st.markdown("**Insider trades, past six months**")
-        mine = trades[trades["ticker"].eq(ticker)]
-        if mine.empty:
-            st.caption("No open-market trades on record.")
-        else:
-            st.dataframe(
-                pd.DataFrame({"Date": pd.to_datetime(mine["date"]), "Insider": mine["insider"], "Trade": mine["kind"], "Value": mine["value"]}),
-                hide_index=True, row_height=36, height=36 * (min(len(mine), 10) + 1) + 3,
-                column_config={"Date": st.column_config.DateColumn(format="MMM D, YYYY"), "Value": _dollars_column()},
-            )
-    with right:
-        st.markdown("**Largest institutions**")
-        mine = owners[owners["ticker"].eq(ticker)]
-        if mine.empty:
-            st.caption("No owners on record.")
-        else:
-            st.dataframe(
-                pd.DataFrame({"Owner": mine["holder"], "Owns": mine["share"] * 100, "Changed": mine["change"] * 100}),
-                hide_index=True, row_height=36, height=36 * (min(len(mine), 10) + 1) + 3,
-                column_config={"Owns": st.column_config.NumberColumn(format="%.1f%%"), "Changed": st.column_config.NumberColumn(format="%+.1f%%", help="Since the quarter before")},
-            )
