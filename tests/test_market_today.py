@@ -9,7 +9,9 @@ from streamlit.testing.v1 import AppTest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import fetch_market
 import market_feed as feed
+import market_live
 import market_today as market
 
 CLOSE = "2026-12-23T21:00:00+00:00"  # Wednesday, 4 PM in New York
@@ -164,6 +166,106 @@ def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state):
         snapshot |= {"sectors": [], "stocks": [stock("AAA", -0.1), stock("BBB", -0.2)]}
     monkeypatch.setattr(feed, "read_remote", lambda: None if state == "none" else snapshot)
     monkeypatch.setattr(feed, "read_local", lambda: None)
+    monkeypatch.setattr(fetch_market, "live_quotes", lambda: None)
     page = AppTest.from_function(draw_page, default_timeout=30).run()
     assert not page.exception
     assert ("hasn't been collected" in page.info[0].value) if state == "none" else len(page.metric) == 2
+
+
+# ---------------------------------------------------------------- live prices
+
+class Clock:
+    def __init__(self, start):
+        self.now = pd.Timestamp(start).timestamp()
+
+    def __call__(self):
+        return self.now
+
+
+def live_market(snapshot, answers, start=OPEN_TIME):
+    """A live market whose Yahoo gives the listed answers in turn. calls counts the requests."""
+    clock, calls = Clock(start), []
+
+    def fetch():
+        calls.append(clock.now)
+        change = answers.pop(0)
+        if change is None:
+            return None
+        when = pd.Timestamp(clock.now, unit="s", tz="UTC").isoformat()
+        return {
+            "taken": when, "marketTime": when, "state": "REGULAR", "live": True, "sectors": [], "others": [],
+            "stocks": [stock("AAA", change, time=clock.now)],
+            "indexes": [{"symbol": "^GSPC", "name": "S&P 500", "price": 7000 + change, "change": change, "line": []}],
+        }
+
+    live = market_live.LiveMarket(fetch, lambda: {"^GSPC": [1.0, 2.0]}, lambda: snapshot, lambda: None, clock)
+    return live, clock, calls
+
+
+def test_live_prices_come_once_a_minute_and_keep_the_headlines(snapshot):
+    snapshot |= {"taken": "2026-12-23T15:50:00+00:00", "headlines": ["kept"]}
+    live, clock, calls = live_market(snapshot, [0.01, 0.02])
+    for _ in range(5):  # five looks within the same minute
+        live.update()
+        clock.now += 10
+    shown = live._shown
+    assert len(calls) == 1 and shown["headlines"] == ["kept"] and shown["indexes"][0]["change"] == 0.01
+    assert shown["indexes"][0]["line"] == [1.0, 2.0, 7000.01]
+    clock.now += 15
+    live.update()
+    assert len(calls) == 2 and live._shown["indexes"][0]["change"] == 0.02
+
+
+def test_refusals_leave_yahoo_alone_and_keep_the_snapshot(snapshot):
+    live, clock, calls = live_market(snapshot | {"taken": "2026-12-23T15:50:00+00:00"}, [None, None, 0.03])
+    for _ in range(4 * 25):  # 25 minutes, looking every 15 seconds
+        live.update()
+        clock.now += 15
+    gaps = [round((after - before) / 60) for before, after in zip(calls, calls[1:])]
+    assert gaps[:2] == [5, 15]
+    assert live._shown["indexes"][0]["change"] == 0.03
+
+
+def test_the_shared_copy_starts_one_update_for_many_visitors(snapshot):
+    from concurrent.futures import ThreadPoolExecutor
+
+    live, _, calls = live_market(snapshot | {"taken": "2026-12-23T15:50:00+00:00"}, [0.01])
+    with ThreadPoolExecutor(20) as visitors:
+        assert all(visitors.map(lambda _: live.current(), range(100)))
+    with live._busy:  # wait for the update in the background
+        pass
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("now, state, seconds", [
+    ("2026-12-23T16:00:00Z", "REGULAR", 60), ("2026-12-23T14:31:00Z", "PRE", 60), ("2026-12-23T18:00:00Z", "POST", 600),
+    ("2026-12-23T23:00:00Z", "POST", 1800), ("2026-12-26T16:00:00Z", "CLOSED", 1800),
+])
+def test_pace_follows_the_market(snapshot, now, state, seconds):
+    snapshot |= {"state": state, "marketTime": now if state == "REGULAR" else CLOSE}
+    assert market_live.pace(snapshot, now) == seconds
+
+
+def test_yesterdays_small_chart_is_not_joined_to_todays_price(snapshot):
+    snapshot["indexes"][0]["line"] = [6900.0, 6950.0]
+    quotes = snapshot | {"taken": "2026-12-24T15:00:00+00:00", "marketTime": "2026-12-24T15:00:00+00:00"}
+    assert market_live.merge(snapshot, quotes, None)["indexes"][0]["line"] == []
+
+
+def test_a_refused_access_code_is_asked_for_again(monkeypatch):
+    class Answer:
+        def __init__(self, status):
+            self.status_code = status
+
+        def json(self):
+            return {"fine": True}
+
+    answers, forgotten = [Answer(401), Answer(200)], []
+    monkeypatch.setattr(fetch_market, "forget_login", lambda: forgotten.append(True))
+    assert fetch_market.ask(lambda: answers.pop(0), waits=(0,)) == {"fine": True} and forgotten
+
+
+def test_late_prices_are_named(snapshot):
+    table = market.stock_table(snapshot)
+    assert market.delayed_note(table) == ""  # an older snapshot doesn't say
+    assert market.delayed_note(table.assign(delayed=[True, False, False, False])) == "Yahoo gives 1 of these 4 prices about 15 minutes late."

@@ -6,12 +6,13 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-import market_feed as feed
+import market_live
 import market_today as market
 import stock_view
 import tool_data as data
 
-CHECK_EVERY = 120  # seconds between looks at GitHub, shared by all visitors
+LOOK_EVERY = 5  # seconds between looks at the app's own shared copy, which costs no request
+REDRAW_EVERY = 30
 SHORT, LONG = 5, 25
 LIST_NOTES = {
     "Gainers": "", "Losers": "",
@@ -25,21 +26,13 @@ LIST_NOTES = {
 # ---------------------------------------------------------------- data
 
 @st.cache_resource
-def _last_good():
-    return {}
-
-
-@st.cache_data(ttl=CHECK_EVERY, show_spinner="Getting the latest prices")
-def _check():
-    """When the newest snapshot was taken. The snapshot itself is kept outside, so a failed check loses nothing."""
-    kept = _last_good()
-    kept["snapshot"] = feed.newest(kept.get("snapshot"), feed.read_local(), feed.read_remote())
-    return (kept["snapshot"] or {}).get("taken")
+def _live():
+    """One copy for the whole app, however many people have it open."""
+    return market_live.from_yahoo()
 
 
 def latest():
-    _check()
-    return _last_good().get("snapshot")
+    return _live().current()
 
 
 def now():
@@ -52,6 +45,7 @@ def draw_styles(colors):
     st.html(f"""<style>
     .mk-fresh {{display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; color: {colors['muted']}; font-size: .92rem;}}
     .mk-fresh b {{color: {colors['ink']}; font-weight: 600;}}
+    .mk-fresh .mk-price {{font-size: 1.35rem;}}
     .mk-dot {{width: .55rem; height: .55rem; border-radius: 50%; background: {colors['faded']};}}
     .mk-dot.mk-on {{background: {colors['accent']};}}
     .mk-others {{display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; font-size: .92rem; font-variant-numeric: tabular-nums;}}
@@ -161,7 +155,8 @@ def draw_movers(snapshot, table):
             note = f"Return over {period.lower()}, dividends included, through {pd.Timestamp(through):%B} {through.day}."
             if through != session:
                 note += " Newer closes haven't been added yet."
-        st.caption(f"{note} Select a stock to open its page.".strip())
+        late = market.delayed_note(shown) if market.is_open(snapshot, now()) else ""
+        st.caption(" ".join(part for part in (note, late, "Select a stock to open its page.") if part))
     if right:
         with right:
             st.markdown("**Latest headlines on these stocks**")
@@ -229,12 +224,22 @@ def draw_events(snapshot):
     st.html(f'<ul class="mk-list">{"".join(rows)}</ul>')
 
 
+def draw_last_check():
+    snapshot = latest()
+    if snapshot:
+        taken = market.as_new_york(snapshot["taken"])
+        origin = "straight from Yahoo Finance" if snapshot.get("live") else "through the saved snapshot"
+        st.caption(f"Prices last checked on {day_text(taken)} at {market.clock(taken)} New York time, {origin}.")
+
+
 def draw_market_method():
     st.markdown(
-        "**How current it is.** A scheduled job takes a new snapshot of every price about every 15 minutes while the "
-        "market is open, and a last one after the close. GitHub runs it for free and can start late, so a gap of half "
-        "an hour happens. Prices are live or up to 15 minutes late when the snapshot is taken. There are no updates "
-        "before the open or in the evening. This page isn't fast enough for day trading.\n\n"
+        "**How current it is.** While the market is open and somebody has this page open, prices are renewed about "
+        "once a minute and the page updates by itself. All visitors share the same update. Yahoo Finance gives most "
+        "of these stocks within seconds, but roughly a quarter of them, all listed on the New York Stock Exchange, "
+        "about 15 minutes late. Oil and gold are about 10 minutes late. If Yahoo stops answering, the page falls back "
+        "to a snapshot taken about every 15 minutes. The time above the prices always says how old they are. Headlines and the calendar come with that snapshot. "
+        "Prices before the open and in the evening aren't shown. This page isn't fast enough for day trading.\n\n"
         "**What is ranked.** Only the stocks in Offherd, about 1,200 of the most traded in the US. Very small companies "
         "that jumped today aren't here.\n\n"
         "**Volume.** Today's shares traded are compared with a normal full day, so the number starts near zero in the "
@@ -246,10 +251,10 @@ def draw_market_method():
     )
 
 
-@st.fragment(run_every=CHECK_EVERY + 30)
+@st.fragment(run_every=LOOK_EVERY)
 def watch_for_news(shown):
-    """Redraw the page by itself once a newer snapshot is out."""
-    if _check() != shown:
+    """Redraw the page by itself once newer prices are in."""
+    if (latest() or {}).get("taken") != shown:
         st.rerun()
 
 
@@ -287,10 +292,11 @@ def draw_today(colors):
         draw_events(snapshot)
     with st.expander("How this page works"):
         draw_market_method()
-    if state["open"]:
-        watch_for_news(snapshot["taken"])
+        draw_last_check()
+    watch_for_news(snapshot["taken"])
 
 
+@st.fragment(run_every=REDRAW_EVERY)
 def draw_market_strip(colors):
     """One row for another page: the main indexes, the fear gauge and how old the prices are."""
     snapshot = latest()
@@ -299,3 +305,34 @@ def draw_market_strip(colors):
     draw_styles(colors)
     draw_freshness(market.freshness(snapshot, now()))
     draw_tiles(snapshot, extra=True)
+
+
+# ---------------------------------------------------------------- live prices for other pages
+
+@st.fragment(run_every=REDRAW_EVERY)
+def draw_live_price(ticker, colors):
+    """One line with a stock's price, for its own page. Draws nothing for a stock without a quote."""
+    snapshot = latest()
+    row = next((row for row in snapshot["stocks"] if row["ticker"] == ticker), None) if snapshot else None
+    if not row or row["price"] is None or row["change"] is None:
+        return
+    draw_styles(colors)
+    state = market.freshness(snapshot, now())
+    detail = state["detail"]
+    if state["open"] and row.get("delayed"):
+        detail += " Yahoo gives this stock about 15 minutes late."
+    st.html(
+        f'<div class="mk-fresh"><b class="mk-price">${row["price"]:,.2f}</b><b>{row["change"]:+.2%}</b>'
+        f'<span>{html.escape(detail)}</span></div>'
+    )
+
+
+def with_live_prices(table):
+    """The scan table with the newest price and one-day return, and a sentence on how new they are."""
+    snapshot = latest()
+    if snapshot is None:
+        return table, "Prices are from the last close."
+    quotes = market.stock_table(snapshot)
+    fresh = quotes.reindex(table.index)
+    table = table.assign(price=fresh["price"].fillna(table["price"]), return1d=fresh["change"].fillna(table["return1d"]))
+    return table, market.freshness(snapshot, now())["detail"]

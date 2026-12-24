@@ -16,7 +16,7 @@ import pandas as pd
 
 NEW_YORK = "America/New_York"
 OPENS, CLOSES = time(9, 30), time(16, 0)
-LATE_AFTER = pd.Timedelta(minutes=50)  # updates come about every 15 minutes, and GitHub can run late
+LATE_AFTER = pd.Timedelta(minutes=50)  # the snapshots from GitHub come about every 15 minutes, or later
 LITTLE_CHANGED = 0.001
 SHARE_OF_MOST = 0.6
 MATCH_TOLERANCE = 0.002
@@ -111,6 +111,16 @@ def stock_table(snapshot):
     table["dollars"] = table["price"] * table["volume"]
     table["timesNormal"] = table["volume"] / table["averageVolume"].where(table["averageVolume"] > 0)
     return table.set_index("ticker", drop=False)
+
+
+def delayed_note(table):
+    """Says how many of the stocks shown have prices that Yahoo itself gives out late."""
+    late = int(table["delayed"].eq(True).sum()) if "delayed" in table else 0  # older snapshots don't say
+    if not late:
+        return ""
+    if late == len(table):
+        return "Yahoo gives these prices about 15 minutes late."
+    return f"Yahoo gives {late} of these {len(table)} prices about 15 minutes late."
 
 
 def breadth(table):

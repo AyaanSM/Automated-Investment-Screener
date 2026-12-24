@@ -1,4 +1,4 @@
-"""Reads the latest market snapshot. No Streamlit and no Yahoo: visitors never cause a Yahoo request.
+"""Reads the latest market snapshot. No Streamlit and no Yahoo.
 
 GitHub takes a new snapshot about every 15 minutes while the market is open (see
 .github/workflows/market-today.yml) and attaches it to the "market-data" release of the repository,

@@ -8,6 +8,7 @@ import streamlit as st
 import browser_store
 import ownership_engine as ownership
 import tool_data as data
+from today_view import with_live_prices
 
 NAME = "watchlist"
 MOST = 50
@@ -95,8 +96,10 @@ def draw_news(table, tickers):
 
 
 def draw_list(table, tickers):
-    names = ["1-day return", "1-month return", "1-year return", "Below 52-week high", "Forward P/E", "Red flags"]
-    data.stock_table(table.loc[tickers], names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
+    table, age = with_live_prices(table.loc[tickers])
+    names = ["Price", "1-day return", "1-month return", "1-year return", "Below 52-week high", "Forward P/E", "Red flags"]
+    data.stock_table(table, names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
+    st.caption(f"{age} The longer returns run through the last saved close.")
 
 
 def draw_watchlist():
@@ -133,4 +136,4 @@ def draw_watchlist():
     with st.expander("Share or move this list"):
         st.markdown("Send this ending, added to the app's address, to open the same list on another device.")
         st.code(f"/watchlist?stocks={','.join(tickers)}", language=None)
-    st.caption("Kept only in this browser. Clearing your browsing data removes it. Prices are from the last close.")
+    st.caption("Kept only in this browser. Clearing your browsing data removes it.")
