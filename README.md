@@ -142,7 +142,7 @@ The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The S
 
 Stock Pages
 
-Click a stock in any table, or search for it, to see its page: key ratios, then six tabs. Overview has a short description, the chart, pros and cons and red flags. Financials shows one statement at a time: quarters, profit and loss, balance sheet, cash flow and ratios. Peers has the peer comparison and what the stock moves with. Owners, Documents and Score hold the rest. Each page has its own address, such as /stock?stock=AAPL, which can name a tab and a statement, as in /stock?stock=AAPL&section=Financials&statement=Balance+Sheet.
+Click a stock in any table, or search for it, to see its page: key ratios, then a board of blocks for the chart, pros and cons, red flags, each statement, peers, owners, documents and the score. A statement's block shows its main lines for the newest three periods, and a button opens the full table. Each page has its own address, such as /stock?stock=AAPL, and a block can be added to it, as in #balance-sheet.
 
 - company_history.py: finds fiscal years and total revenue in SEC filings (no UI, no network)
 - statements.py: every line of the statements, by year and by quarter, adjusted for splits (no UI, no network)
