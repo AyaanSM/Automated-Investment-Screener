@@ -31,7 +31,7 @@ from landing_view import draw_landing
 from listings_view import draw_listings
 from markets_view import draw_markets
 from methodology_view import draw_methodology
-from owners_view import draw_owners, draw_stock_institutions, draw_stock_trades
+from owners_view import draw_owners, draw_stock_owners
 from portfolio_view import draw_portfolio
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
@@ -170,8 +170,7 @@ def stock_page():
 
     draw_company_page(
         ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS, came_back=back, watch_button=watch_button,
-        draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()),
-        draw_institutions=lambda: draw_stock_institutions(ticker), draw_trades=lambda: draw_stock_trades(ticker),
+        draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()), draw_owners=lambda: draw_stock_owners(ticker),
     )
 
 

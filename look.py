@@ -10,12 +10,12 @@ import html
 LIGHT = {
     "accent": "#0b6b4f", "heat": "#0b6b4f", "zone": "rgba(11, 107, 79, 0.06)", "surface": "#ffffff",
     "panel": "#f3f5f4", "ink": "#202124", "muted": "#5f6670", "line": "#e3e6e8", "faded": "#c3c8cc",
-    "hero": "#0a2b21", "tint": "#e9f4ef", "on_accent": "#ffffff",
+    "hero": "#0a2b21", "page": "#f5f7f7", "tint": "#e9f4ef", "on_accent": "#ffffff",
 }
 DARK = {
     "accent": "#4cc79b", "heat": "#1c7d5d", "zone": "rgba(76, 199, 155, 0.10)", "surface": "#16181a",
     "panel": "#212427", "ink": "#eceeee", "muted": "#a0a6ab", "line": "#34383b", "faded": "#5b6166",
-    "hero": "#0f3529", "tint": "#1b2f28", "on_accent": "#0a2b21",
+    "hero": "#0f3529", "page": "#0f1112", "tint": "#1b2f28", "on_accent": "#0a2b21",
 }
 ON_HERO = {"glow": "#5fe0ad", "hero_text": "#ffffff", "hero_muted": "#b9cfc6", "herd": "#46695c"}
 

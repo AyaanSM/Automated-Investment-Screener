@@ -1,14 +1,12 @@
-"""One stock's page: a board of framed blocks, the smaller ones side by side.
+"""One stock's page: framed blocks in one column, in the order Screener.in uses, under a bar of links to them.
 
-A block shows the main lines and the newest periods, and a button in it opens the full table over the page, so
-nothing is left out and the page stays short. Only drawing happens here. The statements come from
-data/statements.parquet, and the math is in statement_tables.py and stock_detail.py. The page has its own address
-(/stock?stock=AAPL), and a block can be added to it, as in /stock?stock=AAPL#balance-sheet.
+Only drawing happens here. The statements come from data/statements.parquet, and the math is in
+statement_tables.py and stock_detail.py. The page has its own address (/stock?stock=AAPL), and a block
+can be linked to, as in /stock?stock=AAPL#balance-sheet.
 """
 
 import html
 import io
-import json
 
 import numpy as np
 import pandas as pd
@@ -23,27 +21,18 @@ import statement_tables as tables
 import stock_view
 import tool_data as data
 from compare_view import closest_peers, show
-from forensic_view import draw_stock_flags, stock_flags
+from forensic_view import draw_stock_flags
 from statements import LATEST, QUARTER, YEAR
 from stock_view import draw_clickable, dollars
 from today_view import draw_live_price, quote
 
 STATEMENTS_FILE = data.DATA_DIR / "statements.parquet"
-# The rows a statement's block shows. The full table has the rest.
-MAIN_ROWS = {
-    "Sales", "Revenue", "Operating Profit", "OPM %", "Profit before tax", "Margin %", "Net Profit", "EPS in $",
-    "Equity Capital", "Reserves", "Equity", "Borrowings", "Other Liabilities", "Fixed Assets", "Total Assets",
-    "Cash from Operating Activity", "Cash from Investing Activity", "Cash from Financing Activity", "Net Cash Flow", "Free Cash Flow",
-    "Debtor Days", "Inventory Days", "Days Payable", "Cash Conversion Cycle", "ROCE %",
-    "ROE %", "Return on assets %", "Equity to assets %", "Loans to deposits %",
-    "Shares, millions", "Change %", "Spent on buybacks", "Paid as dividends",
+SECTIONS = {
+    "chart": "Chart", "analysis": "Analysis", "peers": "Peers", "quarters": "Quarters", "profit-loss": "Profit & Loss",
+    "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios", "investors": "Investors",
+    "documents": "Documents", "flags": "Red flags", "score": "Score", "overlap": "Overlap",
 }
-SHORT_NAMES = {
-    "Cash from Operating Activity": "Operations", "Cash from Investing Activity": "Investing", "Cash from Financing Activity": "Financing",
-    "Cash Conversion Cycle": "Cash Cycle", "Spent on buybacks": "Buybacks", "Paid as dividends": "Dividends",
-}
-NEWEST = 3  # periods in a block
-PEERS = 5
+PEERS = 8
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 SPANS = {"1M": 1, "6M": 6, "1Yr": 12, "3Yr": 36, "5Yr": 60, "10Yr": 120}
 DAILY_MONTHS = 24  # daily bars cover two years; longer charts use month ends
@@ -88,10 +77,18 @@ def at_live_price(table, ticker):
 
 def _style(c):
     st.html(f"""<style>
-    /* Each block has its own frame */
-    [class*="st-key-block_"] {{border-radius: 16px; padding: 1.35rem 1.5rem 1.45rem;}}
-    [class*="st-key-block_"] .co-table {{border-radius: 0; border-width: 1px 0 0;}}
-    [class*="st-key-block_"] .co-table :is(th, td):first-child {{min-width: 7.4rem; white-space: normal;}}
+    /* Blocks stand out from a slightly darker page, under a bar of links as wide as the window */
+    [data-testid="stMain"] {{background: {c["page"]};}}
+    [class*="st-key-block_"] {{background: {c["surface"]}; border-radius: 8px; padding: 1.5rem 2rem 1.7rem; gap: 1rem;}}
+    .st-key-company {{gap: 1.5rem;}}
+    [data-testid="stElementContainer"]:has(.co-nav) {{position: sticky; top: 4.8rem; z-index: 90;}}
+    .co-nav {{display: flex; gap: .15rem 1.25rem; overflow-x: auto; scrollbar-width: none; background: {c["surface"]};}}
+    .co-bar {{background: {c["surface"]}; box-shadow: 0 0 0 100vmax {c["surface"]}, 0 1px 0 100vmax {c["line"]}; clip-path: inset(0 -100vmax -1px);}}
+    .co-nav a {{flex: none; padding: .75rem 0 .65rem; font-size: .92rem; font-weight: 500; color: {c["muted"]}; text-decoration: none;
+      border-bottom: 2px solid transparent;}}
+    .co-nav a:hover {{color: {c["ink"]};}}
+    .co-nav a.on {{color: {c["accent"]}; border-color: {c["accent"]};}}
+    .co-nav a:first-child {{font-weight: 700; color: {c["ink"]};}}
     /* The watchlist's hidden link to the browser takes no room between the buttons */
     .st-key-stock_actions > :has(.st-key-browser-store-watchlist) {{position: absolute;}}
     .co-top {{display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .9rem;}}
@@ -99,29 +96,26 @@ def _style(c):
     .co-links {{display: flex; flex-wrap: wrap; gap: .25rem 1.2rem; font-size: .95rem; color: {c["muted"]};}}
     .co-links a, .co-doc a, .co-note a {{color: {c["accent"]}; text-decoration: none; font-weight: 500;}}
     .co-links a:hover, .co-doc a:hover, .co-note a:hover {{text-decoration: underline;}}
-    .co-head {{scroll-margin-top: 7rem;}}
-    .co-head h2 {{font-size: 1.3rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; margin: 0; padding: 0;}}
+    .co-head {{scroll-margin-top: 10rem;}}
+    .co-head h2 {{font-size: 1.55rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; margin: 0; padding: 0;}}
     .co-head p, .co-note {{color: {c["muted"]}; font-size: .9rem; line-height: 1.45; margin: .2rem 0 0;}}
 
     .co-ratios {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 2.2rem; margin: 0 !important; padding: 0 !important; list-style: none;}}
     .co-ratios li {{display: flex; justify-content: space-between; gap: .6rem; padding: .72rem 0; margin: 0; border-bottom: 1px solid {c["line"]};}}
-    .co-ratios.stacked {{gap: 0 1rem;}}
-    .co-ratios.stacked li {{flex-direction: column; gap: .05rem; padding: .3rem 0 .6rem;}}
     .co-ratios span {{color: {c["muted"]};}}
     .co-ratios b {{font-weight: 600; white-space: nowrap;}}
     .co-about h3 {{font-size: .82rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: {c["muted"]}; margin: 0 0 .3rem; padding: 0;}}
-    .co-about p {{margin: 0 0 1rem; line-height: 1.5;}}
+    .co-about p {{margin: 0 0 .9rem; line-height: 1.5;}}
     .co-about ul {{margin: 0; padding-left: 1.05rem; line-height: 1.5;}}
     .co-about li {{margin: 0 0 .25rem; font-size: 1rem;}}
 
-    .co-table {{overflow-x: auto; border: 1px solid {c["line"]}; border-radius: 12px;}}
-    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; margin: 0;}}
-    .co-table :is(th, td) {{padding: .48rem .56rem; text-align: right; white-space: nowrap; border: 0; border-bottom: 1px solid {c["line"]}; background: {c["surface"]};}}
-    .co-table tbody:last-of-type tr:last-child > * {{border-bottom: 0;}}
-    .co-table thead th {{color: {c["muted"]}; font-weight: 600; font-size: .84rem;}}
-    .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 500; min-width: 11.4rem;
-      color: {c["ink"]}; border-right: 1px solid {c["line"]};}}
-    .co-table tr.strong > * {{font-weight: 700; background: {c["panel"]};}}
+    .co-table {{overflow-x: auto;}}
+    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; margin: 0;}}
+    .co-table :is(th, td) {{padding: .5rem .56rem; text-align: right; white-space: nowrap; border: 0; background: {c["surface"]};}}
+    .co-table thead th {{color: {c["muted"]}; font-weight: 600; border-bottom: 1px solid {c["line"]};}}
+    .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 500; min-width: 11.4rem; color: {c["ink"]};}}
+    .co-table tr.odd > * {{background: {c["panel"]};}}
+    .co-table tr.strong > * {{font-weight: 700;}}
     .co-table tr:hover > * {{background: {c["tint"]};}}
     .co-table tbody.more {{display: none;}}
     .co-table tbody:has(input:checked) + tbody.more {{display: table-row-group;}}
@@ -134,20 +128,26 @@ def _style(c):
     .co-table label:has(input:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px; border-radius: 4px;}}
     .co-table td a {{color: {c["accent"]}; text-decoration: none; font-weight: 500;}}
 
-    .co-sides {{display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem 2.2rem;}}
-    .co-side {{border-top: 3px solid {c["faded"]}; padding: .9rem 0 0;}}
+    .co-boxes {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem 2.4rem;}}
+    .co-boxes table {{width: 100%; border-collapse: collapse; margin: 0; font-size: .95rem; font-variant-numeric: tabular-nums;}}
+    .co-boxes :is(th, td) {{padding: .32rem 0; border: 0; text-align: left;}}
+    .co-boxes th {{font-weight: 600; padding-bottom: .5rem;}}
+    .co-boxes tbody td {{color: {c["muted"]};}}
+    .co-boxes tbody td:last-child {{text-align: right; font-weight: 600; color: {c["ink"]};}}
+    .co-sides {{display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;}}
+    .co-side {{border: 1px solid {c["line"]}; border-top: 3px solid {c["faded"]}; border-radius: 12px; padding: 1rem 1.3rem;}}
     .co-side.good {{border-top-color: {c["accent"]};}}
     .co-side h3 {{font-size: .95rem; font-weight: 700; margin: 0 0 .5rem; padding: 0;}}
     .co-side ul {{margin: 0; padding-left: 1.1rem; line-height: 1.55;}}
     .co-side li {{margin: 0 0 .3rem; font-size: 1rem;}}
-    .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem 2rem;}}
-    .co-doc {{min-width: 0;}}
+    .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;}}
+    .co-doc {{border: 1px solid {c["line"]}; border-radius: 12px; padding: .9rem 0 .4rem 1.1rem; min-width: 0;}}
     .co-doc h3 {{font-size: 1rem; font-weight: 700; margin: 0 0 .4rem; padding: 0;}}
-    .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 .8rem 0 0 !important; max-height: 13.5rem; overflow-y: auto; scrollbar-width: thin;}}
+    .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 .8rem 0 0 !important; max-height: 19rem; overflow-y: auto; scrollbar-width: thin;}}
     .co-doc li {{margin: 0; padding: .5rem 0; border-top: 1px solid {c["line"]}; font-size: .95rem; line-height: 1.35;}}
     .co-doc small {{display: block; color: {c["muted"]}; font-size: .84rem;}}
     @media (max-width: 1000px) {{
-      .co-docs {{grid-template-columns: 1fr 1fr;}}
+      .co-boxes, .co-docs {{grid-template-columns: 1fr 1fr;}}
       .co-ratios {{grid-template-columns: 1fr 1fr;}}
     }}
     @media (max-width: 640px) {{
@@ -156,44 +156,56 @@ def _style(c):
       .co-ratios {{gap: 0 1.2rem;}}
       .co-ratios li {{flex-direction: column; gap: .05rem; padding: .5rem 0;}}
       .co-table :is(th, td):first-child {{min-width: 9.5rem; max-width: 9.5rem; white-space: normal;}}
+      .co-boxes {{gap: 1.4rem 1.2rem;}}
     }}
     </style>""")
 
 
-# Starts wide tables at their newest column, and brings the block named in the address into view. Addresses from the
-# short time this page had tabs (?section=Peers) lead to the matching block. The page works without it.
+# Marks the section in view, and starts wide tables at their newest column. The page works without it.
 _SCRIPT = """<script>
 (() => {
-  const page = () => document.querySelector('[data-testid="stMain"]');
-  const settle = () => document.querySelectorAll('.co-table:not([data-set])').forEach(box => {
-    if (!box.clientWidth) return;
-    box.dataset.set = 1;
-    box.scrollLeft = box.scrollWidth;
-  });
-  const soon = () => [60, 400, 1200, 3000].forEach(wait => setTimeout(settle, wait));
-  window.offherdClicked && document.removeEventListener('click', window.offherdClicked, true);
-  window.offherdClicked = soon;
-  document.addEventListener('click', soon, true);
-  const old = {'Quarters': 'quarters', 'Profit & Loss': 'profit-loss', 'Balance Sheet': 'balance-sheet', 'Cash Flow': 'cash-flow', 'Ratios': 'ratios',
-    'Financials': 'quarters', 'Peers': 'peers', 'Owners': 'investors', 'Documents': 'documents', 'Score': 'score'};
-  const asked = new URLSearchParams(location.search);
-  const section = asked.get('section');
-  const aim = location.hash.slice(1) || old[section === 'Financials' && asked.get('statement') || section];
-  const stock = STOCK;
+  const nav = [...document.querySelectorAll('.co-nav')].pop();
+  if (!nav) return;
+  const links = [...nav.querySelectorAll('a')];
+  const heads = () => links.map(a => document.getElementById(a.hash.slice(1)));
+  const mark = () => {
+    let open = 0;
+    heads().forEach((head, i) => { if (head && head.getBoundingClientRect().top < 190) open = i; });
+    const page = document.querySelector('[data-testid="stMain"]');
+    if (page && page.scrollTop > 0 && page.scrollTop + page.clientHeight >= page.scrollHeight - 4) open = links.length - 1;
+    links.forEach((a, i) => {
+      if (a.classList.contains('on') === (i === open)) return;
+      a.classList.toggle('on', i === open);
+      if (i === open) nav.scrollTo({left: a.offsetLeft - nav.offsetLeft - 60, behavior: 'smooth'});
+    });
+  };
+  window.offherdMark && document.removeEventListener('scroll', window.offherdMark, true);
+  window.offherdMark = mark;
+  document.addEventListener('scroll', mark, true);
+  const settle = () => {
+    document.querySelectorAll('.co-table:not([data-set])').forEach(box => { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; });
+    mark();
+  };
+  // A newly opened stock starts at the top, or at the section named in the address.
+  const stock = links[0].textContent;
   if (window.offherdStock !== stock) {
-    // Only the first stock can be aimed at a block. Any other one opened later starts at the top.
-    if (aim && !window.offherdStock) [800, 1800, 3000].forEach(wait => setTimeout(() => document.getElementById(aim)?.scrollIntoView(), wait));
-    else page()?.scrollTo(0, 0);
+    window.offherdStock = stock;
+    const page = document.querySelector('[data-testid="stMain"]');
+    const aim = location.hash.slice(1);
+    if (!aim && page) page.scrollTo(0, 0);
+    // The sections below are still being drawn, so the place moves for a moment.
+    if (aim) [800, 1800, 3000].forEach(wait => setTimeout(() => document.getElementById(aim)?.scrollIntoView(), wait));
   }
-  window.offherdStock = stock;
-  soon();
+  [100, 600, 1500, 3000].forEach(wait => setTimeout(settle, wait));
 })();
 </script>"""
 
 
-def _start_script(ticker):
+def _nav(ticker, company):
+    links = f'<a href="#top" target="_self">{html.escape(company)}</a>'
+    links += "".join(f'<a href="#{key}" target="_self">{html.escape(name)}</a>' for key, name in SECTIONS.items())
     # Only the ticker, checked against the saved list, comes from outside this file.
-    st.html(_SCRIPT.replace("STOCK", json.dumps(ticker)), unsafe_allow_javascript=True)
+    st.html(f'<div class="co-bar"><nav class="co-nav" aria-label="Sections">{links}</nav></div>{_SCRIPT}', unsafe_allow_javascript=True)
 
 
 def heading(key, title, note=""):
@@ -202,8 +214,8 @@ def heading(key, title, note=""):
 
 
 def block(key, title, note=""):
-    """A framed part of the page with its own heading, for use in a with statement. Neighbors get the same height."""
-    frame = st.container(border=True, key=f"block_{key}", height="stretch")
+    """A framed part of the page with its own heading, for use in a with statement."""
+    frame = st.container(border=True, key=f"block_{key}")
     with frame:
         heading(key, title, note)
     return frame
@@ -230,60 +242,26 @@ def _figure(value, unit, small=False):
 
 def table_html(table, links=None):
     """A statement with periods across and a + on rows that open. links holds an address for each column."""
-    def line(row, tag=""):
+    def line(row, odd=False):
         about = f' title="{html.escape(row.about)}"' if row.about else ""
         name = html.escape(row.label)
         if row.parts:
             name = f'<label><input type="checkbox" aria-label="Show what is in {name}">{name}</label>'
         small = np.nanmax(np.abs(row.values)) < 100
         cells = "".join(f"<td>{_figure(value, row.unit, small)}</td>" for value in row.values)
-        return f'<tr{" class=strong" if row.strong else ""}><th scope="row"{about}>{name}</th>{cells}</tr>'
+        kind = " ".join(name for name, wanted in (("strong", row.strong), ("odd", odd)) if wanted)
+        return f'<tr{f' class="{kind}"' if kind else ""}><th scope="row"{about}>{name}</th>{cells}</tr>'
 
     head = "".join(f'<th scope="col">{_month(column)}</th>' for column in table.columns)
     body = ""
-    for row in table.rows:
-        body += f"<tbody>{line(row)}</tbody>"
+    for i, row in enumerate(table.rows):
+        body += f"<tbody>{line(row, i % 2 == 0)}</tbody>"
         if row.parts:
             body += f'<tbody class="more">{"".join(line(part) for part in row.parts)}</tbody>'
     if links and any(links):
         cells = "".join(f'<td>{_link(url, "Open") if url else ""}</td>' for url in links)
         body += f'<tbody><tr><th scope="row">Filing</th>{cells}</tr></tbody>'
     return f'<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead>{body}</table></div>'
-
-
-def in_short(table):
-    """The main rows and newest periods of a statement, without the rows behind each +."""
-    rows = [row for row in table.rows if row.label in MAIN_ROWS] or table.rows[:6]
-    rows = [row._replace(label=SHORT_NAMES.get(row.label, row.label), values=row.values[-NEWEST:], parts=()) for row in rows]
-    return table._replace(columns=table.columns[-NEWEST:], rows=[row for row in rows if np.isfinite(row.values).any()])
-
-
-@st.fragment
-def opener(key, label, title, draw):
-    """A button that opens the rest of a block over the page."""
-    def over_the_page():
-        draw()
-        # A click on a stock in there asks for its page, which only a redraw of the whole app can open.
-        if "open_stock" in st.session_state:
-            st.rerun()
-
-    if st.button(label, key=f"open_{key}", icon=":material/open_in_full:", type="tertiary"):
-        st.dialog(title, width="large")(over_the_page)()
-
-
-def statement_block(key, title, table, links=None, note="Millions of dollars"):
-    """The short version of a statement, and a button that opens all of it."""
-    with block(key, title, note):
-        if not table.rows:
-            st.caption("These figures can't be read from the company's filings.")
-            return
-        st.html(table_html(in_short(table)))
-        opener(key, "Open the full table", title, lambda: _full_table(table, links))
-
-
-def _full_table(table, links):
-    st.caption("From SEC filings, in millions of dollars unless a row says otherwise. Click a row with a + to open it.")
-    draw_table(table, links)
 
 
 def _link(url, text):
@@ -402,9 +380,8 @@ def _keep_ratios():
     browser_store.write("ratios", st.session_state["extra_ratios"])
 
 
-def draw_top(ticker, table, sheets, score, came_back, watch_button, colors):
+def draw_top(ticker, table, sheets, score, watch_button, colors, today):
     row = table.loc[ticker]
-    came_back()
     title, buttons = st.columns([1.5, 1], vertical_alignment="center")
     title.html(f'<div class="co-top"><h1>{html.escape(row["company"])}</h1></div>')
     with buttons.container(horizontal=True, horizontal_alignment="right", key="stock_actions"):
@@ -422,7 +399,7 @@ def draw_top(ticker, table, sheets, score, came_back, watch_button, colors):
         market = "Nasdaq"
     links.append(f"<span>{html.escape(f'{market}: {ticker}' if pd.notna(market) else ticker)}</span>")
     links.append(_link(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K", "SEC filings"))
-    links.append(f'<a href="#score" target="_self">Offherd score {score:.0f} of 100</a>')
+    links.append(score)
     st.html(f'<div class="co-links">{"".join(links)}</div>')
 
     names = [name for name in scans.FIELDS if name not in ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity")]
@@ -430,13 +407,17 @@ def draw_top(ticker, table, sheets, score, came_back, watch_button, colors):
     saved = [name for name in saved if name in names][:MOST_EXTRA] if isinstance(saved, list) else []
     if st.session_state.get("extra_ratios_from") != saved:
         st.session_state["extra_ratios"] = st.session_state["extra_ratios_from"] = saved
-    with st.container(border=True, key="block_key_ratios"):
+    left, right = st.columns([2, 1], gap="large")
+    with left:
         ratio_grid(row, saved)
         with st.popover("Add ratios", icon=":material/add:", type="tertiary"):
             st.multiselect(
                 "Ratios to add", names, key="extra_ratios", max_selections=MOST_EXTRA, on_change=_keep_ratios,
                 placeholder="Search 90 ratios", help="Shown on every stock's page, and kept in this browser",
             )
+    with right:
+        points = "".join(f"<li>{html.escape(point)}</li>" for point in key_points(table, ticker, today))
+        st.html(f'<div class="co-about"><h3>About</h3><p>{html.escape(about(row))}</p>' + (f"<h3>Key points</h3><ul>{points}</ul>" if points else "") + "</div>")
 
 
 # ---------------------------------------------------------------- sections
@@ -520,7 +501,7 @@ def _sales_figure(periods, colors):
 
 @st.fragment
 def draw_chart(ticker, periods, colors):
-    kinds, spans = st.container(), st.container()
+    spans, kinds = st.columns([1, 1.9], vertical_alignment="center")
     kind = kinds.segmented_control("Show", [PRICE, *list(MULTIPLES)[:1], SALES, *list(MULTIPLES)[1:]], default=PRICE, required=True, key="co_kind", label_visibility="collapsed")
     span = spans.segmented_control("Time", list(SPANS), default="1Yr", required=True, key="co_span", label_visibility="collapsed", disabled=kind == SALES)
     months = SPANS[span]
@@ -535,17 +516,11 @@ def draw_chart(ticker, periods, colors):
     if figure is None:
         st.info("There isn't enough data for this chart. The company may be newly listed, or its filings can't be read.")
         return
-    data.plain_layout(figure, colors, 360, top=34)
+    data.plain_layout(figure, colors, 430, top=34)
     figure.update_layout(showlegend=len(figure.data) > 1)
     st.plotly_chart(figure, key="co_chart")
     st.caption(note)
     data.link_to("Charts", "Open the full chart, with candles and more averages", ":material/candlestick_chart:", symbol=ticker)
-
-
-def draw_about(ticker, table, today):
-    points = "".join(f"<li>{html.escape(point)}</li>" for point in key_points(table, ticker, today))
-    points = f"<div><h3>Key points</h3><ul>{points}</ul></div>" if points else ""
-    st.html(f'<div class="co-about"><p>{html.escape(about(table.loc[ticker]))}</p>{points}</div>')
 
 
 def draw_analysis(periods, row):
@@ -558,7 +533,7 @@ def draw_analysis(periods, row):
 
     st.html('<div class="co-sides">' + box("Pros", good, unread or "Nothing stood out in these checks.", "good")
             + box("Cons", bad, unread or "Nothing stood out. That doesn't make it safe.", "bad") + "</div>")
-    st.html('<p class="co-note">Written by fixed rules from reported figures, not by an analyst. A starting point for questions, not advice.</p>')
+    st.html('<p class="co-note">Written by fixed rules from the figures below, not by an analyst. A starting point for questions, not advice.</p>')
 
 
 def _trail(row):
@@ -617,40 +592,31 @@ def _filing_links(columns, reports):
     return links
 
 
-GROWTH_NAMES = {"Compounded Sales Growth": "Sales", "Compounded Profit Growth": "Profit", "Stock Price CAGR": "Share price", "Return on Equity": "ROE"}
-
-
-def draw_growth(periods, ticker, price):
-    """Yearly growth over four spans, one column each for sales, profit and price, and the average return on equity."""
+def draw_boxes(periods, ticker, price):
     closes = data.load("monthly_closes")
     closes = closes[ticker] if ticker in closes else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
-    boxes = tables.growth_boxes(periods, closes, price)
-    head = "".join(f'<th scope="col" title="{title}">{GROWTH_NAMES[title]}</th>' for title in boxes)
-    body = ""
-    for name, *rates in zip(("10 years", "5 years", "3 years", "Latest year"), *boxes.values()):
-        cells = "".join(f"<td>{'n/a' if pd.isna(rate) else f'{rate:.0%}'}</td>" for _, rate in rates)
-        body += f'<tr><th scope="row">{name}</th>{cells}</tr>'
-    st.html(f'<div class="co-table"><table><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+    out = ""
+    for title, rates in tables.growth_boxes(periods, closes, price).items():
+        lines = "".join(f"<tr><td>{label}</td><td>{'n/a' if pd.isna(rate) else f'{rate:.0%}'}</td></tr>" for label, rate in rates)
+        out += f'<table><thead><tr><th colspan="2">{title}</th></tr></thead><tbody>{lines}</tbody></table>'
+    st.html(f'<div class="co-boxes">{out}</div>')
 
 
-def draw_investors(row, draw_institutions):
+def draw_investors(ticker, table, periods, draw_owners):
+    row = table.loc[ticker]
     insiders, funds = row.get("insiderShare"), row.get("institutionShare")
     if pd.notna(insiders) and pd.notna(funds):
         # Shares lent to short sellers are counted twice, so institutions can add up to more than everything.
         rest = max(1 - insiders - funds, 0)
-        parts = {"Insiders": insiders, "Institutions": min(funds, 1), "Others": rest}
-        st.html('<ul class="co-ratios stacked">' + "".join(f"<li><span>{name}</span><b>{value:.1%}</b></li>" for name, value in parts.items()) + "</ul>")
-    draw_institutions()
-
-
-def draw_flags(ticker):
-    """What was raised. The details are a click away."""
-    summary, flags = stock_flags(ticker)
-    if summary is None or summary["status"] == "unavailable" or flags.empty:
-        draw_stock_flags(ticker)
-        return
-    st.html('<div class="co-about"><ul>' + "".join(f"<li>{html.escape(flag.title)}</li>" for flag in flags.itertuples()) + "</ul></div>")
-    opener("flags", "Open the details", "Red flags in the filings", lambda: draw_stock_flags(ticker))
+        parts = {"Insiders": insiders, "Institutions": min(funds, 1), "Public and others": rest}
+        st.html('<ul class="co-ratios">' + "".join(f"<li><span>{name}</span><b>{value:.1%}</b></li>" for name, value in parts.items()) + "</ul>")
+    draw_owners()
+    if len(periods):
+        shares = tables.share_table(periods)
+        if shares.rows:
+            st.markdown("**Shares and what was paid to shareholders**")
+            draw_table(shares)
+    st.caption("US companies don't publish who owned them quarter by quarter in one place, so this shows the latest holdings and the share count over the years.")
 
 
 def draw_documents(ticker, reports):
@@ -681,7 +647,7 @@ def draw_documents(ticker, reports):
 # ---------------------------------------------------------------- the page
 
 
-def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans, draw_institutions, draw_trades):
+def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans, draw_owners):
     """screen holds the visitor's strategy and its results. The functions passed in draw parts that other files own."""
     _style(colors)
     today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
@@ -693,9 +659,9 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     none = tables.Table([], [], [])
     sheets = {
         "Quarters": tables.income_table(quarters) if len(quarters) else none,
-        "Profit & Loss": tables.income_table(with_ttm) if has else none,
-        "Balance Sheet": tables.balance_table(periods) if has else none,
-        "Cash Flow": tables.cash_table(years, row["sector"]) if has else none,
+        "Profit and loss": tables.income_table(with_ttm) if has else none,
+        "Balance sheet": tables.balance_table(periods) if has else none,
+        "Cash flow": tables.cash_table(years, row["sector"]) if has else none,
         "Ratios": tables.ratio_table(years) if has else none,
     }
 
@@ -710,64 +676,49 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     ranked = screen.universe
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
+    score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
+    units = "In millions of dollars, from SEC filings. Click a row with a + to open it."
 
-    draw_top(ticker, table, sheets, stock.iloc[0]["compositeScore"], came_back, watch_button, colors)
-    _start_script(ticker)
+    with st.container(key="company"):
+        _nav(ticker, row["company"])
+        came_back()
+        with st.container(border=True, key="block_top"):
+            st.html('<div id="top" style="scroll-margin-top: 14rem"></div>')
+            draw_top(ticker, table, sheets, score, watch_button, colors, today)
+        with block("chart", "Chart"):
+            draw_chart(ticker, periods, colors)
+        with block("analysis", "Pros and cons"):
+            draw_analysis(periods, row)
+        with block("peers", "Peer comparison", _trail(row)):
+            draw_peers(ticker, table)
+        with block("quarters", "Quarterly results", units):
+            draw_table(sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports))
+        with block("profit-loss", "Profit & Loss", units):
+            draw_table(sheets["Profit and loss"])
+            if has:
+                draw_boxes(periods, ticker, row["price"])
+        with block("balance-sheet", "Balance Sheet", units):
+            draw_table(sheets["Balance sheet"])
+        with block("cash-flow", "Cash Flows", units):
+            draw_table(sheets["Cash flow"])
+        with block("ratios", "Ratios", "From the statements above, at each fiscal year end."):
+            draw_table(sheets["Ratios"])
+        with block("investors", "Investors"):
+            draw_investors(ticker, table, periods, draw_owners)
+        with block("documents", "Documents", "Straight from the SEC."):
+            draw_documents(ticker, reports)
 
-    wide, narrow = st.columns([2, 1])
-    with wide, block("chart", "Chart"):
-        draw_chart(ticker, periods, colors)
-    with narrow:
-        with block("about", "About"):
-            draw_about(ticker, table, today)
-        with block("flags", "Red flags"):
-            draw_flags(ticker)
-    left, right = st.columns(2)
-    with left, block("analysis", "Pros and cons"):
-        draw_analysis(periods, row)
-    with right, block("growth", "Growth and returns", "Growth a year, and average return on equity (ROE)"):
-        if has:
-            draw_growth(periods, ticker, row["price"])
-        else:
-            st.caption("Not enough history in the company's filings yet.")
-
-    statements = [
-        ("quarters", "Quarterly results", sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports)),
-        ("profit-loss", "Profit & Loss", sheets["Profit & Loss"]),
-        ("balance-sheet", "Balance Sheet", sheets["Balance Sheet"]),
-        ("cash-flow", "Cash Flows", sheets["Cash Flow"]),
-        ("ratios", "Ratios", sheets["Ratios"], None, "At each fiscal year end"),
-        ("shares", "Shares and payouts", tables.share_table(periods) if has else none),
-    ]
-    if not has:
-        with block("quarters", "Financial statements"):
-            st.caption("This company's statements can't be read from its SEC filings yet. That is common for new listings and foreign companies.")
-    for start in (0, 3) if has else ():
-        for column, statement in zip(st.columns(3), statements[start:start + 3]):
-            with column:
-                statement_block(*statement)
-
-    with block("peers", "Peer comparison", _trail(row)):
-        draw_peers(ticker, table)
-    left, middle, right = st.columns(3)
-    with left, block("investors", "Who owns it"):
-        draw_investors(row, draw_institutions)
-    with middle, block("trades", "Insider trades", "Open-market trades in the past six months"):
-        draw_trades()
-    with right, block("overlap", "What it moves with"):
-        neighbors = (ticker, stocks, screen.passing, prices, limit)
-        if stock_view.draw_neighbors(*neighbors, short=True):
-            opener("overlap", "Open both lists", "What it moves with", lambda: stock_view.draw_neighbors(*neighbors))
-    with block("documents", "Documents", "Straight from the SEC"):
-        draw_documents(ticker, reports)
-    left, right = st.columns(2)
-    with left, block("score", "Offherd score"):
-        stock_view.draw_verdict(stock, position + 1, len(ranked), screen.preset, screen.filters)
-        pillars, metrics = detail.explain_score(stocks, ticker, screen.weights)
-        stock_view.draw_pillars(pillars)
-        opener("score", "Open every metric", "What the score is made of", lambda: stock_view.draw_metrics(metrics, row["sector"]))
-    with right, block("screens", "Ready-made screens it is in"):
-        draw_scans()
+        # What Screener.in doesn't have comes after everything it does.
+        with block("flags", "Red flags in the filings"):
+            draw_stock_flags(ticker)
+        with block("score", "Offherd score"):
+            stock_view.draw_verdict(stock, position + 1, len(ranked), screen.preset, screen.filters)
+            pillars, metrics = detail.explain_score(stocks, ticker, screen.weights)
+            stock_view.draw_score(pillars, metrics, row["sector"])
+            with st.expander("Ready-made screens it is in"):
+                draw_scans()
+        with block("overlap", "What it moves with"):
+            stock_view.draw_neighbors(ticker, stocks, screen.passing, prices, limit)
     st.caption(
         "Prices and ratios come from Yahoo Finance and statements from SEC filings. Either can be late or wrong, "
         "so check the filings before acting. This is a starting point for research, not advice."
