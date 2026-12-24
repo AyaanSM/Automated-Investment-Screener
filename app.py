@@ -3,8 +3,10 @@
 Run with:  streamlit run app.py
 """
 
+import html
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -17,6 +19,7 @@ PRICES_FILE = DATA_DIR / "prices.csv"
 
 CORRELATION_LIMIT = 0.75
 CORRELATION_STOCKS = 10
+QUICK_CHECK_STOCKS = 5
 STALE_AFTER_DAYS = 14
 
 # Slider ranges. The loosest end of each slider switches that filter off.
@@ -25,8 +28,8 @@ PE_OFF, DE_OFF, ROE_OFF, GROWTH_OFF = 80, 5.0, -10, -20
 PRESETS = {
     "Balanced GARP (Default)": {
         "about": "Growth at a reasonable price: solid growth and quality without overpaying.",
-        "max_pe": 35, "max_de": 2.0, "min_roe": 10, "min_growth": 3, "fcf": True,
-        "w_val": 30, "w_qual": 30, "w_growth": 25, "w_risk": 15,
+        "max_pe": 25, "max_de": 1.0, "min_roe": 15, "min_growth": 5, "fcf": True,
+        "w_val": 35, "w_qual": 35, "w_growth": 20, "w_risk": 10,
     },
     "Deep Value": {
         "about": "Low prices relative to earnings, book value and cash flow.",
@@ -49,22 +52,69 @@ CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key != "about"]
 
 # Each sector keeps its color no matter which sectors are on screen.
 SECTOR_COLORS = {
-    "Information Technology": "#257de0",
-    "Communication Services": "#f47230",
-    "Consumer Discretionary": "#00b894",
-    "Consumer Staples": "#f2a600",
-    "Health Care": "#ee7fac",
-    "Financials": "#008a17",
-    "Industrials": "#6a4ce2",
-    "Energy": "#ec4647",
-    "Utilities": "#19a7c7",
-    "Real Estate": "#a0622d",
-    "Materials": "#7a8796",
+    "Information Technology": "#2dd4bf",
+    "Financials": "#4b8df8",
+    "Health Care": "#a970f0",
+    "Industrials": "#4cc764",
+    "Communication Services": "#f58a4b",
+    "Consumer Discretionary": "#f472b6",
+    "Consumer Staples": "#facc15",
+    "Energy": "#ef6464",
+    "Utilities": "#38c6f4",
+    "Real Estate": "#c08a5a",
+    "Materials": "#94a3b8",
 }
-OTHER_COLOR = "#b0b0b0"
+OTHER_COLOR = "#cbd5e1"
+# Low correlation is green (diversifying) and high correlation is red (concentrated).
+CORRELATION_SCALE = ["#4fa998", "#cfe39a", "#fbe79a", "#f9b27c", "#f4775f"]
 
-st.set_page_config(page_title="US Fundamental Screener", page_icon="📊", layout="wide")
-st.html("<style>.block-container {padding-top: 3rem; max-width: 1400px;}</style>")
+CSS = """
+<style>
+:root {--bar: 68px; --panel: #1e293b; --line: #334155; --muted: #94a3b8;}
+
+/* Title bar across the full width, above the sidebar */
+.topbar {position: fixed; inset: 0 0 auto 0; height: var(--bar); z-index: 999980; padding: 10px 24px;
+  background: var(--panel); border-bottom: 1px solid var(--line); pointer-events: none;
+  box-sizing: border-box; overflow: hidden;}
+.topbar h1 {font-size: 1.25rem; font-weight: 700; line-height: 1.4; margin: 0; padding: 0; white-space: nowrap;}
+.topbar p {font-size: .82rem; color: var(--muted); margin: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;}
+.topbar .tag {background: #334155; border-radius: 4px; padding: 1px 7px; margin-left: 6px; font-size: .75rem;}
+[data-testid="stHeader"] {background: transparent; z-index: 999985;}
+[data-testid="stSidebar"] {top: var(--bar); height: calc(100% - var(--bar)); border-right: 1px solid var(--line);}
+[data-testid="stExpandSidebarButton"] {position: fixed; top: calc(var(--bar) + 6px); left: 10px;}
+.block-container {padding: calc(var(--bar) + 28px) 1.6rem 3rem; max-width: 1500px;}
+
+/* Cards */
+[data-testid="stMetric"], [class*="st-key-card"] {background: var(--panel); border-color: var(--line);}
+[data-testid="stMetricLabel"] {color: var(--muted);}
+[data-testid="stMetricValue"] {font-size: 1.4rem; font-weight: 700;}
+.card-title {font-weight: 600; font-size: 1rem;}
+
+/* Sidebar rows: name on the left, value on the right */
+.section {color: var(--muted); font-size: .8rem; letter-spacing: .03em;}
+.row {display: flex; justify-content: space-between; font-size: .88rem; margin-bottom: -.7rem;}
+.row b {font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 500;}
+[data-testid="stSidebarHeader"] {height: 2rem; padding-top: .3rem; margin: 0;}
+[data-testid="stSidebarUserContent"] {padding-top: 0;}
+[data-testid="stSidebar"] hr {margin: .3rem 0;}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .4rem;}
+/* The value sits in the row above, so the bubble only shows while a slider is in use */
+[data-testid="stSidebar"] [data-testid="stSliderThumbValue"] {opacity: 0;}
+[data-testid="stSlider"]:is(:active, :has(:active, :focus-visible)) [data-testid="stSliderThumbValue"] {opacity: 1;}
+[data-testid="stSidebar"] [data-testid="stSliderTickBar"] {display: none;}
+
+@media (max-width: 640px) {
+  .topbar {padding: 10px 14px;}
+  .topbar h1 {font-size: .86rem;}
+  .topbar p {font-size: .75rem; max-width: 72%;}
+  .topbar .tag {display: none;}
+}
+</style>
+"""
+
+st.set_page_config(page_title="US Automated Fundamental Screener", page_icon="📊", layout="wide")
+st.html(CSS)
 
 
 # ---------------------------------------------------------------- data
@@ -85,7 +135,7 @@ def load_data():
         stocks = load_stocks(STOCKS_FILE.stat().st_mtime_ns)
         prices = load_prices(PRICES_FILE.stat().st_mtime_ns)
     except FileNotFoundError:
-        st.title("US Fundamental Screener")
+        draw_header()
         st.info(
             "**No data yet.** Run `python fetch_data.py` once to create the `data/` folder, "
             "then refresh this page. If the app is deployed, commit `data/` to GitHub too.",
@@ -115,51 +165,77 @@ def reset_everything():
     apply_preset()
 
 
+def section(title):
+    st.divider()
+    st.html(f'<div class="section">{title}</div>')
+
+
+def slider_row(name, value, *args, **kwargs):
+    """A slider with its name on the left and its current value on the right."""
+    st.html(f'<div class="row"><span>{html.escape(name)}</span><b>{value}</b></div>')
+    return st.slider(name, *args, label_visibility="collapsed", **kwargs)
+
+
 def draw_sidebar(stocks):
-    """Draw the controls and return the chosen settings."""
+    """Draw the controls. Returns the settings and a slot for the download button."""
     if "preset" not in st.session_state:
         reset_everything()
+    state = st.session_state
 
     with st.sidebar:
-        st.header("Strategy")
-        preset = st.selectbox("Preset", list(PRESETS), key="preset", on_change=apply_preset)
-        st.caption(PRESETS[preset]["about"])
-        if any(st.session_state[key] != PRESETS[preset][key] for key in CONTROL_KEYS):
+        preset = st.selectbox(
+            "Preset Strategy", list(PRESETS), key="preset", on_change=apply_preset,
+            help="\n\n".join(f"**{name}:** {values['about']}" for name, values in PRESETS.items()),
+        )
+        if any(state[key] != PRESETS[preset][key] for key in CONTROL_KEYS):
             st.button("Undo my changes to this preset", on_click=apply_preset, width="stretch")
 
-        st.header("Universe")
+        section("HARD FILTERS")
+        max_pe = slider_row(
+            "Max Forward P/E", "Off" if state["max_pe"] == PE_OFF else f"{state['max_pe']:.1f}",
+            5, PE_OFF, key="max_pe",
+        )
+        max_de = slider_row(
+            "Max Debt-to-Equity", "Off" if state["max_de"] == DE_OFF else f"{state['max_de']:.2f}",
+            0.0, DE_OFF, step=0.1, format="%.1f", key="max_de",
+        )
+        min_roe = slider_row(
+            "Min ROE %", "Off" if state["min_roe"] == ROE_OFF else f"{state['min_roe']:.1f}%",
+            ROE_OFF, 50, format="%d%%", key="min_roe",
+        )
+        min_growth = slider_row(
+            "Min Revenue Growth % (YoY)",
+            "Off" if state["min_growth"] == GROWTH_OFF else f"{state['min_growth']:.1f}%",
+            GROWTH_OFF, 50, format="%d%%", key="min_growth",
+        )
+        fcf = st.toggle("Positive Free Cash Flow (FCF)", key="fcf")
+        st.caption("Slide a filter to its loosest end to turn it off.")
+
+        section("SCORING WEIGHTS (Total 100%)")
+        weight_rows = {
+            "w_val": "Valuation (P/E, PEG, P/B, FCF)",
+            "w_qual": "Quality (ROE, Margins)",
+            "w_growth": "Growth (Revenue)",
+            "w_risk": "Risk & Balance Sheet",
+        }
+        shares = engine.normalize_weights(*(state[key] for key in weight_rows))
+        weights = [
+            slider_row(name, f"{share:.0%}", 0, 100, key=key)
+            for (key, name), share in zip(weight_rows.items(), shares)
+        ]
+
+        st.divider()
+        all_sectors = sorted(stocks["sector"].unique())
         sectors = st.multiselect(
-            "GICS sectors", sorted(stocks["sector"].unique()), key="sectors", placeholder="All sectors"
+            "Sector Filter", all_sectors, key="sectors", placeholder=f"All {len(all_sectors)} Sectors Selected"
         )
         names = stocks.set_index("ticker")["company"].to_dict()
         tickers = st.multiselect(
-            "Tickers", sorted(names), key="tickers", placeholder="Search by ticker or company",
+            "Ticker Search", sorted(names), key="tickers", placeholder="Ticker or company",
             format_func=lambda ticker: f"{ticker} · {names.get(ticker, '')}",
         )
-
-        st.header("Hard filters")
-        st.caption("Slide to the loosest end to turn a filter off.")
-        max_pe = st.slider("Max forward P/E", 5, PE_OFF, key="max_pe")
-        max_de = st.slider("Max debt/equity", 0.0, DE_OFF, step=0.1, format="%.1fx", key="max_de")
-        min_roe = st.slider("Min ROE", ROE_OFF, 50, format="%d%%", key="min_roe")
-        min_growth = st.slider("Min revenue growth", GROWTH_OFF, 50, format="%d%%", key="min_growth")
-        fcf = st.toggle("Positive free cash flow only", key="fcf")
-
-        st.header("Score weights")
-        weights = (
-            st.slider("Value", 0, 100, key="w_val"),
-            st.slider("Quality", 0, 100, key="w_qual"),
-            st.slider("Growth", 0, 100, key="w_growth"),
-            st.slider("Low risk", 0, 100, key="w_risk"),
-        )
-        shares = engine.normalize_weights(*weights)
-        st.caption(
-            "Scaled to 100%: "
-            + " · ".join(
-                f"{label} {share:.0%}"
-                for label, share in zip(("Value", "Quality", "Growth", "Low risk"), shares)
-            )
-        )
+        st.divider()
+        download_slot = st.empty()
 
     filters = {
         "max_pe": None if max_pe == PE_OFF else max_pe,
@@ -168,32 +244,47 @@ def draw_sidebar(stocks):
         "min_rev_growth": None if min_growth == GROWTH_OFF else min_growth / 100,
         "require_positive_fcf": fcf,
     }
-    return sectors, tickers, filters, weights
+    return sectors, tickers, filters, weights, download_slot
 
 
 # ---------------------------------------------------------------- main page
 
-def draw_header(prices):
-    st.title("US Fundamental Screener")
-    last_day = prices.index.max()
-    st.caption(f"Ranks US large caps on value, quality, growth and risk. Prices through {last_day:%b %d, %Y}.")
-    age = (pd.Timestamp.now().normalize() - last_day).days
+def draw_header(prices=None):
+    dated = f" • Prices through {prices.index.max():%b %d, %Y}" if prices is not None else ""
+    st.html(
+        '<div class="topbar"><h1>US Automated Fundamental Screener</h1>'
+        f"<p>Stage 1 • Quantitative Equity Research &amp; Portfolio Selection{dated}"
+        '<span class="tag">Wharton Mode / General Investor</span></p></div>'
+    )
+
+
+def warn_if_stale(prices):
+    age = (pd.Timestamp.now().normalize() - prices.index.max()).days
     if age > STALE_AFTER_DAYS:
         st.warning(f"This data is {age} days old. Rerun `fetch_data.py` to refresh it.", icon="🕒")
+
+
+def card(name):
+    return st.container(border=True, key=f"card-{name}")
+
+
+def card_title(text):
+    st.html(f'<div class="card-title">{html.escape(text)}</div>')
 
 
 def draw_kpis(scanned, passing):
     pe = passing.loc[passing["forwardPE"] > 0, "forwardPE"]
     roe = passing["returnOnEquity"].dropna() * 100
+    share = len(passing) / len(scanned) if len(scanned) else 0
     columns = st.columns(4)
-    columns[0].metric("Total scanned", len(scanned), border=True)
-    columns[1].metric("Passing filters", len(passing), border=True)
+    columns[0].metric("Total Scanned", f"{len(scanned)} Stocks", border=True)
+    columns[1].metric("Passing Filters", f"{len(passing)} / {len(scanned)} ({share:.1%})", border=True)
     columns[2].metric(
-        "Avg forward P/E", f"{pe.mean():.1f}" if len(pe) else "n/a", border=True,
-        help=f"Average of the passing stocks. Median: {pe.median():.1f}" if len(pe) else None,
+        "Avg Forward P/E", f"{pe.mean():.1f}x" if len(pe) else "n/a", border=True,
+        help=f"Average of the passing stocks. Median: {pe.median():.1f}x" if len(pe) else None,
     )
     columns[3].metric(
-        "Avg ROE", f"{roe.mean():.1f}%" if len(roe) else "n/a", border=True,
+        "Avg Return on Equity", f"{roe.mean():.1f}%" if len(roe) else "n/a", border=True,
         help=(
             f"Average of the passing stocks. Median: {roe.median():.1f}%. "
             "Large buybacks can push a few companies' ROE very high."
@@ -202,7 +293,7 @@ def draw_kpis(scanned, passing):
 
 
 def build_shortlist(top):
-    """Table with units in the headers, used on screen and in the CSV download."""
+    """Every metric with units in the headers, for the CSV download."""
     return pd.DataFrame({
         "Rank": range(1, len(top) + 1),
         "Ticker": top["ticker"].to_numpy(),
@@ -228,39 +319,64 @@ def build_shortlist(top):
     })
 
 
-def draw_leaderboard(passing):
-    title, picker, download = st.columns([5, 2, 2], vertical_alignment="bottom")
-    title.subheader("Leaderboard")
-    rows = picker.selectbox("Stocks to show", (15, 20, 25), index=1, format_func=lambda n: f"Top {n}")
-    shortlist = build_shortlist(passing.head(rows))
-    download.download_button(
-        "Download Shortlist CSV", shortlist.to_csv(index=False).encode("utf-8"),
+def draw_download(slot, shortlist):
+    slot.download_button(
+        "Download Shortlist (CSV)", shortlist.to_csv(index=False).encode("utf-8"),
         file_name="shortlist.csv", mime="text/csv", icon=":material/download:",
-        type="primary", width="stretch", on_click="ignore",
-        help="Upload it to Claude, Gemini or ChatGPT for a 10-K and red-flag review.",
+        width="stretch", on_click="ignore", disabled=shortlist.empty,
+        help="Holds every metric. Upload it to Claude, Gemini or ChatGPT for a 10-K and red-flag review.",
     )
 
-    formats = {
-        "Forward P/E": "%.1f", "Trailing P/E": "%.1f", "PEG": "%.2f", "P/B": "%.1f",
-        "Debt/Equity (x)": "%.2f", "ROE (%)": "%.1f", "Op. margin (%)": "%.1f",
-        "Rev. growth (%)": "%.1f", "FCF ($B)": "%.1f", "Market cap ($B)": "%,.0f",
-        "Beta": "%.2f", "Div. yield (%)": "%.2f", "Value": "%.0f", "Quality": "%.0f",
-        "Growth": "%.0f", "Low risk": "%.0f",
-    }
-    config = {name: st.column_config.NumberColumn(format=fmt) for name, fmt in formats.items()}
-    config["Rank"] = st.column_config.NumberColumn(width="small", pinned=True)
-    config["Ticker"] = st.column_config.TextColumn(width="small", pinned=True)
-    config["Score"] = st.column_config.ProgressColumn(
-        min_value=0, max_value=100, format="%.1f", color="blue"
-    )
-    st.dataframe(shortlist, hide_index=True, column_config=config, height=460)
+
+def draw_leaderboard(passing):
+    """Draw the ranked table and return how many stocks it shows."""
+    with card("table"):
+        title, picker = st.columns([5, 1], vertical_alignment="center")
+        with title:
+            card_title("Top Shortlisted Stocks (Sorted by Composite Score)")
+        rows = picker.selectbox(
+            "Stocks to show", (15, 20, 25), index=1, format_func=lambda n: f"Top {n}",
+            label_visibility="collapsed",
+        )
+        top = passing.head(rows)
+        table = pd.DataFrame({
+            "Rank": range(1, len(top) + 1),
+            "Ticker": top["ticker"].to_numpy(),
+            "Company": top["company"].to_numpy(),
+            "Sector": top["sector"].to_numpy(),
+            "Fwd P/E": top["forwardPE"].to_numpy(),
+            "ROE %": (top["returnOnEquity"] * 100).to_numpy(),
+            "Rev Growth %": (top["revenueGrowth"] * 100).to_numpy(),
+            "D/E": top["debtToEquity"].to_numpy(),
+            "FCF (M$)": (top["freeCashflow"] / 1e6).to_numpy(),
+            "Score (/100)": top["compositeScore"].to_numpy(),
+        })
+        number, text = st.column_config.NumberColumn, st.column_config.TextColumn
+        config = {
+            "Rank": number(width=50),
+            "Ticker": text(width=65),
+            "Company": text(width=165),
+            "Sector": text(width=175),
+            "Fwd P/E": number(format="%.1f", width=70),
+            "ROE %": number(format="%.1f%%", width=75),
+            "Rev Growth %": number(
+                format="%.1f%%", width=105, help="Latest quarter compared with a year earlier"
+            ),
+            "D/E": number(format="%.2f", width=55),
+            "FCF (M$)": number(format="$%,.0fM", width=95),
+            "Score (/100)": number(format="%.1f", width=100, help="Composite score"),
+        }
+        visible_rows = min(len(table), 8)
+        st.dataframe(
+            table, hide_index=True, column_config=config, row_height=35,
+            height=35 * (visible_rows + 1) + 3,
+        )
+    return rows
 
 
-def label_positions(data):
+def label_positions(data, near_x, near_y):
     """Pick a side for each ticker label so that neighbors don't print over each other."""
     sides = ("top center", "middle right", "bottom center", "middle left")
-    near_x = max(data["forwardPE"].max() - data["forwardPE"].min(), 1) * 0.06
-    near_y = max(data["growth"].max() - data["growth"].min(), 1) * 0.08
     placed, positions = [], []
     for row in data.itertuples():
         neighbors = 0
@@ -273,92 +389,137 @@ def label_positions(data):
     return positions
 
 
-def draw_scatter(passing):
-    st.subheader("Valuation vs. growth")
-    data = passing[
-        (passing["forwardPE"] > 0) & passing["revenueGrowth"].notna() & (passing["marketCap"] > 0)
+def draw_scatter(ranked, passing, filters, height, key, legend_below=False):
+    """Plot the whole universe, with passing stocks bright and the rest faded."""
+    data = ranked[
+        (ranked["forwardPE"] > 0) & ranked["revenueGrowth"].notna() & (ranked["marketCap"] > 0)
     ].copy()
-    if data.empty:
+    data["passes"] = data["ticker"].isin(passing["ticker"])
+    if not data["passes"].any():
         st.info("None of the passing stocks has both a forward P/E and revenue growth to plot.")
         return
 
     data["growth"] = data["revenueGrowth"] * 100
     data["cap"] = data["marketCap"] / 1e9
+    data["status"] = np.where(data["passes"], "Passes your filters", "Filtered out")
+
+    # Fit the axes to the passing stocks so one extreme outlier can't flatten the chart.
+    shown = data[data["passes"]]
+    x_end = max(shown["forwardPE"].max(), filters["max_pe"] or 0) * 1.35
+    y_start = min(shown["growth"].min(), 0) - 8
+    y_end = max(shown["growth"].max(), 20) * 1.18
+    inside = data["forwardPE"].le(x_end) & data["growth"].between(y_start, y_end)
+    outside = int((~inside).sum())
+    data = data[inside].sort_values("growth", ascending=False)
+
     top_tickers = set(passing["ticker"].head(CORRELATION_STOCKS))
     data["label"] = data["ticker"].where(data["ticker"].isin(top_tickers), "")
-    data = data.sort_values("growth", ascending=False)
-    data["side"] = label_positions(data)
+    data["side"] = label_positions(data, x_end * 0.07, (y_end - y_start) * 0.07)
+    data["opacity"] = np.where(data["passes"], 0.85, 0.22)
     colors = {sector: SECTOR_COLORS.get(sector, OTHER_COLOR) for sector in data["sector"].unique()}
 
     figure = px.scatter(
         data, x="forwardPE", y="growth", size="cap", color="sector", text="label",
         color_discrete_map=colors, category_orders={"sector": list(SECTOR_COLORS)},
-        size_max=46, height=560, custom_data=["ticker", "company", "cap", "compositeScore", "side"],
+        size_max=34, height=height,
+        custom_data=["ticker", "company", "cap", "compositeScore", "status", "side", "opacity"],
         labels={"forwardPE": "Forward P/E", "growth": "Revenue growth (%)", "sector": "Sector"},
     )
     figure.update_traces(
-        marker={"sizemin": 5, "opacity": 0.8, "line": {"width": 1.5, "color": "white"}},
+        marker={"sizemin": 5, "line": {"width": 1, "color": "#1e293b"}},
         hovertemplate=(
             "<b>%{customdata[0]}</b> · %{customdata[1]}<br>Forward P/E %{x:.1f}<br>"
             "Revenue growth %{y:.1f}%<br>Market cap $%{customdata[2]:,.0f}B<br>"
-            "Score %{customdata[3]:.1f}<extra></extra>"
+            "Score %{customdata[3]:.1f}<br>%{customdata[4]}<extra></extra>"
         ),
     )
-    figure.for_each_trace(lambda trace: trace.update(textposition=[row[4] for row in trace.customdata]))
-    figure.update_layout(margin={"t": 20, "b": 10}, legend_title_text="")
-    st.plotly_chart(figure)
+    figure.for_each_trace(lambda trace: trace.update(
+        textposition=[row[5] for row in trace.customdata],
+        marker_opacity=[row[6] for row in trace.customdata],
+        showlegend=False,
+    ))
+    # Separate legend entries, so that sectors with faded stocks still get a readable color.
+    for sector in [name for name in SECTOR_COLORS if name in colors] + sorted(set(colors) - set(SECTOR_COLORS)):
+        figure.add_scatter(
+            x=[None], y=[None], mode="markers", name=sector, legendgroup=sector,
+            marker={"color": colors[sector], "size": 9},
+        )
 
-    note = "Top left is the sweet spot: faster growth at a lower price. Bubble size is market cap. "
-    note += f"Labels mark the top {CORRELATION_STOCKS} ranked stocks."
-    hidden = len(passing) - len(data)
-    if hidden:
-        note += f" Not shown because of missing or negative figures: {hidden}."
+    if filters["max_pe"] is not None or filters["min_rev_growth"] is not None:
+        is_garp = st.session_state["preset"] == DEFAULT_PRESET
+        figure.add_shape(
+            type="rect", layer="below", x0=0, x1=filters["max_pe"] or x_end, y1=y_end,
+            y0=y_start if filters["min_rev_growth"] is None else filters["min_rev_growth"] * 100,
+            fillcolor="rgba(45, 212, 191, 0.12)", line={"color": "#2dd4bf", "width": 1, "dash": "dot"},
+            label={
+                "text": "GARP Target Zone" if is_garp else "Target Zone",
+                "textposition": "top right", "font": {"color": "#94a3b8", "size": 11},
+            },
+        )
+    figure.update_xaxes(range=[0, x_end])
+    figure.update_yaxes(range=[y_start, y_end])
+    legend = {"title_text": "", "itemsizing": "constant"}
+    if legend_below:
+        legend |= {"orientation": "h", "yanchor": "top", "y": -0.2, "x": 0, "font_size": 11}
+    figure.update_layout(
+        margin={"t": 10, "b": 10, "l": 10, "r": 10}, paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)", legend=legend,
+    )
+    st.plotly_chart(figure, key=key)
+
+    note = (
+        "The shaded zone is your P/E and growth limits. Faded stocks fail at least one filter. "
+        f"Labels mark the top {CORRELATION_STOCKS}."
+    )
+    if outside:
+        note += f" {outside} filtered-out stocks sit beyond the axes."
     st.caption(note)
 
 
-def draw_correlation(passing, prices):
-    st.subheader(f"How the top {CORRELATION_STOCKS} move together")
-    top = passing["ticker"].head(CORRELATION_STOCKS).tolist()
+def draw_correlation(passing, prices, count, height, key):
+    """Heatmap of the top stocks, plus a pass or warning message."""
+    top = passing["ticker"].head(count).tolist()
     matrix = engine.compute_correlation_matrix(prices, top)
     if len(matrix) < 2:
         st.info("Correlation needs at least two passing stocks with price history. Loosen a filter.")
         return
 
+    # Every stock matches itself perfectly, so the diagonal is left blank.
+    cells = matrix.mask(np.eye(len(matrix), dtype=bool))
+    figure = px.imshow(
+        cells, zmin=-0.5, zmax=1, text_auto=".2f", aspect="auto", height=height,
+        color_continuous_scale=CORRELATION_SCALE, labels={"color": "Correlation"},
+    )
+    figure.update_traces(
+        xgap=1, ygap=1, textfont={"color": "#0f172a"}, hoverongaps=False,
+        hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>",
+    )
+    figure.update_xaxes(title=None, side="top", showgrid=False)
+    figure.update_yaxes(title=None, showgrid=False)
+    figure.update_layout(
+        margin={"t": 30, "b": 5, "l": 5, "r": 5}, paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)", coloraxis_showscale=count > QUICK_CHECK_STOCKS,
+    )
+    st.plotly_chart(figure, key=key)
+
     pairs = engine.flag_concentration_risk(matrix, CORRELATION_LIMIT)
     if pairs.empty:
-        st.success(f"No pair is above {CORRELATION_LIMIT}. These stocks diversify each other.", icon="✅")
+        st.markdown(f"✅ **Diversification Check: Pass**  \n(No pairs > {CORRELATION_LIMIT} correlation)")
     else:
         listed = ", ".join(
             f"**{pair.ticker_a} / {pair.ticker_b}** ({pair.correlation:.2f})"
             for pair in pairs.itertuples()
         )
-        st.warning(
-            f"**Concentration risk.** Pairs with correlation above {CORRELATION_LIMIT}: {listed}. "
-            "Owning both adds less diversification than it seems.",
-            icon="⚠️",
-        )
+        st.warning(f"**Diversification Check: Warning**  \nPairs > {CORRELATION_LIMIT}: {listed}", icon="⚠️")
 
-    figure = px.imshow(
-        matrix, zmin=-1, zmax=1, text_auto=".2f", aspect="auto", height=560,
-        color_continuous_scale=["#257de0", "#efefef", "#ec4647"], labels={"color": "Correlation"},
-    )
-    figure.update_traces(
-        xgap=2, ygap=2, hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>"
-    )
-    figure.update_xaxes(title=None, side="top")
-    figure.update_yaxes(title=None)
-    figure.update_layout(margin={"t": 40, "b": 10})
-    st.plotly_chart(figure)
-
-    caption = "Daily returns over one year. 1 means two stocks move in lockstep, 0 means no link."
+    note = f"Top {len(matrix)} stocks, daily returns over one year. Green moves independently, red moves together."
     missing = [ticker for ticker in top if ticker not in matrix.columns]
     if missing:
-        caption += " No price history: " + ", ".join(missing) + "."
-    st.caption(caption)
+        note += " No price history: " + ", ".join(missing) + "."
+    st.caption(note)
 
 
 def draw_methodology():
-    st.subheader("How the ranking works")
     with st.expander("1. Score every stock from 0 to 100", expanded=True):
         st.markdown(
             """
@@ -421,9 +582,19 @@ The engine has no Streamlit code, no network calls and no file access, so it can
         )
 
 
+def draw_empty_state():
+    st.info(
+        "**No stocks pass these filters.** Raise the maximum P/E or debt-to-equity, "
+        "lower the minimum ROE or growth, or clear the sector and ticker boxes.",
+        icon="🔍",
+    )
+    st.button("Reset everything", on_click=reset_everything, type="primary")
+
+
 def main():
     stocks, prices = load_data()
-    sectors, tickers, filters, weights = draw_sidebar(stocks)
+    draw_header(prices)
+    sectors, tickers, filters, weights, download_slot = draw_sidebar(stocks)
 
     ranked = engine.compute_composite_score(stocks, *weights)
     if sectors:
@@ -432,34 +603,38 @@ def main():
         ranked = ranked[ranked["ticker"].isin(tickers)]
     passing = engine.apply_hard_filters(ranked, **filters)
 
-    draw_header(prices)
+    warn_if_stale(prices)
     draw_kpis(ranked, passing)
-
-    if passing.empty:
-        st.info(
-            "**No stocks pass these filters.** Raise the maximum P/E or debt/equity, "
-            "lower the minimum ROE or growth, or clear the sector and ticker boxes.",
-            icon="🔍",
-        )
-        st.button("Reset everything", on_click=reset_everything, type="primary")
-    else:
-        draw_leaderboard(passing)
-
-    scatter_tab, correlation_tab, method_tab = st.tabs(
-        ["Valuation vs. Growth", "Correlation Heatmap", "Methodology & Roadmap"]
+    leaderboard_tab, scatter_tab, correlation_tab, method_tab = st.tabs(
+        ["Leaderboard & Rankings", "Valuation vs Growth", "Correlation Heatmap", "Methodology"]
     )
-    with scatter_tab:
-        if passing.empty:
-            st.caption("Nothing to plot yet.")
-        else:
-            draw_scatter(passing)
-    with correlation_tab:
-        if passing.empty:
-            st.caption("Nothing to compare yet.")
-        else:
-            draw_correlation(passing, prices)
     with method_tab:
         draw_methodology()
+
+    if passing.empty:
+        draw_download(download_slot, build_shortlist(passing))
+        with leaderboard_tab:
+            draw_empty_state()
+        for tab in (scatter_tab, correlation_tab):
+            tab.caption("Nothing to show until at least one stock passes the filters.")
+        return
+
+    with leaderboard_tab:
+        rows = draw_leaderboard(passing)
+        draw_download(download_slot, build_shortlist(passing.head(rows)))
+        left, right = st.columns([7, 4])
+        with left, card("scatter-small"):
+            card_title("Valuation vs. Revenue Growth (Bubble size = Market Cap)")
+            draw_scatter(ranked, passing, filters, 460, "scatter-small", legend_below=True)
+        with right, card("correlation-small"):
+            card_title("Quick Risk & Correlation Check")
+            draw_correlation(passing, prices, QUICK_CHECK_STOCKS, 260, "correlation-small")
+    with scatter_tab, card("scatter-large"):
+        card_title("Valuation vs. Revenue Growth (Bubble size = Market Cap)")
+        draw_scatter(ranked, passing, filters, 600, "scatter-large")
+    with correlation_tab, card("correlation-large"):
+        card_title(f"How the Top {CORRELATION_STOCKS} Move Together")
+        draw_correlation(passing, prices, CORRELATION_STOCKS, 540, "correlation-large")
 
 
 main()
