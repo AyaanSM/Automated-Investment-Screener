@@ -321,7 +321,8 @@ def draw_landing(stocks, prices, colors, svg_image, pages, open_view):
     draw_style(colors)
     with st.container(key="landing"):
         draw_hero(stocks, prices, colors, svg_image, open_view)
-        draw_market_strip(colors)
+        with st.container():
+            draw_market_strip(colors)
         draw_presets(stocks, prices, open_view)
         draw_red_flags(open_view)
         tests = st.container()
