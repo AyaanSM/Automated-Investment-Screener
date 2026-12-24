@@ -15,32 +15,33 @@ import portfolio_view
 import screener_engine as engine
 from forensic_view import load_flags
 from settings import BRAND, CORRELATION_LIMIT, PRESETS, preset_rules
+from today_view import draw_market_strip
 
 NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 TOP_PICKS = 3
 
-# Every page and screener tab, grouped for the bottom of the page. Names must match app.py.
+# Every page and view, grouped for the bottom of the page. Names must match PAGES in app.py or VIEWS in screener_view.py.
 TOOLS = {
-    "Find stocks": {
-        "Shortlist": "Filter and rank by your own rules",
-        "Scans": "Ready-made searches, or write your own",
-        "Valuation": "Price against growth, stock by stock",
-        "Markets": "Which groups lead, and how many take part",
-    },
-    "Check for trouble": {
-        "Diversification": "See which top picks move together",
-        "Portfolio X-ray": "Find the overlap in what you own",
-        "Red flags": "Six warning signs from SEC filings",
+    "Follow the market": {
+        "Market": "What moved, and which groups lead",
         "Results and filings": "Who reports next, and what was disclosed",
         "Owners": "Insider trades and big investors",
     },
-    "Decide what it's worth": {
+    "Find stocks": {
+        "Discover": "Ready-made searches, or write your own",
+        "Screener": "Rank by a strategy and your own rules",
+        "Valuation": "Price against growth, stock by stock",
+    },
+    "Check for trouble": {
+        "Portfolio": "Find the overlap in what you own",
+        "Diversification": "See which top picks move together",
+        "Red flags": "Six warning signs from SEC filings",
+    },
+    "Look closer": {
         "Compare": "Up to ten stocks side by side and against SPY",
         "Calculators": "The growth a price assumes, and your own return",
-    },
-    "Check our work": {
-        "Backtest": "The presets against SPY",
-        "Methodology": "Every formula, and its limits",
+        "Backtest": "The strategies against SPY",
+        "How it works": "Every formula, and its limits",
     },
 }
 
@@ -110,7 +111,7 @@ def draw_style(c):
 # ---------------------------------------------------------------- opening
 
 def example_portfolio(stocks, prices):
-    """X-ray the example from the Portfolio tab. Returns (weights, risk, correlations), or None without fund data."""
+    """X-ray the example from the Portfolio page. Returns (weights, risk, correlations), or None without fund data."""
     files = (portfolio_view.FUNDS_FILE, portfolio_view.FUND_HOLDINGS_FILE, portfolio_view.FUND_PRICES_FILE)
     try:
         funds, _, fund_prices = portfolio_view.load_funds(tuple(file.stat().st_mtime_ns for file in files))
@@ -177,7 +178,7 @@ def holdings_picture(weights, corr, c, svg_image):
     )
 
 
-def draw_hero(stocks, prices, c, svg_image, open_screener):
+def draw_hero(stocks, prices, c, svg_image, open_view):
     example = example_portfolio(stocks, prices)
     with st.container(key="landing_hero"):
         text, picture = st.columns([1.05, 1], gap="large", vertical_alignment="center")
@@ -197,20 +198,20 @@ def draw_hero(stocks, prices, c, svg_image, open_screener):
             )
             with st.container(horizontal=True):
                 if st.button("Open the screener", type="primary", key="hero_open"):
-                    open_screener()
+                    open_view("Screener")
                 if st.button("X-ray my portfolio", key="hero_xray"):
-                    open_screener("Portfolio X-ray")
+                    open_view("Portfolio")
         if example:
             with picture:
                 st.html(holdings_picture(weights, corr, c, svg_image))
                 if st.button("See this example in full", key="hero_example"):
                     portfolio_view.use_example()
-                    open_screener("Portfolio X-ray")
+                    open_view("Portfolio")
 
 
 # ---------------------------------------------------------------- what the tools find today
 
-def draw_presets(stocks, prices, open_screener):
+def draw_presets(stocks, prices, open_view):
     with st.container():
         st.html(
             f"<h2>Start from a strategy</h2><p class='lead'>Each one has already been run on {len(stocks):,} US "
@@ -231,7 +232,7 @@ def draw_presets(stocks, prices, open_screener):
                     count.html(f'<div class="count"><b>{len(passing):,}</b><span>stocks pass</span></div>')
                     top.html(f'<div class="picks"><b>{html.escape(picks)}</b><span>highest scores</span></div>')
                     if action.button("Open", key=f"preset_open_{number}", help=f"Open {title}", width="stretch"):
-                        open_screener(preset=name)
+                        open_view(preset=name)
 
 
 def bars(rows):
@@ -244,7 +245,7 @@ def bars(rows):
     ) + "</dl>"
 
 
-def draw_red_flags(open_screener):
+def draw_red_flags(open_view):
     summary, flags = load_flags()
     if summary is None or flags.empty:
         return
@@ -259,20 +260,20 @@ def draw_red_flags(open_screener):
             "not proof that anything is wrong.</p>"
         )
         if st.button("See the red flags", key="flags_open"):
-            open_screener("Red flags")
+            open_view("Red flags")
     with right:
         st.html(bars([(forensic.CHECKS[flag].title, n, f"{n}", True) for flag, n in counts.items()])
                 + '<p class="source">Companies raising each flag. Some raise more than one.</p>')
 
 
-def draw_backtest(open_screener):
+def draw_backtest(open_view):
     strategies = preset_rules()
     left, right = st.columns([1, 1.15], gap="large", vertical_alignment="center")
     with left:
         text = st.empty()
         text.html("<h2>We test our own strategies, and show the result</h2>")
         if st.button("Read the backtest", key="backtest_open"):
-            open_screener("Backtest")
+            open_view("Backtest")
     with right:
         try:
             modified = (backtest_view.SNAPSHOTS_FILE.stat().st_mtime_ns, backtest_view.PRICES_FILE.stat().st_mtime_ns)
@@ -297,7 +298,7 @@ def draw_backtest(open_screener):
     )
 
 
-def draw_tools(screener_page, pages):
+def draw_tools(pages):
     with st.container(key="landing_tools"):
         for column, (group, tools) in zip(st.columns(len(TOOLS), gap="large"), TOOLS.items()):
             with column:
@@ -306,7 +307,7 @@ def draw_tools(screener_page, pages):
                     if tab in pages:
                         st.page_link(pages[tab], label=tab)
                     else:
-                        st.page_link(screener_page, label=tab, query_params={"tab": tab})
+                        st.page_link(pages["Screener"], label=tab, query_params={"tab": tab})
                     st.html(f'<div class="hint">{hint}</div>')
         st.html(
             f'<p class="source">{BRAND} is free and needs no account. Market data comes from Yahoo Finance and '
@@ -315,16 +316,17 @@ def draw_tools(screener_page, pages):
         )
 
 
-def draw_landing(stocks, prices, colors, brand_line, svg_image, screener_page, open_screener, pages):
-    """Draw the page. open_screener(tab=None, preset=None) takes the visitor to the screener."""
+def draw_landing(stocks, prices, colors, svg_image, pages, open_view):
+    """Draw the page. open_view(name=None, preset=None) takes the visitor to a page or a screener view."""
     draw_style(colors)
-    st.html(brand_line)
     with st.container(key="landing"):
-        draw_hero(stocks, prices, colors, svg_image, open_screener)
-        draw_presets(stocks, prices, open_screener)
-        draw_red_flags(open_screener)
+        draw_hero(stocks, prices, colors, svg_image, open_view)
+        with st.container():
+            draw_market_strip(colors)
+        draw_presets(stocks, prices, open_view)
+        draw_red_flags(open_view)
         tests = st.container()
-        draw_tools(screener_page, pages)
+        draw_tools(pages)
     # Last, because its first run takes a few seconds and nothing else should wait for it.
     with tests:
-        draw_backtest(open_screener)
+        draw_backtest(open_view)

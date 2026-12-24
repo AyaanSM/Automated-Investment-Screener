@@ -1,4 +1,4 @@
-"""The Portfolio X-ray tab. Only drawing happens here; the math is in portfolio_engine.py."""
+"""The Portfolio page. Only drawing happens here; the math is in portfolio_engine.py."""
 
 import html
 from pathlib import Path
@@ -53,12 +53,16 @@ def use_example():
 
 def draw_input(on_run):
     """The form. Returns the pasted text and what its plain numbers mean."""
-    st.subheader("What do you really own?")
-    st.markdown(
-        "Paste your stocks and funds to see which ones make the same bet, where you're overexposed, "
-        "and what could balance it."
-    )
-    with st.form("xray", border=True):
+    # Once there is something to show, the results lead and the form folds away.
+    filled = bool((st.session_state.get("xray_text") or "").strip())
+    if filled:
+        with st.expander("Change your holdings", icon=":material/edit:"):
+            return _draw_form(on_run, border=False)
+    return _draw_form(on_run, border=True)
+
+
+def _draw_form(on_run, border):
+    with st.form("xray", border=border):
         text = st.text_area(
             "Your holdings, one per line", key="xray_text", height=190, max_chars=20_000,
             placeholder="AAPL 10\nMSFT 5\nVOO 12.5\nEli Lilly 3",
@@ -214,7 +218,7 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     ideas = xray.find_balancers(risk, prices, candidates, list(crowded.index))
     if ideas.empty:
         st.info(
-            "None of the stocks passing your sidebar filters would have steadied this portfolio. "
+            "None of the stocks passing your screener rules would have steadied this portfolio. "
             "Loosen a filter or pick another strategy to test more."
         )
         return
@@ -226,7 +230,7 @@ def draw_ideas(risk, prices, candidates, crowded, held):
         }),
         hide_index=True,
         column_config={
-            "Score": st.column_config.NumberColumn(format="%.0f", help="Score under the strategy in the sidebar"),
+            "Score": st.column_config.NumberColumn(format="%.0f", help="Score under your screener strategy"),
             "Moves with yours": st.column_config.NumberColumn(
                 format="%.2f", help="Correlation with your whole portfolio. Lower balances better.",
             ),
@@ -238,14 +242,14 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     )
     avoided = f" Sectors you're already heavy in are skipped ({', '.join(crowded.index)})." if len(crowded) else ""
     st.caption(
-        "Stocks that pass your sidebar filters and would have steadied this portfolio most over the past "
+        "Stocks that pass your screener rules and would have steadied this portfolio most over the past "
         f"year, one per sector.{avoided} These are ideas to research, not advice, and some of the effect "
         "is luck that won't repeat."
     )
 
 
 def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
-    """Draw the tab. passing holds the stocks that pass the sidebar filters, best score first."""
+    """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
     text, unit = draw_input(on_run)
     try:
         funds, fund_holdings, fund_prices = load_funds(
@@ -296,12 +300,12 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     draw_ideas(risk, prices, passing, crowded, weights.index)
     st.caption(
         f"Based on {len(returns)} trading days through {returns.index.max():%B %d, %Y}. "
-        "The Methodology tab explains the math and its limits."
+        "The How it works page explains the math and its limits."
     )
 
 
 def draw_portfolio_method():
-    """The X-ray's section of the Methodology tab."""
+    """The X-ray's section of the How it works page."""
     with st.expander("How the Portfolio X-ray works"):
         st.markdown(
             f"""
@@ -314,7 +318,7 @@ def draw_portfolio_method():
   holding's size, its own swings and how closely it follows the rest.
 - **Overexposed** means a sector at least {xray.SECTOR_GAP * 100:.0f} points above SPY's share, or one company
   above {xray.COMPANY_LIMIT:.0%}. These limits are judgment calls.
-- **Balancing ideas** come from the stocks passing your sidebar filters. Each is tested as a
+- **Balancing ideas** come from the stocks passing your screener rules. Each is tested as a
   {xray.IDEA_SIZE:.0%} position. Stocks that barely move are skipped, because a pending buyout
   can pin a price.
 

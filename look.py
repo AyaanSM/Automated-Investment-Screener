@@ -1,0 +1,144 @@
+"""The look every page shares: one accent color, the logo and the styles.
+
+White, ink and gray carry the app, and green is the only highlight. The dark panel is the only large
+dark area, and "glow" is the same green made readable on it.
+"""
+
+import base64
+import html
+
+LIGHT = {
+    "accent": "#0b6b4f", "heat": "#0b6b4f", "zone": "rgba(11, 107, 79, 0.06)", "surface": "#ffffff",
+    "panel": "#f3f5f4", "ink": "#202124", "muted": "#5f6670", "line": "#e3e6e8", "faded": "#c3c8cc",
+    "hero": "#0a2b21", "tint": "#e9f4ef", "on_accent": "#ffffff",
+}
+DARK = {
+    "accent": "#4cc79b", "heat": "#1c7d5d", "zone": "rgba(76, 199, 155, 0.10)", "surface": "#16181a",
+    "panel": "#212427", "ink": "#eceeee", "muted": "#a0a6ab", "line": "#34383b", "faded": "#5b6166",
+    "hero": "#0f3529", "tint": "#1b2f28", "on_accent": "#0a2b21",
+}
+ON_HERO = {"glow": "#5fe0ad", "hero_text": "#ffffff", "hero_muted": "#b9cfc6", "herd": "#46695c"}
+
+
+def colors(dark):
+    return {**(DARK if dark else LIGHT), **ON_HERO}
+
+
+def svg_image(svg, alt, size=""):
+    """Wrap a drawing as an image, because Streamlit strips inline SVG from HTML."""
+    data = base64.b64encode(svg.encode()).decode()
+    return f'<img src="data:image/svg+xml;base64,{data}" alt="{html.escape(alt)}" {size}>'
+
+
+def logo(c):
+    """A small herd, and one dot that has left it. The name beside it is text, in the app's own font."""
+    herd = "".join(
+        f'<circle cx="{x}" cy="{y}" r="3.4"/>' for x, y in ((6, 15), (14, 11), (6, 24), (14, 20), (14, 29), (22, 25))
+    )
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">'
+        f'<g fill="{c["ink"]}">{herd}</g><circle cx="29" cy="8" r="5" fill="{c["accent"]}"/></svg>'
+    )
+
+
+def style(c):
+    """The styles every page shares. A page's own styles live in its own file."""
+    logo_url = "data:image/svg+xml;base64," + base64.b64encode(logo(c).encode()).decode()
+    return f"""
+<style>
+.block-container {{max-width: 1240px; padding: 5.6rem 2.5rem 5rem;}}
+h1, h2, h3, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
+
+/* The bar across the top of every page. Streamlit's own bar keeps only its settings menu. */
+[data-testid="stHeader"] {{background: transparent;}}
+[data-testid="stHeader"], [data-testid="stHeader"] * {{pointer-events: none;}}
+[data-testid="stHeader"] :is(button, button *) {{pointer-events: auto;}}
+.st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: 3.75rem; padding: 0 4rem 0 2.5rem; z-index: 999980;
+  background: {c["surface"]}; border-bottom: 1px solid {c["line"]}; flex-wrap: nowrap; gap: 1.6rem;}}
+/* The app's owner sees extra buttons on Streamlit Cloud, so make room for them */
+body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 16rem;}}
+.st-key-top_bar > * {{width: auto; flex: 0 0 auto;}}
+.st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 380px; min-width: 0;}}
+.st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
+.st-key-logo a {{padding: 0; background: none; gap: .5rem;}}
+.st-key-logo a::before {{content: ""; width: 30px; height: 30px; background: url("{logo_url}") center / contain no-repeat;}}
+.st-key-logo a p {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.4rem; font-weight: 700;
+  letter-spacing: -.03em; color: {c["ink"]};}}
+.st-key-main_pages {{flex-wrap: nowrap; gap: .3rem;}}
+.st-key-main_pages a {{padding: .35rem .7rem; border-radius: 9px;}}
+.st-key-main_pages a p {{white-space: nowrap;}}
+.st-key-open_page a {{background: {c["tint"]};}}
+.st-key-open_page a p {{font-weight: 600; color: {c["accent"]};}}
+
+/* The menu behind All tools */
+.st-key-menu {{gap: 2.2rem; flex-wrap: nowrap; align-items: flex-start; padding: .3rem .4rem;}}
+.st-key-menu > div {{width: 235px; gap: .1rem;}}
+.st-key-menu :is([data-testid="stElementContainer"], [data-testid="stPageLink"]) {{width: 100%;}}
+.st-key-menu a {{width: 100%; padding: .45rem .5rem; border-radius: 9px;}}
+.st-key-menu a > span:last-child {{overflow: visible;}}
+.st-key-menu a:hover {{background: {c["panel"]};}}
+.st-key-menu a p {{font-weight: 500;}}
+.menu-group {{color: {c["muted"]}; font-size: .92rem; padding: 0 .5rem; margin-bottom: .35rem;}}
+
+/* Titles */
+.page-title {{font-size: clamp(1.9rem, 3vw, 2.4rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.05;
+  margin: 0 0 .45rem; padding: 0;}}
+.page-lead {{color: {c["muted"]}; font-size: 1.05rem; line-height: 1.5; margin: 0; max-width: 40em;}}
+.result-title {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.75rem; font-weight: 700;
+  letter-spacing: -.03em; line-height: 1.15; margin-bottom: .4rem;}}
+
+/* The dark panel: one per page at most, for the thing that page is about */
+.hero {{background: {c["hero"]}; color: {c["hero_text"]}; border-radius: 22px; padding: 2.2rem 2.4rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem 2.5rem;}}
+.hero-text {{flex: 1 1 380px; min-width: 0;}}
+.finding {{color: {c["hero_text"]}; font-size: clamp(1.9rem, 3.4vw, 2.7rem); font-weight: 700; line-height: 1.06;
+  letter-spacing: -.035em; margin: 0 0 1rem; padding: 0; text-wrap: balance;}}
+.finding span {{display: block;}}
+.hero p {{color: {c["hero_muted"]}; font-size: 1.05rem; line-height: 1.55; margin: 0; max-width: 34em;}}
+.hero p b {{color: {c["hero_text"]}; font-weight: 600;}}
+.hero figure {{flex: 1 1 400px; min-width: 0; margin: 0;}}
+.hero img {{display: block; width: 100%; height: auto;}}
+.hero figcaption {{color: {c["hero_muted"]}; font-size: .85rem; line-height: 1.45; margin-top: .5rem;}}
+
+[data-testid="stMarkdownContainer"] a {{color: {c["accent"]};}}
+
+/* White on the bright green of dark mode is hard to read */
+[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{color: {c["on_accent"]};}}
+
+/* Neutral notice, so that warnings don't bring in a second color */
+.notice {{background: {c["tint"]}; border-radius: 14px; padding: 1rem 1.2rem; line-height: 1.5;}}
+.pixel {{position: absolute; width: 1px; height: 1px; opacity: 0;}}
+
+[data-testid="stMetricLabel"] {{color: {c["muted"]};}}
+[data-testid="stMetricValue"] {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.9rem;
+  font-weight: 700; letter-spacing: -.02em;}}
+[data-testid="stVerticalBlock"].st-key-kpis {{padding: 1.1rem 1.5rem;}}
+
+/* Tabs as plain words with a line under the open one */
+[data-testid="stTabs"] [role="tablist"] {{gap: 1.7rem; border-bottom: 1px solid {c["line"]};}}
+[data-testid="stTab"] {{padding: .6rem 0 .7rem; height: auto; color: {c["muted"]};
+  border-bottom: 2px solid transparent; margin-bottom: -1px;}}
+[data-testid="stTab"] p {{font-size: 1rem; font-weight: 500;}}
+[data-testid="stTab"][aria-selected="true"] {{color: {c["ink"]}; border-bottom-color: {c["accent"]};}}
+[data-testid="stTab"][aria-selected="true"] p {{font-weight: 600;}}
+[data-testid="stTabs"] :is(.react-aria-SelectionIndicator, [data-baseweb="tab-highlight"],
+  [data-baseweb="tab-border"]) {{display: none;}}
+
+/* With less room, the menu holds every page and the direct links go */
+@media (max-width: 1080px) {{
+  .st-key-top_bar > :has(> .st-key-main_pages) {{display: none;}}
+  .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: auto;}}
+}}
+@media (max-width: 640px) {{
+  .block-container {{padding: 5rem 1.1rem 3rem;}}
+  .st-key-top_bar {{padding: 0 3.1rem 0 1rem; gap: .7rem;}}
+  .st-key-logo a p {{display: none;}}
+  .st-key-menu {{gap: 1rem;}}
+  .st-key-menu > div {{width: 10.2rem;}}
+  .st-key-kpis [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
+  .st-key-kpis [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
+  .hero {{padding: 1.5rem 1.3rem; border-radius: 18px;}}
+  [data-testid="stTabs"] [role="tablist"] {{gap: 1.2rem;}}
+}}
+</style>
+"""

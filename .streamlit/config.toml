@@ -1,3 +1,6 @@
+[client]
+toolbarMode = "viewer" # no developer buttons on top of the app's own bar
+
 # Follows each visitor's light or dark system setting. They can change it in the menu at the top right.
 [theme]
 font = "Hanken Grotesk:https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap, sans-serif"
