@@ -42,7 +42,7 @@ def fund_table(table, key, extra=None):
 def draw_fund(row, holdings, colors):
     """What is inside one fund."""
     st.subheader(row["name"], anchor=False)
-    facts = [row["ticker"], row["kind"], row["category"], f"since {str(row['started'])[:4]}" if pd.notna(row["started"]) else None]
+    facts = [row["ticker"], row["kind"], row["category"]]
     st.caption(" · ".join(fact for fact in facts if isinstance(fact, str)))
     inside = holdings[holdings["fund"].eq(row["ticker"])].sort_values("weight", ascending=False)
     sectors = row[[name for name in data.load("stocks")["sector"].dropna().unique() if name in row]].astype(float).sort_values()

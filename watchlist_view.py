@@ -120,7 +120,7 @@ def draw_watchlist():
         placeholder="Add a ticker or company", on_change=_save_choice, label_visibility="collapsed",
     )
     if not tickers:
-        st.info("Add a few stocks above. The list stays in this browser, so there's nothing to sign up for.", icon=":material/bookmark_add:")
+        st.markdown("Add a few stocks above, or use the button on any stock's page. The list stays in this browser, so there's nothing to sign up for.")
         return
     draw_list(table, tickers)
     draw_news(table, tickers)

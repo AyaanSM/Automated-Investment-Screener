@@ -11,10 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import chart_engine as charts
 import fetch_bars
+import fetch_data
 import fetch_funds
 import fetch_listings
 import funds_engine as funds
 import listings_engine as listings
+import portfolio_engine
+import portfolio_view
 import price_bars
 import price_signals as signals
 import returns_view as returns
@@ -159,3 +162,18 @@ def test_a_broken_download_is_ignored(tmp_path):
     (tmp_path / "bad.parquet").write_text("not a parquet file")
     assert price_bars.download((tmp_path / "bad.parquet").as_uri()) is None
     assert price_bars.download((tmp_path / "missing.parquet").as_uri()) is None
+
+
+def test_an_unrecorded_fund_payout_is_left_out():
+    days = pd.bdate_range("2026-12-01", periods=20).strftime("%Y-%m-%d")
+    prices = pd.DataFrame({f"S{n}": 100.0 for n in range(24)} | {"VDIGX": 50.0, "FCNTX": 20.0, "STOCK": 9.0}, index=days)
+    prices.loc[days[-2:], ["VDIGX", "STOCK"]] *= 0.82
+    out = fetch_data.hide_unrecorded_payouts(prices)
+    assert out["VDIGX"].iloc[-2:].isna().all() and out["VDIGX"].iloc[-3] == 50
+    assert out[["FCNTX", "STOCK"]].notna().all().all()  # a stock really can fall that much
+
+
+def test_the_portfolio_reads_only_sectors_from_the_fund_file():
+    inside, _, _ = portfolio_view.load_funds.__wrapped__(None)
+    shares = portfolio_engine.sector_exposure(pd.Series({"VFIAX": 1.0}), pd.Series(dtype=object), inside)
+    assert shares.sum() == pytest.approx(1, abs=0.02)

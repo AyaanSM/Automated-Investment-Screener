@@ -11,7 +11,7 @@ import tool_data as data
 START = "AAPL"
 DAILY = {"3 months": 63, "6 months": 126, "1 year": 252}
 LONG = "10 years"
-WEEKS = {"1 year": 52, "2 years": 104}
+WEEKS = {"6 months": 26, "1 year": 52, "2 years": 104}
 SPANS = ["3 months", "6 months", "1 year", "2 years", LONG]
 RSI = "RSI (14)"
 AVERAGE_NAMES = {"Day": "{}-day average", "Week": "{}-week average"}
@@ -79,12 +79,24 @@ def draw_long(ticker, colors):
     figure = go.Figure(go.Scatter(x=closes.index, y=closes, mode="lines", line={"width": 2.5, "color": colors["accent"]}, hovertemplate="$%{y:,.2f}", name=ticker))
     log = closes.max() / closes.min() > 5
     data.plain_layout(figure, colors, 520)
-    figure.update_yaxes(type="log" if log else "linear", tickprefix="$", nticks=8 if log else 5)
+    figure.update_yaxes(tickprefix="$")
+    if log:
+        steps = [step * 10.0 ** power for power in range(-3, 6) for step in (1, 2, 5)]
+        inside = [step for step in steps if closes.min() * 0.9 <= step <= closes.max() * 1.1]
+        figure.update_yaxes(type="log", tickvals=inside, ticktext=[f"{step:,g}" for step in inside])
     st.plotly_chart(figure, key="long_chart")
     note = "Month-end prices with dividends included."
     if log:
         note += " Equal steps up the side are equal percentage gains, so early years stay readable."
     st.caption(note)
+
+
+def draw_links(ticker):
+    first, second, _ = st.columns([1, 1, 2])
+    with first:
+        data.link_to("Stock", f"Open {ticker}'s page", ":material/description:", stock=ticker)
+    with second:
+        data.link_to("Returns", "Compare its returns", ":material/show_chart:", hold=ticker)
 
 
 def draw_charts(colors):
@@ -98,33 +110,30 @@ def draw_charts(colors):
     span = span_box.segmented_control("Time", SPANS, default="6 months", required=True, key="chart_span", label_visibility="collapsed")
     st.session_state["kept_chart"] = st.query_params["symbol"] = ticker
 
+    if span == LONG:
+        draw_long(ticker, colors)
+        draw_links(ticker)
+        return
     with line_box.popover("Lines", width="stretch"):
-        weekly = st.toggle("Weekly bars", key="chart_weekly", value=False, disabled=span not in WEEKS or span == "2 years", help="Two years always uses weekly bars")
-        weekly = span == "2 years" or (weekly and span in WEEKS)
+        # Two years of daily bars would be too thin to read, and three months of weekly ones too few.
+        weekly = span == "2 years" or (span in WEEKS and st.toggle("Weekly bars", key="chart_weekly"))
         unit = "Week" if weekly else "Day"
         names = {AVERAGE_NAMES[unit].format(count): count for count in charts.AVERAGES[unit]}
         chosen = st.pills("Averages", list(names), selection_mode="multi", default=list(names)[-2:], key=f"chart_averages_{unit}")
         with_rsi = st.toggle(RSI, key="chart_rsi", help="0 to 100. Above 70 follows steady gains, below 30 steady losses")
 
-    if span == LONG:
-        draw_long(ticker, colors)
-    else:
-        bars = data.load_bars(ticker)
-        if bars.empty:
-            data.missing("fetch_bars.py")
-            return
-        st.markdown(facts_line(charts.describe(bars["close"]), table.at[ticker, "company"]))
-        latest = bars.index[-1]
-        if weekly:
-            bars = charts.weekly(bars)
-        lines = {name: charts.average(bars["close"], names[name]) for name in chosen}
-        draw_bars(bars, min(WEEKS[span] if weekly else DAILY[span], len(bars)), lines, with_rsi, colors)
-        st.caption(
-            f"Green bars closed higher than they opened. Prices are adjusted for splits and dividends, through {latest:%B %d, %Y}. "
-            "A pattern in a chart isn't evidence of what comes next."
-        )
-    first, second, _ = st.columns([1, 1, 2])
-    with first:
-        data.link_to("Stock", f"Open {ticker}'s page", ":material/description:", stock=ticker)
-    with second:
-        data.link_to("Returns", "Compare its returns", ":material/show_chart:", hold=ticker)
+    bars = data.load_bars(ticker)
+    if bars.empty:
+        data.missing("fetch_bars.py")
+        return
+    st.markdown(facts_line(charts.describe(bars["close"]), table.at[ticker, "company"]))
+    latest = bars.index[-1]
+    if weekly:
+        bars = charts.weekly(bars)
+    lines = {name: charts.average(bars["close"], names[name]) for name in chosen}
+    draw_bars(bars, min(WEEKS[span] if weekly else DAILY[span], len(bars)), lines, with_rsi, colors)
+    st.caption(
+        f"Green bars closed higher than they opened. Prices are adjusted for splits and dividends, through {latest:%B %d, %Y}. "
+        "A pattern in a chart isn't evidence of what comes next."
+    )
+    draw_links(ticker)

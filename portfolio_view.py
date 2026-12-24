@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import portfolio_engine as xray
+from funds_engine import FACTS as FUND_FACTS
 from screener_engine import flag_concentration_risk
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -27,7 +28,8 @@ FULL_TOTAL = 0.02  # percentages within two points of 100% need no comment
 @st.cache_data(show_spinner=False)
 def load_funds(modified):
     read = {"keep_default_na": False, "na_values": [""]}
-    funds = pd.read_csv(FUNDS_FILE, **read).set_index("ticker")
+    # What is left is the name, the share in stocks and one column per sector, as portfolio_engine.py expects.
+    funds = pd.read_csv(FUNDS_FILE, **read).set_index("ticker").drop(columns=list(FUND_FACTS), errors="ignore")
     holdings = pd.read_csv(FUND_HOLDINGS_FILE, **read)
     prices = pd.read_csv(FUND_PRICES_FILE, index_col="date", parse_dates=["date"])
     return funds, holdings, prices

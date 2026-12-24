@@ -153,11 +153,11 @@ def stock_page():
     st.session_state["last_stock"] = ticker
     screen = screener_view.run_screen(stocks)
     came_from, params = st.session_state.get("came_from", ("Screener", {}))
-    with st.container(horizontal=True, vertical_alignment="center"):
+    with st.container(horizontal=True, vertical_alignment="center", key="stock_actions"):
         if st.button(f"Back to {came_from}", icon=":material/arrow_back:", type="tertiary"):
             st.switch_page(PAGES[came_from], query_params=params)
-        st.space("stretch")
-        tool_data.link_to("Charts", "Chart", ":material/candlestick_chart:", symbol=ticker)
+        if st.button("Chart", icon=":material/candlestick_chart:"):
+            st.switch_page(PAGES["Charts"], query_params={"symbol": ticker})
         watch_button(ticker)
     stock_view.draw_stock_page(
         ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS,

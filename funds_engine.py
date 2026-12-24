@@ -6,6 +6,7 @@ costs, but before taxes and sales charges. Funds that closed are missing, which 
 
 import pandas as pd
 
+FACTS = ("kind", "category", "expenseRatio", "yield", "assets", "bondShare")  # columns of funds.csv only this page uses
 YEARS = (3, 5, 10)
 RISK_YEARS = 5
 MIN_STOCKS = 0.8  # a fund with less than this in stocks isn't compared with SPY's risk

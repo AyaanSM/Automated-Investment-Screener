@@ -94,7 +94,7 @@ def describe(ticker, assets):
         "kind": "Mutual fund" if ticker in MUTUAL_FUNDS else "ETF", "category": info.get("category"),
         "expenseRatio": cost / 100 if cost is not None else source.to_number(info.get("annualReportExpenseRatio")),
         "yield": source.to_number(info.get("yield")), "assets": source.to_number(info.get("totalAssets") or info.get("netAssets")),
-        "bondShare": assets.get("bondPosition"), "started": source.to_date(info.get("fundInceptionDate")),
+        "bondShare": assets.get("bondPosition"),
     }
 
 
