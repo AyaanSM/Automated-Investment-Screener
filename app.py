@@ -45,7 +45,7 @@ STOCKS_FILE = DATA_DIR / "stock_data.csv"
 PRICES_FILE = DATA_DIR / "prices.csv"
 STALE_AFTER_DAYS = 14
 
-# The logo from look.py on a white tile, so that its dark dots also show on a dark browser tab.
+# The logo from look.py in white and light green on a dark green tile, so that it shows on light and dark browser tabs.
 TAB_ICON = Path(__file__).resolve().parent / "tab_icon.png"
 
 st.set_page_config(page_title=f"{BRAND}: {TAGLINE.lower()}", page_icon=TAB_ICON, layout="wide")
