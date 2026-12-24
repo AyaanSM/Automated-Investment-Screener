@@ -1,6 +1,6 @@
 """The app's shell: the top bar, the pages and how visitors move between them.
 
-Reads the saved files only and never calls Yahoo Finance.
+Reads saved files. Only market_live.py asks Yahoo for anything: one shared price update a minute.
 Run with:  streamlit run app.py
 """
 
@@ -14,6 +14,7 @@ import fresh_code
 # Before the app's own imports, so a deploy never mixes old and new code, or new code and results cached by the old.
 if fresh_code.forget_changed_modules():
     st.cache_data.clear()
+    st.cache_resource.clear()
 
 import look
 import screener_view
@@ -34,6 +35,7 @@ from portfolio_view import draw_portfolio
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE, preset_rules
+from today_view import draw_live_price
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
@@ -164,6 +166,7 @@ def stock_page():
         if st.button("Chart", icon=":material/candlestick_chart:"):
             st.switch_page(PAGES["Charts"], query_params={"symbol": ticker})
         watch_button(ticker)
+    draw_live_price(ticker, COLORS)
     stock_view.draw_stock_page(
         ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS,
         draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()),

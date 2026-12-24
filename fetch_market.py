@@ -7,7 +7,10 @@ Writes  data/market_today.json.gz   quotes for every stock, index moves, headlin
         data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
 Yahoo answers 400 stocks in one request, so a snapshot takes about 25 requests, most of them for
-headlines. US prices are live or up to 15 minutes late, depending on the exchange.
+headlines. Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200, all
+listed on the New York Stock Exchange, 15 minutes late. The "delayed" column says which.
+
+The running app also uses live_quotes(), through market_live.py, for one shared update a minute.
 """
 
 import argparse
@@ -59,14 +62,26 @@ HEADLINES_PER_STOCK = 2
 HEADLINE_AGE = pd.Timedelta(days=3)
 
 
-def ask(call):
+def forget_login():
+    """Make yfinance ask Yahoo for a new access code.
+
+    When Yahoo refuses the code request, yfinance keeps the refusal text as if it were the code, and every
+    later request in the same run fails with HTTP 401.
+    """
+    yahoo = YfData()
+    yahoo._crumb = None
+
+
+def ask(call, waits=WAITS):
     """Run a request, waiting and retrying when Yahoo refuses it."""
-    for wait in (*WAITS, None):
+    for wait in (*waits, None):
         try:
             answer = call()
             if answer.status_code == 200:
                 return answer.json()
             problem = f"HTTP {answer.status_code}"
+            if answer.status_code == 401:
+                forget_login()
         except Exception as exc:
             problem = type(exc).__name__
         if wait is None:
@@ -76,11 +91,13 @@ def ask(call):
         time.sleep(wait)
 
 
-def fetch_quotes(symbols):
+def fetch_quotes(symbols, waits=WAITS, timeout=30):
     quotes = {}
     for start in range(0, len(symbols), QUOTES_PER_REQUEST):
         batch = symbols[start:start + QUOTES_PER_REQUEST]
-        answer = ask(lambda: YfData().get(QUOTES_URL, params={"symbols": ",".join(batch)}))
+        answer = ask(lambda: YfData().get(QUOTES_URL, params={"symbols": ",".join(batch)}, timeout=timeout), waits)
+        if answer is None and not waits:
+            break  # a live update that is refused stops at once
         for quote in ((answer or {}).get("quoteResponse") or {}).get("result") or []:
             quotes[quote["symbol"]] = quote
         time.sleep(source.REQUEST_DELAY)
@@ -104,6 +121,7 @@ def stock_row(ticker, company, sector, quote, now):
         "daysListed": None if first is None else int((now.timestamp() - first / 1000) // 86400),
         "time": number("regularMarketTime"), "nextEarnings": number("earningsTimestampStart"),
         "nextEarningsIsEstimate": bool(quote.get("isEarningsDateEstimate")),
+        "delayed": quote.get("quoteSourceName") == "Delayed Quote",
     }
 
 
@@ -193,28 +211,26 @@ def fetch_events(now):
     return sorted(events.values(), key=lambda event: event["time"])
 
 
-def take_snapshot():
-    """Everything the Today page shows, or None if Yahoo didn't answer for enough stocks."""
+def read_market(waits=WAITS, timeout=30):
+    """The prices of a snapshot, without charts, headlines and calendar. None if too few stocks answered."""
     now = pd.Timestamp.now(tz="UTC")
     known = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company", "sector"])
-    quotes = fetch_quotes([*INDEXES, *OTHERS, *SECTORS, *known["ticker"]])
+    quotes = fetch_quotes([*INDEXES, *OTHERS, *SECTORS, *known["ticker"]], waits, timeout)
     stocks = [
         stock_row(row.ticker, row.company, row.sector, quotes[row.ticker], now)
         for row in known.itertuples(index=False) if row.ticker in quotes
     ]
     if len(stocks) < source.MIN_COVERAGE * len(known) or "^GSPC" not in quotes:
-        print(f"NOT SAVED: got {len(stocks)} of {len(known)} stocks. The last snapshot was left alone.")
+        print(f"Got {len(stocks)} of {len(known)} stocks, which is too few to use.")
         return None
-
-    lines = fetch_day_lines(INDEXES)
     # A stock's quote tells whether shares trade right now. Index quotes close a little later.
     states = pd.Series([quotes[row["ticker"]].get("marketState") for row in stocks])
-    snapshot = {
+    return {
         "taken": now.isoformat(timespec="seconds"),
         "marketTime": pd.Timestamp(pd.Series([row["time"] for row in stocks]).median(), unit="s", tz="UTC").isoformat(timespec="seconds"),
         "state": states.mode().iloc[0],
         "indexes": [
-            {"symbol": symbol, "name": name, "price": quotes[symbol]["regularMarketPrice"], "change": change_of(quotes[symbol]), "line": lines[symbol]}
+            {"symbol": symbol, "name": name, "price": quotes[symbol]["regularMarketPrice"], "change": change_of(quotes[symbol]), "line": []}
             for symbol, name in INDEXES.items() if symbol in quotes and change_of(quotes[symbol]) is not None
         ],
         "others": [
@@ -224,6 +240,25 @@ def take_snapshot():
         ],
         "sectors": [{"name": name, "change": change_of(quotes[symbol])} for symbol, name in SECTORS.items() if symbol in quotes],
         "stocks": stocks,
+    }
+
+
+def live_quotes():
+    """One quick try for the running app: about four seconds, no waiting and no retries."""
+    prices = read_market(waits=(), timeout=10)
+    return prices and prices | {"live": True}
+
+
+def take_snapshot():
+    """Everything the Today page shows, or None if Yahoo didn't answer for enough stocks."""
+    prices = read_market()
+    if prices is None:
+        print("NOT SAVED: the last snapshot was left alone.")
+        return None
+    now = pd.Timestamp(prices["taken"])
+    lines = fetch_day_lines(INDEXES)
+    snapshot = prices | {
+        "indexes": [item | {"line": lines[item["symbol"]]} for item in prices["indexes"]],
         "headlines": [
             item for item in recent(fetch_headlines("stock market today", 20), now) if market.about_us_market(item["title"])
         ][:8],
