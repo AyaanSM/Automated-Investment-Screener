@@ -1,0 +1,33 @@
+name: Follow the market
+
+# One job watches the market and publishes a snapshot every minute. GitHub starts scheduled jobs late and stops
+# them after six hours, so a new one is started every hour. While one is watching, the newest of the others
+# waits in line and takes over when it ends. GitHub cancels the older ones in line, which is expected.
+on:
+  schedule: # UTC. New York is 4 hours behind in summer and 5 in winter.
+    - cron: "11 12-20 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-live
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The app reads the snapshot from a release, so hundreds of updates a day don't fill the repository's history.
+      - name: Watch until the close
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python fetch_market.py --watch

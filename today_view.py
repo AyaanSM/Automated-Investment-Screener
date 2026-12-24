@@ -28,7 +28,7 @@ LIST_NOTES = {
 @st.cache_resource
 def _live():
     """One copy for the whole app, however many people have it open."""
-    return market_live.from_yahoo()
+    return market_live.LiveMarket()
 
 
 def latest():
@@ -155,7 +155,7 @@ def draw_movers(snapshot, table):
             note = f"Return over {period.lower()}, dividends included, through {pd.Timestamp(through):%B} {through.day}."
             if through != session:
                 note += " Newer closes haven't been added yet."
-        late = market.delayed_note(shown) if market.is_open(snapshot, now()) else ""
+        late = market.delayed_note(shown, snapshot["taken"]) if market.is_open(snapshot, now()) else ""
         st.caption(" ".join(part for part in (note, late, "Select a stock to open its page.") if part))
     if right:
         with right:
@@ -228,20 +228,18 @@ def draw_last_check():
     snapshot = latest()
     if snapshot:
         taken = market.as_new_york(snapshot["taken"])
-        origin = "straight from Yahoo Finance" if snapshot.get("live") else "through the saved snapshot"
-        st.caption(f"Prices last checked on {day_text(taken)} at {market.clock(taken)} New York time, {origin}.")
-        if _live().problem:
-            st.caption(f"Minute-by-minute prices aren't available right now ({html.escape(_live().problem)}). The app will try again.")
+        st.caption(f"Prices last checked on {day_text(taken)} at {market.clock(taken)} New York time.")
 
 
 def draw_market_method():
     st.markdown(
-        "**How current it is.** While the market is open and somebody has this page open, prices are renewed about "
-        "once a minute and the page updates by itself. All visitors share the same update. Yahoo Finance gives most "
-        "of these stocks within seconds, but roughly a quarter of them, all listed on the New York Stock Exchange, "
-        "about 15 minutes late. Oil and gold are about 10 minutes late. If Yahoo stops answering, the page falls back "
-        "to a snapshot taken about every 15 minutes. The time above the prices always says how old they are. Headlines and the calendar come with that snapshot. "
-        "Prices before the open and in the evening aren't shown. This page isn't fast enough for day trading.\n\n"
+        "**How current it is.** While the market is open, a scheduled job takes the price of every stock about once a "
+        "minute, and this page updates by itself. Expect prices one to two minutes old. Yahoo Finance itself gives "
+        "most of these stocks within seconds, but at least a quarter of them, nearly all listed on the New York Stock "
+        "Exchange, about 15 minutes late. Oil and gold are about 10 minutes late. The job runs for free on GitHub, "
+        "which can start it late, and the time above the prices always says how old they are. Headlines are renewed "
+        "every 15 minutes. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
+        "day trading.\n\n"
         "**What is ranked.** Only the stocks in Offherd, about 1,200 of the most traded in the US. Very small companies "
         "that jumped today aren't here.\n\n"
         "**Volume.** Today's shares traded are compared with a normal full day, so the number starts near zero in the "
@@ -327,8 +325,9 @@ def draw_live_price(ticker, colors):
     draw_styles(colors)
     state = market.freshness(snapshot, now())
     detail = state["detail"]
-    if state["open"] and row.get("delayed"):
-        detail += " Yahoo gives this stock about 15 minutes late."
+    if state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
+        traded = market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC"))
+        detail = f"Price from {market.clock(traded)} New York time, {market.age_text(now() - traded)}."
     st.html(
         f'<div class="mk-fresh"><b class="mk-price">${row["price"]:,.2f}</b><b>{row["change"]:+.2%}</b>'
         f'<span>{html.escape(detail)}</span></div>'
