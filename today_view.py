@@ -230,6 +230,8 @@ def draw_last_check():
         taken = market.as_new_york(snapshot["taken"])
         origin = "straight from Yahoo Finance" if snapshot.get("live") else "through the saved snapshot"
         st.caption(f"Prices last checked on {day_text(taken)} at {market.clock(taken)} New York time, {origin}.")
+        if _live().problem:
+            st.caption(f"Minute-by-minute prices aren't available right now ({html.escape(_live().problem)}). The app will try again.")
 
 
 def draw_market_method():

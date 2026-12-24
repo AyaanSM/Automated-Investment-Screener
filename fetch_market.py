@@ -30,6 +30,7 @@ QUOTES_URL = "https://query1.finance.yahoo.com/v7/finance/quote"
 CALENDAR_URL = "https://query1.finance.yahoo.com/v1/finance/visualization"
 QUOTES_PER_REQUEST = 300
 WAITS = (5, 20, 60)
+LIVE_WAITS = (2,)  # one more try, because a new access code often works where the old one failed
 
 INDEXES = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow 30", "^RUT": "Small companies"}
 # name, and how the value is written
@@ -72,8 +73,12 @@ def forget_login():
     yahoo._crumb = None
 
 
+last_problem = ""  # why the latest request failed, for the page's own status line
+
+
 def ask(call, waits=WAITS):
     """Run a request, waiting and retrying when Yahoo refuses it."""
+    global last_problem
     for wait in (*waits, None):
         try:
             answer = call()
@@ -85,6 +90,7 @@ def ask(call, waits=WAITS):
         except Exception as exc:
             problem = type(exc).__name__
         if wait is None:
+            last_problem = problem
             print(f"    gave up: {problem}")
             return None
         print(f"    {problem}, waiting {wait}s", flush=True)
@@ -96,7 +102,7 @@ def fetch_quotes(symbols, waits=WAITS, timeout=30):
     for start in range(0, len(symbols), QUOTES_PER_REQUEST):
         batch = symbols[start:start + QUOTES_PER_REQUEST]
         answer = ask(lambda: YfData().get(QUOTES_URL, params={"symbols": ",".join(batch)}, timeout=timeout), waits)
-        if answer is None and not waits:
+        if answer is None and waits is LIVE_WAITS:
             break  # a live update that is refused stops at once
         for quote in ((answer or {}).get("quoteResponse") or {}).get("result") or []:
             quotes[quote["symbol"]] = quote
@@ -244,9 +250,11 @@ def read_market(waits=WAITS, timeout=30):
 
 
 def live_quotes():
-    """One quick try for the running app: about four seconds, no waiting and no retries."""
-    prices = read_market(waits=(), timeout=10)
-    return prices and prices | {"live": True}
+    """A quick try for the running app, about four seconds. Raises an error that says why it failed."""
+    prices = read_market(LIVE_WAITS, timeout=10)
+    if prices is None:
+        raise RuntimeError(last_problem or "too few stocks answered")
+    return prices | {"live": True}
 
 
 def take_snapshot():

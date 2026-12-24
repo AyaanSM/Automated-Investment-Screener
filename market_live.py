@@ -56,6 +56,7 @@ class LiveMarket:
         self._base = self._quotes = self._lines = self._shown = None
         self._next_quotes = self._next_feed = self._next_lines = 0
         self._refusals = 0
+        self.problem = ""  # why the last update failed, or empty
 
     def current(self):
         """The newest snapshot, or None. Starts an update in the background when one is due."""
@@ -92,13 +93,12 @@ class LiveMarket:
         try:
             quotes = self._fetch_quotes()
         except Exception as exc:  # whatever goes wrong, the page has the last snapshot to show
-            print(f"Live prices failed: {type(exc).__name__}: {exc}", flush=True)
-            quotes = None
+            quotes, self.problem = None, f"{type(exc).__name__}: {exc}"[:120]
         if not quotes:
             self._refusals += 1
-            print(f"No live prices, refused {self._refusals} times in a row", flush=True)
+            print(f"No live prices, {self._refusals} times in a row. {self.problem}", flush=True)
             return
-        self._refusals = 0
+        self._refusals, self.problem = 0, ""
         same_day = self._quotes and market.session_date(self._quotes) == market.session_date(quotes)
         self._quotes = quotes
         now = self._clock()
