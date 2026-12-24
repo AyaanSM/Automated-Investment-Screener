@@ -10,8 +10,11 @@ PILLARS = ("valueScore", "qualityScore", "growthScore", "riskScore")
 MIN_RETURN_DAYS = 60  # fewest shared trading days needed to report a correlation
 
 
-def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
-    """Keep only the stocks that pass every rule.
+FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf")
+
+
+def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+    """One True/False column per rule that is switched on, named as in FILTERS.
 
     Pass None for any limit to switch that rule off. min_roe and min_rev_growth are decimals.
 
@@ -19,24 +22,31 @@ def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_posi
     no debt/equity or free cash flow: Yahoo does not report them for most banks, where deposits
     make both figures meaningless.
     """
-    keep = pd.Series(True, index=df.index)
+    checks = pd.DataFrame(index=df.index)
     is_financial = df["sector"].eq("Financials")
 
     if max_pe is not None:
         # A negative P/E means expected losses, not a cheap stock.
-        keep &= df["forwardPE"].gt(0) & df["forwardPE"].le(max_pe)
+        checks["max_pe"] = df["forwardPE"].gt(0) & df["forwardPE"].le(max_pe)
     if max_de is not None:
         # Negative debt/equity means negative shareholder equity.
         within_limit = df["debtToEquity"].ge(0) & df["debtToEquity"].le(max_de)
-        keep &= within_limit | (is_financial & df["debtToEquity"].isna())
+        checks["max_de"] = within_limit | (is_financial & df["debtToEquity"].isna())
     if min_roe is not None:
-        keep &= df["returnOnEquity"].ge(min_roe)
+        checks["min_roe"] = df["returnOnEquity"].ge(min_roe)
     if min_rev_growth is not None:
-        keep &= df["revenueGrowth"].ge(min_rev_growth)
+        checks["min_rev_growth"] = df["revenueGrowth"].ge(min_rev_growth)
     if require_positive_fcf:
-        keep &= df["freeCashflow"].gt(0) | (is_financial & df["freeCashflow"].isna())
+        checks["require_positive_fcf"] = df["freeCashflow"].gt(0) | (
+            is_financial & df["freeCashflow"].isna()
+        )
+    return checks
 
-    return df[keep].copy()
+
+def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+    """Keep only the stocks that pass every rule. See check_hard_filters for the rules."""
+    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf)
+    return df[checks.all(axis=1)].copy()
 
 
 def _percentile(series, higher_is_better=True):
@@ -61,6 +71,36 @@ def normalize_weights(w_val, w_qual, w_growth, w_risk):
     return weights / weights.sum()
 
 
+# What each pillar is made of, and how much each metric counts within it.
+PILLAR_METRICS = {
+    "valueScore": {"forwardPE": 1, "pegRatio": 1, "priceToBook": 1, "fcfYield": 1},
+    "qualityScore": {"returnOnEquity": 1, "operatingMargins": 1},
+    "growthScore": {"revenueGrowth": 1},
+    # Beta counts double: it measures how much the stock itself moves.
+    "riskScore": {"beta": 2, "debtToEquity": 1},
+}
+
+
+def fcf_yield(df):
+    return df["freeCashflow"] / df["marketCap"].where(df["marketCap"] > 0)
+
+
+def metric_percentiles(df):
+    """Every scored metric as a 0-100 rank against the rows passed in, where 100 is best."""
+    debt = df["debtToEquity"].mask(df["debtToEquity"] < 0, np.inf)
+    return pd.DataFrame({
+        "forwardPE": _multiple_percentile(df["forwardPE"]),
+        "pegRatio": _multiple_percentile(df["pegRatio"]),
+        "priceToBook": _multiple_percentile(df["priceToBook"]),
+        "fcfYield": _percentile(fcf_yield(df)),
+        "returnOnEquity": _percentile(df["returnOnEquity"]),
+        "operatingMargins": _percentile(df["operatingMargins"]),
+        "revenueGrowth": _percentile(df["revenueGrowth"]),
+        "beta": _percentile(df["beta"], higher_is_better=False),
+        "debtToEquity": _percentile(debt, higher_is_better=False),
+    })
+
+
 def compute_composite_score(df, w_val, w_qual, w_growth, w_risk):
     """Add four pillar scores and a 0-100 compositeScore, sorted best first.
 
@@ -68,25 +108,9 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk):
     so this keeps a stock's score steady while the filters change.
     """
     out = df.copy()
-    market_cap = out["marketCap"].where(out["marketCap"] > 0)
-    fcf_yield = out["freeCashflow"] / market_cap
-
-    out["valueScore"] = (
-        _multiple_percentile(out["forwardPE"])
-        + _multiple_percentile(out["pegRatio"])
-        + _multiple_percentile(out["priceToBook"])
-        + _percentile(fcf_yield)
-    ) / 4
-    out["qualityScore"] = (
-        _percentile(out["returnOnEquity"]) + _percentile(out["operatingMargins"])
-    ) / 2
-    out["growthScore"] = _percentile(out["revenueGrowth"])
-    # Beta counts double: it measures how much the stock itself moves.
-    debt = out["debtToEquity"].mask(out["debtToEquity"] < 0, np.inf)
-    out["riskScore"] = (
-        2 * _percentile(out["beta"], higher_is_better=False)
-        + _percentile(debt, higher_is_better=False)
-    ) / 3
+    ranks = metric_percentiles(out)
+    for pillar, metrics in PILLAR_METRICS.items():
+        out[pillar] = sum(ranks[name] * count for name, count in metrics.items()) / sum(metrics.values())
 
     weights = normalize_weights(w_val, w_qual, w_growth, w_risk)
     out["compositeScore"] = sum(out[pillar] * w for pillar, w in zip(PILLARS, weights))

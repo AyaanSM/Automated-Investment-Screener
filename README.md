@@ -124,6 +124,18 @@ Six checks on each company's own SEC filings: profit that isn't turning into cas
 
 The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The SEC asks automated tools to identify themselves, so set SEC_USER_AGENT to your name and email. On GitHub, add it as a repository secret with that name.
 
+Stock Pages
+
+Click a row in the shortlist, or search for any stock, to see why it scored the way it did, its red flags, up to six years of figures from SEC filings, and which stocks it moves with. Each page has its own address, such as ?stock=AAPL, so it can be shared.
+
+- stock_detail.py: score breakdown, correlations and growth rates (no UI, no network)
+- company_history.py: turns SEC filings into yearly figures (no UI, no network)
+- fetch_history.py: runs it on every stock and writes data/company_history.csv.gz
+- stock_view.py: draws the page
+- tests/test_stock_detail.py: run with pytest
+
+The weekly refresh also runs python fetch_history.py.
+
 Portfolio X-ray
 
 - portfolio_engine.py: reads pasted holdings and measures overlap, risk and exposure (no UI, no network)

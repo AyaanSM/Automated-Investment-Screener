@@ -14,6 +14,7 @@ import plotly.express as px
 import streamlit as st
 
 import screener_engine as engine
+import stock_view
 from backtest_view import draw_backtest
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
 from portfolio_view import draw_portfolio, draw_portfolio_method
@@ -297,13 +298,17 @@ def brand_mark(size=34):
     return svg_image(svg, "", f'width="{size}" height="{size}"')
 
 
-def draw_opening(finding, detail="", picture=""):
-    """The page opens with what the screen found. finding is a list of short sentences."""
-    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
+def draw_brand():
     st.html(
         f'<div class="brand-line">{brand_mark()}<span class="brand">{BRAND}</span>'
         f'<span class="tagline">{TAGLINE}</span></div>'
     )
+
+
+def draw_opening(finding, detail="", picture=""):
+    """The page opens with what the screen found. finding is a list of short sentences."""
+    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
+    draw_brand()
     st.html(
         f'<section class="hero"><div class="hero-text"><h1 class="finding">{lines}</h1>'
         f"<p>{detail}</p></div>{picture}</section>"
@@ -530,13 +535,13 @@ def draw_shortlist(passing, prices):
             width=150, help=f"Listed stocks whose daily returns correlate above {CORRELATION_LIMIT}",
         ),
     }
-    st.dataframe(
-        shortlist, hide_index=True, column_config=config,
+    stock_view.draw_clickable(
+        shortlist, "shortlist", column_config=config,
         column_order=[name for name in config if name in shortlist],
         row_height=36, placeholder="n/a", height=36 * (len(shortlist) + 1) + 3,
     )
     st.caption(
-        "**Moves with** names other stocks in this list that rise and fall with that one. "
+        "**Click a row** to open that stock's page. **Moves with** names other stocks in this list that rise and fall with that one. "
         "Holding several of them is closer to one large position than to a diversified portfolio."
     )
 
@@ -746,6 +751,22 @@ the same test to every stock shown in the shortlist.
         )
     with st.expander("4. Look for red flags in the filings"):
         draw_flag_methodology()
+    with st.expander("How to read a stock's page"):
+        st.markdown(
+            f"""
+Click any row in the shortlist, or search above the tabs. The page has its own address, so you can share it.
+
+- **Why it scores this way** splits the score into the points each pillar adds, using your weights.
+- **The last several years** uses annual figures from SEC filings, restated where the company restated
+  them. Years after a merger or spin-off may not compare with the years before.
+- **Return on equity by year** divides by year-end equity, so it can differ from the current figure, which
+  comes from Yahoo Finance.
+- **Some companies have no yearly history:** recent listings, and foreign companies that don't file US-style
+  accounts in dollars. A figure filed under an unusual label is left blank, not guessed.
+- **What it moves with** compares one year of daily returns with every other stock covered. Above
+  {CORRELATION_LIMIT} counts as close. Among about 1,200 stocks, a few matches will be coincidence.
+            """
+        )
     with st.expander("Limits to know about"):
         st.markdown(
             """
@@ -801,7 +822,7 @@ def main():
     stocks, prices = load_data()
     sectors, tickers, filters, weights = draw_sidebar(stocks)
 
-    ranked = engine.compute_composite_score(stocks, *weights)
+    ranked = universe = engine.compute_composite_score(stocks, *weights)
     if sectors:
         ranked = ranked[ranked["sector"].isin(sectors)]
     if tickers:
@@ -811,11 +832,24 @@ def main():
     pairs = engine.flag_concentration_risk(matrix, CORRELATION_LIMIT)
 
     preset = st.session_state["preset"].removesuffix(" (Default)")
+
+    ticker = stock_view.requested_stock()
+    if ticker in set(stocks["ticker"]):
+        draw_brand()
+        colors = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "faded": FADED, "surface": SURFACE}
+        stock_view.draw_stock_page(
+            ticker, stocks, prices, universe, passing, filters, weights, preset, CORRELATION_LIMIT, colors
+        )
+        return
+    if ticker:
+        st.warning(f"{ticker} isn't one of the {len(stocks):,} stocks covered here.", icon=":material/search_off:")
+
     finding, detail = describe_result(ranked, passing, pairs, preset)
     detail += f" Prices through {prices.index.max():%B %d, %Y}."
     draw_opening(finding, detail, herd_picture(ranked, passing, pairs))
     warn_if_stale(prices)
     draw_kpis(ranked, passing)
+    stock_view.draw_search(stocks, "screen_search")
 
     shortlist_tab, portfolio_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
         ["Shortlist", "Portfolio X-ray", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
