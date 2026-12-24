@@ -45,7 +45,6 @@ def draw_styles(colors):
     st.html(f"""<style>
     .mk-fresh {{display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; color: {colors['muted']}; font-size: .92rem;}}
     .mk-fresh b {{color: {colors['ink']}; font-weight: 600;}}
-    .mk-fresh .mk-price {{font-size: 1.35rem;}}
     .mk-dot {{width: .55rem; height: .55rem; border-radius: 50%; background: {colors['faded']};}}
     .mk-dot.mk-on {{background: {colors['accent']};}}
     .mk-others {{display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; font-size: .92rem; font-variant-numeric: tabular-nums;}}
@@ -317,21 +316,17 @@ def quote(ticker):
     return None if not row or row["price"] is None or row["change"] is None else row
 
 
-def draw_live_price(ticker, colors):
-    """One line with a stock's price, for its own page. Draws nothing for a stock without a quote."""
+def price_now(ticker):
+    """A stock's price, its change today and how fresh they are in words, or None. For its own page."""
     snapshot, row = latest(), quote(ticker)
     if row is None:
-        return
-    draw_styles(colors)
+        return None
     state = market.freshness(snapshot, now())
     detail = state["detail"]
     if state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
         traded = market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC"))
         detail = f"Price from {market.clock(traded)} New York time, {market.age_text(now() - traded)}."
-    st.html(
-        f'<div class="mk-fresh"><b class="mk-price">${row["price"]:,.2f}</b><b>{row["change"]:+.2%}</b>'
-        f'<span>{html.escape(detail)}</span></div>'
-    )
+    return row["price"], row["change"], detail
 
 
 def with_live_prices(table):

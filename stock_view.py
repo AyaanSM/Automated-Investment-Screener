@@ -105,7 +105,7 @@ def notice(title, body):
     st.html(f'<div class="notice"><b>{html.escape(title)}</b> {html.escape(body)}</div>')
 
 
-def draw_pillars(pillars):
+def draw_score(pillars, metrics, sector):
     table = pd.DataFrame({
         "Pillar": pillars["pillar"].map(PILLAR_NAMES),
         "Pillar score": pillars["score"],
@@ -121,10 +121,6 @@ def draw_pillars(pillars):
             format="%.1f", help="Pillar score times weight. These add up to the stock's score."
         ),
     })
-
-
-def draw_metrics(metrics, sector):
-    bar = st.column_config.ProgressColumn
 
     def show(name, value):
         return "No data" if pd.isna(value) else METRICS[name][1](value)
@@ -156,12 +152,11 @@ def nice_step(span):
     return next(power * factor for factor in (1, 2, 2.5, 5, 10, 20) if power * factor >= rough)
 
 
-def draw_neighbors(ticker, stocks, passing, prices, limit, short=False):
-    """short shows only the closest few, for a narrow block, and says whether there is more to show."""
+def draw_neighbors(ticker, stocks, passing, prices, limit):
     found = _correlations(ticker, prices.index.max(), prices)
     if found.empty:
         notice("Too little price history to compare.", "This needs about three months of trading.")
-        return False
+        return
     details = stocks.set_index("ticker")
     above = int((found > limit).sum())
     closest = found.index[0]
@@ -190,10 +185,6 @@ def draw_neighbors(ticker, stocks, passing, prices, limit, short=False):
             format="%.2f", width=80, help="Daily returns over one year. 1 means lockstep, 0 means unrelated.",
         ),
     }
-    if short:
-        few = table(found.head(5)).drop(columns="Sector")
-        draw_clickable(few, f"closest_{ticker}", column_config=config, row_height=36)
-        return True
     left, right = st.columns(2, gap="large")
     picks = found[found.index.isin(passing["ticker"])]
     for column, title, chosen, key in (
@@ -210,7 +201,6 @@ def draw_neighbors(ticker, stocks, passing, prices, limit, short=False):
         f"Correlation of daily returns over one year. Above {limit} counts as moving closely together. "
         "It looks backward, and stocks often move together more in a crash. Click a row to open that stock."
     )
-    return True
 
 
 def draw_clickable(table, key, styled=None, **options):
