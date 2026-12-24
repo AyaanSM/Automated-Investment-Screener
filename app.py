@@ -17,6 +17,7 @@ import screener_engine as engine
 import stock_view
 from backtest_view import draw_backtest
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
+from portfolio_view import draw_portfolio, draw_portfolio_method
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -827,8 +828,8 @@ Click any row in the shortlist, or search above the tabs. The page has its own a
     if GOATCOUNTER_CODE:
         with st.expander("What this app counts"):
             st.markdown(
-                "Visits, preset changes and exports are counted with GoatCounter, without cookies. "
-                "Your tickers and filter settings are never sent."
+                "Visits, preset changes, exports and X-ray runs are counted with GoatCounter, without cookies. "
+                "Your tickers, holdings and filter settings are never sent."
             )
     with st.expander("Stage 2 roadmap"):
         st.markdown(
@@ -904,11 +905,15 @@ def main():
     draw_kpis(ranked, passing)
     stock_view.draw_search(stocks, "screen_search")
 
-    shortlist_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
-        ["Shortlist", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
+    shortlist_tab, portfolio_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
+        ["Shortlist", "Portfolio X-ray", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
     )
     with method_tab:
         draw_methodology()
+        draw_portfolio_method()
+    with portfolio_tab:
+        colors = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "tint": TINT}
+        draw_portfolio(stocks, prices, passing, CORRELATION_LIMIT, colors, lambda: count_event("xray"))
 
     if passing.empty:
         with shortlist_tab:

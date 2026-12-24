@@ -19,9 +19,9 @@ import point_in_time as pit
 
 YEARS = 6
 EARLY = 250  # days; a year's figure is normally repeated only in the next annual report
-SPIKE = 50  # a year this many times both its neighbors is a units mistake
 REAL_BUSINESS = 5e7  # dollars; sales this large don't fall to exactly zero, so a zero is a filing mistake
-PARTIAL = 0.8  # a revenue tag below this share of the total covers only part of the business
+PARTIAL = 0.5  # a revenue tag below this share of the total covers only part of the business
+AGREES = 0.2  # two revenue tags within this much of each other measure the same thing
 MAX_AGE = 550  # days; a last annual report older than this means the company stopped filing
 METRICS = {
     "netIncome": pit.NET_INCOME,
@@ -30,7 +30,10 @@ METRICS = {
 }
 # Banks tag their total in many ways, but nearly all of them report these two parts of it.
 BANK_REVENUE = ("InterestIncomeExpenseNet", "NoninterestIncome")
-TAGS = set(pit.REVENUE + BANK_REVENUE + pit.CAPEX + pit.EQUITY).union(*METRICS.values())
+# Rent, premiums and interest are parts of revenue, so a "total" below one of them isn't the total.
+PIECES = ("OperatingLeaseLeaseIncome", "PremiumsEarnedNet", "InterestIncomeExpenseNet")
+REVENUE = pit.REVENUE + ("RegulatedAndUnregulatedOperatingRevenue", "RegulatedOperatingRevenue")
+TAGS = set(REVENUE + BANK_REVENUE + PIECES + pit.CAPEX + pit.EQUITY).union(*METRICS.values())
 COLUMNS = [
     "fiscalYearEnd", "revenue", "operatingIncome", "netIncome", "operatingCashflow",
     "capitalSpending", "equity",
@@ -77,24 +80,40 @@ def drop_mislabeled(facts):
 
 
 def yearly_revenue(known, ends):
-    """Total revenue for each fiscal year end, blank where only part of it can be read."""
-    parts = [[_yearly(known.get(tag, []), end) for end in ends] for tag in BANK_REVENUE]
-    if np.isfinite(parts).all():
-        return np.sum(parts, axis=0)
+    """Total revenue for each fiscal year end, blank where only part of it can be read.
 
-    # A single line of business can carry a revenue tag too, and the total is the largest.
-    by_tag = np.array([[_yearly(known.get(tag, []), end) for end in ends] for tag in pit.REVENUE])
-    filled = np.where(np.isfinite(by_tag), by_tag, -np.inf)
-    total = filled.max(axis=0)
-    # A tag seen beside a much larger one is not the total in the years when it stands alone.
-    partial = (np.isfinite(by_tag) & (total > 0) & (by_tag < PARTIAL * total)).any(axis=1)
-    total = np.where(partial[filled.argmax(axis=0)] | np.isinf(total), np.nan, total)
-    for i in range(len(total)):
-        neighbors = total[[j for j in (i - 1, i + 1) if 0 <= j < len(total)]]
-        neighbors = neighbors[np.isfinite(neighbors)]
-        if len(neighbors) == 2 and neighbors.min() > 0 and total[i] > SPIKE * neighbors.max():
-            total[i] = np.nan
-        if i and total[i] == 0 and total[i - 1] > REAL_BUSINESS:
+    Tags measure different things, such as sales before or after excise taxes. Switching between them
+    would look like growth, so one tag supplies the whole series and others only fill its gaps.
+    """
+    def by_year(tag):
+        return np.array([_yearly(known.get(tag, []), end) for end in ends], dtype=float)
+
+    bank = sum(by_year(tag) for tag in BANK_REVENUE)
+    if np.isfinite(bank).all():
+        return bank
+
+    def too_small(values, other, share):
+        """More than one year far below another figure. A single year is more likely a filing mistake."""
+        return (values < share * other).sum() >= 2
+
+    series = {tag: by_year(tag) for tag in REVENUE}
+    stated, pieces = series[REVENUE[0]], [by_year(tag) for tag in PIECES]
+    for tag, values in series.items():
+        # A tag far below the stated total, or below one of its own pieces, covers one line of business.
+        other_in_use = any(np.nansum(other) > 0 for other in series.values())
+        unused = np.nansum(values) == 0 and other_in_use
+        if unused or too_small(values, stated, PARTIAL) or any(too_small(values, p, 0.9) for p in pieces):
+            series[tag] = np.full(len(ends), np.nan)
+    # At equal coverage the order of REVENUE decides, which puts the stated total first.
+    ordered = sorted(series.values(), key=lambda values: -np.isfinite(values).sum())
+    total = ordered[0].copy()
+    for other in ordered[1:]:
+        ratio = other / np.where(total > 0, total, np.nan)
+        ratio = ratio[np.isfinite(ratio)]
+        if (np.abs(ratio - 1) <= AGREES).all():
+            total = np.where(np.isfinite(total), total, other)
+    for i in range(1, len(total)):
+        if total[i] == 0 and total[i - 1] > REAL_BUSINESS:
             total[i] = np.nan
     return total
 

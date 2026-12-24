@@ -138,15 +138,34 @@ def test_quarter_labeled_as_a_full_year_is_ignored():
     assert company_history.yearly_history(facts, "2026-12-24")["revenue"].tolist() == [100, 110, 120, 130]
 
 
-def test_partial_revenue_and_units_mistakes_are_left_blank():
-    contracts = "RevenueFromContractWithCustomerExcludingAssessedTax"
-    stopped = filed(*years_of("Revenues", [100.0, 110.0]), *years_of(contracts, [20.0, 22.0, 24.0, 26.0]))
-    revenue = company_history.yearly_history(
-        pd.concat([stopped, filed(*years_of("NetIncomeLoss", [1.0, 1.0, 1.0, 1.0]))]), "2026-12-24"
-    )["revenue"]
-    assert revenue.tolist()[:2] == [100, 110] and revenue[2:].isna().all()
-    spike = filed(*years_of("Revenues", [1.0, 9000.0, 2.0, 3.0]), *years_of("ProfitLoss", [1.0] * 4))
-    assert np.isnan(company_history.yearly_history(spike, "2026-12-24")["revenue"][1])
+CONTRACTS = "RevenueFromContractWithCustomerExcludingAssessedTax"
+
+
+def revenue_of(*rows):
+    history = company_history.yearly_history(
+        filed(*rows, *years_of("NetIncomeLoss", [1.0] * 4)), "2026-12-24"
+    )
+    return history["revenue"].tolist()
+
+
+def test_revenue_never_switches_to_a_partial_tag():
+    total, partial = years_of("Revenues", [100.0, 110.0]), years_of(CONTRACTS, [20.0, 22.0, 24.0, 26.0])
+    assert revenue_of(*total, *partial) == pytest.approx([100, 110, np.nan, np.nan], nan_ok=True)
+
+
+def test_revenue_ignores_one_odd_figure_under_another_tag():
+    units_mistake = years_of("Revenues", [9000.0], first=2023)
+    assert revenue_of(*years_of(CONTRACTS, [1.0, 2.0, 3.0, 4.0]), *units_mistake) == [1, 2, 3, 4]
+
+
+def test_revenue_does_not_mix_sales_before_and_after_taxes():
+    with_tax = years_of("RevenueFromContractWithCustomerIncludingAssessedTax", [250.0, 260.0])
+    assert revenue_of(*with_tax, *years_of(CONTRACTS, [100.0, 110.0, 120.0, 130.0])) == [100, 110, 120, 130]
+
+
+def test_revenue_gaps_are_filled_by_a_tag_that_agrees():
+    old, new = years_of("SalesRevenueNet", [100.0, 110.0]), years_of(CONTRACTS, [111.0, 120.0, 130.0], first=2023)
+    assert revenue_of(*old, *new) == [100, 111, 120, 130]
 
 
 def test_bank_revenue_is_the_sum_of_its_two_parts():
@@ -156,3 +175,14 @@ def test_bank_revenue_is_the_sum_of_its_two_parts():
         *years_of("Revenues", [150.0, 160.0]),
     )
     assert company_history.yearly_history(facts, "2026-12-24")["revenue"].tolist() == [100, 105, 110, 115]
+
+
+def test_revenue_is_blank_when_rent_is_larger_than_the_total():
+    rent = years_of("OperatingLeaseLeaseIncome", [90.0, 95.0, 100.0, 105.0])
+    assert np.isnan(revenue_of(*years_of(CONTRACTS, [5.0, 5.0, 5.0, 5.0]), *rent)).all()
+
+
+def test_revenue_ignores_a_stated_total_of_zero():
+    assert revenue_of(
+        *years_of("Revenues", [0.0] * 4), *years_of(CONTRACTS, [40.0, 41.0, 42.0, 43.0])
+    ) == [40, 41, 42, 43]

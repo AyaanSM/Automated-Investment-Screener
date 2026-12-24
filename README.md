@@ -20,6 +20,8 @@ Concentration & Correlation Check: Visualizes pairwise 1-year daily return corre
 
 Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, with passing stocks highlighted) and a correlation heatmap.
 
+Portfolio X-ray: Paste the stocks and funds you own to see how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
+
 AI-Analyst Ready Export: One-click Export shortlist (CSV) exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
 Rate-Limit Resilient Architecture: Reads from cached local CSV data so user interactions stay fast and crash-free without triggering live API throttling.
@@ -132,6 +134,15 @@ Click a row in the shortlist, or search for any stock, to see why it scored the 
 - tests/test_stock_detail.py: run with pytest
 
 The weekly refresh also runs python fetch_history.py.
+
+Portfolio X-ray
+
+- portfolio_engine.py: reads pasted holdings and measures overlap, risk and exposure (no UI, no network)
+- portfolio_view.py: draws the tab
+- fetch_funds.py: downloads sector weights, top holdings and prices for about 65 popular funds (the weekly refresh runs it)
+- tests/test_portfolio.py: run with pytest
+
+Holdings are used only to draw the page. The app doesn't save them or send them to anyone.
 
 Roadmap (Stage 2)
 

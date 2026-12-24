@@ -233,7 +233,9 @@ def draw_score(pillars, metrics, sector):
 def draw_years(history, series, percent, colors, key):
     """Lines or bars over fiscal years. series maps each column to (name, color)."""
     figure = go.Figure()
-    years = [f"FY{end[:4]}" for end in history["fiscalYearEnd"]]
+    # A year that ends in the first days of January belongs to the year before.
+    ends = pd.to_datetime(history["fiscalYearEnd"]) - pd.Timedelta(days=10)
+    years = [f"FY{end.year}" for end in ends]
     for column, (name, color) in series.items():
         values = history[column]
         if percent:
@@ -311,9 +313,12 @@ def draw_trend(history, sector, colors):
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown("Revenue")
-        draw_years(history, {"revenue": ("Revenue", accent)}, False, colors, "trend_revenue")
-        st.markdown("Operating margin" if margin == "operatingMargin" else "Net margin")
-        draw_years(history, {margin: ("Margin", accent)}, True, colors, "trend_margin")
+        if history["revenue"].notna().sum() >= 2:
+            draw_years(history, {"revenue": ("Revenue", accent)}, False, colors, "trend_revenue")
+            st.markdown("Operating margin" if margin == "operatingMargin" else "Net margin")
+            draw_years(history, {margin: ("Margin", accent)}, True, colors, "trend_margin")
+        else:
+            st.caption("Left blank, because this company has no revenue or labels it in an unusual way.")
     with right:
         st.markdown("Net income and free cash flow" if has_cash else "Net income")
         profits = {"netIncome": ("Net income", colors["faded"] if has_cash else accent)}
