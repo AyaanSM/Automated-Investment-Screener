@@ -16,6 +16,7 @@ import streamlit as st
 import screener_engine as engine
 from backtest_view import draw_backtest
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
+from portfolio_view import draw_portfolio, draw_portfolio_method
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -806,8 +807,8 @@ the same test to every stock shown in the shortlist.
     if GOATCOUNTER_CODE:
         with st.expander("What this app counts"):
             st.markdown(
-                "Visits, preset changes and exports are counted with GoatCounter, without cookies. "
-                "Your tickers and filter settings are never sent."
+                "Visits, preset changes, exports and X-ray runs are counted with GoatCounter, without cookies. "
+                "Your tickers, holdings and filter settings are never sent."
             )
     with st.expander("Stage 2 roadmap"):
         st.markdown(
@@ -870,11 +871,15 @@ def main():
     warn_if_stale(prices)
     draw_kpis(ranked, passing)
 
-    shortlist_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
-        ["Shortlist", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
+    shortlist_tab, portfolio_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
+        ["Shortlist", "Portfolio X-ray", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
     )
     with method_tab:
         draw_methodology()
+        draw_portfolio_method()
+    with portfolio_tab:
+        colors = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "tint": TINT}
+        draw_portfolio(stocks, prices, passing, CORRELATION_LIMIT, colors, lambda: count_event("xray"))
 
     if passing.empty:
         with shortlist_tab:
