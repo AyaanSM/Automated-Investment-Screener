@@ -103,10 +103,13 @@ USED_TAGS = {
 COLUMNS = ["tag", "start", "end", "filed", "val"]
 
 
-def tidy_facts(companyfacts):
-    """Flatten the SEC's nested JSON into one table holding only the tags used here."""
+def tidy_facts(companyfacts, wanted=None):
+    """Flatten the SEC's nested JSON into one table holding only the wanted tags.
+
+    wanted maps a taxonomy to a set of tags. The default is the tags used in this file.
+    """
     rows = []
-    for taxonomy, tags in USED_TAGS.items():
+    for taxonomy, tags in (wanted or USED_TAGS).items():
         for tag, body in companyfacts.get("facts", {}).get(taxonomy, {}).items():
             if tag not in tags:
                 continue
