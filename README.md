@@ -1,4 +1,6 @@
-Risk-Adjusted Fundamental & Diversification Screener
+# Offherd
+
+Find the stocks that stand apart. A risk-adjusted fundamental and diversification screener.
 
 A quantitative equity screening and portfolio risk-assessment web application built with Python, Streamlit, Pandas, and Plotly.
 

@@ -3,6 +3,7 @@
 Run with:  streamlit run app.py
 """
 
+import base64
 import html
 import uuid
 from pathlib import Path
@@ -17,6 +18,9 @@ import screener_engine as engine
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
 PRICES_FILE = DATA_DIR / "prices.csv"
+
+BRAND = "Offherd"
+TAGLINE = "Find the stocks that stand apart"
 
 CORRELATION_LIMIT = 0.75
 CORRELATION_STOCKS = 10
@@ -54,46 +58,81 @@ PRESETS = {
 DEFAULT_PRESET = next(iter(PRESETS))
 CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key != "about"]
 
-st.set_page_config(
-    page_title="Risk-Adjusted Fundamental & Diversification Screener", page_icon="📊", layout="wide"
-)
+st.set_page_config(page_title=f"{BRAND}: {TAGLINE.lower()}", page_icon="🐑", layout="wide")
 
 # One accent color carries every highlight. Everything else is white, ink or gray.
+# The opening panel is the only large dark area, and GLOW is the same green made readable on it.
 IS_DARK = st.context.theme.type == "dark"
 if IS_DARK:
     ACCENT, HEAT, ZONE, SURFACE, PANEL, INK, MUTED, LINE, FADED = (
         "#4cc79b", "#1c7d5d", "rgba(76, 199, 155, 0.10)", "#16181a", "#212427", "#eceeee", "#a0a6ab",
         "#34383b", "#5b6166",
     )
+    HERO, TINT = "#0f3529", "#1b2f28"
 else:
     ACCENT, HEAT, ZONE, SURFACE, PANEL, INK, MUTED, LINE, FADED = (
         "#0b6b4f", "#0b6b4f", "rgba(11, 107, 79, 0.06)", "#ffffff", "#f3f5f4", "#202124", "#5f6670",
         "#e3e6e8", "#c3c8cc",
     )
+    HERO, TINT = "#0a2b21", "#e9f4ef"
+GLOW, HERO_TEXT, HERO_MUTED, HERD = "#5fe0ad", "#ffffff", "#b9cfc6", "#46695c"
 
 st.html(f"""
 <style>
 .block-container {{max-width: 1320px; padding: 3.2rem 2.5rem 4rem;}}
 [data-testid="stHeader"] {{background: transparent;}}
 
-/* Opening statement: the product name, then what the current screen found */
-.product {{color: {MUTED}; font-size: .95rem;}}
-.finding {{font-size: clamp(1.6rem, 3.1vw, 2.35rem); font-weight: 650; line-height: 1.18;
-  letter-spacing: -.02em; max-width: 24em; margin: .35rem 0 .5rem; text-wrap: balance;}}
-.dated {{color: {MUTED}; font-size: .9rem; margin-bottom: .6rem;}}
+h1, h2, h3, .brand, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
+
+/* Brand line, then a panel that says what the current screen found */
+.brand-line {{display: flex; align-items: center; gap: .6rem; margin-bottom: .2rem;}}
+.brand {{font-size: 1.55rem; font-weight: 700; letter-spacing: -.03em; line-height: 1;}}
+.tagline {{color: {MUTED}; font-size: .95rem; margin-left: .35rem; padding-top: .3rem;}}
+.hero {{background: {HERO}; color: {HERO_TEXT}; border-radius: 22px; padding: 2.2rem 2.4rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem 2.5rem;}}
+.hero-text {{flex: 1 1 380px; min-width: 0;}}
+.finding {{color: {HERO_TEXT}; font-size: clamp(2rem, 3.9vw, 3.1rem); font-weight: 700; line-height: 1.04;
+  letter-spacing: -.035em; margin: 0 0 1rem; padding: 0; text-wrap: balance;}}
+.finding span {{display: block;}}
+.hero p {{color: {HERO_MUTED}; font-size: 1.05rem; line-height: 1.55; margin: 0; max-width: 34em;}}
+.hero p b {{color: {HERO_TEXT}; font-weight: 600;}}
+.hero figure {{flex: 1 1 400px; min-width: 0; margin: 0;}}
+.hero img {{display: block; width: 100%; height: auto;}}
+.hero figcaption {{color: {HERO_MUTED}; font-size: .85rem; line-height: 1.45; margin-top: .5rem;}}
 
 /* Neutral notice, so that warnings don't bring in a second color */
-.notice {{background: {PANEL}; border-radius: 6px; padding: .85rem 1.1rem; line-height: 1.5;}}
+.notice {{background: {TINT}; border-radius: 14px; padding: 1rem 1.2rem; line-height: 1.5;}}
 .pixel {{position: absolute; width: 1px; height: 1px; opacity: 0;}}
 
 [data-testid="stMetricLabel"] {{color: {MUTED};}}
-[data-testid="stMetricValue"] {{font-size: 1.55rem; font-weight: 600;}}
+[data-testid="stMetricValue"] {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.9rem;
+  font-weight: 700; letter-spacing: -.02em;}}
+[data-testid="stVerticalBlock"].st-key-kpis {{padding: 1.1rem 1.5rem;}}
+
+/* Tabs as one segmented control */
+[data-testid="stTabs"] [role="tablist"] {{background: {PANEL}; border-radius: 14px; padding: 5px; gap: 4px;
+  width: fit-content; max-width: 100%;}}
+[data-testid="stTab"] {{border-radius: 10px; padding: .55rem 1.05rem; height: auto; font-weight: 500;}}
+[data-testid="stTab"][aria-selected="true"] {{background: {SURFACE}; color: {INK};
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12);}}
+[data-testid="stTab"][aria-selected="true"] p {{font-weight: 600;}}
+[data-testid="stTabs"] :is(.react-aria-SelectionIndicator, [data-baseweb="tab-highlight"], [data-baseweb="tab-border"]) {{display: none;}}
+
+/* Strategy choices as selectable rows */
+[data-testid="stSidebar"] :is([data-testid="stRadio"], [data-testid="stElementContainer"]:has([role="radiogroup"])) {{width: 100%;}}
+[data-testid="stSidebar"] [role="radiogroup"] {{gap: .4rem; width: 100%; align-items: stretch;}}
+[data-testid="stSidebar"] [role="radiogroup"] label {{width: 100%; border: 1px solid {LINE};
+  background: {SURFACE}; border-radius: 12px; padding: .55rem .8rem; margin: 0;}}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{border-color: {ACCENT};
+  background: {TINT};}}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {{font-weight: 600;}}
 
 /* Sidebar rows: name on the left, value on the right */
 [data-testid="stSidebar"] {{border-right: 1px solid {LINE};}}
 [data-testid="stSidebarHeader"] {{height: 2.6rem; margin: 0;}}
 [data-testid="stSidebarUserContent"] {{padding-top: 0;}}
 [data-testid="stSidebar"] h2 {{font-size: 1.05rem; padding: 0;}}
+[data-testid="stSidebar"] [data-testid="stHeading"] {{padding-bottom: .5rem;}}
 [data-testid="stSidebar"] [data-testid="stElementContainer"]:has(h2) {{margin: .9rem 0 .5rem;}}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{gap: .5rem;}}
 .row {{display: flex; justify-content: space-between; font-size: .92rem; margin-bottom: -.6rem;}}
@@ -105,6 +144,10 @@ st.html(f"""
 
 @media (max-width: 640px) {{
   .block-container {{padding: 3.4rem 1.1rem 3rem;}}
+  .tagline {{display: none;}}
+  .st-key-kpis [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
+  .st-key-kpis [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
+  .hero {{padding: 1.5rem 1.3rem; border-radius: 18px;}}
 }}
 </style>
 """)
@@ -128,9 +171,9 @@ def load_data():
         stocks = load_stocks(STOCKS_FILE.stat().st_mtime_ns)
         prices = load_prices(PRICES_FILE.stat().st_mtime_ns)
     except FileNotFoundError:
-        draw_opening("Add some data to start screening")
+        draw_opening(["No data yet."], "Create the data folder to start screening.")
         st.info(
-            "**No data yet.** Run `python fetch_data.py` once to create the `data/` folder, "
+            "Run `python fetch_data.py` once to create the `data/` folder, "
             "then refresh this page. If the app is deployed, commit `data/` to GitHub too.",
             icon=":material/download:",
         )
@@ -265,26 +308,127 @@ def draw_sidebar(stocks):
 
 # ---------------------------------------------------------------- main page
 
-def draw_opening(finding, detail=""):
-    """The page opens with what the screen found, not with a generic title."""
+def svg_image(svg, alt, size=""):
+    """Wrap a drawing as an image, because Streamlit strips inline SVG from HTML."""
+    data = base64.b64encode(svg.encode()).decode()
+    return f'<img src="data:image/svg+xml;base64,{data}" alt="{html.escape(alt)}" {size}>'
+
+
+def brand_mark(size=34):
+    """A small herd, and one dot that has left it."""
+    herd = "".join(
+        f'<circle cx="{x}" cy="{y}" r="3.4"/>' for x, y in ((6, 15), (14, 11), (6, 24), (14, 20), (14, 29), (22, 25))
+    )
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">'
+        f'<g fill="{INK}">{herd}</g><circle cx="29" cy="8" r="5" fill="{ACCENT}"/></svg>'
+    )
+    return svg_image(svg, "", f'width="{size}" height="{size}"')
+
+
+def draw_opening(finding, detail="", picture=""):
+    """The page opens with what the screen found. finding is a list of short sentences."""
+    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
     st.html(
-        '<div class="product">Risk-Adjusted Fundamental &amp; Diversification Screener</div>'
-        f'<h1 class="finding">{html.escape(finding)}</h1><div class="dated">{html.escape(detail)}</div>'
+        f'<div class="brand-line">{brand_mark()}<span class="brand">{BRAND}</span>'
+        f'<span class="tagline">{TAGLINE}</span></div>'
+    )
+    st.html(
+        f'<section class="hero"><div class="hero-text"><h1 class="finding">{lines}</h1>'
+        f"<p>{detail}</p></div>{picture}</section>"
     )
 
 
-def describe_result(scanned, passing, pairs):
+def describe_result(scanned, passing, pairs, preset):
+    """Return the headline sentences and the sentence of plain detail below them."""
     if passing.empty:
-        return "No stocks pass these filters"
-    passed = f"{len(passing):,} of {len(scanned):,} stocks {'passes' if len(passing) == 1 else 'pass'}"
-    if len(passing) == 1:
-        return passed
-    group = f"top {min(CORRELATION_STOCKS, len(passing))}"
+        return ["Nothing stands out."], (
+            f"None of the {len(scanned):,} stocks in this universe pass your filters. Loosen one to see some."
+        )
+    count, compared = len(passing), min(CORRELATION_STOCKS, len(passing))
+    headline = [f"{count:,} {'stock stands' if count == 1 else 'stocks stand'} out."]
+    detail = (
+        f"<b>{count:,} of {len(scanned):,}</b> US-listed stocks {'passes' if count == 1 else 'pass'} "
+        f"your {html.escape(preset)} filters."
+    )
+    if compared < 2:
+        return headline, detail
     if pairs.empty:
-        return f"{passed}, and no pair in the {group} moves closely together"
-    if len(pairs) == 1:
-        return f"{passed}, but 1 pair in the {group} moves closely together"
-    return f"{passed}, but {len(pairs)} pairs in the {group} move closely together"
+        headline.append(f"The top {compared} go their own way.")
+        return headline, f"{detail} No two of the top {compared} rise and fall closely together."
+    headline.append(f"{len(pairs)} {'pair' if len(pairs) == 1 else 'pairs'} still {'moves' if len(pairs) == 1 else 'move'} together.")
+    closest = pairs.iloc[0]
+    detail += (
+        f" But in the top {compared}, <b>{html.escape(closest.ticker_a)} and {html.escape(closest.ticker_b)}</b> "
+        "rise and fall together so often that owning both is close to making the same bet twice."
+    )
+    return headline, detail
+
+
+def order_by_links(tickers, pairs):
+    """Order the tickers so that linked ones sit next to each other."""
+    links = {ticker: set() for ticker in tickers}
+    for pair in pairs.itertuples():
+        links[pair.ticker_a].add(pair.ticker_b)
+        links[pair.ticker_b].add(pair.ticker_a)
+    ordered = []
+
+    def visit(ticker):
+        if ticker not in ordered:
+            ordered.append(ticker)
+            for other in sorted(links[ticker], key=tickers.index):
+                visit(other)
+
+    for ticker in tickers:
+        visit(ticker)
+    return ordered
+
+
+def herd_picture(scanned, passing, pairs):
+    """Every scanned stock as a dot, with the top picks outside the herd and lines between look-alikes."""
+    if len(passing) < 2 or len(scanned) < 50:
+        return ""  # too few dots to say anything
+
+    # A sunflower spiral packs the dots evenly. Sorting by ticker keeps each stock in one place.
+    stocks = scanned.sort_values("ticker")
+    index = np.arange(len(stocks))
+    radius, angle = 108 * np.sqrt((index + 0.5) / max(len(stocks), 1)), index * 2.39996
+    x, y = 122 + radius * np.cos(angle), 132 + radius * np.sin(angle)
+    passes = stocks["ticker"].isin(passing["ticker"]).to_numpy()
+    size = float(np.clip(108 / np.sqrt(max(len(stocks), 1)) * 1.15, 2.4, 9))
+
+    def dots(chosen, color):
+        # One path of zero-length round strokes is far lighter than a thousand circles.
+        path = "".join(f"M{a:.0f} {b:.0f}h0" for a, b in zip(x[chosen], y[chosen]))
+        return f'<path d="{path}" stroke="{color}" stroke-width="{size:.1f}" stroke-linecap="round"/>'
+
+    top = order_by_links(passing["ticker"].head(CORRELATION_STOCKS).tolist(), pairs)
+    turn = np.linspace(-np.pi / 2, 1.5 * np.pi, len(top), endpoint=False)
+    spots = {t: (402 + 88 * np.cos(a), 132 + 88 * np.sin(a)) for t, a in zip(top, turn)}
+    lines = "".join(
+        '<line x1="{:.0f}" y1="{:.0f}" x2="{:.0f}" y2="{:.0f}"/>'.format(*spots[p.ticker_a], *spots[p.ticker_b])
+        for p in pairs.itertuples()
+    )
+    names = ""
+    for ticker, a in zip(top, turn):
+        left, high = spots[ticker]
+        names += f'<circle cx="{left:.0f}" cy="{high:.0f}" r="8" fill="{GLOW}"/>'
+        anchor = "middle" if abs(np.cos(a)) < 0.2 else "start" if np.cos(a) > 0 else "end"
+        names += (
+            f'<text x="{left + 15 * np.cos(a):.0f}" y="{high + 19 * np.sin(a) + 4.5:.0f}" '
+            f'text-anchor="{anchor}">{html.escape(ticker)}</text>'
+        )
+    caption = f"Each dot is a stock, and green ones pass. On the right: the top {len(top)}."
+    if len(pairs):
+        caption += " A line joins two that move together."
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 264" fill="none">'
+        f'{dots(~passes, HERD)}{dots(passes, GLOW)}'
+        f'<g stroke="{GLOW}" stroke-width="2.5" stroke-opacity=".75">{lines}</g>'
+        f'<g fill="{HERO_TEXT}" font-size="13" font-weight="600" font-family="system-ui, sans-serif">{names}</g></svg>'
+    )
+    alt = f"{len(passing)} of {len(scanned)} stocks pass, and {len(pairs)} pairs of the top {len(top)} move together"
+    return f"<figure>{svg_image(svg, alt)}<figcaption>{caption}</figcaption></figure>"
 
 
 def warn_if_stale(prices):
@@ -296,7 +440,7 @@ def warn_if_stale(prices):
 def draw_kpis(scanned, passing):
     pe = passing.loc[passing["forwardPE"] > 0, "forwardPE"]
     roe = passing["returnOnEquity"].dropna() * 100
-    columns = st.columns(4)
+    columns = st.container(border=True, key="kpis").columns(4)
     columns[0].metric("Total scanned", f"{len(scanned):,}")
     columns[1].metric("Passing filters", f"{len(passing):,}")
     columns[2].metric(
@@ -688,10 +832,10 @@ def main():
     matrix = engine.compute_correlation_matrix(prices, passing["ticker"].head(CORRELATION_STOCKS).tolist())
     pairs = engine.flag_concentration_risk(matrix, CORRELATION_LIMIT)
 
-    draw_opening(
-        describe_result(ranked, passing, pairs),
-        f"US-listed stocks, ranked on value, quality, growth and risk. Prices through {prices.index.max():%B %d, %Y}.",
-    )
+    preset = st.session_state["preset"].removesuffix(" (Default)")
+    finding, detail = describe_result(ranked, passing, pairs, preset)
+    detail += f" Prices through {prices.index.max():%B %d, %Y}."
+    draw_opening(finding, detail, herd_picture(ranked, passing, pairs))
     warn_if_stale(prices)
     draw_kpis(ranked, passing)
 
