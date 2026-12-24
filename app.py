@@ -15,7 +15,9 @@ import streamlit as st
 
 import fresh_code
 
-fresh_code.forget_changed_modules()  # before the app's own imports, so a deploy never mixes old and new code
+# Before the app's own imports, so a deploy never mixes old and new code, or new code and results cached by the old.
+if fresh_code.forget_changed_modules():
+    st.cache_data.clear()
 
 import screener_engine as engine
 import stock_view
