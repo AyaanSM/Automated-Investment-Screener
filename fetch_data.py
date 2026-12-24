@@ -29,9 +29,13 @@ DATA_DIR = BASE_DIR / "data"
 
 REQUEST_DELAY = 0.1  # seconds between calls
 RATE_LIMIT_WAITS = (15, 45, 90)  # seconds to back off when Yahoo returns "too many requests"
+# Yahoo often refuses the first request of a run for a few minutes, so wait longer before giving up.
+YAHOO_READY_WAITS = (15, 30, 60, 120, 240, 300)
 PRICE_BATCH_SIZE = 25
-MAX_FAILURES_IN_A_ROW = 10  # Yahoo is blocking us at this point, so stop asking
-MIN_COVERAGE = 0.7  # below this share of tickers, keep the old files instead of saving
+SHORT_HISTORY = 0.8  # retry a stock with less than this share of the usual number of trading days
+MAX_FAILURES_IN_A_ROW = 10  # Yahoo is blocking us at this point, so pause and check
+MAX_PAUSES = 3  # give up for good after this many blocks in one run
+MIN_COVERAGE = 0.9  # below this share of tickers, keep the old files instead of saving
 
 # This script prints its own messages, so silence yfinance's much longer ones.
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
@@ -110,21 +114,24 @@ def parse_info(ticker, info, company="", sector=""):
     """Turn Yahoo's raw info dictionary into one clean row."""
     yahoo_sector = info.get("sector") or ""
     debt_to_equity = first_number(info, "debtToEquity")
+    # A few foreign companies, such as ASML, report in another currency than their US share price.
+    # Dividing one by the other gives nonsense, so these two metrics are left blank for them.
+    in_dollars = info.get("financialCurrency") in (None, "USD")
     return {
         "ticker": ticker,
-        "company": company or info.get("shortName") or info.get("longName") or ticker,
+        "company": company or info.get("longName") or info.get("shortName") or ticker,
         "sector": sector or YAHOO_TO_GICS.get(yahoo_sector, yahoo_sector) or "Unknown",
         "marketCap": first_number(info, "marketCap"),
         "forwardPE": first_number(info, "forwardPE"),
         "trailingPE": first_number(info, "trailingPE"),
         "pegRatio": first_number(info, "pegRatio", "trailingPegRatio"),
-        "priceToBook": first_number(info, "priceToBook"),
+        "priceToBook": first_number(info, "priceToBook") if in_dollars else None,
         # Yahoo reports debt/equity as a percentage: 150 means 1.5x.
         "debtToEquity": None if debt_to_equity is None else debt_to_equity / 100,
         "returnOnEquity": first_number(info, "returnOnEquity"),
         "operatingMargins": first_number(info, "operatingMargins"),
         "revenueGrowth": first_number(info, "revenueGrowth"),
-        "freeCashflow": first_number(info, "freeCashflow"),
+        "freeCashflow": first_number(info, "freeCashflow") if in_dollars else None,
         "beta": first_number(info, "beta"),
         "dividendYield": dividend_yield(info),
     }
@@ -154,22 +161,50 @@ def fetch_info(ticker):
     return None
 
 
+def wait_for_yahoo():
+    """Ask for one well-known stock until Yahoo answers. Returns False if it never does."""
+    for wait in (*YAHOO_READY_WAITS, None):
+        try:
+            if to_number(yf.Ticker("AAPL").info.get("marketCap")) is not None:
+                return True
+        except Exception:
+            pass  # any error means the same thing here: not ready yet
+        if wait is not None:
+            print(f"Yahoo isn't answering yet, waiting {wait}s", flush=True)
+            time.sleep(wait)
+    return False
+
+
 def fetch_fundamentals(universe):
-    rows = []
-    failures_in_a_row = 0
-    for number, item in enumerate(universe.itertuples(index=False), start=1):
-        print(f"[{number}/{len(universe)}] {item.ticker}", flush=True)
-        info = fetch_info(item.ticker)
-        if info is not None:
-            rows.append(parse_info(item.ticker, info, item.company, item.sector))
-            failures_in_a_row = 0
-        else:
-            failures_in_a_row += 1
-            if failures_in_a_row == MAX_FAILURES_IN_A_ROW:
-                print(f"Stopping early: {failures_in_a_row} failures in a row.")
-                break
-        time.sleep(REQUEST_DELAY)
-    return pd.DataFrame(rows, columns=STOCK_COLUMNS)
+    """One row per ticker. Pauses when Yahoo blocks us, and gives every failure a second try."""
+    items = list(universe.itertuples(index=False))
+    rows = {}
+    pauses = 0
+    for attempt in ("first try", "second try"):
+        queue = [item for item in items if item.ticker not in rows]
+        position = failures_in_a_row = 0
+        while position < len(queue):
+            item = queue[position]
+            print(f"[{position + 1}/{len(queue)}, {attempt}] {item.ticker}", flush=True)
+            info = fetch_info(item.ticker)
+            position += 1
+            if info is not None:
+                rows[item.ticker] = parse_info(item.ticker, info, item.company, item.sector)
+                failures_in_a_row = 0
+            else:
+                failures_in_a_row += 1
+            # On the second try every ticker has failed before, so a streak there is no surprise.
+            if failures_in_a_row == MAX_FAILURES_IN_A_ROW and attempt == "first try":
+                pauses += 1
+                print(f"{failures_in_a_row} failures in a row, checking whether Yahoo is blocking us")
+                if pauses > MAX_PAUSES or not wait_for_yahoo():
+                    print("Stopping early: Yahoo is still blocking requests.")
+                    return pd.DataFrame(rows.values(), columns=STOCK_COLUMNS)
+                failures_in_a_row = 0
+            time.sleep(REQUEST_DELAY)
+    # Second tries come last, so put the rows back in the order of tickers.csv.
+    ordered = [rows[item.ticker] for item in items if item.ticker in rows]
+    return pd.DataFrame(ordered, columns=STOCK_COLUMNS)
 
 
 def download_closes(tickers):
@@ -205,12 +240,16 @@ def fetch_prices(tickers):
         frames.append(download_closes(batch))
         time.sleep(REQUEST_DELAY)
 
-    # Give anything the batches missed one more try on its own.
-    found = {ticker for frame in frames for ticker in frame.columns}
-    for ticker in [t for t in tickers if t not in found]:
+    # Give anything the batches missed or cut short one more try on its own.
+    days = {ticker: count for frame in frames for ticker, count in frame.count().items()}
+    usual = max(days.values(), default=0)
+    for ticker in [t for t in tickers if days.get(t, 0) < SHORT_HISTORY * usual]:
         print(f"Retrying prices for {ticker}", flush=True)
-        frames.append(download_closes([ticker]))
+        retry = download_closes([ticker])
         time.sleep(REQUEST_DELAY)
+        # Recent listings really do have a short history, so only a longer answer replaces the first.
+        if not retry.empty and retry[ticker].count() > days.get(ticker, 0):
+            frames = [frame.drop(columns=ticker, errors="ignore") for frame in frames] + [retry]
 
     frames = [frame for frame in frames if not frame.empty]
     if not frames:
@@ -237,6 +276,10 @@ def main():
         return 1
 
     print(f"Fetching {len(universe)} tickers from Yahoo Finance")
+    if not wait_for_yahoo():
+        print("\nNOT SAVED: Yahoo is refusing all requests. Existing files were left untouched. "
+              "Try again in an hour.")
+        return 1
     stocks = fetch_fundamentals(universe)
     prices = fetch_prices(stocks["ticker"].tolist()) if len(stocks) else pd.DataFrame()
 

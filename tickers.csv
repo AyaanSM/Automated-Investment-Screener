@@ -1,96 +1,1208 @@
-# US Fundamental Screener: starter universe of 88 large caps, 8 per GICS sector.
+# Screener universe: 1200 US-listed stocks, built by build_universe.py on 2026-12-24.
 # Lines that start with # are ignored by fetch_data.py.
-# TO SWAP THE UNIVERSE: replace the rows below the header and rerun: python fetch_data.py
+# TO REFRESH: python build_universe.py (about once a quarter), then python fetch_data.py
+# TO USE YOUR OWN LIST: replace the rows below the header and rerun: python fetch_data.py
 # Only the ticker column is required. Blank or missing company and sector values are filled from Yahoo.
-# FULL S&P 500: paste Symbol / Security / GICS Sector from en.wikipedia.org/wiki/List_of_S%26P_500_companies
-# CUSTOM LIST: paste any approved list, watchlist or portfolio into the ticker column.
 # Share classes work either way: BRK.B and BRK-B are treated as the same ticker.
-ticker,company,sector
-AAPL,Apple,Information Technology
-MSFT,Microsoft,Information Technology
-NVDA,NVIDIA,Information Technology
-AVGO,Broadcom,Information Technology
-ORCL,Oracle,Information Technology
-CRM,Salesforce,Information Technology
-AMD,Advanced Micro Devices,Information Technology
-CSCO,Cisco Systems,Information Technology
-GOOGL,Alphabet (Class A),Communication Services
-META,Meta Platforms,Communication Services
-NFLX,Netflix,Communication Services
-DIS,Walt Disney,Communication Services
-TMUS,T-Mobile US,Communication Services
-VZ,Verizon,Communication Services
-T,AT&T,Communication Services
-CMCSA,Comcast,Communication Services
-AMZN,Amazon,Consumer Discretionary
-TSLA,Tesla,Consumer Discretionary
-HD,Home Depot,Consumer Discretionary
-MCD,McDonald's,Consumer Discretionary
-LOW,Lowe's,Consumer Discretionary
-BKNG,Booking Holdings,Consumer Discretionary
-NKE,Nike,Consumer Discretionary
-TJX,TJX Companies,Consumer Discretionary
-WMT,Walmart,Consumer Staples
-COST,Costco,Consumer Staples
-PG,Procter & Gamble,Consumer Staples
-KO,Coca-Cola,Consumer Staples
-PEP,PepsiCo,Consumer Staples
-PM,Philip Morris International,Consumer Staples
-MDLZ,Mondelez International,Consumer Staples
-CL,Colgate-Palmolive,Consumer Staples
-LLY,Eli Lilly,Health Care
-JNJ,Johnson & Johnson,Health Care
-UNH,UnitedHealth Group,Health Care
-ABBV,AbbVie,Health Care
-MRK,Merck,Health Care
-ABT,Abbott Laboratories,Health Care
-TMO,Thermo Fisher Scientific,Health Care
-AMGN,Amgen,Health Care
-BRK-B,Berkshire Hathaway (Class B),Financials
-JPM,JPMorgan Chase,Financials
-V,Visa,Financials
-MA,Mastercard,Financials
-BAC,Bank of America,Financials
-GS,Goldman Sachs,Financials
-AXP,American Express,Financials
-PGR,Progressive,Financials
-GE,GE Aerospace,Industrials
-CAT,Caterpillar,Industrials
-RTX,RTX Corporation,Industrials
-UNP,Union Pacific,Industrials
-DE,Deere & Company,Industrials
-LMT,Lockheed Martin,Industrials
-ADP,Automatic Data Processing,Industrials
-UPS,United Parcel Service,Industrials
-XOM,Exxon Mobil,Energy
-CVX,Chevron,Energy
-COP,ConocoPhillips,Energy
-EOG,EOG Resources,Energy
-SLB,SLB,Energy
-MPC,Marathon Petroleum,Energy
-PSX,Phillips 66,Energy
-WMB,Williams Companies,Energy
-NEE,NextEra Energy,Utilities
-SO,Southern Company,Utilities
-DUK,Duke Energy,Utilities
-CEG,Constellation Energy,Utilities
-AEP,American Electric Power,Utilities
-SRE,Sempra,Utilities
-XEL,Xcel Energy,Utilities
-EXC,Exelon,Utilities
-PLD,Prologis,Real Estate
-AMT,American Tower,Real Estate
-EQIX,Equinix,Real Estate
-WELL,Welltower,Real Estate
-SPG,Simon Property Group,Real Estate
-O,Realty Income,Real Estate
-PSA,Public Storage,Real Estate
-DLR,Digital Realty,Real Estate
-SHW,Sherwin-Williams,Materials
-FCX,Freeport-McMoRan,Materials
-ECL,Ecolab,Materials
-NEM,Newmont,Materials
-APD,Air Products,Materials
-NUE,Nucor,Materials
-VMC,Vulcan Materials,Materials
-MLM,Martin Marietta Materials,Materials
+# The source column says why a stock is here. It is for reading only.
+ticker,company,sector,source
+A,Agilent Technologies,Health Care,S&P 500
+AA,Alcoa,,S&P MidCap 400
+AAL,American Airlines Group,,S&P MidCap 400
+AAOI,Applied Optoelectronics,,Most traded
+AAON,AAON,,S&P MidCap 400
+AAPL,Apple Inc.,Information Technology,S&P 500; Nasdaq-100; Dow 30
+ABBV,AbbVie,Health Care,S&P 500
+ABNB,Airbnb,Consumer Discretionary,S&P 500; Nasdaq-100
+ABT,Abbott Laboratories,Health Care,S&P 500
+ACGL,Arch Capital Group,Financials,S&P 500
+ACHC,Acadia Healthcare Company,,Most traded
+ACHR,Archer Aviation,,Most traded
+ACI,Albertsons Companies,,S&P MidCap 400
+ACM,AECOM,,S&P MidCap 400
+ACN,Accenture,Information Technology,S&P 500
+ADBE,Adobe Inc.,Information Technology,S&P 500; Nasdaq-100
+ADC,Agree Realty,,S&P MidCap 400
+ADI,Analog Devices,Information Technology,S&P 500; Nasdaq-100
+ADM,Archer Daniels Midland,Consumer Staples,S&P 500
+ADP,Automatic Data Processing,Industrials,S&P 500; Nasdaq-100
+ADPT,Adaptive Biotechnologies,,Most traded
+ADSK,Autodesk,Information Technology,S&P 500; Nasdaq-100
+ADT,ADT,,Most traded
+AEE,Ameren,Utilities,S&P 500
+AEHR,Aehr Test Systems,,Most traded
+AEIS,Advanced Energy Industries,,S&P MidCap 400
+AEO,American Eagle Outfitters,,Most traded
+AEP,American Electric Power,Utilities,S&P 500; Nasdaq-100
+AFG,American Financial Group,,S&P MidCap 400
+AFL,Aflac,Financials,S&P 500
+AFRM,Affirm Holdings,,Most traded
+AGCO,AGCO,,S&P MidCap 400
+AGLT,Agility Robotics,,Most traded
+AGNC,AGNC Investment,,S&P MidCap 400
+AGX,Argan,,Most traded
+AHR,American Healthcare REIT,,S&P MidCap 400
+AIG,American International Group,Financials,S&P 500
+AIT,Applied Industrial Technologies,,S&P MidCap 400
+AIZ,Assurant,Financials,S&P 500
+AJG,Arthur J. Gallagher & Co.,Financials,S&P 500
+AKAM,Akamai Technologies,Information Technology,S&P 500
+ALAB,Astera Labs,,Nasdaq-100
+ALB,Albemarle Corporation,Materials,S&P 500
+ALGM,Allegro MicroSystems,,S&P MidCap 400
+ALGN,Align Technology,Health Care,S&P 500
+ALK,Alaska Air Group,,S&P MidCap 400
+ALL,Allstate,Financials,S&P 500
+ALLE,Allegion,Industrials,S&P 500
+ALLY,Ally Financial,,S&P MidCap 400
+ALNY,Alnylam Pharmaceuticals,,Most traded
+ALSN,Allison Transmission Holdings,,S&P MidCap 400
+ALV,Autoliv,,S&P MidCap 400
+AM,Antero Midstream,,S&P MidCap 400
+AMAT,Applied Materials,Information Technology,S&P 500; Nasdaq-100
+AMC,AMC Entertainment Holdings,,Most traded
+AMCR,Amcor,Materials,S&P 500
+AMD,Advanced Micro Devices,Information Technology,S&P 500; Nasdaq-100
+AME,Ametek,Industrials,S&P 500
+AMG,Affiliated Managers Group,,S&P MidCap 400
+AMGN,Amgen,Health Care,S&P 500; Nasdaq-100; Dow 30
+AMH,American Homes 4 Rent,,S&P MidCap 400
+AMKR,Amkor Technology,,S&P MidCap 400
+AMP,Ameriprise Financial,Financials,S&P 500
+AMRX,Amneal Pharmaceuticals,,Most traded
+AMT,American Tower,Real Estate,S&P 500
+AMZN,Amazon,Consumer Discretionary,S&P 500; Nasdaq-100; Dow 30
+AN,AutoNation,,S&P MidCap 400
+ANET,Arista Networks,Information Technology,S&P 500
+ANF,Abercrombie & Fitch Co.,,S&P MidCap 400
+ANT,"Anthropic, PBC",,Nasdaq-100
+AON,Aon plc,Financials,S&P 500
+AOS,A. O. Smith,Industrials,S&P 500
+APA,APA Corporation,Energy,S&P 500
+APD,Air Products,Materials,S&P 500
+APG,APi Group,,S&P MidCap 400
+APH,Amphenol,Information Technology,S&P 500
+APLD,Applied Digital,,Most traded
+APO,Apollo Global Management,Financials,S&P 500
+APP,AppLovin,Communication Services,S&P 500; Nasdaq-100
+APPF,AppFolio,,S&P MidCap 400
+APTV,Aptiv,Consumer Discretionary,S&P 500
+AR,Antero Resources,,S&P MidCap 400
+ARCC,Ares Capital,,Most traded
+ARE,Alexandria Real Estate Equities,,Most traded
+ARES,Ares Management,Financials,S&P 500
+ARM,Arm Holdings,,Nasdaq-100
+ARMK,Aramark,,S&P MidCap 400
+ARQT,Arcutis Biotherapeutics,,Most traded
+ARW,Arrow Electronics,,S&P MidCap 400
+ARWR,Arrowhead Pharmaceuticals,,S&P MidCap 400
+ARXS,Arxis,,Most traded
+ASB,Associated Banc-Corp,,S&P MidCap 400
+ASH,Ashland,,S&P MidCap 400
+ASML,ASML Holding N.V.,,Nasdaq-100
+ASO,Academy Sports and Outdoors,,Most traded
+ASST,Strive,,Most traded
+ASTS,AST SpaceMobile,,Most traded
+ATEN,A10 Networks,,Most traded
+ATI,ATI,,S&P MidCap 400
+ATO,Atmos Energy,Utilities,S&P 500
+ATR,AptarGroup,,S&P MidCap 400
+AUR,Aurora Innovation,,Most traded
+AVAV,AeroVironment,,S&P MidCap 400
+AVGO,Broadcom,Information Technology,S&P 500; Nasdaq-100
+AVNT,Avient,,S&P MidCap 400
+AVT,Avnet,,S&P MidCap 400
+AVTR,Avantor,,S&P MidCap 400
+AVY,Avery Dennison,Materials,S&P 500
+AWI,Armstrong World Industries,,Most traded
+AWK,American Water Works,Utilities,S&P 500
+AXGN,Axogen,,Most traded
+AXON,Axon Enterprise,Industrials,S&P 500; Nasdaq-100
+AXP,American Express,Financials,S&P 500; Dow 30
+AXSM,Axsome Therapeutics,,Most traded
+AXTA,Axalta Coating Systems,,S&P MidCap 400
+AXTI,AXT,,Most traded
+AYI,Acuity,,S&P MidCap 400
+AZO,AutoZone,Consumer Discretionary,S&P 500
+BA,Boeing,Industrials,S&P 500; Dow 30
+BAC,Bank of America,Financials,S&P 500
+BAH,Booz Allen Hamilton Holding,,S&P MidCap 400
+BALL,Ball Corporation,Materials,S&P 500
+BAX,Baxter International,Health Care,S&P 500
+BBIO,BridgeBio Pharma,,Most traded
+BBWI,Bath & Body Works,,S&P MidCap 400
+BBY,Best Buy,Consumer Discretionary,S&P 500
+BC,Brunswick,,S&P MidCap 400
+BCO,The Brink's,,S&P MidCap 400
+BDC,Belden,,S&P MidCap 400
+BDX,Becton Dickinson,Health Care,S&P 500
+BE,Bloom Energy,Industrials,S&P 500
+BEN,Franklin Resources,Financials,S&P 500
+BEPC,Brookfield Renewable,,Most traded
+BF-B,Brown–Forman,Consumer Staples,S&P 500
+BG,Bunge Global,Consumer Staples,S&P 500
+BHF,Brighthouse Financial,,S&P MidCap 400
+BIIB,Biogen,Health Care,S&P 500
+BILL,BILL Holdings,,S&P MidCap 400
+BIO,Bio-Rad Laboratories,,S&P MidCap 400
+BJ,BJ's Wholesale Club Holdings,,S&P MidCap 400
+BKD,Brookdale Senior Living,,Most traded
+BKNG,Booking Holdings,Consumer Discretionary,S&P 500; Nasdaq-100
+BKR,Baker Hughes,Energy,S&P 500; Nasdaq-100
+BLDR,Builders FirstSource,,Most traded
+BLK,BlackRock,Financials,S&P 500
+BLLN,BillionToOne,,Most traded
+BMI,Badger Meter,,Most traded
+BMNR,Bitmine Immersion Technologies,,Most traded
+BMRN,BioMarin Pharmaceutical,,S&P MidCap 400
+BMY,Bristol Myers Squibb,Health Care,S&P 500
+BNY,BNY Mellon,Financials,S&P 500
+BOOT,Boot Barn Holdings,,Most traded
+BOX,Box,,Most traded
+BPOP,Popular,,Most traded
+BR,Broadridge Financial Solutions,Industrials,S&P 500
+BRBR,BellRing Brands,,Most traded
+BRK-B,Berkshire Hathaway,Financials,S&P 500
+BRKR,Bruker,,S&P MidCap 400
+BRO,Brown & Brown,Financials,S&P 500
+BROS,Dutch Bros,,S&P MidCap 400
+BRX,Brixmor Property Group,,S&P MidCap 400
+BRZE,Braze,,Most traded
+BSX,Boston Scientific,Health Care,S&P 500
+BSY,Bentley Systems,,S&P MidCap 400
+BTSG,BrightSpring Health Services,,S&P MidCap 400
+BURL,Burlington Stores,,S&P MidCap 400
+BWA,BorgWarner,,S&P MidCap 400
+BWXT,BWX Technologies,,S&P MidCap 400
+BX,Blackstone Inc.,Financials,S&P 500
+BXP,"BXP, Inc.",Real Estate,S&P 500
+BYD,Boyd Gaming,,S&P MidCap 400
+C,Citigroup,Financials,S&P 500
+CACI,CACI International,,S&P MidCap 400
+CAG,Conagra Brands,,Most traded
+CAH,Cardinal Health,Health Care,S&P 500
+CAI,Caris Life Sciences,,Most traded
+CAKE,The Cheesecake Factory,,Most traded
+CALM,Cal-Maine Foods,,Most traded
+CAR,Avis Budget Group,,S&P MidCap 400
+CARR,Carrier Global,Industrials,S&P 500
+CART,Maplebear,,S&P MidCap 400
+CASY,Casey's,Consumer Staples,S&P 500
+CAT,Caterpillar Inc.,Industrials,S&P 500; Dow 30
+CAVA,CAVA Group,,S&P MidCap 400
+CB,Chubb Limited,Financials,S&P 500
+CBOE,Cboe Global Markets,Financials,S&P 500
+CBRE,CBRE Group,Real Estate,S&P 500
+CBRS,Cerebras Systems,,Most traded
+CBSH,Commerce Bancshares,,S&P MidCap 400
+CBT,Cabot,,S&P MidCap 400
+CCC,CCC Intelligent Solutions Holdings,,Most traded
+CCEP,Coca-Cola Europacific Partners,,Nasdaq-100
+CCI,Crown Castle,Real Estate,S&P 500
+CCK,Crown Holdings,,S&P MidCap 400
+CCL,Carnival Corporation,Consumer Discretionary,S&P 500
+CDE,Coeur Mining,,S&P MidCap 400
+CDNA,CareDx,,Most traded
+CDNS,Cadence Design Systems,Information Technology,S&P 500; Nasdaq-100
+CDP,COPT Defense Properties,,S&P MidCap 400
+CDW,CDW Corporation,Information Technology,S&P 500
+CE,Celanese,,Most traded
+CEG,Constellation Energy,Utilities,S&P 500; Nasdaq-100
+CELC,Celcuity,,Most traded
+CELH,Celsius Holdings,,S&P MidCap 400
+CF,CF Industries,Materials,S&P 500
+CFG,Citizens Financial Group,Financials,S&P 500
+CFR,,,S&P MidCap 400
+CG,The Carlyle Group,,S&P MidCap 400
+CGNX,Cognex,,S&P MidCap 400
+CGON,CG Oncology,,Most traded
+CHD,Church & Dwight,Consumer Staples,S&P 500
+CHDN,Churchill Downs,,S&P MidCap 400
+CHE,Chemed,,S&P MidCap 400
+CHH,Choice Hotels International,,S&P MidCap 400
+CHRD,Chord Energy,,S&P MidCap 400
+CHRW,C.H. Robinson,Industrials,S&P 500
+CHTR,Charter Communications,Communication Services,S&P 500
+CHWY,Chewy,,S&P MidCap 400
+CHYM,Chime Financial,,S&P MidCap 400
+CI,Cigna,Health Care,S&P 500
+CIEN,Ciena,Information Technology,S&P 500
+CIFR,Cipher Digital,,Most traded
+CINF,Cincinnati Financial,Financials,S&P 500
+CL,Colgate-Palmolive,Consumer Staples,S&P 500
+CLF,Cleveland-Cliffs,,S&P MidCap 400
+CLH,Clean Harbors,,S&P MidCap 400
+CLSK,CleanSpark,,Most traded
+CLX,Clorox,Consumer Staples,S&P 500
+CMC,Commercial Metals,,S&P MidCap 400
+CMCSA,Comcast,Communication Services,S&P 500; Nasdaq-100
+CME,CME Group,Financials,S&P 500
+CMG,Chipotle Mexican Grill,Consumer Discretionary,S&P 500
+CMI,Cummins,Industrials,S&P 500
+CMS,CMS Energy,Utilities,S&P 500
+CNC,Centene Corporation,Health Care,S&P 500
+CNH,CNH Industrial N.V.,,S&P MidCap 400
+CNK,Cinemark Holdings,,Most traded
+CNM,Core & Main,,S&P MidCap 400
+CNO,CNO Financial Group,,S&P MidCap 400
+CNP,CenterPoint Energy,Utilities,S&P 500
+CNX,CNX Resources,,S&P MidCap 400
+COCO,The Vita Coco Company,,Most traded
+COF,Capital One,Financials,S&P 500
+COGT,Cogent Biosciences,,Most traded
+COHR,Coherent Corp.,Information Technology,S&P 500
+COIN,Coinbase,Financials,S&P 500
+COKE,Coca-Cola Consolidated,,S&P MidCap 400
+COLB,Columbia Banking System,,S&P MidCap 400
+COLD,Americold Realty Trust,,Most traded
+COLM,Columbia Sportswear,,S&P MidCap 400
+COMP,Compass,,Most traded
+COO,Cooper Companies (The),Health Care,S&P 500
+COP,ConocoPhillips,Energy,S&P 500
+COR,Cencora,Health Care,S&P 500
+CORT,Corcept Therapeutics,,S&P MidCap 400
+CORZ,Core Scientific,,Most traded
+COST,Costco,Consumer Staples,S&P 500; Nasdaq-100
+CPAY,Corpay,Financials,S&P 500
+CPB,The Campbell's,,Most traded
+CPNG,Coupang,,Most traded
+CPRT,Copart,Industrials,S&P 500; Nasdaq-100
+CPT,Camden Property Trust,Real Estate,S&P 500
+CR,Crane,,S&P MidCap 400
+CRBG,Corebridge Financial,,S&P MidCap 400
+CRCL,Circle Internet Group,,Most traded
+CRDO,Credo Technology Group Holding,,Most traded
+CRGY,Crescent Energy,,Most traded
+CRH,CRH plc,Materials,S&P 500
+CRL,Charles River Laboratories,Health Care,S&P 500
+CRM,Salesforce,Information Technology,S&P 500; Dow 30
+CROX,Crocs,,S&P MidCap 400
+CRS,Carpenter Technology,,S&P MidCap 400
+CRUS,Cirrus Logic,,S&P MidCap 400
+CRWD,CrowdStrike,Information Technology,S&P 500; Nasdaq-100
+CRWV,CoreWeave,,Most traded
+CSCO,Cisco,Information Technology,S&P 500; Nasdaq-100; Dow 30
+CSGP,CoStar Group,Real Estate,S&P 500
+CSL,Carlisle Companies,,S&P MidCap 400
+CSX,CSX Corporation,Industrials,S&P 500; Nasdaq-100
+CTAS,Cintas,Industrials,S&P 500; Nasdaq-100
+CTRE,CareTrust REIT,,S&P MidCap 400
+CTRI,Centuri Holdings,,Most traded
+CTSH,Cognizant,Information Technology,S&P 500
+CTVA,Corteva,,S&P MidCap 400
+CUBE,CubeSmart,,S&P MidCap 400
+CUZ,Cousins Properties,,S&P MidCap 400
+CVCO,Cavco Industries,,Most traded
+CVLT,Commvault Systems,,S&P MidCap 400
+CVNA,Carvana,Consumer Discretionary,S&P 500
+CVS,CVS Health,Health Care,S&P 500
+CVX,Chevron Corporation,Energy,S&P 500; Dow 30
+CW,Curtiss-Wright,,S&P MidCap 400
+CXT,"Crane NXT, Co.",,S&P MidCap 400
+CYTK,Cytokinetics,,S&P MidCap 400
+CZR,Caesars Entertainment,,Most traded
+D,Dominion Energy,Utilities,S&P 500
+DAL,Delta Air Lines,Industrials,S&P 500
+DAR,Darling Ingredients,,S&P MidCap 400
+DASH,DoorDash,Consumer Discretionary,S&P 500; Nasdaq-100
+DAVE,Dave,,Most traded
+DBX,Dropbox,,S&P MidCap 400
+DCI,Donaldson Company,,S&P MidCap 400
+DD,DuPont,Industrials,S&P 500
+DDOG,Datadog,Information Technology,S&P 500; Nasdaq-100
+DE,Deere & Company,Industrials,S&P 500
+DECK,Deckers Brands,Consumer Discretionary,S&P 500
+DELL,Dell Technologies,Information Technology,S&P 500
+DFTX,Definium Therapeutics,,Most traded
+DG,Dollar General,Consumer Staples,S&P 500
+DGX,Quest Diagnostics,Health Care,S&P 500
+DHI,D. R. Horton,Consumer Discretionary,S&P 500
+DHR,Danaher Corporation,Health Care,S&P 500
+DINO,HF Sinclair,,S&P MidCap 400
+DIS,Walt Disney Company (The),Communication Services,S&P 500; Dow 30
+DK,Delek US Holdings,,Most traded
+DKNG,DraftKings,,Most traded
+DKS,DICK'S Sporting Goods,,S&P MidCap 400
+DLB,Dolby Laboratories,,S&P MidCap 400
+DLR,Digital Realty,Real Estate,S&P 500
+DLTR,Dollar Tree,Consumer Staples,S&P 500
+DNTH,Dianthus Therapeutics,,Most traded
+DOC,Healthpeak Properties,Real Estate,S&P 500
+DOCN,DigitalOcean Holdings,,S&P MidCap 400
+DOCS,Doximity,,S&P MidCap 400
+DOCU,DocuSign,,S&P MidCap 400
+DOV,Dover Corporation,Industrials,S&P 500
+DOW,Dow Inc.,Materials,S&P 500
+DPZ,Domino's,Consumer Discretionary,S&P 500
+DRI,Darden Restaurants,Consumer Discretionary,S&P 500
+DT,Dynatrace,,S&P MidCap 400
+DTE,DTE Energy,Utilities,S&P 500
+DTM,DT Midstream,,S&P MidCap 400
+DUK,Duke Energy,Utilities,S&P 500
+DUOL,Duolingo,,S&P MidCap 400
+DVA,DaVita,Health Care,S&P 500
+DVN,Devon Energy,Energy,S&P 500
+DX,Dynex Capital,,Most traded
+DXCM,Dexcom,Health Care,S&P 500
+DY,Dycom Industries,,S&P MidCap 400
+EAT,Brinker International,,S&P MidCap 400
+EBAY,eBay Inc.,Consumer Discretionary,S&P 500
+ECG,Everus Construction Group,,Most traded
+ECHO,EchoStar,Communication Services,S&P 500
+ECL,Ecolab,Materials,S&P 500
+ED,Consolidated Edison,Utilities,S&P 500
+EEFT,Euronet Worldwide,,S&P MidCap 400
+EFX,Equifax,Industrials,S&P 500
+EG,Everest Group,Financials,S&P 500
+EGP,EastGroup Properties,,S&P MidCap 400
+EHC,Encompass Health,,S&P MidCap 400
+EIX,Edison International,Utilities,S&P 500
+EL,Estée Lauder Companies (The),Consumer Staples,S&P 500
+ELAN,Elanco Animal Health,,S&P MidCap 400
+ELF,e.l.f. Beauty,,S&P MidCap 400
+ELS,Equity LifeStyle Properties,,S&P MidCap 400
+ELV,Elevance Health,Health Care,S&P 500
+EME,Emcor,Industrials,S&P 500
+EMN,Eastman Chemical,,Most traded
+EMR,Emerson Electric,Industrials,S&P 500
+ENPH,Enphase Energy,,Most traded
+ENS,EnerSys,,S&P MidCap 400
+ENSG,The Ensign Group,,S&P MidCap 400
+ENTG,Entegris,,S&P MidCap 400
+EOG,EOG Resources,Energy,S&P 500
+EPAM,EPAM Systems,,Most traded
+EPD,Enterprise Products Partners,,Most traded
+EPR,EPR Properties,,S&P MidCap 400
+EPRT,Essential Properties Realty Trust,,Most traded
+EQH,Equitable Holdings,,S&P MidCap 400
+EQIX,Equinix,Real Estate,S&P 500
+EQT,EQT Corporation,Energy,S&P 500
+ERAS,Erasca,,Most traded
+ERIE,Erie Indemnity,Financials,S&P 500
+ES,Eversource Energy,Utilities,S&P 500
+ESAB,ESAB,,S&P MidCap 400
+ESI,Element Solutions,,Most traded
+ESNT,Essent Group,,S&P MidCap 400
+ESS,Essex Property Trust,Real Estate,S&P 500
+ESTC,Elastic N.V.,,Most traded
+ETN,Eaton Corporation,Industrials,S&P 500
+ETR,Entergy,Utilities,S&P 500
+ETSY,Etsy,,Most traded
+EVR,Evercore,,S&P MidCap 400
+EVRG,Evergy,Utilities,S&P 500
+EW,Edwards Lifesciences,Health Care,S&P 500
+EWBC,East West Bancorp,,S&P MidCap 400
+EXC,Exelon,Utilities,S&P 500; Nasdaq-100
+EXE,Expand Energy,Energy,S&P 500
+EXEL,Exelixis,,S&P MidCap 400
+EXLS,ExlService Holdings,,S&P MidCap 400
+EXP,Eagle Materials,,S&P MidCap 400
+EXPD,Expeditors International,Industrials,S&P 500
+EXPE,Expedia Group,Consumer Discretionary,S&P 500
+EXPO,Exponent,,S&P MidCap 400
+EXR,Extra Space Storage,Real Estate,S&P 500
+F,Ford Motor Company,Consumer Discretionary,S&P 500
+FAF,First American Financial,,S&P MidCap 400
+FANG,Diamondback Energy,Energy,S&P 500; Nasdaq-100
+FAST,Fastenal,Industrials,S&P 500; Nasdaq-100
+FBIN,Fortune Brands Innovations,,S&P MidCap 400
+FCFS,FirstCash Holdings,,S&P MidCap 400
+FCN,FTI Consulting,,S&P MidCap 400
+FCNCA,First Citizens BancShares,,Most traded
+FCX,Freeport-McMoRan,Materials,S&P 500
+FDS,FactSet,Financials,S&P 500
+FDX,FedEx,Industrials,S&P 500
+FDXF,FedEx Freight,Industrials,S&P 500
+FE,FirstEnergy,Utilities,S&P 500
+FER,Ferrovial N.V.,,Nasdaq-100
+FERG,Ferguson Enterprises,Industrials,S&P 500
+FFIN,First Financial Bankshares,,S&P MidCap 400
+FFIV,"F5, Inc.",Information Technology,S&P 500
+FHB,First Hawaiian,,Most traded
+FHI,Federated Hermes,,S&P MidCap 400
+FHN,First Horizon,,S&P MidCap 400
+FICO,Fair Isaac,Information Technology,S&P 500
+FIG,Figma,,Most traded
+FIGS,FIGS,,Most traded
+FIS,Fidelity National Information Services,Financials,S&P 500
+FISV,Fiserv,Financials,S&P 500
+FITB,Fifth Third Bancorp,Financials,S&P 500
+FIVE,Five Below,,S&P MidCap 400
+FIX,Comfort Systems USA,Industrials,S&P 500
+FLEX,Flex Ltd.,Information Technology,S&P 500
+FLG,"Flagstar Bank, National Association",,S&P MidCap 400
+FLR,Fluor,,S&P MidCap 400
+FLS,Flowserve,,S&P MidCap 400
+FLY,Firefly Aerospace,,Most traded
+FN,Fabrinet,,S&P MidCap 400
+FNB,F.N.B.,,S&P MidCap 400
+FND,Floor & Decor Holdings,,S&P MidCap 400
+FNF,Fidelity National Financial,,S&P MidCap 400
+FORM,FormFactor,,S&P MidCap 400
+FOUR,Shift4 Payments,,S&P MidCap 400
+FOXA,Fox Corporation (Class A),Communication Services,S&P 500
+FPS,Forgent Power Solutions,,Most traded
+FR,First Industrial Realty Trust,,S&P MidCap 400
+FROG,JFrog,,Most traded
+FRT,Federal Realty Investment Trust,Real Estate,S&P 500
+FRVO,Fervo Energy,,Most traded
+FSLR,First Solar,Information Technology,S&P 500
+FSLY,Fastly,,Most traded
+FTAI,FTAI Aviation,,Most traded
+FTI,TechnipFMC,,S&P MidCap 400
+FTNT,Fortinet,Information Technology,S&P 500; Nasdaq-100
+FTV,Fortive,Industrials,S&P 500
+FWONK,Formula One Group,,Most traded
+G,Genpact,,S&P MidCap 400
+GAP,The Gap,,S&P MidCap 400
+GATX,GATX,,S&P MidCap 400
+GBCI,Glacier Bancorp,,S&P MidCap 400
+GD,General Dynamics,Industrials,S&P 500
+GDDY,GoDaddy,Information Technology,S&P 500
+GE,GE Aerospace,Industrials,S&P 500
+GEF,Greif,,S&P MidCap 400
+GEHC,GE HealthCare,Health Care,S&P 500; Nasdaq-100
+GEN,Gen Digital,Information Technology,S&P 500
+GEO,The GEO Group,,Most traded
+GEV,GE Vernova,Industrials,S&P 500
+GFS,GLOBALFOUNDRIES,,Most traded
+GGG,Graco,,S&P MidCap 400
+GH,Guardant Health,,Most traded
+GHC,Graham Holdings,,S&P MidCap 400
+GILD,Gilead Sciences,Health Care,S&P 500; Nasdaq-100
+GIS,General Mills,Consumer Staples,S&P 500
+GKOS,Glaukos,,S&P MidCap 400
+GL,Globe Life,Financials,S&P 500
+GLPI,Gaming and Leisure Properties,,S&P MidCap 400
+GLW,Corning Inc.,Information Technology,S&P 500
+GLXY,Galaxy Digital,,Most traded
+GM,General Motors,Consumer Discretionary,S&P 500; Nasdaq-100
+GME,GameStop,,S&P MidCap 400
+GMED,Globus Medical,,S&P MidCap 400
+GNRC,Generac,Industrials,S&P 500
+GNTX,Gentex,,S&P MidCap 400
+GOOGL,Alphabet Inc. (Class A),Communication Services,S&P 500; Nasdaq-100; Dow 30
+GPC,Genuine Parts Company,Consumer Discretionary,S&P 500
+GPK,Graphic Packaging Holding,,S&P MidCap 400
+GPN,Global Payments,Financials,S&P 500
+GRAL,GRAIL,,Most traded
+GRMN,Garmin,Consumer Discretionary,S&P 500
+GS,Goldman Sachs,Financials,S&P 500; Dow 30
+GSAT,Globalstar,,Most traded
+GTLB,GitLab,,Most traded
+GVA,Granite Construction,,Most traded
+GWRE,Guidewire Software,,S&P MidCap 400
+GWW,W. W. Grainger,Industrials,S&P 500
+GXO,GXO Logistics,,S&P MidCap 400
+H,Hyatt Hotels,,S&P MidCap 400
+HAE,Haemonetics,,S&P MidCap 400
+HAL,Halliburton,Energy,S&P 500
+HALO,Halozyme Therapeutics,,S&P MidCap 400
+HAS,Hasbro,Consumer Discretionary,S&P 500
+HBAN,Huntington Bancshares,Financials,S&P 500
+HCA,HCA Healthcare,Health Care,S&P 500
+HD,Home Depot (The),Consumer Discretionary,S&P 500; Dow 30
+HEI,HEICO,,Most traded
+HESM,Hess Midstream LP,,Most traded
+HGV,Hilton Grand Vacations,,S&P MidCap 400
+HIG,Hartford (The),Financials,S&P 500
+HII,Huntington Ingalls Industries,Industrials,S&P 500
+HIMS,Hims & Hers Health,,S&P MidCap 400
+HL,Hecla Mining,,S&P MidCap 400
+HLI,Houlihan Lokey,,S&P MidCap 400
+HLNE,Hamilton Lane,,S&P MidCap 400
+HLT,Hilton Worldwide,Consumer Discretionary,S&P 500; Nasdaq-100
+HNGE,Hinge Health,,Most traded
+HOG,Harley-Davidson,,S&P MidCap 400
+HOMB,Home BancShares,,S&P MidCap 400
+HON,Honeywell Technologies,Industrials,S&P 500; Nasdaq-100; Dow 30
+HONA,Honeywell Aerospace,Industrials,S&P 500; Nasdaq-100
+HOOD,Robinhood Markets,Financials,S&P 500
+HPE,Hewlett Packard Enterprise,Information Technology,S&P 500
+HPQ,HP Inc.,Information Technology,S&P 500
+HQY,HealthEquity,,S&P MidCap 400
+HR,Healthcare Realty Trust,,S&P MidCap 400
+HRB,H&R Block,,S&P MidCap 400
+HRI,Herc Holdings,,Most traded
+HRL,Hormel Foods,Consumer Staples,S&P 500
+HSIC,Henry Schein,Health Care,S&P 500
+HST,Host Hotels & Resorts,Real Estate,S&P 500
+HSY,Hershey Company (The),Consumer Staples,S&P 500
+HTFL,Heartflow,,Most traded
+HUBB,Hubbell Incorporated,Industrials,S&P 500
+HUBS,HubSpot,,S&P MidCap 400
+HUM,Humana,Health Care,S&P 500
+HUT,Hut 8,,Most traded
+HWC,Hancock Whitney,,S&P MidCap 400
+HWM,Howmet Aerospace,Industrials,S&P 500
+HXL,Hexcel,,S&P MidCap 400
+HZN,Bright Horizon Energy,,S&P MidCap 400
+IBKR,Interactive Brokers,Financials,S&P 500
+IBM,IBM,Information Technology,S&P 500; Dow 30
+IBOC,,,S&P MidCap 400
+IBP,Installed Building Products,,Most traded
+ICE,Intercontinental Exchange,Financials,S&P 500
+IDA,IDACORP,,S&P MidCap 400
+IDCC,InterDigital,,S&P MidCap 400
+IDXX,Idexx Laboratories,Health Care,S&P 500; Nasdaq-100
+IESC,IES Holdings,,S&P MidCap 400
+IEX,IDEX Corporation,Industrials,S&P 500
+IFF,International Flavors & Fragrances,Materials,S&P 500
+ILMN,"Illumina, Inc.",Health Care,S&P 500
+INCY,Incyte,Health Care,S&P 500
+INFQ,Infleqtion,,Most traded
+INGM,Ingram Micro Holding,,Most traded
+INGR,Ingredion,,S&P MidCap 400
+INSM,Insmed,,Most traded
+INSW,International Seaways,,Most traded
+INTC,Intel,Information Technology,S&P 500; Nasdaq-100
+INTU,Intuit,Information Technology,S&P 500; Nasdaq-100
+INVH,Invitation Homes,Real Estate,S&P 500
+IONQ,IonQ,,Most traded
+IONS,Ionis Pharmaceuticals,,Most traded
+IOT,Samsara,,Most traded
+IOVA,Iovance Biotherapeutics,,Most traded
+IP,International Paper,Materials,S&P 500
+IPGP,IPG Photonics,,S&P MidCap 400
+IQV,IQVIA,Health Care,S&P 500
+IR,Ingersoll Rand,Industrials,S&P 500
+IRM,Iron Mountain,Real Estate,S&P 500
+IRON,Disc Medicine,,Most traded
+IRT,Independence Realty Trust,,S&P MidCap 400
+IRTC,iRhythm Holdings,,Most traded
+ISRG,Intuitive Surgical,Health Care,S&P 500; Nasdaq-100
+IT,Gartner,Information Technology,S&P 500
+ITT,ITT,,S&P MidCap 400
+ITW,Illinois Tool Works,Industrials,S&P 500
+IVZ,Invesco,Financials,S&P 500
+J,Jacobs Solutions,Industrials,S&P 500
+JAN,Janus Living,,Most traded
+JAZZ,Jazz Pharmaceuticals,,S&P MidCap 400
+JBHT,J.B. Hunt,Industrials,S&P 500
+JBL,Jabil,Information Technology,S&P 500
+JBLU,JetBlue Airways,,Most traded
+JCI,Johnson Controls,Industrials,S&P 500
+JEF,Jefferies Financial Group,,S&P MidCap 400
+JHX,James Hardie Industries,,S&P MidCap 400
+JKHY,Jack Henry & Associates,Financials,S&P 500
+JLL,Jones Lang LaSalle,,S&P MidCap 400
+JNJ,Johnson & Johnson,Health Care,S&P 500; Dow 30
+JOBY,Joby Aviation,,Most traded
+JPM,JPMorgan Chase,Financials,S&P 500; Dow 30
+JXN,Jackson Financial,,Most traded
+KBH,KB Home,,S&P MidCap 400
+KBR,KBR,,Most traded
+KD,Kyndryl Holdings,,S&P MidCap 400
+KDP,Keurig Dr Pepper,Consumer Staples,S&P 500; Nasdaq-100
+KEX,Kirby,,S&P MidCap 400
+KEY,KeyCorp,Financials,S&P 500
+KEYS,Keysight Technologies,Information Technology,S&P 500
+KGS,Kodiak Gas Services,,Most traded
+KHC,Kraft Heinz,Consumer Staples,S&P 500
+KIM,Kimco Realty,Real Estate,S&P 500
+KKR,KKR & Co.,Financials,S&P 500
+KLAC,KLA Corporation,Information Technology,S&P 500; Nasdaq-100
+KMB,Kimberly-Clark,Consumer Staples,S&P 500; Nasdaq-100
+KMI,Kinder Morgan,Energy,S&P 500
+KMX,CarMax,,Most traded
+KNF,Knife River,,S&P MidCap 400
+KNSA,Kiniksa Pharmaceuticals International,,Most traded
+KNSL,Kinsale Capital Group,,S&P MidCap 400
+KNTK,Kinetik Holdings,,Most traded
+KNX,Knight-Swift Transportation Holdings,,S&P MidCap 400
+KO,Coca-Cola Company (The),Consumer Staples,S&P 500; Dow 30
+KOD,Kodiak Sciences,,Most traded
+KR,Kroger,Consumer Staples,S&P 500
+KRC,Kilroy Realty,,S&P MidCap 400
+KRG,Kite Realty Group Trust,,S&P MidCap 400
+KRMN,Karman Holdings,,Most traded
+KRYS,Krystal Biotech,,S&P MidCap 400
+KSS,Kohl's,,Most traded
+KTOS,Kratos Defense & Security Solutions,,S&P MidCap 400
+KVYO,Klaviyo,,Most traded
+KYMR,Kymera Therapeutics,,Most traded
+L,Loews Corporation,Financials,S&P 500
+LAD,Lithia Motors,,S&P MidCap 400
+LAMR,Lamar Advertising,,S&P MidCap 400
+LDOS,Leidos,Industrials,S&P 500
+LEA,Lear,,S&P MidCap 400
+LECO,Lincoln Electric Holdings,,S&P MidCap 400
+LEN,Lennar,Consumer Discretionary,S&P 500
+LEU,Centrus Energy,,Most traded
+LEVI,Levi Strauss & Co.,,Most traded
+LFST,LifeStance Health Group,,Most traded
+LFUS,Littelfuse,,S&P MidCap 400
+LGND,Ligand Pharmaceuticals,,Most traded
+LH,Labcorp,Health Care,S&P 500
+LHX,L3Harris,Industrials,S&P 500
+LIFE,Ethos Technologies,,Most traded
+LII,Lennox International,Industrials,S&P 500
+LIN,Linde plc,Materials,S&P 500; Nasdaq-100
+LIND,Lindblad Expeditions Holdings,,Most traded
+LITE,Lumentum,Information Technology,S&P 500; Nasdaq-100
+LIVN,LivaNova,,S&P MidCap 400
+LKQ,LKQ,,Most traded
+LLY,Lilly (Eli),Health Care,S&P 500
+LMT,Lockheed Martin,Industrials,S&P 500
+LNC,Lincoln National,,Most traded
+LNG,Cheniere Energy,Energy,S&P 500
+LNT,Alliant Energy,Utilities,S&P 500
+LNTH,Lantheus Holdings,,S&P MidCap 400
+LOAR,Loar Holdings,,Most traded
+LOGI,Logitech International S.A.,,Most traded
+LOPE,Grand Canyon Education,,S&P MidCap 400
+LOW,Lowe's,Consumer Discretionary,S&P 500
+LPLA,LPL Financial Holdings,,Most traded
+LPX,Louisiana-Pacific,,S&P MidCap 400
+LQDA,Liquidia,,Most traded
+LRCX,Lam Research,Information Technology,S&P 500; Nasdaq-100
+LRN,Stride,,Most traded
+LSCC,Lattice Semiconductor,,S&P MidCap 400
+LSTR,Landstar System,,S&P MidCap 400
+LTH,Life Time Group Holdings,,S&P MidCap 400
+LULU,Lululemon Athletica,Consumer Discretionary,S&P 500
+LUMN,Lumen Technologies,,Most traded
+LUNR,Intuitive Machines,,Most traded
+LUV,Southwest Airlines,Industrials,S&P 500
+LVS,Las Vegas Sands,Consumer Discretionary,S&P 500
+LW,Lamb Weston Holdings,,Most traded
+LYB,LyondellBasell,Materials,S&P 500
+LYFT,Lyft,,Most traded
+LYV,Live Nation Entertainment,Communication Services,S&P 500
+M,Macy's,,S&P MidCap 400
+MA,Mastercard,Financials,S&P 500
+MAA,Mid-America Apartment Communities,Real Estate,S&P 500
+MAC,The Macerich,,Most traded
+MAIR,Madison Air Solutions,,Most traded
+MANE,Veradermics,,Most traded
+MANH,Manhattan Associates,,S&P MidCap 400
+MAR,Marriott International,Consumer Discretionary,S&P 500; Nasdaq-100
+MARA,MARA Holdings,,Most traded
+MAS,Masco,Industrials,S&P 500
+MAT,Mattel,,S&P MidCap 400
+MBGL,Mobility Global,,Most traded
+MCD,McDonald's,Consumer Discretionary,S&P 500; Dow 30
+MCHP,Microchip Technology,Information Technology,S&P 500
+MCK,McKesson,Health Care,S&P 500
+MCO,Moody's Corporation,Financials,S&P 500
+MDB,MongoDB,,Most traded
+MDGL,Madrigal Pharmaceuticals,,Most traded
+MDLN,Medline,,Nasdaq-100
+MDLZ,Mondelez International,Consumer Staples,S&P 500; Nasdaq-100
+MDT,Medtronic,Health Care,S&P 500
+MEDP,Medpace Holdings,,S&P MidCap 400
+MELI,MercadoLibre,,Nasdaq-100
+MET,MetLife,Financials,S&P 500
+META,Meta Platforms,Communication Services,S&P 500; Nasdaq-100
+MGM,MGM Resorts,Consumer Discretionary,S&P 500
+MGNI,Magnite,,Most traded
+MGY,Magnolia Oil & Gas,,Most traded
+MHK,Mohawk Industries,,Most traded
+MIDD,The Middleby,,S&P MidCap 400
+MIR,Mirion Technologies,,Most traded
+MIRM,Mirum Pharmaceuticals,,Most traded
+MKC,McCormick & Company,Consumer Staples,S&P 500
+MKL,Markel Group,,Most traded
+MKSI,MKS,,S&P MidCap 400
+MKTX,MarketAxess Holdings,,Most traded
+MLI,Mueller Industries,,S&P MidCap 400
+MLM,Martin Marietta Materials,Materials,S&P 500
+MMED,MiniMed Group,,Most traded
+MMM,3M,Industrials,S&P 500; Dow 30
+MMS,Maximus,,S&P MidCap 400
+MNST,Monster Beverage,Consumer Staples,S&P 500; Nasdaq-100
+MO,Altria,Consumer Staples,S&P 500
+MOD,Modexus Solutions,,Most traded
+MOG-A,Moog,,S&P MidCap 400
+MOH,Molina Healthcare,,S&P MidCap 400
+MORN,Morningstar,,S&P MidCap 400
+MOS,The Mosaic,,Most traded
+MP,MP Materials,,S&P MidCap 400
+MPC,Marathon Petroleum,Energy,S&P 500
+MPLX,MPLX LP,,Most traded
+MPWR,Monolithic Power Systems,Information Technology,S&P 500; Nasdaq-100
+MRK,Merck & Co.,Health Care,S&P 500; Dow 30
+MRNA,Moderna,Health Care,S&P 500; Nasdaq-100
+MRSH,Marsh McLennan,Financials,S&P 500
+MRVL,Marvell Technology,Information Technology,S&P 500; Nasdaq-100
+MS,Morgan Stanley,Financials,S&P 500
+MSA,MSA Safety,,S&P MidCap 400
+MSCI,MSCI,Financials,S&P 500
+MSFT,Microsoft,Information Technology,S&P 500; Nasdaq-100; Dow 30
+MSGK,MSG Knickerbockers,,Most traded
+MSGR,MSG Rangers,,Most traded
+MSI,Motorola Solutions,Information Technology,S&P 500
+MSM,MSC Industrial Direct Co.,,S&P MidCap 400
+MSTR,Strategy,,Nasdaq-100
+MTB,M&T Bank,Financials,S&P 500
+MTCH,Match Group,,Most traded
+MTD,Mettler Toledo,Health Care,S&P 500
+MTDR,Matador Resources,,S&P MidCap 400
+MTG,MGIC Investment,,S&P MidCap 400
+MTN,Vail Resorts,,S&P MidCap 400
+MTSI,MACOM Technology Solutions Holdings,,S&P MidCap 400
+MTZ,MasTec,,S&P MidCap 400
+MU,Micron Technology,Information Technology,S&P 500; Nasdaq-100
+MUR,Murphy Oil,,S&P MidCap 400
+MUSA,Murphy USA,,S&P MidCap 400
+MXL,MaxLinear,,Most traded
+MYRG,MYR Group,,Most traded
+MZTI,The Marzetti,,S&P MidCap 400
+NAVN,Navan,,Most traded
+NBIS,Nebius Group,,Nasdaq-100
+NBIX,Neurocrine Biosciences,,S&P MidCap 400
+NCLH,Norwegian Cruise Line Holdings,Consumer Discretionary,S&P 500
+NDAQ,"Nasdaq, Inc.",Financials,S&P 500
+NDSN,Nordson Corporation,Industrials,S&P 500
+NEE,NextEra Energy,Utilities,S&P 500
+NEM,Newmont,Materials,S&P 500
+NET,Cloudflare,,Most traded
+NEU,NewMarket,,S&P MidCap 400
+NFG,National Fuel Gas,,S&P MidCap 400
+NFLX,Netflix,Communication Services,S&P 500; Nasdaq-100
+NI,NiSource,Utilities,S&P 500
+NJR,New Jersey Resources,,S&P MidCap 400
+NKE,"Nike, Inc.",Consumer Discretionary,S&P 500; Dow 30
+NLY,Annaly Capital Management,,S&P MidCap 400
+NNN,NNN REIT,,S&P MidCap 400
+NOC,Northrop Grumman,Industrials,S&P 500
+NOV,NOV,,S&P MidCap 400
+NOVT,Novanta,,S&P MidCap 400
+NOW,ServiceNow,Information Technology,S&P 500
+NRG,NRG Energy,Utilities,S&P 500
+NSC,Norfolk Southern,Industrials,S&P 500
+NSIT,Insight Enterprises,,Most traded
+NTAP,NetApp,Information Technology,S&P 500
+NTNX,Nutanix,,S&P MidCap 400
+NTRA,Natera,,Most traded
+NTRS,Northern Trust,Financials,S&P 500
+NTSK,Netskope,,Most traded
+NUAI,New Era Energy & Digital,,Most traded
+NUE,Nucor,Materials,S&P 500
+NVDA,Nvidia,Information Technology,S&P 500; Nasdaq-100; Dow 30
+NVR,"NVR, Inc.",Consumer Discretionary,S&P 500
+NVST,Envista Holdings,,S&P MidCap 400
+NVT,nVent Electric,,S&P MidCap 400
+NVTS,Navitas Semiconductor,,Most traded
+NWSA,News Corp (Class A),Communication Services,S&P 500
+NXPI,NXP Semiconductors,Information Technology,S&P 500; Nasdaq-100
+NXST,Nexstar Media Group,,S&P MidCap 400
+NXT,Nextpower,,S&P MidCap 400
+NYT,The New York Times,,S&P MidCap 400
+O,Realty Income,Real Estate,S&P 500
+OC,Owens Corning,,S&P MidCap 400
+ODFL,Old Dominion,Industrials,S&P 500
+OGE,OGE Energy,,S&P MidCap 400
+OGS,ONE Gas,,S&P MidCap 400
+OHI,Omega Healthcare Investors,,S&P MidCap 400
+OKE,Oneok,Energy,S&P 500
+OKLO,Oklo,,Most traded
+OKTA,"Okta, Inc.",Information Technology,S&P 500
+OLED,Universal Display,,S&P MidCap 400
+OLLI,Ollie's Bargain Outlet Holdings,,S&P MidCap 400
+OMC,Omnicom Group,Communication Services,S&P 500
+ON,ON Semiconductor,Information Technology,S&P 500
+ONB,Old National Bancorp,,S&P MidCap 400
+ONDS,Ondas,,Most traded
+ONTO,Onto Innovation,,S&P MidCap 400
+OPCH,Option Care Health,,S&P MidCap 400
+ORA,Ormat Technologies,,S&P MidCap 400
+ORCL,Oracle Corporation,Information Technology,S&P 500
+ORI,Old Republic International,,S&P MidCap 400
+ORKA,Oruka Therapeutics,,Most traded
+ORLY,O'Reilly Automotive,Consumer Discretionary,S&P 500; Nasdaq-100
+OSCR,Oscar Health,,Most traded
+OSK,Oshkosh,,S&P MidCap 400
+OTIS,Otis Worldwide,Industrials,S&P 500
+OUST,Ouster,,Most traded
+OVV,Ovintiv,,S&P MidCap 400
+OWL,Blue Owl Capital,,Most traded
+OXY,Occidental Petroleum,Energy,S&P 500
+OZK,Bank OZK,,S&P MidCap 400
+P,Everpure,Information Technology,S&P 500
+PAG,Penske Automotive Group,,S&P MidCap 400
+PANW,Palo Alto Networks,Information Technology,S&P 500; Nasdaq-100
+PATH,UiPath,,S&P MidCap 400
+PAYC,Paycom Software,,S&P MidCap 400
+PAYX,Paychex,Industrials,S&P 500; Nasdaq-100
+PB,Prosperity Bancshares,,S&P MidCap 400
+PBF,PBF Energy,,S&P MidCap 400
+PCAR,Paccar,Industrials,S&P 500; Nasdaq-100
+PCG,PG&E Corporation,Utilities,S&P 500
+PCOR,Procore Technologies,,Most traded
+PCTY,Paylocity Holding,,S&P MidCap 400
+PCVX,Vaxcyte,,Most traded
+PDD,PDD Holdings,,Nasdaq-100
+PEG,Public Service Enterprise Group,Utilities,S&P 500
+PEGA,Pegasystems,,S&P MidCap 400
+PEN,Penumbra,,S&P MidCap 400
+PENG,Penguin Solutions,,Most traded
+PEP,PepsiCo,Consumer Staples,S&P 500; Nasdaq-100
+PFE,Pfizer,Health Care,S&P 500
+PFG,Principal Financial Group,Financials,S&P 500
+PFGC,Performance Food Group,,S&P MidCap 400
+PG,Procter & Gamble,Consumer Staples,S&P 500; Dow 30
+PGR,Progressive Corporation,Financials,S&P 500
+PH,Parker Hannifin,Industrials,S&P 500
+PHM,PulteGroup,Consumer Discretionary,S&P 500
+PI,Impinj,,Most traded
+PII,Polaris,,S&P MidCap 400
+PINS,Pinterest,,S&P MidCap 400
+PK,Park Hotels & Resorts,,S&P MidCap 400
+PKG,Packaging Corporation of America,Materials,S&P 500
+PL,Planet Labs PBC,,Most traded
+PLD,Prologis,Real Estate,S&P 500
+PLNT,Planet Fitness,,S&P MidCap 400
+PLTR,Palantir Technologies,Information Technology,S&P 500; Nasdaq-100
+PLUG,Plug Power,,Most traded
+PM,Philip Morris International,Consumer Staples,S&P 500
+PNC,PNC Financial Services,Financials,S&P 500
+PNFP,Pinnacle Financial Partners,,S&P MidCap 400
+PNR,Pentair,Industrials,S&P 500
+PNW,Pinnacle West Capital,Utilities,S&P 500
+PODD,Insulet Corporation,Health Care,S&P 500
+POOL,Pool,,Most traded
+POR,Portland General Electric,,S&P MidCap 400
+POST,Post Holdings,,S&P MidCap 400
+POWL,Powell Industries,,Most traded
+PPC,Pilgrim's Pride,,S&P MidCap 400
+PPG,PPG Industries,Materials,S&P 500
+PPL,PPL Corporation,Utilities,S&P 500
+PR,Permian Resources,,S&P MidCap 400
+PRAX,Praxis Precision Medicines,,Most traded
+PRI,Primerica,,S&P MidCap 400
+PRIM,Primoris Services,,Most traded
+PRMB,Primo Brands,,Most traded
+PRU,Prudential Financial,Financials,S&P 500
+PSA,Public Storage,Real Estate,S&P 500
+PSN,Parsons,,S&P MidCap 400
+PSX,Phillips 66,Energy,S&P 500
+PTC,PTC Inc.,Information Technology,S&P 500
+PTEN,Patterson-UTI Energy,,Most traded
+PTGX,Protagonist Therapeutics,,Most traded
+PURR,Hyperliquid Strategies,,Most traded
+PVH,PVH,,S&P MidCap 400
+PWR,Quanta Services,Industrials,S&P 500
+PYPL,PayPal,Financials,S&P 500; Nasdaq-100
+Q,Qnity Electronics,Information Technology,S&P 500
+QBTS,D-Wave Quantum,,Most traded
+QCOM,Qualcomm,Information Technology,S&P 500; Nasdaq-100
+QLYS,Qualys,,S&P MidCap 400
+QNT,Quantinuum,,Most traded
+QXO,QXO,,Most traded
+R,Ryder System,,S&P MidCap 400
+RAL,Ralliant,,Most traded
+RBA,RB Global,,S&P MidCap 400
+RBC,RBC Bearings,,S&P MidCap 400
+RBLX,Roblox,,Most traded
+RBRK,Rubrik,,Most traded
+RCL,Royal Caribbean Group,Consumer Discretionary,S&P 500
+RDDT,Reddit,Communication Services,S&P 500
+RDW,Redwire,,Most traded
+REG,Regency Centers,Real Estate,S&P 500
+REGN,Regeneron Pharmaceuticals,Health Care,S&P 500; Nasdaq-100
+RELY,Remitly Global,,Most traded
+REXR,Rexford Industrial Realty,,S&P MidCap 400
+RF,Regions Financial Corporation,Financials,S&P 500
+RGA,Reinsurance Group of America,,S&P MidCap 400
+RGEN,Repligen,,S&P MidCap 400
+RGLD,Royal Gold,,S&P MidCap 400
+RGTI,Rigetti Computing,,Most traded
+RH,RH,,S&P MidCap 400
+RHP,Ryman Hospitality Properties,,Most traded
+RIG,Transocean,,S&P MidCap 400
+RIOT,Riot Platforms,,Most traded
+RIVN,Rivian Automotive,,Most traded
+RJF,Raymond James Financial,Financials,S&P 500
+RKLB,Rocket Lab,,Nasdaq-100
+RKT,Rocket Companies,Financials,S&P 500
+RL,Ralph Lauren Corporation,Consumer Discretionary,S&P 500
+RLAY,Relay Therapeutics,,Most traded
+RLI,RLI,,S&P MidCap 400
+RMBS,Rambus,,S&P MidCap 400
+RMD,ResMed,Health Care,S&P 500
+RNG,RingCentral,,Most traded
+RNR,RenaissanceRe Holdings,,S&P MidCap 400
+ROIV,Roivant Sciences,Health Care,S&P 500
+ROK,Rockwell Automation,Industrials,S&P 500
+ROL,"Rollins, Inc.",Industrials,S&P 500
+ROP,Roper Technologies,Information Technology,S&P 500; Nasdaq-100
+ROST,Ross Stores,Consumer Discretionary,S&P 500; Nasdaq-100
+RPM,RPM International,,S&P MidCap 400
+RPRX,Royalty Pharma,,Most traded
+RRC,Range Resources,,S&P MidCap 400
+RRX,Regal Rexnord,,S&P MidCap 400
+RS,Reliance,,S&P MidCap 400
+RSG,Republic Services,Industrials,S&P 500
+RTX,RTX Corporation,Industrials,S&P 500
+RUN,Sunrun,,Most traded
+RVMD,Revolution Medicines,,Most traded
+RVTY,Revvity,Health Care,S&P 500
+RXO,RXO,,Most traded
+RXRX,Recursion Pharmaceuticals,,Most traded
+RYAN,Ryan Specialty Holdings,,S&P MidCap 400
+RYN,Rayonier,,S&P MidCap 400
+RYTM,Rhythm Pharmaceuticals,,Most traded
+S,SentinelOne,,Most traded
+SAIA,Saia,,S&P MidCap 400
+SAIC,Science Applications International,,S&P MidCap 400
+SAIL,SailPoint,,Most traded
+SANM,Sanmina,,S&P MidCap 400
+SARO,StandardAero,,S&P MidCap 400
+SBAC,SBA Communications,Real Estate,S&P 500
+SBRA,Sabra Health Care REIT,,S&P MidCap 400
+SBUX,Starbucks,Consumer Discretionary,S&P 500; Nasdaq-100
+SCCO,Southern Copper,,Most traded
+SCHW,Charles Schwab Corporation,Financials,S&P 500
+SCI,Service Corporation International,,S&P MidCap 400
+SEI,Solaris Energy Infrastructure,,Most traded
+SEIC,SEI Investments,,S&P MidCap 400
+SEZL,Sezzle,,Most traded
+SF,Stifel Financial,,S&P MidCap 400
+SFM,Sprouts Farmers Market,,S&P MidCap 400
+SGI,Somnigroup International,,S&P MidCap 400
+SGRY,Surgery Partners,,Most traded
+SHAK,Shake Shack,,Most traded
+SHAZ,SharonAI Holdings,,Most traded
+SHC,Sotera Health,,S&P MidCap 400
+SHOP,Shopify,,Nasdaq-100
+SHW,Sherwin-Williams,Materials,S&P 500; Dow 30
+SIGI,Selective Insurance Group,,S&P MidCap 400
+SIRI,Sirius XM Holdings,,S&P MidCap 400
+SITE,SiteOne Landscape Supply,,Most traded
+SITM,SiTime,,S&P MidCap 400
+SJM,J.M. Smucker Company (The),Consumer Staples,S&P 500
+SKYD,Skydance,Communication Services,S&P 500
+SLAB,Silicon Laboratories,,S&P MidCap 400
+SLB,Schlumberger,Energy,S&P 500
+SLGN,Silgan Holdings,,S&P MidCap 400
+SLM,SLM,,S&P MidCap 400
+SLS,SELLAS Life Sciences Group,,Most traded
+SM,SM Energy,,Most traded
+SMCI,Supermicro,Information Technology,S&P 500
+SMG,The Scotts Miracle-Gro,,S&P MidCap 400
+SMMT,Summit Therapeutics,,Most traded
+SMR,NuScale Power,,Most traded
+SMTC,Semtech,,S&P MidCap 400
+SN,SharkNinja,Consumer Discretionary,S&P 500
+SNA,Snap-on,Industrials,S&P 500
+SNAP,Snap,,Most traded
+SNDK,Sandisk,Information Technology,S&P 500; Nasdaq-100
+SNOW,Snowflake,,Most traded
+SNPS,Synopsys,Information Technology,S&P 500; Nasdaq-100
+SNX,TD SYNNEX,,S&P MidCap 400
+SO,Southern Company,Utilities,S&P 500
+SOFI,SoFi Technologies,,Most traded
+SOLS,Solstice Advanced Materials,,S&P MidCap 400
+SOLV,Solventum,Health Care,S&P 500
+SON,Sonoco Products,,S&P MidCap 400
+SPCX,Space Exploration Technologies,,Nasdaq-100
+SPG,Simon Property Group,Real Estate,S&P 500
+SPGI,S&P Global,Financials,S&P 500
+SPHR,Sphere Entertainment Co.,,Most traded
+SPXC,SPX Technologies,,S&P MidCap 400
+SR,Spire,,S&P MidCap 400
+SRE,Sempra,Utilities,S&P 500
+SRRK,Scholar Rock Holding,,Most traded
+SSB,SouthState Bank,,S&P MidCap 400
+SSD,Simpson Manufacturing Co.,,S&P MidCap 400
+SSNC,SS&C Technologies Holdings,,S&P MidCap 400
+ST,Sensata Technologies Holding,,S&P MidCap 400
+STAG,STAG Industrial,,S&P MidCap 400
+STE,Steris,Health Care,S&P 500
+STLD,Steel Dynamics,Materials,S&P 500
+STRL,Sterling Infrastructure,,S&P MidCap 400
+STT,State Street Corporation,Financials,S&P 500
+STWD,Starwood Property Trust,,S&P MidCap 400
+STX,Seagate Technology,Information Technology,S&P 500; Nasdaq-100
+STZ,Constellation Brands,Consumer Staples,S&P 500
+SUI,Sun Communities,,S&P MidCap 400
+SUNB,Sunbelt Rentals Holdings,,Most traded
+SW,Smurfit Westrock,Materials,S&P 500
+SWK,Stanley Black & Decker,Industrials,S&P 500
+SWKS,Skyworks Solutions,Information Technology,S&P 500
+SWX,Southwest Gas Holdings,,S&P MidCap 400
+SYF,Synchrony Financial,Financials,S&P 500
+SYK,Stryker Corporation,Health Care,S&P 500
+SYM,Symbotic,,Most traded
+SYNA,Synaptics,,S&P MidCap 400
+SYRE,Spyre Therapeutics,,Most traded
+SYY,Sysco,Consumer Staples,S&P 500
+T,AT&T,Communication Services,S&P 500
+TARS,Tarsus Pharmaceuticals,,Most traded
+TDG,TransDigm Group,Industrials,S&P 500
+TDY,Teledyne Technologies,Information Technology,S&P 500
+TEL,TE Connectivity,Information Technology,S&P 500
+TEM,Tempus AI,,Most traded
+TENB,Tenable Holdings,,Most traded
+TER,Teradyne,Information Technology,S&P 500; Nasdaq-100
+TEX,Terex,,S&P MidCap 400
+TFC,Truist Financial,Financials,S&P 500
+TFX,Teleflex,,Most traded
+TGT,Target Corporation,Consumer Staples,S&P 500
+TGTX,TG Therapeutics,,S&P MidCap 400
+THC,Tenet Healthcare,,S&P MidCap 400
+THG,The Hanover Insurance Group,,S&P MidCap 400
+THO,THOR Industries,,S&P MidCap 400
+TJX,TJX Companies,Consumer Discretionary,S&P 500
+TKO,TKO Group Holdings,Communication Services,S&P 500
+TKR,The Timken,,S&P MidCap 400
+TLN,Talen Energy,,S&P MidCap 400
+TMDX,TransMedics Group,,Most traded
+TMO,Thermo Fisher Scientific,Health Care,S&P 500
+TMUS,T-Mobile US,Communication Services,S&P 500; Nasdaq-100
+TNGX,Tango Therapeutics,,Most traded
+TNL,Travel + Leisure Co.,,S&P MidCap 400
+TOL,Toll Brothers,,S&P MidCap 400
+TOST,Toast,,S&P MidCap 400
+TPG,TPG,,Most traded
+TPL,Texas Pacific Land Corporation,Energy,S&P 500
+TPR,"Tapestry, Inc.",Consumer Discretionary,S&P 500
+TREX,Trex Company,,S&P MidCap 400
+TRGP,Targa Resources,Energy,S&P 500
+TRI,Thomson Reuters,,Nasdaq-100
+TRMB,Trimble Inc.,Information Technology,S&P 500
+TROW,T. Rowe Price,Financials,S&P 500
+TRU,TransUnion,,S&P MidCap 400
+TRV,Travelers Companies (The),Financials,S&P 500; Dow 30
+TSCO,Tractor Supply,Consumer Discretionary,S&P 500
+TSLA,"Tesla, Inc.",Consumer Discretionary,S&P 500; Nasdaq-100
+TSN,Tyson Foods,Consumer Staples,S&P 500
+TT,Trane Technologies,Industrials,S&P 500
+TTAN,ServiceTitan,,Most traded
+TTC,The Toro,,S&P MidCap 400
+TTD,The Trade Desk,,Most traded
+TTEK,Tetra Tech,,S&P MidCap 400
+TTMI,TTM Technologies,,S&P MidCap 400
+TTWO,Take-Two Interactive,Communication Services,S&P 500; Nasdaq-100
+TVTX,Travere Therapeutics,,Most traded
+TW,Tradeweb Markets,,Most traded
+TWLO,Twilio,Information Technology,S&P 500
+TWST,Twist Bioscience,,Most traded
+TXCP,,,S&P MidCap 400
+TXG,10x Genomics,,Most traded
+TXN,Texas Instruments,Information Technology,S&P 500; Nasdaq-100
+TXNM,TXNM Energy,,S&P MidCap 400
+TXRH,Texas Roadhouse,,S&P MidCap 400
+TXT,Textron,Industrials,S&P 500
+TYL,Tyler Technologies,Information Technology,S&P 500
+U,Unity Software,,Most traded
+UAL,United Airlines Holdings,Industrials,S&P 500
+UBER,Uber,Industrials,S&P 500
+UBSI,United Bankshares,,S&P MidCap 400
+UDR,"UDR, Inc.",Real Estate,S&P 500
+UFPI,UFP Industries,,S&P MidCap 400
+UGI,UGI,,S&P MidCap 400
+UHS,Universal Health Services,Health Care,S&P 500
+UI,Ubiquiti,,Most traded
+ULS,UL Solutions,,S&P MidCap 400
+ULTA,Ulta Beauty,Consumer Discretionary,S&P 500
+UMBF,UMB Financial,,S&P MidCap 400
+UNH,UnitedHealth Group,Health Care,S&P 500; Dow 30
+UNM,Unum Group,,S&P MidCap 400
+UNP,Union Pacific Corporation,Industrials,S&P 500
+UPS,United Parcel Service,Industrials,S&P 500
+UPST,Upstart Holdings,,Most traded
+URBN,Urban Outfitters,,Most traded
+URI,United Rentals,Industrials,S&P 500
+USAR,USA Rare Earth,,Most traded
+USB,U.S. Bancorp,Financials,S&P 500
+USFD,US Foods Holding,,S&P MidCap 400
+UTHR,United Therapeutics,,S&P MidCap 400
+V,Visa Inc.,Financials,S&P 500; Dow 30
+VC,Visteon,,S&P MidCap 400
+VCTR,Victory Capital Holdings,,Most traded
+VCYT,Veracyte,,Most traded
+VEEV,Veeva Systems,Health Care,S&P 500
+VFC,V.F.,,S&P MidCap 400
+VG,Venture Global,,Most traded
+VIAV,Viavi Solutions,,S&P MidCap 400
+VICI,Vici Properties,Real Estate,S&P 500
+VICR,Vicor,,S&P MidCap 400
+VIK,Viking Holdings,,Most traded
+VIRT,Virtu Financial,,Most traded
+VKTX,Viking Therapeutics,,Most traded
+VLO,Valero Energy,Energy,S&P 500
+VLTO,Veralto,Industrials,S&P 500
+VLY,Valley National Bancorp,,S&P MidCap 400
+VMC,Vulcan Materials Company,Materials,S&P 500
+VMI,Valmont Industries,,S&P MidCap 400
+VMRK,Vivmark Residential,Real Estate,S&P 500
+VNO,Vornado Realty Trust,,S&P MidCap 400
+VNOM,Viper Energy,,S&P MidCap 400
+VNT,Vontier,,S&P MidCap 400
+VOYA,Voya Financial,,S&P MidCap 400
+VRDN,Viridian Therapeutics,,Most traded
+VRNS,Varonis Systems,,Most traded
+VRSK,Verisk Analytics,Industrials,S&P 500
+VRSN,Verisign,Information Technology,S&P 500
+VRT,Vertiv,Industrials,S&P 500
+VRTX,Vertex Pharmaceuticals,Health Care,S&P 500; Nasdaq-100
+VSAT,Viasat,,Most traded
+VSEC,VSE,,Most traded
+VSH,Vishay Intertechnology,,Most traded
+VSNT,Versant Media Group,,Most traded
+VST,Vistra Corp.,Utilities,S&P 500
+VSXY,Victoria's Secret,,Most traded
+VTR,Ventas,Real Estate,S&P 500
+VTRS,Viatris,Health Care,S&P 500
+VVV,Valvoline,,S&P MidCap 400
+VYLR,Vylor,Consumer Staples,S&P 500
+VZ,Verizon,Communication Services,S&P 500
+W,Wayfair,,Most traded
+WAB,Wabtec,Industrials,S&P 500
+WAL,Western Alliance Bancorporation,,S&P MidCap 400
+WAT,Waters Corporation,Health Care,S&P 500
+WCC,WESCO International,,S&P MidCap 400
+WDAY,"Workday, Inc.",Information Technology,S&P 500; Nasdaq-100
+WDC,Western Digital,Information Technology,S&P 500; Nasdaq-100
+WEC,WEC Energy Group,Utilities,S&P 500
+WELL,Welltower,Real Estate,S&P 500
+WEX,WEX,,S&P MidCap 400
+WFC,Wells Fargo,Financials,S&P 500
+WFRD,Weatherford International,,S&P MidCap 400
+WH,Wyndham Hotels & Resorts,,S&P MidCap 400
+WHR,Whirlpool,,Most traded
+WING,Wingstop,,S&P MidCap 400
+WLK,Westlake,,S&P MidCap 400
+WM,Waste Management,Industrials,S&P 500
+WMB,Williams Companies,Energy,S&P 500
+WMG,Warner Music Group,,S&P MidCap 400
+WMS,Advanced Drainage Systems,,S&P MidCap 400
+WMT,Walmart,Consumer Staples,S&P 500; Nasdaq-100; Dow 30
+WOLF,Wolfspeed,,Most traded
+WPC,W. P. Carey,,S&P MidCap 400
+WRB,W. R. Berkley Corporation,Financials,S&P 500
+WRBY,Warby Parker,,Most traded
+WSM,"Williams-Sonoma, Inc.",Consumer Discretionary,S&P 500
+WSO,Watsco,,S&P MidCap 400
+WST,West Pharmaceutical Services,Health Care,S&P 500
+WTFC,Wintrust Financial,,S&P MidCap 400
+WTRG,Essential Utilities,,S&P MidCap 400
+WTS,Watts Water Technologies,,S&P MidCap 400
+WTW,Willis Towers Watson,Financials,S&P 500
+WULF,TeraWulf,,Most traded
+WWD,Woodward,,S&P MidCap 400
+WY,Weyerhaeuser,Real Estate,S&P 500
+WYNN,Wynn Resorts,Consumer Discretionary,S&P 500
+XE,X-Energy,,Most traded
+XEL,Xcel Energy,Utilities,S&P 500; Nasdaq-100
+XERS,Xeris Biopharma Holdings,,Most traded
+XMTR,Xometry,,Most traded
+XOM,ExxonMobil,Energy,S&P 500
+XPO,XPO,,S&P MidCap 400
+XRAY,DENTSPLY SIRONA,,S&P MidCap 400
+XYL,Xylem Inc.,Industrials,S&P 500
+XYZ,"Block, Inc.",Financials,S&P 500
+YETI,YETI Holdings,,S&P MidCap 400
+YOU,Clear Secure,,Most traded
+YUM,Yum! Brands,Consumer Discretionary,S&P 500
+YUMC,Yum China Holdings,,Most traded
+Z,Zillow Group,,Most traded
+ZBH,Zimmer Biomet,Health Care,S&P 500
+ZBRA,Zebra Technologies,Information Technology,S&P 500
+ZETA,Zeta Global Holdings,,Most traded
+ZION,"Zions Bancorporation, National Association",,S&P MidCap 400
+ZM,Zoom Communications,,Most traded
+ZS,Zscaler,,Most traded
+ZTS,Zoetis,Health Care,S&P 500

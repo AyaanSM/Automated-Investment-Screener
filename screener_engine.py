@@ -97,8 +97,11 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk):
 
 
 def compute_correlation_matrix(prices_df, top_tickers):
-    """Pairwise correlation of daily returns. Tickers without price history are left out."""
-    available = [ticker for ticker in top_tickers if ticker in prices_df.columns]
+    """Pairwise correlation of daily returns. Tickers with too little price history are left out."""
+    available = [
+        ticker for ticker in top_tickers
+        if ticker in prices_df.columns and prices_df[ticker].count() > MIN_RETURN_DAYS
+    ]
     returns = prices_df[available].pct_change(fill_method=None)
     return returns.corr(min_periods=MIN_RETURN_DAYS)
 
