@@ -176,3 +176,10 @@ def performance(values, per_year=YEAR):
         "volatility": returns.std() * per_year ** 0.5,
         "worstFall": (values / values.cummax() - 1).min(),
     })
+
+
+def yearly_table(monthly):
+    """Return for each calendar year, from month-end closes. The current year runs to the last month-end."""
+    ends = monthly.ffill().groupby(monthly.index.year).last()
+    out = ends.pct_change(fill_method=None).iloc[1:]
+    return out.where(ends.shift().iloc[1:].notna())

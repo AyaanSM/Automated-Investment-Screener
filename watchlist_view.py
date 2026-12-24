@@ -1,0 +1,136 @@
+"""The Watchlist page: a visitor's own stocks, kept in their browser, and what is new about them."""
+
+import re
+
+import pandas as pd
+import streamlit as st
+
+import browser_store
+import ownership_engine as ownership
+import tool_data as data
+
+NAME = "watchlist"
+MOST = 50
+NEWS_DAYS, INSIDER_DAYS, RESULT_DAYS = 14, 30, 14
+MOST_NEWS = 8
+
+
+def clean(value, known):
+    """A list of known tickers from whatever the browser or the address held."""
+    if not isinstance(value, list):
+        return []
+    return [t for t in dict.fromkeys(v for v in value if isinstance(v, str)) if t in known][:MOST]
+
+
+def saved_list(known):
+    return clean(browser_store.read(NAME, []), known)
+
+
+def _save_choice():
+    browser_store.write(NAME, st.session_state["watch_picks"])
+
+
+def _save_shared(tickers, current):
+    browser_store.write(NAME, list(dict.fromkeys([*current, *tickers]))[:MOST])
+    st.query_params.clear()
+
+
+def _toggle(ticker, current):
+    browser_store.write(NAME, [t for t in current if t != ticker] if ticker in current else [*current, ticker][-MOST:])
+
+
+def watch_button(ticker, key="watch"):
+    """Adds a stock to the visitor's list or takes it off. For the stock page."""
+    current = saved_list(set(data.load("stocks")["ticker"]))
+    watching = ticker in current
+    st.button(
+        "On your watchlist" if watching else "Add to watchlist", key=f"{key}_{ticker}", on_click=_toggle, args=(ticker, current),
+        icon=":material/bookmark_added:" if watching else ":material/bookmark_add:", help="Kept in this browser. No account needed.",
+    )
+
+
+def news(table, tickers, today):
+    """What happened lately, newest first, as (date, ticker, text, link)."""
+    items = []
+    filed = data.load("filings")
+    if len(filed):
+        since = f"{today - pd.Timedelta(days=NEWS_DAYS):%Y-%m-%d}"
+        for row in filed[filed["ticker"].isin(tickers) & (filed["filed"] >= since)].itertuples():
+            items.append((pd.Timestamp(row.filed), row.ticker, row.topic, row.url))
+    trades = data.load("trades")
+    if len(trades):
+        bought = trades[trades["ticker"].isin(tickers) & trades["kind"].eq(ownership.BUY) & (pd.to_datetime(trades["date"]) >= today - pd.Timedelta(days=INSIDER_DAYS))]
+        for row in bought.itertuples():
+            items.append((pd.Timestamp(row.date), row.ticker, f"{row.insider} bought ${row.value:,.0f} of shares", None))
+    return sorted(items, key=lambda item: item[0], reverse=True)
+
+
+def safe(text):
+    return re.sub(r"([\\`*_\[\]$~:<>#])", r"\\\1", str(text))
+
+
+def draw_news(table, tickers):
+    today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
+    soon = table.loc[tickers]
+    soon = soon[soon["daysToResults"].between(0, RESULT_DAYS)].sort_values("daysToResults")
+    items = news(table, tickers, today)
+    left, right = st.columns([2, 1], gap="large")
+    with left:
+        st.subheader("What's new", anchor=False)
+        if not items:
+            st.caption("No SEC filings in two weeks and no insider purchases in a month.")
+        for date, ticker, text, link in items[:MOST_NEWS]:
+            what = f"[{safe(text)}]({link})" if link else safe(text)
+            st.markdown(f"**{safe(ticker)}** {what} :gray[{date:%b} {date.day}]")
+        if len(items) > MOST_NEWS:
+            st.caption(f"{len(items) - MOST_NEWS} more are on the Results and filings and Owners pages.")
+    with right:
+        st.subheader("Reporting soon", anchor=False)
+        if soon.empty:
+            st.caption("None of these reports in the next two weeks.")
+        for ticker, row in soon.iterrows():
+            date = pd.Timestamp(row["nextEarnings"])
+            guess = " (estimate)" if str(row["nextEarningsIsEstimate"]) == "True" else ""
+            st.markdown(f"**{safe(ticker)}** {date:%a, %b} {date.day}{guess}")
+
+
+def draw_list(table, tickers):
+    names = ["1-day return", "1-month return", "1-year return", "Below 52-week high", "Forward P/E", "Red flags"]
+    data.stock_table(table.loc[tickers], names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
+
+
+def draw_watchlist():
+    data.page_title("Watchlist", "Your stocks, and what's new about them.")
+    table = data.scan_table()
+    current = saved_list(set(table.index))
+    shared = clean(st.query_params.get("stocks", "").upper().split(","), set(table.index))
+    if shared and shared != current:
+        st.markdown("**This is a shared list.** Your own list hasn't changed.")
+        st.button("Add these to my watchlist", type="primary", on_click=_save_shared, args=(shared, current))
+        draw_list(table, shared)
+        draw_news(table, shared)
+        return
+    if not browser_store.is_ready(NAME):
+        return  # the browser answers within a moment, and the page runs again
+    # The box follows the saved list, which the stock page can change too.
+    if st.session_state.get("watch_picks") != current:
+        st.session_state["watch_picks"] = current
+    tickers = st.multiselect(
+        "Your stocks", sorted(table.index), key="watch_picks", max_selections=MOST, format_func=data.name_of(table),
+        placeholder="Add a ticker or company", on_change=_save_choice, label_visibility="collapsed",
+    )
+    if not tickers:
+        st.markdown("Add a few stocks above, or use the button on any stock's page. The list stays in this browser, so there's nothing to sign up for.")
+        return
+    draw_list(table, tickers)
+    draw_news(table, tickers)
+    st.divider()
+    first, second, _ = st.columns([1, 1, 2])
+    with first:
+        data.link_to("Returns", "Compare returns", ":material/show_chart:", hold=",".join(tickers[:10]))
+    with second:
+        data.link_to("Compare", "Compare side by side", ":material/table_chart:", stocks=",".join(tickers[:10]))
+    with st.expander("Share or move this list"):
+        st.markdown("Send this ending, added to the app's address, to open the same list on another device.")
+        st.code(f"/watchlist?stocks={','.join(tickers)}", language=None)
+    st.caption("Kept only in this browser. Clearing your browsing data removes it. Prices are from the last close.")

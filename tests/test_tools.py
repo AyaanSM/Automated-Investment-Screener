@@ -1,0 +1,179 @@
+"""Checks for the Charts, Returns, New listings, Funds and Watchlist pages, on small made-up data."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import chart_engine as charts
+import fetch_bars
+import fetch_data
+import fetch_funds
+import fetch_listings
+import funds_engine as funds
+import listings_engine as listings
+import portfolio_engine
+import portfolio_view
+import price_bars
+import price_signals as signals
+import returns_view as returns
+import watchlist_view as watchlist
+
+
+def bars(count=300):
+    days = pd.bdate_range("2025-01-01", periods=count, name="date")
+    close = pd.Series(np.linspace(50, 100, count), index=days)
+    return pd.DataFrame({"open": close - 1, "high": close + 2, "low": close - 2, "close": close, "volume": 10.0})
+
+
+def test_weekly_bars_keep_the_first_open_and_last_close():
+    daily = bars(15)  # Wednesday January 1 onwards, so the first week has three days
+    weeks = charts.weekly(daily)
+    assert weeks["volume"].iloc[0] == 30
+    assert weeks["open"].iloc[1] == daily["open"].iloc[3] and weeks["close"].iloc[1] == daily["close"].iloc[7]
+    assert weeks["high"].iloc[1] == daily["high"].iloc[3:8].max()
+    assert weeks.index[1] == daily.index[7]
+
+
+def test_rsi_over_time_ends_where_the_scan_measure_does():
+    closes = pd.Series(100 + np.random.default_rng(1).normal(0, 1, 120).cumsum(), index=pd.bdate_range("2026-01-01", periods=120))
+    assert charts.rsi(closes).iloc[-1] == pytest.approx(signals.relative_strength_index(closes.to_frame("A"))["A"])
+
+
+def test_chart_facts():
+    facts = charts.describe(bars()["close"])
+    assert facts["belowHigh"] == 0 and facts["over50"] > 0 and facts["fullYear"]
+    assert charts.describe(bars(30)["close"])["over50"] is None
+
+
+def test_holidays_are_closed_up():
+    days = pd.DatetimeIndex(["2026-12-24", "2026-12-28"])
+    assert list(charts.missing_days(days)) == [pd.Timestamp("2026-12-25")]
+
+
+def test_impossible_bars_are_dropped():
+    days = pd.DatetimeIndex(["2026-01-02", "2026-01-05"], name="Date")
+    columns = pd.MultiIndex.from_product([["Open", "High", "Low", "Close", "Volume"], ["A"]], names=["Price", "Ticker"])
+    raw = pd.DataFrame([[10, 11, 9, 10, 5], [10, 8, 9, 10, 5]], index=days, columns=columns)
+    tidy = fetch_bars.tidy(raw)
+    assert list(tidy["date"]) == [days[0]] and list(tidy["ticker"]) == ["A"]
+
+
+def test_addresses_with_weights():
+    known = {"NVDA", "AMD", "SPY"}
+    assert returns.read_holdings("nvda:40,AMD,XXXX:3,SPY:-2,NVDA:9", known) == {"NVDA": 40.0, "AMD": None, "SPY": None}
+    assert returns.read_holdings("NVDA:nan,AMD:inf", known) == {"NVDA": None, "AMD": None}
+    assert returns.write_holdings(["NVDA", "AMD"], {"NVDA": 40.0, "AMD": 12.5}) == "NVDA:40,AMD:12.5"
+
+
+def test_calendar_year_returns():
+    ends = pd.date_range("2023-12-31", periods=25, freq="ME")
+    monthly = pd.DataFrame({"A": np.linspace(100, 220, 25), "B": [np.nan] * 14 + [10.0] * 11}, index=ends)
+    years = signals.yearly_table(monthly)
+    assert years.at[2024, "A"] == pytest.approx(0.6)
+    assert np.isnan(years.at[2025, "B"])  # no price at the end of 2024
+
+
+def listing_table():
+    return pd.DataFrame({
+        "ticker": ["A", "B", "C"], "company": ["A", "B", "C"], "industry": "Software", "listed": ["2026-01-05", "2026-01-05", "2026-01-09"],
+        "firstClose": [10.0, 10.0, 10.0], "lastClose": [15.0, 5.0, 11.0], "highestClose": [15.0, 12.0, 20.0],
+        "marketCap": [20e9, 1e9, np.nan], "days": [100, 100, 5],
+    })
+
+
+def test_new_listings_against_the_market():
+    market = pd.Series([100.0, 110.0, 120.0], index=pd.to_datetime(["2026-01-05", "2026-01-08", "2026-06-01"]))
+    table = listings.measure(listing_table(), market).set_index("ticker", drop=False)
+    assert table.at["A", "vsMarket"] == pytest.approx(0.5 - 0.2)
+    assert table.at["C", "market"] == pytest.approx(120 / 110 - 1)  # the last close before its first day
+    assert listings.pick(table, "Fell hard").index.tolist() == ["B"]
+    assert listings.pick(table, "Near their high").index.tolist() == ["A"]
+    facts = listings.summary(table)
+    assert facts["count"] == 2 and facts["ahead"] == 1  # C has traded for only a week
+
+
+def test_only_first_ever_prices_count_as_new():
+    days = pd.bdate_range("2026-01-01", periods=50)
+    prices = pd.DataFrame({"NEW": 1.0, "MOVED": 1.0}, index=days)
+    prices.loc[days[:30], "NEW"] = np.nan
+    dates = pd.Series([days[31], days[31]], index=["NEW", "MOVED"])
+    assert fetch_listings.newly_traded(prices, dates) == ["NEW"]
+
+
+def test_calendar_names_are_cleaned():
+    names = ["Quantinuum Inc. Class A Common Stock", "Some Buffer ETF", "Alpha Acquisition Corp", "Tidal Trust II", "SK Hynix Inc. American Depositary Shares"]
+    kept = fetch_listings.keep_companies(pd.DataFrame({"company": names}))
+    assert kept["company"].tolist() == ["Quantinuum Inc.", "SK Hynix Inc."]
+
+
+def fund_inputs():
+    ends = pd.date_range("2016-11-30", periods=121, freq="ME")
+    steady = 100 * 1.005 ** np.arange(121)
+    wild = 100 * 1.008 ** np.arange(121) * np.where(np.arange(121) % 2, 0.9, 1.0)
+    monthly = pd.DataFrame({"SPY": steady, "HOT": wild, "NEW": [np.nan] * 100 + [50.0] * 21}, index=ends)
+    daily = pd.DataFrame({"SPY": [100.0, 110.0], "HOT": [100.0, 90.0], "NEW": [np.nan, 1.0]}, index=pd.bdate_range("2026-01-01", periods=2))
+    table = pd.DataFrame({
+        "ticker": ["SPY", "HOT", "NEW"], "stockShare": 1.0, "expenseRatio": [0.0009, 0.0075, 0.0003],
+        "yield": [0.01, 0.0, 0.05], "assets": [3.0, 2.0, 1.0],
+    })
+    holdings = pd.DataFrame({"fund": ["SPY", "HOT"], "ticker": ["NVDA", "NVDA"], "weight": [0.08, 0.2]})
+    return funds.measure(table, daily, monthly, holdings), holdings
+
+
+def test_fund_returns_and_searches():
+    table, holdings = fund_inputs()
+    assert table.at["SPY", "return5y"] == pytest.approx(1.005 ** 12 - 1)
+    assert np.isnan(table.at["NEW", "return3y"]) and np.isnan(table.at["NEW", "worstFall"])
+    assert funds.pick(table, "Beat SPY for 5 years").index.tolist() == ["HOT"]
+    assert funds.pick(table, "Earned their higher cost").index.tolist() == ["HOT"]
+    assert funds.pick(table, "Cheapest").index.tolist() == ["NEW"]
+    assert funds.pick(table, "Highest income").index.tolist() == ["NEW"]
+    assert funds.holders(table, holdings, "NVDA").index.tolist() == ["HOT", "SPY"]
+    for name in funds.SCANS:
+        funds.pick(table, name)
+
+
+def test_every_mutual_fund_is_marked():
+    assert fetch_funds.MUTUAL_FUNDS.keys() <= fetch_funds.FUNDS.keys()
+
+
+def test_a_saved_list_is_checked_before_use():
+    known = {"AAPL", "MSFT"}
+    assert watchlist.clean(["AAPL", 3, None, "AAPL", "<script>", "MSFT"], known) == ["AAPL", "MSFT"]
+    assert watchlist.clean({"AAPL": 1}, known) == [] and watchlist.clean("AAPL", known) == []
+
+
+def test_bars_survive_being_packed(tmp_path):
+    one = bars(5).reset_index().assign(ticker="A", volume=1234567.0)
+    two = one.assign(ticker="B", close=one["close"] * 2)
+    price_bars.save(pd.concat([one, two], ignore_index=True), tmp_path / "bars.parquet")
+    back = price_bars.read(tmp_path / "bars.parquet", "B")
+    assert back["close"].to_numpy() == pytest.approx(two["close"].to_numpy(), abs=0.006)
+    assert back["high"].to_numpy() == pytest.approx(two["high"].to_numpy(), abs=0.006)
+    assert back["volume"].iloc[0] == 1230000 and back.index[0] == two["date"].iloc[0]
+
+
+def test_a_broken_download_is_ignored(tmp_path):
+    (tmp_path / "bad.parquet").write_text("not a parquet file")
+    assert price_bars.download((tmp_path / "bad.parquet").as_uri()) is None
+    assert price_bars.download((tmp_path / "missing.parquet").as_uri()) is None
+
+
+def test_an_unrecorded_fund_payout_is_left_out():
+    days = pd.bdate_range("2026-12-01", periods=20).strftime("%Y-%m-%d")
+    prices = pd.DataFrame({f"S{n}": 100.0 for n in range(24)} | {"VDIGX": 50.0, "FCNTX": 20.0, "STOCK": 9.0}, index=days)
+    prices.loc[days[-2:], ["VDIGX", "STOCK"]] *= 0.82
+    out = fetch_data.hide_unrecorded_payouts(prices)
+    assert out["VDIGX"].iloc[-2:].isna().all() and out["VDIGX"].iloc[-3] == 50
+    assert out[["FCNTX", "STOCK"]].notna().all().all()  # a stock really can fall that much
+
+
+def test_the_portfolio_reads_only_sectors_from_the_fund_file():
+    inside, _, _ = portfolio_view.load_funds.__wrapped__(None)
+    shares = portfolio_engine.sector_exposure(pd.Series({"VFIAX": 1.0}), pd.Series(dtype=object), inside)
+    assert shares.sum() == pytest.approx(1, abs=0.02)

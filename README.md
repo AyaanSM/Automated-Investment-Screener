@@ -165,7 +165,12 @@ Pages beside the screener, reached from the bar at the top.
 
 - Discover: 65 ready-made screens in nine collections with search, filters and sets of columns, and the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
-- Compare: up to ten stocks side by side, their returns against SPY, and an index built from them.
+- Compare: up to ten stocks side by side.
+- Charts: daily or weekly price bars with averages, volume and RSI, and a ten-year view. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
+- Returns: stocks and funds against a benchmark you pick, and your own index with your own weights. The address holds the list.
+- New listings: companies that began trading in the past year, how they have done since, and ones expected soon.
+- Funds: what about a hundred ETFs and mutual funds cost, return and hold, with ready-made searches.
+- Watchlist: your stocks and what is new about them, kept in your browser by browser_store.py. No account.
 - Owners: open-market trades by insiders, and a search by investor name.
 - Results and filings: who reports next, the latest results, and SEC filings by topic.
 - Calculators: the growth a price assumes, value from earnings or margins, and a money-weighted yearly return.
@@ -179,8 +184,10 @@ Files
 - fetch_sec_scans.py: long-run numbers and filings from the SEC
 - fetch_ownership.py: insider trades and large owners from Yahoo Finance
 - tool_data.py: loads and joins the saved files
-- scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py: draw the pages
-- tests/test_scans.py, tests/test_relative_returns.py, tests/test_volume_signals.py: run with pytest
+- scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages
+- chart_engine.py, listings_engine.py, funds_engine.py: the math behind them. price_bars.py reads and writes the bars
+- fetch_bars.py, fetch_listings.py: collect the price bars and the new listings
+- tests/test_scans.py, tests/test_relative_returns.py, tests/test_volume_signals.py, tests/test_tools.py: run with pytest
 
 The weekly refresh runs every fetch script. If a source can't be reached, the last good file is kept.
 

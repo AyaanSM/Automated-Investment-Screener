@@ -1,4 +1,4 @@
-"""Downloads what the Portfolio X-ray needs to know about popular funds. Takes about a minute.
+"""Downloads what the Portfolio X-ray and the Funds page need to know about popular funds. Takes about two minutes.
 
 Usage:  python fetch_funds.py
 
@@ -7,6 +7,7 @@ Many people own index funds next to single stocks, so the X-ray looks inside the
 Writes  data/funds.csv          one row per fund: name, share held in stocks, and sector weights
         data/fund_holdings.csv  the largest holdings of each fund (Yahoo lists at most ten)
         data/fund_prices.csv    one year of daily adjusted closes, one column per fund
+        data/fund_monthly.csv   ten years of month-end adjusted closes, for the Funds and Returns pages
 
 All weights are decimals (0.15 = 15%). Sector weights are shares of the fund's stocks.
 """
@@ -52,6 +53,26 @@ FUNDS = {
     "GLD": "SPDR Gold Shares", "IAU": "iShares Gold Trust", "SLV": "iShares Silver Trust",
     "IBIT": "iShares Bitcoin Trust",
 }
+# The largest mutual funds, which are what most workplace retirement plans offer. Priced once a day.
+MUTUAL_FUNDS = {
+    "VFIAX": "Vanguard 500 Index", "FXAIX": "Fidelity 500 Index", "SWPPX": "Schwab S&P 500 Index",
+    "VTSAX": "Vanguard Total Stock Market Index", "FSKAX": "Fidelity Total Market Index",
+    "SWTSX": "Schwab Total Stock Market Index", "VIGAX": "Vanguard Growth Index", "VIMAX": "Vanguard Mid-Cap Index",
+    "VSMAX": "Vanguard Small-Cap Index", "VTIAX": "Vanguard Total International Stock Index",
+    "VBTLX": "Vanguard Total Bond Market Index", "FXNAX": "Fidelity US Bond Index",
+    "FCNTX": "Fidelity Contrafund", "FBGRX": "Fidelity Blue Chip Growth", "FDGRX": "Fidelity Growth Company",
+    "FMAGX": "Fidelity Magellan", "FLPSX": "Fidelity Low-Priced Stock", "FBALX": "Fidelity Balanced",
+    "AGTHX": "American Funds Growth Fund of America", "AIVSX": "American Funds Investment Company of America",
+    "ANCFX": "American Funds Fundamental Investors", "AWSHX": "American Funds Washington Mutual",
+    "ANWPX": "American Funds New Perspective", "ABALX": "American Funds American Balanced",
+    "DODGX": "Dodge & Cox Stock", "DODIX": "Dodge & Cox Income", "VPMAX": "Vanguard PRIMECAP",
+    "VWENX": "Vanguard Wellington", "VWIAX": "Vanguard Wellesley Income", "VWUAX": "Vanguard US Growth",
+    "VDIGX": "Vanguard Dividend Growth", "TRBCX": "T. Rowe Price Blue Chip Growth",
+    "PRWCX": "T. Rowe Price Capital Appreciation", "PRGFX": "T. Rowe Price Growth Stock",
+    "PRNHX": "T. Rowe Price New Horizons", "PIMIX": "PIMCO Income", "MADVX": "BlackRock Equity Dividend",
+    "JLGMX": "JPMorgan Large Cap Growth", "OAKMX": "Oakmark", "PARNX": "Parnassus Mid Cap Growth",
+}
+FUNDS |= MUTUAL_FUNDS
 # Yahoo spells sectors differently for funds than for stocks.
 FUND_SECTORS = {
     "technology": "Information Technology", "communication_services": "Communication Services",
@@ -64,6 +85,19 @@ MIN_FUND_COVERAGE = 0.9
 TRIES = 3
 
 
+def describe(ticker, assets):
+    """Cost, size and kind of a fund. Anything Yahoo leaves out stays blank."""
+    info = yf.Ticker(ticker).info or {}
+    # netExpenseRatio is in percent and the annual report's figure is a decimal.
+    cost = source.to_number(info.get("netExpenseRatio"))
+    return {
+        "kind": "Mutual fund" if ticker in MUTUAL_FUNDS else "ETF", "category": info.get("category"),
+        "expenseRatio": cost / 100 if cost is not None else source.to_number(info.get("annualReportExpenseRatio")),
+        "yield": source.to_number(info.get("yield")), "assets": source.to_number(info.get("totalAssets") or info.get("netAssets")),
+        "bondShare": assets.get("bondPosition"),
+    }
+
+
 def fetch_fund(ticker):
     """Return (row, holdings) for one fund, or None if Yahoo has nothing usable."""
     for attempt in range(TRIES):
@@ -73,6 +107,7 @@ def fetch_fund(ticker):
             if not assets:
                 return None
             row = {"ticker": ticker, "name": FUNDS[ticker], "stockShare": assets.get("stockPosition") or 0.0}
+            row.update(describe(ticker, assets))
             row.update({name: sectors.get(key, 0.0) for key, name in FUND_SECTORS.items()})
             holdings = [
                 {"fund": ticker, "ticker": symbol, "weight": weight}
@@ -106,6 +141,11 @@ def main():
     source.save_csv(pd.DataFrame(rows), source.DATA_DIR / "funds.csv", index=False)
     source.save_csv(pd.DataFrame(holdings), source.DATA_DIR / "fund_holdings.csv", index=False)
     source.save_csv(prices, source.DATA_DIR / "fund_prices.csv", index=True)
+    monthly = source.fetch_monthly([ticker for ticker in prices if ticker != "SPY"])
+    if monthly.shape[1] >= needed:
+        source.save_csv(monthly, source.DATA_DIR / "fund_monthly.csv", index=True)
+    else:
+        print("Kept the old monthly fund prices: too few answered")
     print(f"Saved {len(rows)} funds. Missing: {sorted(set(FUNDS) - set(prices.columns)) or 'none'}")
     return 0
 

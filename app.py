@@ -21,17 +21,22 @@ import stock_view
 import tool_data
 from backtest_view import draw_backtest
 from calculators_view import draw_calculators
+from charts_view import draw_charts
 from compare_view import draw_compare
 from filings_view import draw_filings_page, draw_stock_filings
+from funds_view import draw_funds
 from landing_view import draw_landing
+from listings_view import draw_listings
 from markets_view import draw_markets
 from methodology_view import draw_methodology
 from owners_view import draw_owners, draw_stock_owners
 from portfolio_view import draw_portfolio
+from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE, preset_rules
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
+from watchlist_view import draw_watchlist, watch_button
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
@@ -153,8 +158,12 @@ def stock_page():
     st.session_state["last_stock"] = ticker
     screen = screener_view.run_screen(stocks)
     came_from, params = st.session_state.get("came_from", ("Screener", {}))
-    if st.button(f"Back to {came_from}", icon=":material/arrow_back:", type="tertiary"):
-        st.switch_page(PAGES[came_from], query_params=params)
+    with st.container(horizontal=True, vertical_alignment="center", key="stock_actions"):
+        if st.button(f"Back to {came_from}", icon=":material/arrow_back:", type="tertiary"):
+            st.switch_page(PAGES[came_from], query_params=params)
+        if st.button("Chart", icon=":material/candlestick_chart:"):
+            st.switch_page(PAGES["Charts"], query_params={"symbol": ticker})
+        watch_button(ticker)
     stock_view.draw_stock_page(
         ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS,
         draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()),
@@ -191,6 +200,26 @@ def compare_page():
     draw_compare(CHART_COLORS)
 
 
+def returns_page():
+    draw_returns_page(CHART_COLORS)
+
+
+def charts_page():
+    draw_charts(CHART_COLORS)
+
+
+def listings_page():
+    draw_listings()
+
+
+def funds_page():
+    draw_funds(CHART_COLORS)
+
+
+def watchlist_page():
+    draw_watchlist()
+
+
 def owners_page():
     draw_owners()
 
@@ -211,6 +240,11 @@ PAGES = {
     "Discover": st.Page(scans_page, title="Discover", url_path="scans"),
     "Screener": st.Page(screener_page, title="Screener", url_path="screener"),
     "Portfolio": st.Page(portfolio_page, title="Portfolio", url_path="portfolio"),
+    "New listings": st.Page(listings_page, title="New listings", url_path="listings"),
+    "Funds": st.Page(funds_page, title="Funds", url_path="funds"),
+    "Watchlist": st.Page(watchlist_page, title="Watchlist", url_path="watchlist"),
+    "Charts": st.Page(charts_page, title="Charts", url_path="charts"),
+    "Returns": st.Page(returns_page, title="Returns", url_path="returns"),
     "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
     "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
     "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
@@ -240,6 +274,7 @@ def go_to_stock(page):
 
 
 restore_choices()
+tool_data.keep_pages(PAGES)
 send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
 go_to_stock(page)

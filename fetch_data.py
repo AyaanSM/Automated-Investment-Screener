@@ -46,6 +46,7 @@ COMMODITIES = {
     "SB=F": "Sugar", "CT=F": "Cotton", "LE=F": "Cattle", "HE=F": "Hogs",
 }
 SHORT_HISTORY = 0.8  # retry a stock with less than this share of the usual number of trading days
+PAYOUT_DAYS, PAYOUT_DROP = 15, 0.03  # a diversified fund this far behind the others in one day has paid something out
 MAX_FAILURES_IN_A_ROW = 10  # Yahoo is blocking us at this point, so pause and check
 MAX_PAUSES = 3  # give up for good after this many blocks in one run
 MIN_COVERAGE = 0.9  # below this share of tickers, keep the old files instead of saving
@@ -296,6 +297,25 @@ def drop_unfinished_day(prices):
     return prices if closed else prices[prices.index < now.strftime("%Y-%m-%d")]
 
 
+def hide_unrecorded_payouts(prices):
+    """Blank a mutual fund's last days when its price fell by a payout that Yahoo hasn't recorded yet.
+
+    Funds pay out their gains each December. The price drops by the payout that day, but Yahoo adjusts for it days
+    later, and until then the fund seems to have lost up to a fifth of its value. Mutual fund tickers have five
+    letters and end in X.
+    """
+    funds = [t for t in prices if len(t) == 5 and t.endswith("X")]
+    if not funds or prices.shape[1] < PRICE_BATCH_SIZE:
+        return prices
+    prices = prices.copy()
+    moves = prices.iloc[-PAYOUT_DAYS - 1:].pct_change(fill_method=None).iloc[1:]
+    fell = moves[funds].sub(moves.median(axis=1), axis=0) < -PAYOUT_DROP
+    for ticker in fell.columns[fell.any()]:
+        prices.loc[fell.index[fell[ticker]][0]:, ticker] = math.nan
+        print(f"    {ticker}: last days left out, because a payout isn't recorded yet")
+    return prices
+
+
 def fetch_prices(tickers, period="1y"):
     """Daily closes, one column per ticker."""
     frames = []
@@ -323,7 +343,7 @@ def fetch_prices(tickers, period="1y"):
     prices.index = pd.to_datetime(prices.index).strftime("%Y-%m-%d")
     prices.index.name = "date"
     prices.columns.name = None
-    prices = drop_unfinished_day(prices)
+    prices = hide_unrecorded_payouts(drop_unfinished_day(prices))
     return prices[[t for t in tickers if t in prices.columns]].round(4)
 
 
