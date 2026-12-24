@@ -12,7 +12,7 @@ Key Features
 
 Preset Quantitative Strategies: Instantly toggle between Balanced GARP, Deep Value, Quality Compounder, and Defensive / Low Beta frameworks.
 
-Interactive Hard Filters: Dynamically screen out weak candidates using sidebar controls for Forward P/E, Debt-to-Equity, Return on Equity (ROE), Revenue Growth, and Free Cash Flow (FCF).
+Interactive Hard Filters: Dynamically screen out weak candidates using rules you open and change in place: Forward P/E, Debt-to-Equity, Return on Equity (ROE), Revenue Growth, and Free Cash Flow (FCF).
 
 Weighted Composite Scoring (0–100): Normalizes financial metrics using cross-sectional percentile rankings across Valuation, Quality/Profitability, Growth, and Risk/Balance Sheet weights.
 
@@ -22,7 +22,7 @@ Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot
 
 Portfolio X-ray: Paste the stocks and funds you own to see how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
 
-AI-Analyst Ready Export: One-click Export shortlist (CSV) exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
+AI-Analyst Ready Export: One-click Export CSV exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
 Rate-Limit Resilient Architecture: Reads from cached local CSV data so user interactions stay fast and crash-free without triggering live API throttling.
 
@@ -31,7 +31,10 @@ Project Architecture
 The codebase separates data ingestion, quantitative logic, and UI rendering so the core screening engine can scale directly into a production backend (e.g., FastAPI + React/Next.js) in future iterations:
 
 us-fundamental-screener/
-├── app.py                  # Streamlit web dashboard & interactive UI
+├── app.py                  # The app's shell: pages and how visitors move between them
+├── top_bar.py              # Logo, search and the menu on every page
+├── look.py                 # Colors and styles every page shares
+├── screener_view.py        # The Screener page
 ├── landing_view.py         # Landing page, the first thing visitors see
 ├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
 ├── settings.py             # Presets and limits used by the app
@@ -113,24 +116,24 @@ The Market page opens on the latest trading day: index moves, top gainers and lo
 
 Backtest
 
-The Backtest tab compares each preset with SPY and with an equal-weight S&P 500 from the end of 2021, using only numbers already filed with the SEC on each date. It reports yearly return, volatility, Sharpe ratio, maximum drawdown and whether the gap could be luck. The tab also lists the known limits, including survivorship bias.
+The Backtest page compares each preset with SPY and with an equal-weight S&P 500 from the end of 2021, using only numbers already filed with the SEC on each date. It reports yearly return, volatility, Sharpe ratio, maximum drawdown and whether the gap could be luck. The page also lists the known limits, including survivorship bias.
 
 - backtest_engine.py: trading simulation and performance metrics (no UI, no network)
 - point_in_time.py: rebuilds past fundamentals from SEC filings (no UI, no network)
 - fetch_backtest_data.py: downloads SEC filings, S&P 500 membership history and prices
-- backtest_view.py: draws the tab
+- backtest_view.py: draws the page
 - tests/test_backtest.py: run with pytest
 
 To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
 
 Red Flags
 
-Six checks on each company's own SEC filings: profit that isn't turning into cash, negative free cash flow despite a profit, receivables or inventory growing faster than sales, share dilution, and profit from outside the business. A flag is a question to look into, not proof of anything. The Methodology tab lists the exact rules and their limits.
+Six checks on each company's own SEC filings: profit that isn't turning into cash, negative free cash flow despite a profit, receivables or inventory growing faster than sales, share dilution, and profit from outside the business. A flag is a question to look into, not proof of anything. The How it works page lists the exact rules and their limits.
 
 - forensic_checks.py: the rules (no UI, no network)
 - fetch_forensic_data.py: runs them on every stock and writes data/forensic_flags.csv and data/forensic_summary.csv
 - sec_filings.py: downloads SEC filings, shared with any other script that needs them
-- forensic_view.py: draws the tab
+- forensic_view.py: draws the Red flags view
 - tests/test_forensic.py: run with pytest
 
 The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The SEC asks automated tools to identify themselves, so set SEC_USER_AGENT to your name and email. On GitHub, add it as a repository secret with that name.
@@ -150,7 +153,7 @@ The weekly refresh also runs python fetch_history.py.
 Portfolio X-ray
 
 - portfolio_engine.py: reads pasted holdings and measures overlap, risk and exposure (no UI, no network)
-- portfolio_view.py: draws the tab
+- portfolio_view.py: draws the page
 - fetch_funds.py: downloads sector weights, top holdings and prices for about 65 popular funds (the weekly refresh runs it)
 - tests/test_portfolio.py: run with pytest
 

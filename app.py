@@ -122,7 +122,9 @@ def open_view(name=None, preset=None):
         keep_choices()
     if name in PAGES:
         st.switch_page(PAGES[name])
-    st.switch_page(PAGES["Screener"], query_params={"tab": name} if name else None)
+    # Streamlit remembers the last open view, which would otherwise win over the one asked for.
+    st.session_state["tab"] = name if name in screener_view.VIEWS else screener_view.VIEWS[0]
+    st.switch_page(PAGES["Screener"], query_params={"tab": st.session_state["tab"]})
 
 
 def landing_page():
@@ -142,8 +144,11 @@ def screener_page():
 def stock_page():
     stocks, prices = load_data()
     ticker = stock_view.requested_stock()
-    if not ticker and "last_stock" in st.session_state:  # the browser's Back button drops the address's ending
+    if st.session_state.pop("name_stock", False):
         ticker = st.query_params[stock_view.PARAM] = st.session_state["last_stock"]
+    # The browser's Back button can land on this page without a ticker. Writing the address again there
+    # would undo every press of Back, so the same stock is shown and the address is left alone.
+    ticker = ticker or st.session_state.get("last_stock", "")
     if ticker not in set(stocks["ticker"]):
         tool_data.page_title(
             "Find a stock", f"{ticker} isn't one of the {len(stocks):,} stocks covered here." if ticker
@@ -252,14 +257,20 @@ PAGES = {
 def go_to_stock(page):
     """Open a stock that was clicked, searched for, or named in the address as ?stock=."""
     ticker = st.session_state.pop("open_stock", None)
-    if not ticker and page is not PAGES["Stock"]:
-        ticker = stock_view.requested_stock()
+    if page is PAGES["Stock"]:
+        if ticker:
+            st.query_params[stock_view.PARAM] = ticker
+        return
+    ticker = ticker or stock_view.requested_stock()
     if not ticker:
         return
-    if page is not PAGES["Stock"]:  # so that Back returns to the same page, view and scan
-        params = {key: value for key, value in st.query_params.items() if key != stock_view.PARAM}
-        st.session_state["came_from"] = (next(name for name, other in PAGES.items() if other is page), params)
-    st.switch_page(PAGES["Stock"], query_params={stock_view.PARAM: ticker})
+    # Remembered so that the page's own Back button returns to the same page, view and scan.
+    params = {key: value for key, value in st.query_params.items() if key != stock_view.PARAM}
+    st.session_state["came_from"] = (next(name for name, other in PAGES.items() if other is page), params)
+    # The stock page writes the ticker into its address itself. Passing it here would first add it to this
+    # page's address, and the browser's Back button would then bounce straight forward again.
+    st.session_state["last_stock"], st.session_state["name_stock"] = ticker, True
+    st.switch_page(PAGES["Stock"])
 
 
 restore_choices()
