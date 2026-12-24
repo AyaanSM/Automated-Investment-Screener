@@ -189,7 +189,7 @@ def draw_stock_scans(ticker, matches):
 
 
 def draw_scans():
-    data.page_title("Scans", "Ready-made searches over every stock, or your own rules in plain words.")
+    data.page_title("Discover", "Ready-made searches over every stock, or your own rules in plain words.")
     table, matches = data.scan_table(), data.scan_matches()
     if "scan_mode" not in st.session_state:
         st.session_state["scan_mode"] = BUILD if "q" in st.query_params else READY

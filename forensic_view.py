@@ -93,7 +93,7 @@ def draw_stock_flags(ticker):
 
 
 def draw_red_flags(passing, top):
-    """The Red flags tab: the top of the shortlist first, then every stock that was checked."""
+    """The Red flags view: the top of the shortlist first, then every stock that was checked."""
     st.subheader("Red flags in the filings")
     summary, flags = load_flags()
     if summary is None:
@@ -158,12 +158,12 @@ def draw_red_flags(passing, top):
     checked = summary["status"].ne("unavailable").sum()
     st.caption(
         f"{shown['ticker'].nunique():,} stocks shown. {checked:,} of {len(summary):,} could be checked. "
-        "The Methodology tab gives the exact rules and their limits."
+        "The How it works page gives the exact rules and their limits."
     )
 
 
 def draw_flag_methodology():
-    """The rules and limits, for the Methodology tab."""
+    """The rules and limits, for the How it works page."""
     rows = "\n".join(
         f"| **{check.title}** | {check.rule} | {check.innocent} |" for check in forensic.CHECKS.values()
     )

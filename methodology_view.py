@@ -1,0 +1,122 @@
+"""The How it works page: every formula, and its limits."""
+
+import streamlit as st
+
+from forensic_view import draw_flag_methodology
+from portfolio_view import draw_portfolio_method
+from scans_view import draw_scans_method
+from settings import CORRELATION_LIMIT, CORRELATION_STOCKS
+
+
+def draw_methodology(counts_visits):
+    with st.expander("Which stocks are covered"):
+        st.markdown(
+            """
+The list holds every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
+1,200 with the most-traded other US companies. Most traded means average daily volume over three
+months times share price.
+
+- **One share class per company**, the most traded one. Alphabet appears as GOOGL, not GOOG.
+- **The top-up leaves out** foreign companies, funds and preferred shares.
+- **Stocks without usable Yahoo data are skipped**, so the number scanned can be slightly lower.
+- **Sectors** are the official GICS ones for the S&P 500 and Yahoo's closest match for the rest.
+- **Index lists are free community copies** and can lag an official change by a few days.
+- **Only today's members and most-traded names are here**, so companies that failed or were bought are
+  missing. That is survivorship bias.
+            """
+        )
+    with st.expander("1. Score every stock from 0 to 100", expanded=True):
+        st.markdown(
+            """
+Each metric becomes a percentile rank against every stock in the universe, so 90 means better than
+about 90% of them. Ranks keep one extreme number from dominating the result.
+
+| Pillar | Metrics | Better is |
+|---|---|---|
+| **Value** | Forward P/E, PEG, price/book, free cash flow yield | Low multiples, high yield |
+| **Quality** | Return on equity, operating margin | High |
+| **Growth** | Revenue growth, latest quarter vs. a year earlier | High |
+| **Low risk** | Beta (counts double), debt/equity | Low |
+
+**Composite score** = the weighted average of the four pillars, using your score weights scaled to 100%.
+
+- A negative P/E, PEG or price/book ranks as the worst value, not the cheapest.
+- A missing metric scores a neutral 50.
+- Scores always compare against the full universe, so moving a filter never changes a stock's score.
+            """
+        )
+    with st.expander("2. Remove stocks that break a rule"):
+        st.markdown(
+            """
+A stock must pass every hard filter to be ranked. Missing data fails the filter, because it can't be
+checked. The exception is Financials with no reported debt/equity or free cash flow, since customer
+deposits make those figures meaningless for banks.
+            """
+        )
+    with st.expander("3. Check that the winners are different from each other"):
+        st.markdown(
+            f"""
+The Diversification view of the screener compares one year of daily returns for the top {CORRELATION_STOCKS} stocks and
+flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together behave like one large bet. The Moves with column applies
+the same test to every stock shown in the shortlist.
+            """
+        )
+    with st.expander("4. Look for red flags in the filings"):
+        draw_flag_methodology()
+    with st.expander("How to read a stock's page"):
+        st.markdown(
+            f"""
+Click any row in a table, or use the search at the top of every page. The page has its own address, so you can share it.
+
+- **Why it scores this way** splits the score into the points each pillar adds, using your weights.
+- **The last several years** uses annual figures from SEC filings, restated where the company restated
+  them. Years after a merger or spin-off may not compare with the years before.
+- **Return on equity by year** divides by year-end equity, so it can differ from the current figure, which
+  comes from Yahoo Finance.
+- **Some companies have no yearly history:** recent listings, and foreign companies that don't file US-style
+  accounts in dollars. A figure filed under an unusual label is left blank, not guessed.
+- **What it moves with** compares one year of daily returns with every other stock covered. Above
+  {CORRELATION_LIMIT} counts as close. Among about 1,200 stocks, a few matches will be coincidence.
+            """
+        )
+    draw_scans_method()
+    draw_portfolio_method()
+    with st.expander("Limits to know about"):
+        st.markdown(
+            """
+- **This is a starting list, not advice.** Read the 10-K before acting on any result.
+- **Sectors aren't adjusted for.** Utilities carry more debt and software earns higher margins by
+  nature. Use the sector filter to compare like with like.
+- **REIT earnings look weak** because depreciation is deducted, so their P/E is less useful.
+- **Heavy investment can fail the cash flow filter.** Utilities and companies building data centers
+  can show negative free cash flow while still being profitable. Turn the toggle off to include them.
+- **The data comes from Yahoo Finance** and can be late or wrong. Confirm key figures in SEC filings.
+- **The weights are judgment calls.** The Backtest page shows how the presets would have done, and why
+  that is weak evidence.
+- **Survivorship bias:** the list holds companies that are large today, so past failures are missing.
+- **Correlation is backward-looking.** It covers one year, and stocks often move together more in a crash.
+- **Heavy trading isn't quality.** Some of the most-traded stocks are speculative or unprofitable. The
+  hard filters are what remove them.
+- **Foreign reporters have gaps.** Price/book and free cash flow are left blank for the few companies
+  that don't report in US dollars, such as ASML.
+- **Red flags are only a first look.** They catch six patterns in reported numbers and never affect the score.
+            """
+        )
+    if counts_visits:
+        with st.expander("What this app counts"):
+            st.markdown(
+                "Visits, preset changes, exports and X-ray runs are counted with GoatCounter, without cookies. "
+                "Your tickers, holdings and filter settings are never sent."
+            )
+    with st.expander("Stage 2 roadmap"):
+        st.markdown(
+            """
+| Layer | Stage 1 (now) | Stage 2 |
+|---|---|---|
+| Data | `fetch_data.py` writes CSV files | The same script on a schedule, writing to PostgreSQL |
+| Logic | `screener_engine.py` | **Unchanged**, imported by FastAPI |
+| Interface | `app.py` in Streamlit | Next.js and React calling the API |
+
+The engine has no Streamlit code, no network calls and no file access, so it can move as is.
+            """
+        )

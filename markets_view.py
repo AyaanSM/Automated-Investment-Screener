@@ -140,7 +140,7 @@ def price_list(prices, names, label):
 
 
 def draw_markets(colors):
-    data.page_title("Markets", "How many stocks are taking part, and which groups lead.")
+    data.page_title("Market", "How many stocks are taking part, and which groups lead.")
     breadth, funds, commodities = data.load("breadth"), data.load("funds"), data.load("commodities")
     table = data.scan_table()
     if breadth.empty:
