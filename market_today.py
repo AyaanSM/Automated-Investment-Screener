@@ -16,7 +16,7 @@ import pandas as pd
 
 NEW_YORK = "America/New_York"
 OPENS, CLOSES = time(9, 30), time(16, 0)
-LATE_AFTER = pd.Timedelta(minutes=50)  # the snapshots from GitHub come about every 15 minutes, or later
+LATE_AFTER = pd.Timedelta(minutes=10)  # updates come about every minute
 LITTLE_CHANGED = 0.001
 SHARE_OF_MOST = 0.6
 MATCH_TOLERANCE = 0.002

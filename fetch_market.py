@@ -1,6 +1,7 @@
 """Takes a snapshot of today's market. Runs on a schedule on GitHub, never for a visitor.
 
 Usage:  python fetch_market.py            today's snapshot, in about a minute
+        python fetch_market.py --watch    a new snapshot every minute until the market closes, each one published
         python fetch_market.py --closes   the daily closes every other page uses, in about ten minutes
 
 Writes  data/market_today.json.gz   quotes for every stock, index moves, headlines and what comes next
@@ -9,12 +10,11 @@ Writes  data/market_today.json.gz   quotes for every stock, index moves, headlin
 Yahoo answers 400 stocks in one request, so a snapshot takes about 25 requests, most of them for
 headlines. Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200, all
 listed on the New York Stock Exchange, 15 minutes late. The "delayed" column says which.
-
-The running app also uses live_quotes(), through market_live.py, for one shared update a minute.
 """
 
 import argparse
 import os
+import subprocess
 import sys
 import time
 
@@ -30,7 +30,11 @@ QUOTES_URL = "https://query1.finance.yahoo.com/v7/finance/quote"
 CALENDAR_URL = "https://query1.finance.yahoo.com/v1/finance/visualization"
 QUOTES_PER_REQUEST = 300
 WAITS = (5, 20, 60)
-LIVE_WAITS = (2,)  # one more try, because a new access code often works where the old one failed
+WATCH_WAITS = (2, 5)  # shorter while watching, since the next round comes within a minute anyway
+WATCH_EVERY = 60  # seconds between snapshots
+LINES_EVERY, NEWS_EVERY = 5 * 60, 15 * 60
+WATCH_LIMIT = 5.6 * 3600  # GitHub stops a job after six hours, and the next one in line takes over
+MOST_FAILURES = 20  # in a row. After that the job ends with an error, which GitHub reports by email
 
 INDEXES = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow 30", "^RUT": "Small companies"}
 # name, and how the value is written
@@ -57,6 +61,7 @@ EVENTS = {
     "adp national employment": "Private jobs added (ADP)", "consumer confidence": "Consumer confidence",
     "u mich sentiment": "Consumer sentiment", "durable goods": "Factory orders for long-lasting goods",
 }
+NO_NEWS = {"headlines": [], "events": [], "stockHeadlines": {}}
 EVENT_DAYS = 16
 HEADLINES_PER_LIST = 5  # stocks at the top of each list whose headlines are fetched
 HEADLINES_PER_STOCK = 2
@@ -73,12 +78,8 @@ def forget_login():
     yahoo._crumb = None
 
 
-last_problem = ""  # why the latest request failed, for the page's own status line
-
-
 def ask(call, waits=WAITS):
     """Run a request, waiting and retrying when Yahoo refuses it."""
-    global last_problem
     for wait in (*waits, None):
         try:
             answer = call()
@@ -90,7 +91,6 @@ def ask(call, waits=WAITS):
         except Exception as exc:
             problem = type(exc).__name__
         if wait is None:
-            last_problem = problem
             print(f"    gave up: {problem}")
             return None
         print(f"    {problem}, waiting {wait}s", flush=True)
@@ -102,8 +102,6 @@ def fetch_quotes(symbols, waits=WAITS, timeout=30):
     for start in range(0, len(symbols), QUOTES_PER_REQUEST):
         batch = symbols[start:start + QUOTES_PER_REQUEST]
         answer = ask(lambda: YfData().get(QUOTES_URL, params={"symbols": ",".join(batch)}, timeout=timeout), waits)
-        if answer is None and waits is LIVE_WAITS:
-            break  # a live update that is refused stops at once
         for quote in ((answer or {}).get("quoteResponse") or {}).get("result") or []:
             quotes[quote["symbol"]] = quote
         time.sleep(source.REQUEST_DELAY)
@@ -249,12 +247,24 @@ def read_market(waits=WAITS, timeout=30):
     }
 
 
-def live_quotes():
-    """A quick try for the running app, about four seconds. Raises an error that says why it failed."""
-    prices = read_market(LIVE_WAITS, timeout=10)
-    if prices is None:
-        raise RuntimeError(last_problem or "too few stocks answered")
-    return prices | {"live": True}
+def fetch_news(prices):
+    """The slow part of a snapshot: headlines and the calendar."""
+    now = pd.Timestamp(prices["taken"])
+    return {
+        "headlines": [
+            item for item in recent(fetch_headlines("stock market today", 20), now) if market.about_us_market(item["title"])
+        ][:8],
+        "events": fetch_events(now),
+        "stockHeadlines": fetch_stock_headlines(market.stock_table(prices), now),
+    }
+
+
+def with_lines(prices, lines):
+    """Adds the small charts. They are renewed less often than the prices, so each ends at the price shown."""
+    return prices | {"indexes": [
+        item | {"line": [*lines[item["symbol"]], round(item["price"], 2)] if lines.get(item["symbol"]) else []}
+        for item in prices["indexes"]
+    ]}
 
 
 def take_snapshot():
@@ -263,23 +273,84 @@ def take_snapshot():
     if prices is None:
         print("NOT SAVED: the last snapshot was left alone.")
         return None
-    now = pd.Timestamp(prices["taken"])
-    lines = fetch_day_lines(INDEXES)
-    snapshot = prices | {
-        "indexes": [item | {"line": lines[item["symbol"]]} for item in prices["indexes"]],
-        "headlines": [
-            item for item in recent(fetch_headlines("stock market today", 20), now) if market.about_us_market(item["title"])
-        ][:8],
-        "events": fetch_events(now),
-    }
-    snapshot["stockHeadlines"] = fetch_stock_headlines(market.stock_table(snapshot), now)
-    return snapshot
+    return with_lines(prices, fetch_day_lines(INDEXES)) | fetch_news(prices)
 
 
 def save_snapshot(snapshot):
     temporary = feed.LOCAL_FILE.with_suffix(".tmp")
     temporary.write_bytes(feed.pack(snapshot))
     os.replace(temporary, feed.LOCAL_FILE)
+
+
+def publish():
+    """Replace the file on GitHub that the app reads. Raises an error if GitHub doesn't take it."""
+    done = subprocess.run(
+        ["gh", "release", "upload", "market-data", str(feed.LOCAL_FILE), "--clobber"], capture_output=True, text=True, timeout=60,
+    )
+    if done.returncode:
+        raise RuntimeError(f"GitHub refused the snapshot: {done.stderr.strip()[:200]}")
+
+
+def next_step(prices, now):
+    """What the watch does at this moment: "wait" for the open, "go" on, or "stop"."""
+    now = market.as_new_york(now)
+    minute = now.hour * 60 + now.minute
+    if now.day_of_week > 4 or minute >= 16 * 60 + 5:
+        return "stop"
+    if minute < 9 * 60 + 30:
+        return "wait"
+    # On holidays and after an early close Yahoo doesn't report regular trading. It can start a little late.
+    trading = prices is None or (prices["state"] == "REGULAR" and market.session_date(prices) == now.date())
+    return "go" if trading or minute < 9 * 60 + 45 else "stop"
+
+
+class Watch:
+    """Takes and publishes snapshots, and remembers the parts that aren't renewed every time."""
+
+    def __init__(self):
+        self.lines, self.news, self.lines_due, self.news_due = {}, None, 0, 0
+
+    def round(self):
+        """One snapshot. Returns its prices, or raises an error."""
+        started = time.monotonic()
+        prices = read_market(WATCH_WAITS, timeout=15)
+        if prices is None:
+            raise RuntimeError("Yahoo didn't answer for enough stocks")
+        if started >= self.lines_due:
+            self.lines, self.lines_due = fetch_day_lines(INDEXES), started + LINES_EVERY
+        if self.news is None:  # the headlines take a while, so show the first prices without waiting for them
+            old = feed.read_local() or {}
+            self.news = {key: old.get(key) or empty for key, empty in NO_NEWS.items()}
+        save_snapshot(with_lines(prices, self.lines) | self.news)
+        publish()
+        if started >= self.news_due:
+            self.news, self.news_due = fetch_news(prices), started + NEWS_EVERY  # goes out with the next round
+        return prices
+
+
+def watch(minutes=None):
+    """Publish a new snapshot every minute until the market closes. minutes sets a fixed length, for a test."""
+    began, watcher, prices, failures = time.monotonic(), Watch(), None, 0
+    while True:
+        length = time.monotonic() - began
+        step = next_step(prices, pd.Timestamp.now(tz="UTC"))
+        if (length >= minutes * 60) if minutes else (step == "stop" or length >= WATCH_LIMIT):
+            return True
+        if step == "wait" and not minutes:
+            time.sleep(20)
+            continue
+        started = time.monotonic()
+        try:
+            prices, failures, result = watcher.round(), 0, "published"
+        except Exception as exc:  # one bad minute must not end the day
+            failures, result = failures + 1, f"failed: {type(exc).__name__}: {exc}"
+        spent = time.monotonic() - started
+        print(f"{pd.Timestamp.now(tz=market.NEW_YORK):%H:%M:%S} {result} ({spent:.0f}s)", flush=True)
+        if failures >= MOST_FAILURES:
+            print("Stopping: too many failures in a row.")
+            return False
+        # After failures, leave Yahoo alone for longer: one minute more each time, up to ten.
+        time.sleep(max(WATCH_EVERY - spent, 1) + 60 * min(failures, 10))
 
 
 def refresh_closes():
@@ -301,8 +372,13 @@ def refresh_closes():
 def main():
     options = argparse.ArgumentParser(description="Take a snapshot of today's market.")
     options.add_argument("--closes", action="store_true", help="refresh the daily closes instead")
-    if options.parse_args().closes:
+    options.add_argument("--watch", action="store_true", help="publish a snapshot every minute until the close")
+    options.add_argument("--minutes", type=float, help="watch for this long whatever the market does, for a test")
+    chosen = options.parse_args()
+    if chosen.closes:
         return 0 if refresh_closes() else 1
+    if chosen.watch:
+        return 0 if watch(chosen.minutes) else 1
     snapshot = take_snapshot()
     if snapshot is None:
         return 1

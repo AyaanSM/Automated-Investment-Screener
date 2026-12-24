@@ -1,7 +1,7 @@
 """Reads the latest market snapshot. No Streamlit and no Yahoo.
 
-GitHub takes a new snapshot about every 15 minutes while the market is open (see
-.github/workflows/market-today.yml) and attaches it to the "market-data" release of the repository,
+GitHub takes a new snapshot about every minute while the market is open (see
+.github/workflows/market-live.yml) and attaches it to the "market-data" release of the repository,
 where the app can read it without a new deploy. A copy in data/ is saved after every close, for when
 GitHub can't be reached and for running the app on your own computer.
 """

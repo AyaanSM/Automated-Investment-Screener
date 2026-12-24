@@ -28,7 +28,7 @@ LIST_NOTES = {
 @st.cache_resource
 def _live():
     """One copy for the whole app, however many people have it open."""
-    return market_live.from_yahoo()
+    return market_live.LiveMarket()
 
 
 def latest():
@@ -228,20 +228,18 @@ def draw_last_check():
     snapshot = latest()
     if snapshot:
         taken = market.as_new_york(snapshot["taken"])
-        origin = "straight from Yahoo Finance" if snapshot.get("live") else "through the saved snapshot"
-        st.caption(f"Prices last checked on {day_text(taken)} at {market.clock(taken)} New York time, {origin}.")
-        if _live().problem:
-            st.caption(f"Minute-by-minute prices aren't available right now ({html.escape(_live().problem)}). The app will try again.")
+        st.caption(f"Prices last checked on {day_text(taken)} at {market.clock(taken)} New York time.")
 
 
 def draw_market_method():
     st.markdown(
-        "**How current it is.** While the market is open and somebody has this page open, prices are renewed about "
-        "once a minute and the page updates by itself. All visitors share the same update. Yahoo Finance gives most "
-        "of these stocks within seconds, but roughly a quarter of them, all listed on the New York Stock Exchange, "
-        "about 15 minutes late. Oil and gold are about 10 minutes late. If Yahoo stops answering, the page falls back "
-        "to a snapshot taken about every 15 minutes. The time above the prices always says how old they are. Headlines and the calendar come with that snapshot. "
-        "Prices before the open and in the evening aren't shown. This page isn't fast enough for day trading.\n\n"
+        "**How current it is.** While the market is open, a scheduled job takes the price of every stock about once a "
+        "minute, and this page updates by itself. Expect prices one to two minutes old. Yahoo Finance itself gives "
+        "most of these stocks within seconds, but roughly a quarter of them, all listed on the New York Stock "
+        "Exchange, about 15 minutes late. Oil and gold are about 10 minutes late. The job runs for free on GitHub, "
+        "which can start it late, and the time above the prices always says how old they are. Headlines are renewed "
+        "every 15 minutes. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
+        "day trading.\n\n"
         "**What is ranked.** Only the stocks in Offherd, about 1,200 of the most traded in the US. Very small companies "
         "that jumped today aren't here.\n\n"
         "**Volume.** Today's shares traded are compared with a normal full day, so the number starts near zero in the "
