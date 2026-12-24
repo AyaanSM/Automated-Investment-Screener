@@ -16,9 +16,9 @@ Weighted Composite Scoring (0–100): Normalizes financial metrics using cross-s
 
 Concentration & Correlation Check: Visualizes pairwise 1-year daily return correlations across the top-ranked shortlist and automatically flags pairs with correlation > 0.75.
 
-Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, color-coded by GICS sector) and a correlation heatmap.
+Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, with passing stocks highlighted) and a correlation heatmap.
 
-AI-Analyst Ready Export: One-click Download Shortlist CSV exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
+AI-Analyst Ready Export: One-click Export shortlist (CSV) exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
 Rate-Limit Resilient Architecture: Reads from cached local CSV data so user interactions stay fast and crash-free without triggering live API throttling.
 
