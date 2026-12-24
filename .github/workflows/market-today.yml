@@ -1,6 +1,8 @@
 name: Update today's market
 
 on:
+  push:
+    branches: [claude/project-thread-ef12gu]
   schedule: # UTC. New York is 4 hours behind in summer and 5 in winter, so these hours cover both.
     - cron: "7,22,37,52 13-20 * * 1-5" # about every 15 minutes while the market is open
     - cron: "20 21 * * 1-5" # after the close: a last snapshot, and the daily closes for every other page
@@ -18,7 +20,7 @@ concurrency:
   group: market-today
 
 env:
-  CLOSES: ${{ github.event.schedule == '20 21 * * 1-5' || inputs.closes == true }}
+  CLOSES: ${{ github.event.schedule == '20 21 * * 1-5' || inputs.closes == true || github.event_name == 'push' }}
 
 jobs:
   update:
