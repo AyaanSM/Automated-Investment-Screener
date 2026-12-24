@@ -336,37 +336,40 @@ SCANS = {
 # ---------------------------------------------------------------- one table with every metric
 
 
+# Columns the derived ones are made from, or that a page shows as they are.
+SOURCE_COLUMNS = {
+    "allTimeHigh", "analystTarget", "averageVolume", "averageVolume10d", "operatingIncome", "enterpriseValue",
+    "returnOnCapital", "totalCash", "totalDebt", "totalRevenue", "ebitda", "quarterIncome", "quarterIncomeYearAgo",
+    "quarterSalesGrowth", "industry", "trailingEps", "nextEarnings", "nextEarningsIsEstimate", "lastEarnings",
+    "listedSince", "insiderBought", "insiderSold",
+}
+
+
 def build_table(stocks, signals, long_term, flags, insiders, institutions, today):
     """Join everything on ticker and add the derived columns. Missing tables may be empty frames."""
     out = stocks.set_index("ticker", drop=False)
     out.index.name = None
     for extra in (signals, long_term, insiders, institutions):
         out = out.join(extra[[column for column in extra if column not in out]])
-    for column in {field.column for field in FIELDS.values()} - set(out):
-        out[column] = np.nan
+    absent = sorted((SOURCE_COLUMNS | {field.column for field in FIELDS.values()}) - set(out))
+    out = out.join(pd.DataFrame(np.nan, index=out.index, columns=absent))
     today = pd.Timestamp(today)
 
     def ratio(top, bottom):
         return out[top] / out[bottom].where(out[bottom] > 0)
 
     out["fcfYield"] = ratio("freeCashflow", "marketCap")
-    out["belowAllTimeHigh"] = (1 - ratio("price", "allTimeHigh")).clip(lower=0) if "allTimeHigh" in out else np.nan
-    out["analystUpside"] = ratio("analystTarget", "price") - 1 if "analystTarget" in out else np.nan
-    if "averageVolume" in out:
-        out["volumeSurge"] = ratio("averageVolume10d", "averageVolume")
-        out["dollarVolume"] = out["averageVolume"] * out["price"]
-        out["earningsYield"] = ratio("operatingIncome", "enterpriseValue")
-        for name in ("totalCash", "totalDebt", "totalRevenue", "ebitda"):
-            out[f"{name}B"] = out[name] / 1e9
-        dates = {name: pd.to_datetime(out[name], errors="coerce") for name in ("nextEarnings", "lastEarnings", "listedSince")}
-        ahead = (dates["nextEarnings"] - today).dt.days
-        out["daysToResults"] = ahead.where(ahead >= 0)
-        behind = (today - dates["lastEarnings"]).dt.days
-        out["daysSinceResults"] = behind.where(behind >= 0)
-        out["yearsListed"] = (today - dates["listedSince"]).dt.days / 365.25
-    out["freeCashflowB"] = out["freeCashflow"] / 1e9
-    for name in ("quarterIncome", "quarterIncomeYearAgo"):
-        out[f"{name}B"] = out[name] / 1e9 if name in out else np.nan
+    out["belowAllTimeHigh"] = (1 - ratio("price", "allTimeHigh")).clip(lower=0)
+    out["analystUpside"] = ratio("analystTarget", "price") - 1
+    out["volumeSurge"] = ratio("averageVolume10d", "averageVolume")
+    out["dollarVolume"] = out["averageVolume"] * out["price"]
+    out["earningsYield"] = ratio("operatingIncome", "enterpriseValue")
+    for name in ("freeCashflow", "totalCash", "totalDebt", "totalRevenue", "ebitda", "quarterIncome", "quarterIncomeYearAgo"):
+        out[f"{name}B"] = out[name] / 1e9
+    dates = {name: pd.to_datetime(out[name], errors="coerce") for name in ("nextEarnings", "lastEarnings", "listedSince")}
+    ahead, behind = (dates["nextEarnings"] - today).dt.days, (today - dates["lastEarnings"]).dt.days
+    out["daysToResults"], out["daysSinceResults"] = ahead.where(ahead >= 0), behind.where(behind >= 0)
+    out["yearsListed"] = (today - dates["listedSince"]).dt.days / 365.25
 
     # Nobody trading is a real zero here, as long as the file with the trades exists.
     if len(insiders):
@@ -378,8 +381,7 @@ def build_table(stocks, signals, long_term, flags, insiders, institutions, today
 
     # Greenblatt leaves out financials and utilities, whose capital means something different.
     eligible = ~out["sector"].isin(["Financials", "Utilities"])
-    pair = out.loc[eligible, ["earningsYield", "returnOnCapital"]] if "returnOnCapital" in out else out.iloc[0:0]
-    pair = pair.dropna().astype(float)
+    pair = out.loc[eligible, ["earningsYield", "returnOnCapital"]].dropna().astype(float)
     if len(pair):
         out["magicRank"] = pair.rank(ascending=False).sum(axis=1).rank(method="min")
     return out

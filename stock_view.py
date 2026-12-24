@@ -415,8 +415,8 @@ def draw_clickable(table, key, **options):
 
 # ---------------------------------------------------------------- the page
 
-def draw_stock_page(ticker, stocks, prices, ranked, passing, filters, weights, preset, limit, colors):
-    """Draw the page. ranked is the whole scored universe, best first."""
+def draw_stock_page(ticker, stocks, prices, ranked, passing, filters, weights, preset, limit, colors, draw_more):
+    """Draw the page. ranked is the whole scored universe, best first. draw_more(ticker) adds the last sections."""
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     row = stock.iloc[0]
@@ -434,6 +434,7 @@ def draw_stock_page(ticker, stocks, prices, ranked, passing, filters, weights, p
     draw_stock_flags(ticker)
     draw_trend(load_history(ticker), row["sector"], colors)
     draw_neighbors(ticker, stocks, passing, _correlations(ticker, prices.index.max(), prices), limit)
+    draw_more(ticker)
     st.caption(
         "Current metrics come from Yahoo Finance and yearly figures from SEC filings. Either can be late or "
         f"wrong, so check the [filings](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K) "
