@@ -113,7 +113,7 @@ def _style(colors):
 .st-key-sc_race_all button p {{color: {surface};}}
 
 /* A card is a drawing with a see-through button over it, so all of it can be clicked or reached by keyboard */
-[class*="st-key-sc-card-"] {{position: relative; height: 100%; min-height: 9.6rem; border: 1px solid {line};
+[class*="st-key-sc-card-"] {{position: relative; height: 100%; min-height: 10.4rem; border: 1px solid {line};
   background: {surface}; border-radius: 16px; padding: 1.1rem 1.2rem; transition: border-color .15s;}}
 [class*="st-key-sc-card-"]:is(:hover, :focus-within) {{border-color: {accent};}}
 [class*="st-key-sc-card-"]:has(:focus-visible) {{outline: 2px solid {accent}; outline-offset: 2px;}}
@@ -450,7 +450,7 @@ def draw_results(table, found, columns, sort, ascending, unknown, name, ratio=No
     _download(shown, name, action)
     text = "Click a row to open that stock's page."
     if unknown:
-        text += f" {unknown:,} stocks couldn't be fully checked because a number is missing, and were left out if it mattered."
+        text += f" {unknown:,} {'stock' if unknown == 1 else 'stocks'} couldn't be fully checked because a number is missing, and that can keep a stock off the list."
     st.caption(text)
 
 

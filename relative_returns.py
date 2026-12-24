@@ -53,10 +53,24 @@ class Span(NamedTuple):
 
 
 def _same_dates(prices, market):
-    """Daily closes of the stocks and SPY on SPY's trading days, with short gaps filled."""
+    """Daily closes of the stocks and SPY over the days both files cover, with short gaps filled."""
     market = market.dropna()
-    prices = prices[prices.index >= market.index[0]].ffill(limit=5)
+    prices = prices[(prices.index >= market.index[0]) & (prices.index <= market.index[-1])].ffill(limit=5)
     return prices, market.reindex(prices.index).ffill()
+
+
+def _match_scale(monthly, prices, market):
+    """Month-end closes restated to the daily files' dividend adjustment.
+
+    The daily closes are refreshed more often. After a dividend the source lowers every earlier price, so
+    without this a long return would miss the dividends paid since the monthly file was made.
+    """
+    daily = prices.assign(**{BENCHMARK: market})
+    shared = [day for day in monthly.index if daily.index[0] <= day <= daily.index[-1]]
+    if not shared:
+        return monthly
+    factor = daily[daily.index <= shared[-1]].iloc[-1] / monthly.loc[shared[-1]]
+    return monthly * factor.reindex(monthly.columns).replace([np.inf, -np.inf], np.nan).fillna(1)
 
 
 def _start_row(index, period):
@@ -81,6 +95,8 @@ def against_market(prices, monthly, market):
         return out, spans
     prices, market = _same_dates(prices, market)
     last, end = prices.iloc[-1], prices.index[-1]
+    if BENCHMARK in monthly and len(monthly):
+        monthly = _match_scale(monthly, prices, market)
     long_enough = prices.iloc[-signals.YEAR:].count() >= signals.MIN_YEAR
 
     for key, period in PERIODS.items():
