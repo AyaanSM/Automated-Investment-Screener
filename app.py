@@ -276,7 +276,7 @@ def draw_opening(finding, detail=""):
 def describe_result(scanned, passing, pairs):
     if passing.empty:
         return "No stocks pass these filters"
-    passed = f"{len(passing)} of {len(scanned)} stocks {'passes' if len(passing) == 1 else 'pass'}"
+    passed = f"{len(passing):,} of {len(scanned):,} stocks {'passes' if len(passing) == 1 else 'pass'}"
     if len(passing) == 1:
         return passed
     group = f"top {min(CORRELATION_STOCKS, len(passing))}"
@@ -297,8 +297,8 @@ def draw_kpis(scanned, passing):
     pe = passing.loc[passing["forwardPE"] > 0, "forwardPE"]
     roe = passing["returnOnEquity"].dropna() * 100
     columns = st.columns(4)
-    columns[0].metric("Total scanned", len(scanned))
-    columns[1].metric("Passing filters", len(passing))
+    columns[0].metric("Total scanned", f"{len(scanned):,}")
+    columns[1].metric("Passing filters", f"{len(passing):,}")
     columns[2].metric(
         "Avg forward P/E", f"{pe.mean():.1f}" if len(pe) else "n/a",
         help=f"Average of the passing stocks. Median: {pe.median():.1f}" if len(pe) else None,
@@ -454,13 +454,14 @@ def draw_scatter(ranked, passing, filters):
     data["cap"] = data["marketCap"] / 1e9
     data["status"] = np.where(data["passes"], PASSES, FAILS)
 
-    # Fit the axes to the passing stocks so one extreme outlier can't flatten the chart.
+    # Fit the axes to the bulk of the passing stocks so a few extreme ones can't flatten the chart.
     shown = data[data["passes"]]
     x_end = max(shown["forwardPE"].max(), filters["max_pe"] or 0) * 1.35
     y_start = min(shown["growth"].min(), 0) - 8
-    y_end = max(shown["growth"].max(), 20) * 1.18
+    y_end = max(min(shown["growth"].max(), shown["growth"].quantile(0.9) * 2), 20) * 1.18
     inside = data["forwardPE"].le(x_end) & data["growth"].between(y_start, y_end)
-    outside = int((~inside).sum())
+    filtered_outside = int((~inside & ~data["passes"]).sum())
+    passing_outside = data[~inside & data["passes"]].sort_values("compositeScore", ascending=False)
     data = data[inside].sort_values("growth", ascending=False)
 
     top_tickers = set(passing["ticker"].head(CORRELATION_STOCKS))
@@ -482,6 +483,8 @@ def draw_scatter(ranked, passing, filters):
             "Score %{customdata[4]:.0f}<extra></extra>"
         ),
     )
+    # With about a thousand filtered-out stocks, solid gray would bury the ones that pass.
+    figure.update_traces(marker={"opacity": 0.35, "line": {"width": 0}}, selector={"name": FAILS})
     figure.for_each_trace(
         lambda trace: trace.update(textposition=[row[5] for row in trace.customdata])
     )
@@ -508,8 +511,16 @@ def draw_scatter(ranked, passing, filters):
         "Higher and further left is better: faster growth at a lower price. Bubble size is market cap. "
         f"Labels mark the top {CORRELATION_STOCKS}."
     )
-    if outside:
-        note += f" {outside} filtered-out {'stock sits' if outside == 1 else 'stocks sit'} beyond the axes."
+    if len(passing_outside):
+        named = ", ".join(
+            f"{stock.ticker} (P/E {stock.forwardPE:.1f}, growth {stock.growth:.0f}%)"
+            for stock in passing_outside.head(5).itertuples()
+        )
+        more = len(passing_outside) - 5
+        note += f" Passing but beyond the axes: {named}{f' and {more} more' if more > 0 else ''}."
+    if filtered_outside:
+        ending = "stock sits" if filtered_outside == 1 else "stocks sit"
+        note += f" {filtered_outside} filtered-out {ending} beyond the axes."
     st.caption(note)
 
 
@@ -557,11 +568,25 @@ def draw_correlation(passing, matrix, pairs):
     note = "Correlation of daily returns over one year. 1 means lockstep. Zero or below has no shading."
     missing = [t for t in passing["ticker"].head(CORRELATION_STOCKS) if t not in matrix.columns]
     if missing:
-        note += " No price history: " + ", ".join(missing) + "."
+        note += " Too little price history to compare: " + ", ".join(missing) + "."
     st.caption(note)
 
 
 def draw_methodology():
+    with st.expander("Which stocks are covered"):
+        st.markdown(
+            """
+The list holds every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
+1,200 with the most-traded other US companies. Most traded means average daily volume over three
+months times share price.
+
+- **One share class per company**, the most traded one. Alphabet appears as GOOGL, not GOOG.
+- **The top-up leaves out** foreign companies, funds and preferred shares.
+- **Stocks without usable Yahoo data are skipped**, so the number scanned can be slightly lower.
+- **Sectors** are the official GICS ones for the S&P 500 and Yahoo's closest match for the rest.
+- **Index lists are free community copies** and can lag an official change by a few days.
+            """
+        )
     with st.expander("1. Score every stock from 0 to 100", expanded=True):
         st.markdown(
             """
@@ -609,7 +634,12 @@ the same test to every stock shown in the shortlist.
   can show negative free cash flow while still being profitable. Turn the toggle off to include them.
 - **The data comes from Yahoo Finance** and can be late or wrong. Confirm key figures in SEC filings.
 - **The weights are judgment calls** and have not been backtested.
-- **Survivorship bias:** the list holds companies that are large today, so past failures are missing.
+- **Survivorship bias:** the list holds companies that are in an index or heavily traded today, so past
+  failures are missing.
+- **Heavy trading isn't quality.** Some of the most-traded stocks are speculative or unprofitable. The
+  hard filters are what remove them.
+- **Foreign reporters have gaps.** Price/book and free cash flow are left blank for the few companies
+  that don't report in US dollars, such as ASML.
 - **Correlation is backward-looking.** It covers one year, and stocks often move together more in a crash.
 - **This screen doesn't detect accounting problems.** Check cash flow and red flags in the filings.
             """
@@ -659,7 +689,7 @@ def main():
 
     draw_opening(
         describe_result(ranked, passing, pairs),
-        f"US large caps, ranked on value, quality, growth and risk. Prices through {prices.index.max():%B %d, %Y}.",
+        f"US-listed stocks, ranked on value, quality, growth and risk. Prices through {prices.index.max():%B %d, %Y}.",
     )
     warn_if_stale(prices)
     draw_kpis(ranked, passing)

@@ -30,7 +30,8 @@ us-fundamental-screener/
 ├── app.py                  # Streamlit web dashboard & interactive UI
 ├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
 ├── fetch_data.py           # Automated data ingestion pipeline (yfinance)
-├── tickers.csv             # Configurable US equity universe (swap in S&P 500 or custom lists)
+├── build_universe.py       # Rebuilds tickers.csv from the major indexes and trading volume
+├── tickers.csv             # The 1,200 stocks to screen (swap in any custom list)
 ├── requirements.txt        # Python dependencies
 └── data/
     ├── stock_data.csv      # Cached fundamental snapshot
@@ -66,10 +67,19 @@ pip install -r requirements.txt
 python fetch_data.py
 
 
+(Optional) Rebuild the stock list, about once a quarter. This replaces tickers.csv
+
+python build_universe.py
+
+
 Run the web app
 
 streamlit run app.py
 
+
+Stock Universe
+
+About 1,200 US-listed stocks: every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up with the most-traded other US companies by average daily dollar volume. One share class per company. Index lists come from github.com/datasets/s-and-p-500-companies, github.com/benjaminpo/finance-dataset and github.com/unliftedq/index-constitution, and company home countries from github.com/rreichel3/US-Stock-Symbols. A full data refresh takes about half an hour, because stocks are fetched one at a time to stay under Yahoo's limits.
 
 Methodology Overview
 
