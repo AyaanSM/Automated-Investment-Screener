@@ -106,7 +106,7 @@ Today's Market
 The Market page opens on the latest trading day: index moves, top gainers and losers, most-traded stocks, unusual volume, sectors, headlines, and the results and economic releases coming up. Visitors never cause a Yahoo request.
 
 - .github/workflows/market-today.yml: takes a snapshot about every 15 minutes while the market is open and attaches it to the "market-data" release, where the app reads it. After the close it also refreshes the daily closes behind every other page and commits them. GitHub can start scheduled jobs late.
-- fetch_market.py: downloads the snapshot (python fetch_market.py) and the daily closes (add --closes)
+- fetch_market.py: downloads the snapshot (python fetch_market.py) or the daily closes (python fetch_market.py --closes)
 - market_feed.py: reads the newest snapshot (no UI, no Yahoo)
 - market_today.py: rankings, returns, wording and how old the prices are (no UI, no network)
 - today_view.py: the page

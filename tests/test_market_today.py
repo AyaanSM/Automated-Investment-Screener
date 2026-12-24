@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from streamlit.testing.v1 import AppTest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -143,3 +144,26 @@ def test_snapshots_survive_saving_and_bad_files(snapshot, tmp_path):
 def test_other_countries_are_left_out_of_the_news():
     assert not market.about_us_market("Canadian Stock Market Today: TSX futures edge higher")
     assert market.about_us_market("Stock market today: Dow gains as Canadian oil talks end")
+
+
+def draw_page():
+    import streamlit as st
+
+    import today_view
+
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    colors = {name: "#0b6b4f" for name in ("accent", "ink", "muted", "line", "faded", "surface")}
+    today_view.draw_today(colors)
+    today_view.draw_market_strip(colors)
+
+
+@pytest.mark.parametrize("state", ["none", "bare", "falling"])
+def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state):
+    if state == "falling":  # nothing rose, and no sector answered
+        snapshot |= {"sectors": [], "stocks": [stock("AAA", -0.1), stock("BBB", -0.2)]}
+    monkeypatch.setattr(feed, "read_remote", lambda: None if state == "none" else snapshot)
+    monkeypatch.setattr(feed, "read_local", lambda: None)
+    page = AppTest.from_function(draw_page, default_timeout=30).run()
+    assert not page.exception
+    assert ("hasn't been collected" in page.info[0].value) if state == "none" else len(page.metric) == 2

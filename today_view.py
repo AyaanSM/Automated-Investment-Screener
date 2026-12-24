@@ -65,8 +65,8 @@ def draw_styles(colors):
     .mk-list small {{display: block; color: {colors['muted']}; font-size: .85rem;}}
     .mk-list small b {{color: {colors['accent']}; font-weight: 600;}}
     @media (max-width: 640px) {{
-      .st-key-mk-tiles [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
-      .st-key-mk-tiles [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
+      [class*="st-key-mk-tiles"] [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
+      [class*="st-key-mk-tiles"] [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
     }}
     </style>""")
 
@@ -80,7 +80,7 @@ def draw_tiles(snapshot, extra=False):
     items = list(snapshot["indexes"])
     if extra:
         items += [item for item in snapshot["others"] if item["symbol"] == "^VIX"]
-    for column, item in zip(st.container(border=True, key="mk-tiles").columns(len(items)), items):
+    for column, item in zip(st.container(border=True, key="mk-tiles-strip" if extra else "mk-tiles").columns(len(items)), items):
         column.metric(
             item["name"], f"{item['price']:,.2f}" if item["price"] < 100 else f"{item['price']:,.0f}", f"{item['change']:+.2%}",
             delta_color="primary" if item["change"] > 0 else "off", chart_data=item.get("line") or None,
@@ -172,7 +172,7 @@ def draw_movers(snapshot, table):
 def draw_sectors(snapshot, colors):
     moves = market.sector_moves(snapshot)[::-1] * 100
     figure = go.Figure(go.Bar(
-        x=moves, y=moves.index, orientation="h", text=[f"{move:+.1f}%" for move in moves], textposition="outside", cliponaxis=False,
+        x=moves, y=moves.index, orientation="h", text=[f"{move:+.2f}%" for move in moves], textposition="outside", cliponaxis=False,
         marker={"color": [colors["accent"] if move > 0 else colors["faded"] for move in moves], "cornerradius": 4},
         textfont={"color": colors["ink"]}, hovertemplate="%{y}: %{x:+.2f}%<extra></extra>",
     ))

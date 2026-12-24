@@ -1,10 +1,10 @@
 """Takes a snapshot of today's market. Runs on a schedule on GitHub, never for a visitor.
 
 Usage:  python fetch_market.py            today's snapshot, in about a minute
-        python fetch_market.py --closes   the snapshot plus the daily closes every other page uses
+        python fetch_market.py --closes   the daily closes every other page uses, in about ten minutes
 
 Writes  data/market_today.json.gz   quotes for every stock, index moves, headlines and what comes next
-        data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, only with --closes
+        data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
 Yahoo answers 400 stocks in one request, so a snapshot takes about 25 requests, most of them for
 headlines. US prices are live or up to 15 minutes late, depending on the exchange.
@@ -257,15 +257,16 @@ def refresh_closes():
 
 def main():
     options = argparse.ArgumentParser(description="Take a snapshot of today's market.")
-    options.add_argument("--closes", action="store_true", help="also refresh the daily closes")
-    closes = options.parse_args().closes
+    options.add_argument("--closes", action="store_true", help="refresh the daily closes instead")
+    if options.parse_args().closes:
+        return 0 if refresh_closes() else 1
     snapshot = take_snapshot()
-    if snapshot:
-        save_snapshot(snapshot)
-        print(f"Saved {len(snapshot['stocks'])} quotes, market {snapshot['state']}, "
-              f"{len(snapshot['stockHeadlines'])} stocks with headlines, {len(snapshot['events'])} events")
-    done = refresh_closes() if closes else True
-    return 0 if snapshot and done else 1
+    if snapshot is None:
+        return 1
+    save_snapshot(snapshot)
+    print(f"Saved {len(snapshot['stocks'])} quotes, market {snapshot['state']}, "
+          f"{len(snapshot['stockHeadlines'])} stocks with headlines, {len(snapshot['events'])} events")
+    return 0
 
 
 if __name__ == "__main__":

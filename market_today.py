@@ -195,7 +195,7 @@ def summarize(snapshot, table, now):
     else:
         verb = ("is up" if live else "rose") if move > 0 else ("is down" if live else "fell")
         if share >= SHARE_OF_MOST:
-            title = f"The market {verb}, and most stocks went along"
+            title = f"The market {verb}, along with most stocks"
         elif share >= 1 - SHARE_OF_MOST:
             title = f"The market {verb}, but stocks {'are' if live else 'were'} split"
         else:
