@@ -239,7 +239,27 @@ def find_splits(facts):
         explained = np.prod([known for when, known in splits if day - gap < when <= day])
         if abs(ratio / explained - 1) > SPLIT_MATCH:
             splits.append((day, float(ratio / explained)))
-    return sorted(splits)
+    return sorted(splits + _split_within_year(shares, splits))
+
+
+def _split_within_year(shares, found):
+    """A split seen only in quarters that were restated after the annual report, or nothing.
+
+    The year's own count is restated a year later. Until then it is compared with the first six and nine
+    months of the same year, using basic shares, which hardly differ between those periods.
+    """
+    basic = shares[shares["tag"].eq("WeightedAverageNumberOfSharesOutstandingBasic")]
+    days = (basic["end"] - basic["start"]).dt.days
+    annual = basic[days.between(350, 380)].tail(1)
+    if annual.empty:
+        return []
+    year = annual.iloc[0]
+    later = basic[days.between(170, 290) & basic["start"].eq(year["start"]) & (basic["filed"] > year["filed"])]
+    ratios = later["val"] / year["val"]
+    split = min(SPLITS, key=lambda ratio: abs(ratios.median() / ratio - 1)) if len(later) >= 2 else 1
+    close = len(later) >= 2 and (ratios / split - 1).abs().max() <= 0.04 and not 0.6 < split < 1.9
+    day = later["filed"].min().toordinal() if close else None
+    return [(day, float(split))] if close and all(when <= year["filed"].toordinal() for when, _ in found) else []
 
 
 def _shares(known, end, measure, splits):

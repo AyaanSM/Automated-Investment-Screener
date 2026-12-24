@@ -116,6 +116,14 @@ def test_two_splits_between_filings_are_not_counted_twice():
     assert np.prod([ratio for _, ratio in statements.find_splits(facts)]) == 4
 
 
+def test_split_after_the_annual_report_shows_in_restated_quarters():
+    basic = "WeightedAverageNumberOfSharesOutstandingBasic"
+    facts = filed(
+        year(basic, 2025, 138e6), (basic, "2025-01-01", "2025-06-30", "2026-07-29", 674e6), (basic, "2025-01-01", "2025-09-30", "2026-10-28", 681e6),
+    )
+    assert [ratio for _, ratio in statements.find_splits(facts)] == [5]
+
+
 def test_one_restated_count_is_not_a_split():
     assert statements.find_splits(filed(year(SHARES, 2024, 100e6), year(SHARES, 2024, 200e6, "2026-02-10"))) == []
 

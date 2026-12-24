@@ -184,6 +184,16 @@ _SCRIPT = """<script>
     document.querySelectorAll('.co-table:not([data-set])').forEach(box => { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; });
     mark();
   };
+  // A newly opened stock starts at the top, or at the section named in the address.
+  const stock = links[0].textContent;
+  if (window.offherdStock !== stock) {
+    window.offherdStock = stock;
+    const page = document.querySelector('[data-testid="stMain"]');
+    const aim = location.hash.slice(1);
+    if (!aim && page) page.scrollTo(0, 0);
+    // The sections below are still being drawn, so the place moves for a moment.
+    if (aim) [800, 1800, 3000].forEach(wait => setTimeout(() => document.getElementById(aim)?.scrollIntoView(), wait));
+  }
   [100, 600, 1500, 3000].forEach(wait => setTimeout(settle, wait));
 })();
 </script>"""
@@ -426,7 +436,7 @@ def _price_figure(ticker, months, colors):
         closes = shown["close"]
         busiest = shown["volume"].max() or 1
         # Volume keeps to the bottom quarter and has no scale of its own: it is there for its shape.
-        figure.update_layout(yaxis={"range": [0, busiest * 4], "visible": False}, yaxis2={"overlaying": "y", "side": "left"})
+        figure.update_layout(yaxis={"range": [0, busiest * 4], "visible": False}, yaxis2={"overlaying": "y", "side": "left", "tickmode": "auto"})
         note = "Daily closes, adjusted for splits and dividends. Gray bars show shares traded."
     else:
         closes = data.load("monthly_closes")
