@@ -3,7 +3,7 @@
 # TO SWAP THE UNIVERSE: replace the rows below the header and rerun: python fetch_data.py
 # Only the ticker column is required. Blank or missing company and sector values are filled from Yahoo.
 # FULL S&P 500: paste Symbol / Security / GICS Sector from en.wikipedia.org/wiki/List_of_S%26P_500_companies
-# WHARTON LIST: paste the tickers from your team's current approved list into the ticker column.
+# CUSTOM LIST: paste any approved list, watchlist or portfolio into the ticker column.
 # Share classes work either way: BRK.B and BRK-B are treated as the same ticker.
 ticker,company,sector
 AAPL,Apple,Information Technology

@@ -1,16 +1,33 @@
+# Follows each visitor's light or dark system setting. They can change it in the menu at the top right.
 [theme]
-base = "dark"
-primaryColor = "#60a5fa"
-backgroundColor = "#0f172a"
-secondaryBackgroundColor = "#1e293b"
-textColor = "#f1f5f9"
-borderColor = "#334155"
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+font = "Hanken Grotesk:https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap, sans-serif"
 baseFontSize = 15
 baseRadius = "6px"
-dataframeBorderColor = "#334155"
-dataframeHeaderBackgroundColor = "#1e293b"
+buttonRadius = "6px"
+headingFontWeights = [650, 600, 600]
+showWidgetBorder = true
+base = "light"
+primaryColor = "#0b6b4f"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f6f7f7"
+textColor = "#202124"
+borderColor = "#e3e6e8"
+dataframeBorderColor = "#eceeef"
+dataframeHeaderBackgroundColor = "#ffffff"
 
 [theme.sidebar]
-backgroundColor = "#1e293b"
-secondaryBackgroundColor = "#0f172a"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#ffffff"
+
+[theme.dark]
+primaryColor = "#4cc79b"
+backgroundColor = "#16181a"
+secondaryBackgroundColor = "#212427"
+textColor = "#eceeee"
+borderColor = "#34383b"
+dataframeBorderColor = "#2a2e31"
+dataframeHeaderBackgroundColor = "#16181a"
+
+[theme.dark.sidebar]
+backgroundColor = "#16181a"
+secondaryBackgroundColor = "#212427"
