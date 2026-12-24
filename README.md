@@ -20,6 +20,8 @@ Concentration & Correlation Check: Visualizes pairwise 1-year daily return corre
 
 Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, with passing stocks highlighted) and a correlation heatmap.
 
+Portfolio X-ray: Paste the stocks and funds you own to see how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
+
 AI-Analyst Ready Export: One-click Export shortlist (CSV) exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
 Rate-Limit Resilient Architecture: Reads from cached local CSV data so user interactions stay fast and crash-free without triggering live API throttling.
@@ -121,9 +123,30 @@ Every Saturday, after the data refresh, .github/workflows/weekly-report.yml buil
 
 To switch it on, add a Kit API key as the repository secret KIT_API_KEY and put the Kit signup page's address in SIGNUP_URL at the top of app.py. Without the key, the workflow only builds a preview. Running the workflow by hand saves a draft in Kit and sends nothing.
 
+Red Flags
+
+Six checks on each company's own SEC filings: profit that isn't turning into cash, negative free cash flow despite a profit, receivables or inventory growing faster than sales, share dilution, and profit from outside the business. A flag is a question to look into, not proof of anything. The Methodology tab lists the exact rules and their limits.
+
+- forensic_checks.py: the rules (no UI, no network)
+- fetch_forensic_data.py: runs them on every stock and writes data/forensic_flags.csv and data/forensic_summary.csv
+- sec_filings.py: downloads SEC filings, shared with any other script that needs them
+- forensic_view.py: draws the tab
+- tests/test_forensic.py: run with pytest
+
+The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The SEC asks automated tools to identify themselves, so set SEC_USER_AGENT to your name and email. On GitHub, add it as a repository secret with that name.
+
+Portfolio X-ray
+
+- portfolio_engine.py: reads pasted holdings and measures overlap, risk and exposure (no UI, no network)
+- portfolio_view.py: draws the tab
+- fetch_funds.py: downloads sector weights, top holdings and prices for about 65 popular funds (the weekly refresh runs it)
+- tests/test_portfolio.py: run with pytest
+
+Holdings are used only to draw the page. The app doesn't save them or send them to anyone.
+
 Roadmap (Stage 2)
 
-[ ] Forensic Earnings-Quality Flags: Automate detection of unusual other income, receivables/inventory divergence, and share dilution.
+[x] Forensic Earnings-Quality Flags: see Red Flags above.
 
 [ ] Expanded Universe & Production API: Migrate screener_engine.py behind a FastAPI backend with a dedicated market-data API and full S&P 500 / Russell 2000 coverage.
 

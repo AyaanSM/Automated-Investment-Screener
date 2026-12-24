@@ -15,6 +15,8 @@ import streamlit as st
 
 import screener_engine as engine
 from backtest_view import draw_backtest
+from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
+from portfolio_view import draw_portfolio, draw_portfolio_method
 from settings import (
     BRAND, CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, GROWTH_OFF, PE_OFF, PRESETS, ROE_OFF,
     TAGLINE, preset_rules,
@@ -24,6 +26,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
 PRICES_FILE = DATA_DIR / "prices.csv"
 
+FLAG_STOCKS = 20  # how many of the top stocks the Red flags tab opens with
 STALE_AFTER_DAYS = 14
 
 # Growth settings. Leave either one empty to switch that feature off.
@@ -267,7 +270,7 @@ def draw_sidebar(stocks):
 
         if SIGNUP_URL:
             st.header("Weekly report")
-            st.caption("The Balanced GARP top 10 and which of them move together, by email every Sunday.")
+            st.caption("The Balanced GARP top 10, which of them move together and new red flags, by email every Sunday.")
             st.link_button("Get the weekly report", SIGNUP_URL, width="stretch")
 
     filters = {
@@ -446,7 +449,7 @@ def notice(title, body):
 
 def build_shortlist(top, prices):
     """Every metric with units in the headers, used for the table and the CSV download."""
-    return pd.DataFrame({
+    table = pd.DataFrame({
         "Rank": range(1, len(top) + 1),
         "Ticker": top["ticker"].to_numpy(),
         "Company": top["company"].to_numpy(),
@@ -470,6 +473,10 @@ def build_shortlist(top, prices):
         "Div. yield (%)": (top["dividendYield"] * 100).round(2).to_numpy(),
         "Moves with": find_twins(top["ticker"].tolist(), prices),
     })
+    flags = flag_labels(top["ticker"])
+    if flags is not None:
+        table["Red flags"] = flags
+    return table
 
 
 AUDIT_PROMPT = """\
@@ -479,7 +486,7 @@ Finance and may be late or wrong.
 For each of the top 5 stocks, use its latest 10-K and 10-Q to:
 1. Confirm revenue growth, return on equity, debt and free cash flow. Point out any figure that differs.
 2. Compare net income with operating cash flow over the last three years.
-3. Look for red flags: receivables or inventory growing faster than sales, unusual other income, \
+3. Explain anything in the "Red flags" column, then look for more: receivables or inventory growing faster than sales, unusual other income, \
 share dilution, one-off gains, and changes of auditor or accounting policy.
 4. Give the strongest argument against owning the stock.
 
@@ -522,12 +529,16 @@ def draw_shortlist(passing, prices):
         ),
         "Debt/Equity (x)": number("D/E", format="%.2f", width=55),
         "FCF ($B)": number("FCF ($B)", format="%.1f", width=75),
+        "Red flags": text(
+            width=110, help="Accounting warning signs in the company's SEC filings. See the Red flags tab.",
+        ),
         "Moves with": text(
             width=150, help=f"Listed stocks whose daily returns correlate above {CORRELATION_LIMIT}",
         ),
     }
     st.dataframe(
-        shortlist, hide_index=True, column_config=config, column_order=list(config),
+        shortlist, hide_index=True, column_config=config,
+        column_order=[name for name in config if name in shortlist],
         row_height=36, placeholder="n/a", height=36 * (len(shortlist) + 1) + 3,
     )
     st.caption(
@@ -536,7 +547,7 @@ def draw_shortlist(passing, prices):
     )
     if SIGNUP_URL:
         text_column, button_column = st.columns([5, 2], vertical_alignment="center")
-        text_column.markdown("**Get the Balanced GARP top 10 every Sunday,** with a check of which ones move together.")
+        text_column.markdown("**Get the Balanced GARP top 10 every Sunday,** with the ones that move together and new red flags.")
         button_column.link_button("Get the weekly report", SIGNUP_URL, width="stretch")
 
 
@@ -743,6 +754,8 @@ flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together beha
 the same test to every stock shown in the shortlist.
             """
         )
+    with st.expander("4. Look for red flags in the filings"):
+        draw_flag_methodology()
     with st.expander("Limits to know about"):
         st.markdown(
             """
@@ -761,7 +774,7 @@ the same test to every stock shown in the shortlist.
   hard filters are what remove them.
 - **Foreign reporters have gaps.** Price/book and free cash flow are left blank for the few companies
   that don't report in US dollars, such as ASML.
-- **This screen doesn't detect accounting problems.** Check cash flow and red flags in the filings.
+- **Red flags are only a first look.** They catch six patterns in reported numbers and never affect the score.
             """
         )
     if SIGNUP_URL:
@@ -769,16 +782,16 @@ the same test to every stock shown in the shortlist.
             st.markdown(
                 f"""
 Every Saturday the data is refreshed and the **Balanced GARP** preset is run with its standard settings,
-whatever you have set here. The email lists the top {CORRELATION_STOCKS}, what changed since the last issue and
-every pair above {CORRELATION_LIMIT} correlation. It has the same limits as this page. Kit, the email service,
+whatever you have set here. The email lists the top {CORRELATION_STOCKS}, what changed since the last issue,
+every pair above {CORRELATION_LIMIT} correlation and new red flags. It has the same limits as this page. Kit, the email service,
 stores your address, and every issue has an unsubscribe link.
                 """
             )
     if GOATCOUNTER_CODE:
         with st.expander("What this app counts"):
             st.markdown(
-                "Visits, preset changes and exports are counted with GoatCounter, without cookies. "
-                "Your tickers and filter settings are never sent."
+                "Visits, preset changes, exports and X-ray runs are counted with GoatCounter, without cookies. "
+                "Your tickers, holdings and filter settings are never sent."
             )
     with st.expander("Stage 2 roadmap"):
         st.markdown(
@@ -824,16 +837,20 @@ def main():
     warn_if_stale(prices)
     draw_kpis(ranked, passing)
 
-    shortlist_tab, valuation_tab, diversification_tab, backtest_tab, method_tab = st.tabs(
-        ["Shortlist", "Valuation", "Diversification", "Backtest", "Methodology"]
+    shortlist_tab, portfolio_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
+        ["Shortlist", "Portfolio X-ray", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
     )
     with method_tab:
         draw_methodology()
+        draw_portfolio_method()
+    with portfolio_tab:
+        colors = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "tint": TINT}
+        draw_portfolio(stocks, prices, passing, CORRELATION_LIMIT, colors, lambda: count_event("xray"))
 
     if passing.empty:
         with shortlist_tab:
             draw_empty_state()
-        for tab in (valuation_tab, diversification_tab):
+        for tab in (valuation_tab, diversification_tab, flags_tab):
             tab.caption("Nothing to show until at least one stock passes the filters.")
     else:
         with shortlist_tab:
@@ -844,6 +861,8 @@ def main():
         with diversification_tab:
             st.subheader(f"How the top {min(CORRELATION_STOCKS, len(passing))} move together")
             draw_correlation(passing, matrix, pairs)
+        with flags_tab:
+            draw_red_flags(passing, FLAG_STOCKS)
 
     # Last, because its first run takes a few seconds and the other tabs shouldn't wait for it.
     with backtest_tab:
