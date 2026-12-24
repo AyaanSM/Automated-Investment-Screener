@@ -16,6 +16,7 @@ import streamlit as st
 import screener_engine as engine
 from backtest_view import draw_backtest
 from forensic_view import draw_flag_methodology, draw_red_flags, flag_labels
+from landing_view import draw_landing
 from portfolio_view import draw_portfolio, draw_portfolio_method
 from settings import (
     BRAND, CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, GROWTH_OFF, PE_OFF, PRESETS, ROE_OFF,
@@ -297,13 +298,19 @@ def brand_mark(size=34):
     return svg_image(svg, "", f'width="{size}" height="{size}"')
 
 
-def draw_opening(finding, detail="", picture=""):
-    """The page opens with what the screen found. finding is a list of short sentences."""
-    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
-    st.html(
+def brand_line():
+    return (
         f'<div class="brand-line">{brand_mark()}<span class="brand">{BRAND}</span>'
         f'<span class="tagline">{TAGLINE}</span></div>'
     )
+
+
+def draw_opening(finding, detail="", picture=""):
+    """The page opens with what the screen found. finding is a list of short sentences."""
+    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.html(brand_line(), width="content")
+        st.page_link(HOME, label="Home")
     st.html(
         f'<section class="hero"><div class="hero-text"><h1 class="finding">{lines}</h1>'
         f"<p>{detail}</p></div>{picture}</section>"
@@ -796,8 +803,40 @@ def draw_empty_state():
     st.button("Reset everything", on_click=reset_everything, type="primary")
 
 
-def main():
-    send_events()
+def open_screener(tab=None, preset=None):
+    """Leave the landing page for the screener, on a given tab or with a given strategy."""
+    if preset:
+        st.session_state["sectors"] = st.session_state["tickers"] = []
+        st.session_state["preset"] = preset
+        choose_preset()
+    st.switch_page(SCREENER, query_params={"tab": tab} if tab else None)
+
+
+# Streamlit forgets a control once the visitor is on a page without it, so the screener keeps a copy.
+KEPT_KEYS = ("preset", "sectors", "tickers", "xray_text", "xray_unit", *CONTROL_KEYS)
+
+
+def restore_choices():
+    for key, value in st.session_state.get("kept", {}).items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+def keep_choices():
+    st.session_state["kept"] = {key: st.session_state[key] for key in KEPT_KEYS if key in st.session_state}
+
+
+def landing_page():
+    stocks, prices = load_data()
+    colors = {
+        "accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "faded": FADED, "hero": HERO,
+        "hero_text": HERO_TEXT, "hero_muted": HERO_MUTED, "glow": GLOW, "herd": HERD,
+    }
+    draw_landing(stocks, prices, colors, brand_line(), svg_image, SCREENER, open_screener)
+
+
+def screener_page():
+    restore_choices()
     stocks, prices = load_data()
     sectors, tickers, filters, weights = draw_sidebar(stocks)
 
@@ -818,7 +857,8 @@ def main():
     draw_kpis(ranked, passing)
 
     shortlist_tab, portfolio_tab, valuation_tab, diversification_tab, flags_tab, backtest_tab, method_tab = st.tabs(
-        ["Shortlist", "Portfolio X-ray", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"]
+        ["Shortlist", "Portfolio X-ray", "Valuation", "Diversification", "Red flags", "Backtest", "Methodology"],
+        key="tab", bind="query-params",  # so that a link can open a tab
     )
     with method_tab:
         draw_methodology()
@@ -826,6 +866,7 @@ def main():
     with portfolio_tab:
         colors = {"accent": ACCENT, "ink": INK, "muted": MUTED, "line": LINE, "tint": TINT}
         draw_portfolio(stocks, prices, passing, CORRELATION_LIMIT, colors, lambda: count_event("xray"))
+    keep_choices()
 
     if passing.empty:
         with shortlist_tab:
@@ -849,4 +890,8 @@ def main():
         draw_backtest(preset_rules(), ACCENT, INK, MUTED)
 
 
-main()
+HOME = st.Page(landing_page, title="Home", default=True)
+SCREENER = st.Page(screener_page, title="Screener", url_path="screener")
+
+send_events()
+st.navigation([HOME, SCREENER], position="hidden").run()
