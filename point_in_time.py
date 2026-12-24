@@ -103,18 +103,24 @@ USED_TAGS = {
 COLUMNS = ["tag", "start", "end", "filed", "val"]
 
 
-def tidy_facts(companyfacts):
-    """Flatten the SEC's nested JSON into one table holding only the tags used here."""
+def tidy_facts(companyfacts, wanted=None):
+    """Flatten the SEC's nested JSON into one table holding only the wanted tags.
+
+    wanted maps a taxonomy to a set of tags. The default is the tags used in this file.
+    """
     rows = []
-    for taxonomy, tags in USED_TAGS.items():
+    for taxonomy, tags in (wanted or USED_TAGS).items():
         for tag, body in companyfacts.get("facts", {}).get(taxonomy, {}).items():
             if tag not in tags:
                 continue
             for unit, entries in body.get("units", {}).items():
                 if unit not in ("USD", "shares"):
                     continue
+                # Proxy statements repeat net income in a pay table, sometimes with the wrong sign or
+                # units, and would otherwise replace the audited figure as the newest version.
                 rows += [
                     (tag, e.get("start"), e["end"], e["filed"], e["val"]) for e in entries
+                    if "14A" not in e.get("form", "")
                 ]
     facts = pd.DataFrame(rows, columns=COLUMNS)
     for col in ("start", "end", "filed"):
@@ -211,7 +217,9 @@ def total_revenue(known, date):
 
     Companies often tag one line of business with a revenue tag too, and the total is the largest.
     """
-    current = freshest(known, REVENUE, date)
+    # A few companies also tag a balance as revenue, which has no start date and adds up to nothing.
+    current = [[f for f in rows if f.start is not None] for rows in freshest(known, REVENUE, date)]
+    current = [rows for rows in current if rows]
     if not current:
         return np.nan, np.nan
     end = current[0][-1].end
