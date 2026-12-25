@@ -20,12 +20,16 @@ OTHER_SALES = 1.3
 
 
 class Year(NamedTuple):
+    """A fiscal year, or a quarter that is still to be reported."""
     name: str  # such as FY 2027
     forecast: bool
     sales: float
     sales_growth: float
     eps: float
     eps_growth: float
+    sales_range: tuple = (np.nan, np.nan)  # the lowest and the highest forecast
+    eps_range: tuple = (np.nan, np.nan)
+    analysts: float = np.nan
 
 
 def number(row, name):
@@ -161,6 +165,32 @@ def fiscal_year(end):
     return f"FY {(pd.Timestamp(end) - pd.Timedelta(days=10)).year}"
 
 
+def _spread(expected, period):
+    """How far apart the analysts are, and how many there are."""
+    low_high = {f"{name.lower()}_range": (number(expected, f"{period}{name}Low"), number(expected, f"{period}{name}High")) for name in ("Sales", "Eps")}
+    return {**low_high, "analysts": number(expected, f"{period}Analysts")}
+
+
+def coming_quarters(expected, today):
+    """Forecasts for the next two quarters to be reported, with the growth on the same quarter a year before."""
+    out = []
+    for period in ("soon", "later"):
+        end = expected.get(f"{period}End") if expected is not None else None
+        sales, eps = number(expected, f"{period}Sales"), number(expected, f"{period}Eps")
+        # An end long past means that Yahoo has stopped following the company.
+        if pd.isna(end) or pd.Timestamp(end) < today - pd.Timedelta(days=100) or (pd.isna(sales) and pd.isna(eps)):
+            continue
+        month = pd.Timestamp(end) - pd.Timedelta(days=5)  # a quarter that ends in the first days of a month belongs to the month before
+        ago = [number(expected, f"{period}{name}Ago") for name in ("Sales", "Eps")]
+        out.append(Year(f"{month:%b %Y}", True, sales, growth(sales, ago[0]), eps, growth(eps, ago[1]), **_spread(expected, period)))
+    return out
+
+
+def revised(expected):
+    """How much analysts have moved this year's earnings forecast in 90 days, or NaN."""
+    return growth(number(expected, "thisEps"), number(expected, "thisEps90"))
+
+
 def estimates(expected):
     """The last full year and the two years analysts forecast. Empty if there is no forecast."""
     if expected is None or pd.isna(expected.get("thisEnd")):
@@ -169,9 +199,10 @@ def estimates(expected):
     following = expected.get("nextEnd")
     ends = [end - pd.DateOffset(years=1), end, pd.Timestamp(following) if pd.notna(following) else end + pd.DateOffset(years=1)]
     sales, eps = ([number(expected, f"{year}{name}") for year in ("last", "this", "next")] for name in ("Sales", "Eps"))
+    more = [{}, _spread(expected, "this"), _spread(expected, "next")]
     out = []
     for i, when in enumerate(ends):
         if pd.isna(sales[i]) and pd.isna(eps[i]):
             continue
-        out.append(Year(fiscal_year(when), i > 0, sales[i], growth(sales[i], sales[i - 1]) if i else np.nan, eps[i], growth(eps[i], eps[i - 1]) if i else np.nan))
+        out.append(Year(fiscal_year(when), i > 0, sales[i], growth(sales[i], sales[i - 1]) if i else np.nan, eps[i], growth(eps[i], eps[i - 1]) if i else np.nan, **more[i]))
     return out if any(year.forecast for year in out) else []

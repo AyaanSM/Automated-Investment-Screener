@@ -1,0 +1,469 @@
+"""Parts of a stock's page that sum it up: the short summary, the key ratios in context, the analyst estimates, what
+changed in the latest quarter, the growth cards and the shareholding pattern.
+
+Only drawing happens here. The math is in stock_brief.py and stock_facts.py. company_page.py decides where each part goes.
+Every table keeps its first column in view, because on a phone the others are swiped.
+"""
+
+import html
+
+import pandas as pd
+import streamlit as st
+
+import blocks
+import countries
+import country_choice
+import ownership_engine as ownership
+import statement_tables as tables
+import stock_brief as brief
+import stock_facts as facts
+import tool_data as data
+from statements import YEAR
+from stock_view import dollars
+
+RECENT_TRADES = 90  # days of insider trades that count as this quarter's
+SPANS = (("10Y", "10 years"), ("5Y", "5 years"), ("3Y", "3 years"))
+OWNERS = {  # what a group of owners is called, and who is in it
+    "institutions": ("Institutions", "Funds, banks, insurers and pensions"), "insiders": ("Insiders", "Managers, directors and founders"),
+    "public": ("Public", "Everyone else"),
+}
+
+
+def market():
+    """The index a stock is held against, as people call it."""
+    return country_choice.current().index_name
+
+
+def exact(value, digits=2):
+    """A price or another amount in full, in the visitor's currency."""
+    return countries.exact(value, country_choice.current(), digits)
+
+
+def count(value):
+    """A number of shares in the words that amounts use: 1.2B or 88.7 crore."""
+    return dollars(value).replace(country_choice.current().sign, "")
+
+
+def written(value, form):
+    """form.format(value), with the digits grouped the Indian way in India."""
+    digits = {"{:,.0f}": 0, "{:,.1f}": 1, "{:,.2f}": 2}.get(form)
+    country = country_choice.current()
+    return form.format(value) if digits is None or country is countries.US else countries.grouped(value, digits, country)
+
+
+def cell(text, kind=""):
+    return f'<td class="{kind if text else "none"}">{text or "n/a"}</td>'
+
+
+def moved(value):
+    """A change in percent, green when it is up and red when it is down."""
+    return cell("" if pd.isna(value) else f"{value * 100:+,.1f}%", "up" if value > 0 else "down" if value < 0 else "")
+
+
+def numbers(head, body, bars=""):
+    """A small table. head holds the columns' titles as HTML, and body holds (name, cells, whether it belongs to the row above)."""
+    head = f'<thead><tr><th></th>{"".join(f"<th scope='col'>{name}</th>" for name in head)}</tr></thead>' if head else ""
+    rows = "".join(f'<tr{" class='sub'" if sub else ""}><th scope="row">{name}</th>{"".join(cells)}</tr>' for name, cells, sub in body)
+    return f'<div class="co-numbers"><table>{head}<tbody>{bars}{rows}</tbody></table></div>'
+
+
+def style(c):
+    down = "#b3261e" if c["surface"] == "#ffffff" else "#f28b82"
+    st.html(f"""<style>
+    .st-key-company .up {{color: {c["accent"]};}}
+    .st-key-company .down {{color: {down};}}
+
+    /* The summary */
+    .co-brief {{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;}}
+    .co-brief section, .co-grow section {{border: 1px solid {c["line"]}; border-radius: 12px; padding: 14px 18px; min-width: 0;}}
+    :is(.co-brief, .co-grow) h3 {{font-size: var(--text); font-weight: 600; line-height: 22px; margin: 0 0 6px; padding: 0; color: {c["ink"]};}}
+    .co-brief h3 i {{display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: {c["soft"]};}}
+    .co-brief .good h3 i {{background: {c["accent"]};}}
+    .co-brief .risk h3 i {{background: {down};}}
+    .co-brief p {{font-size: var(--text); line-height: 23px; margin: 0 0 6px; color: {c["muted"]};}}
+    .co-brief .co-range {{margin-top: 10px;}}
+
+    /* Key ratios in context, and the estimates */
+    :is(.co-card, .co-returns) td small, .co-est td small {{display: block; font-size: var(--small); line-height: 18px; color: {c["muted"]};}}
+    :is(.co-card, .co-est) td small.up {{color: {c["accent"]};}}
+    :is(.co-card, .co-est) td small.down {{color: {down};}}
+    .co-card.tall td:nth-child(2) {{font-weight: 500;}}
+    .co-card.tall :is(th, td) {{vertical-align: top;}}
+    .co-estimates {{display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px 48px; align-items: start;}}
+    .co-est {{overflow-x: auto; scrollbar-width: thin;}}
+    .co-est table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
+    .co-est :is(th, td) {{padding: 10px 0 10px 16px; border: 0; border-top: 1px solid {c["rule"]}; font-size: var(--text); line-height: 22px; text-align: right; vertical-align: top; font-weight: 400; white-space: nowrap; color: {c["ink"]};}}
+    .co-est :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 0; padding-right: 8px; font-weight: 500; background: {c["surface"]};}}
+    .co-est thead th {{border-top: 0; padding-top: 0; font-size: var(--table); line-height: 20px; font-weight: 500; vertical-align: bottom;}}
+    .co-est :is(thead, th) small {{display: block; font-size: var(--small); font-weight: 400; line-height: 18px; color: {c["muted"]};}}
+    .co-est tr.quiet > * {{font-size: var(--table); font-weight: 400; color: {c["muted"]}; padding-top: 7px; padding-bottom: 7px;}}
+    .co-target h3 {{font-size: var(--table); font-weight: 500; line-height: 20px; margin: 0; padding: 0; color: {c["muted"]};}}
+    .co-target h3 + b {{font-size: var(--number); line-height: 1.3; font-weight: 600; color: {c["ink"]}; margin-right: 8px;}}
+    .co-target p {{font-size: var(--small); line-height: 20px; margin: 2px 0 0; color: {c["muted"]};}}
+    .co-span {{position: relative; height: 6px; border-radius: 3px; margin: 14px 0 6px; background: {c["rule"]};}}
+    .co-span i {{position: absolute; top: 50%; left: var(--at); width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); background: {c["accent"]}; border: 3px solid {c["surface"]};}}
+    .co-span i.now {{background: {c["ink"]};}}
+    .co-ends {{display: flex; justify-content: space-between; gap: 12px; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
+    .co-split {{display: flex; gap: 2px; height: 10px; margin: 14px 0 8px;}}
+    .co-split i {{flex: var(--part) 0 0; min-width: 2px; background: {c["accent"]};}}
+    .co-split i:first-child {{border-radius: 5px 0 0 5px;}}
+    .co-split i:last-child {{border-radius: 0 5px 5px 0;}}
+    .co-split i.b {{background: {c["soft"]};}}
+    .co-split i.c {{background: {c["rule"]};}}
+    .co-split.votes i.c {{background: {down};}}
+    .co-legend {{display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
+    .co-legend b {{font-weight: 500; color: {c["ink"]};}}
+    .co-legend i {{display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: {c["accent"]};}}
+    .co-legend .b i {{background: {c["soft"]};}}
+    .co-legend .c i {{background: {c["rule"]};}}
+    .co-legend.votes .c i {{background: {down};}}
+
+    /* This quarter, and the growth cards */
+    .co-quarter {{display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px 28px;}}
+    .co-quarter div {{font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
+    .co-quarter b {{display: block; font-size: var(--block-title); font-weight: 500; line-height: 28px; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
+    .co-quarter span {{font-weight: 500;}}
+    .co-grow {{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;}}
+    .co-grow p {{display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: var(--text); line-height: 30px; color: {c["muted"]};}}
+    .co-grow b {{font-weight: 500; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
+    .co-grow b.none {{font-weight: 400; color: {c["soft"]};}}
+    .co-more summary {{cursor: pointer; font-size: var(--text); font-weight: 500; line-height: 32px; color: {c["link"]};}}
+    .co-more[open] summary {{margin-bottom: 12px;}}
+
+    /* The shareholding pattern */
+    .co-own > div {{display: none;}}
+    .co-own:has(.o0:checked) > .p0, .co-own:has(.o1:checked) > .p1, .co-own:has(.o2:checked) > .p2 {{display: block;}}
+    .co-own > .co-groups {{display: flex;}}
+    .co-own th small {{display: block; font-size: var(--small); font-weight: 400; line-height: 18px; color: {c["muted"]};}}
+    .co-own .co-table :is(th, td) {{padding-top: 8px; padding-bottom: 8px;}}
+    .co-own .co-table :is(th, td):first-child {{min-width: 240px; max-width: 420px;}}
+    .co-own tbody.more tr.head th {{font-weight: 500; color: {c["ink"]}; padding-top: 12px;}}
+    .co-own tbody.more :is(th, td) {{font-size: var(--table);}}
+    .co-own .co-split {{max-width: 720px;}}
+    @media (max-width: 1000px) {{
+      .co-brief {{grid-template-columns: minmax(0, 1fr); gap: 10px;}}
+      .co-grow {{grid-template-columns: 1fr 1fr;}}
+      .co-estimates {{grid-template-columns: minmax(0, 1fr);}}
+    }}
+    @media (max-width: 640px) {{
+      .co-grow {{gap: 10px;}}
+      .co-grow section {{padding: 12px 12px 8px;}}
+      .co-grow h3 {{min-height: 44px;}}
+      .co-quarter {{grid-template-columns: 1fr 1fr; gap: 14px 16px;}}
+      .co-own .co-table :is(th, td) {{padding-left: 6px; padding-right: 6px;}}
+      .co-own .co-table :is(th, td):first-child {{min-width: 146px; max-width: 146px; padding-left: 16px;}}
+      .co-own .co-table :is(th, td):last-child {{padding-right: 16px;}}
+      .co-card.tall td {{padding-left: 6px;}}
+      .co-card.tall th:first-child {{white-space: normal;}}
+      .co-own .co-table tbody.more th:first-child {{padding-left: 26px;}}
+      .co-est :is(th, td) {{padding-left: 14px;}}
+    }}
+    </style>""")
+
+
+def _tone(value, better=brief.HIGHER):
+    """The color of a change: green when it is good for owners, red when it is bad."""
+    if pd.isna(value) or value == 0:
+        return ""
+    return "up" if (value > 0) == (better == brief.HIGHER) else "down"
+
+
+def _money(value):
+    """An amount with two decimals, as analysts write it."""
+    if pd.isna(value):
+        return ""
+    if country_choice.current() is not countries.US:
+        return dollars(value)
+    size, unit = next(((size, unit) for size, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")) if abs(value) >= size), (1, ""))
+    return f"{'-' if value < 0 else ''}${abs(value) / size:,.2f}{unit}"
+
+
+# ---------------------------------------------------------------- the summary
+
+
+def _ratio(value, percent):
+    return "" if pd.isna(value) else f"{value * 100:,.1f}%" if percent else f"{value:,.1f}" if abs(value) >= 10 else f"{value:,.2f}"
+
+
+def summary(periods, row, compared, price_range):
+    """What is good, what is risky, and whether the price is high for this stock."""
+    good, bad = brief.highlights(periods, row)
+    unread = "Its statements can't be read yet." if not len(periods) else ""
+
+    def box(kind, title, points):
+        return f'<section class="{kind}"><h3><i></i>{title}</h3>{"".join(f"<p>{html.escape(point)}</p>" for point in points)}</section>'
+
+    verdict = brief.price_verdict(compared)
+    if verdict:
+        level, line = verdict
+        title = {"cheap": "Cheaper than usual", "usual": "Priced about as usual", "expensive": "More expensive than usual"}[level]
+        text = f"{line.name} is {_ratio(line.now, False)}. Its usual level over the past years is {_ratio(line.usual, False)}"
+        text += f", and the middle of its competitors is {_ratio(line.rivals, False)}." if pd.notna(line.rivals) else "."
+    else:
+        title, text = "Price against its past", "There isn't enough history to say what is usual for this stock."
+    return (
+        box("good", "What looks good", good or [unread or "Nothing stood out in the checks."]) + box("risk", "What to watch", bad or [unread or "Nothing stood out. That doesn't make it safe."])
+        + f'<section><h3><i></i>{title}</h3><p>{html.escape(text)}</p>{price_range}</section>'
+    )
+
+
+# ---------------------------------------------------------------- the cards
+
+
+def _against(line, other):
+    """The figure to compare with, and in a word how the stock stands against it."""
+    if pd.isna(other):
+        return cell("")
+    side = brief.side(line.now, other, line.percent)
+    if line.key in brief.PRICED:
+        word = {-1: "cheaper now", 0: "similar", 1: "pricier now"}[side]
+    else:
+        word = {-1: "lower now", 0: "similar", 1: "higher now"}[side]
+    return f'<td>{_ratio(other, line.percent)}<small class="{_tone(side, line.better)}">{word}</small></td>'
+
+
+def draw_cards(row, expected, today, compared, past_years, rivals):
+    """The key ratios against the stock's own past and its competitors, then valuation and capital."""
+    def plain(value, form):
+        return "" if pd.isna(value) else form.format(value)
+
+    def card(title, inside, kind=""):
+        return f'<section class="co-card {kind}"><h3>{title}</h3>{inside}</section>'
+
+    past = f"Past {past_years} years" if past_years else "Past years"
+    lines = [(html.escape(line.name), [cell(_ratio(line.now, line.percent)), _against(line, line.usual), _against(line, line.rivals)], False) for line in compared]
+    against = f"Compared with {html.escape(', '.join(countries.short(name) for name in rivals))}. " if rivals else ""
+    inside = numbers(["Now", f"{past}<small>usual</small>", f"Competitors<small>middle of {len(rivals)}</small>"], lines) + f"<p>{against}From the companies' own reports. Debt is without leases, so it can differ from the figure under Capital structure.</p>" if lines else "<p>There isn't enough history to compare.</p>"
+    out = card("Against its past and its competitors", inside, "tall")
+    lines = [(name, [cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items()]
+    out += card("Valuation", numbers(["Last<small>12 months</small>", "Next<small>12 months</small>"], lines))
+    out += card("Capital structure", numbers([], [
+        *((name, [cell(_money(value))], False) for name, value in facts.capital(row).items()),
+        ("Debt to equity", [cell(plain(row["debtToEquity"], "{:.2f}x"))], False),
+    ]))
+    st.html(f'<div class="co-cards">{out}</div>')
+
+
+# ---------------------------------------------------------------- analyst estimates
+
+
+def _growth_under(text, change):
+    small = f'<small class="{_tone(change)}">{change * 100:+,.1f}%</small>' if text and abs(change) <= brief.FARTHEST else ""
+    return f'{text or "n/a"}{small}'
+
+
+def _estimate_table(years, quarters):
+    """One row per measure and one column per period, with the growth under each forecast."""
+    periods = [*years, *quarters]
+
+    india = country_choice.current() is countries.INDIA
+
+    def amount(value):  # in one unit across the row, because lakh crore next to crore is hard to compare
+        return "" if pd.isna(value) else written(value / countries.CRORE, "{:,.0f}") if india else _money(value)
+
+    def line(name, cells, kind=""):
+        body = "".join(f"<td>{text}</td>" for text in cells)
+        return f'<tr class="{kind}"><th scope="row">{name}</th>{body}</tr>'
+
+    def eps(value):
+        return "" if pd.isna(value) else exact(value)
+
+    def spread(ranges, form):
+        if all(pd.isna(low) for low, _ in ranges):
+            return ""
+        return "".join(line(name, [form(pair[i]) for pair in ranges], "quiet") for i, name in enumerate(("Lowest forecast", "Highest forecast")))
+
+    head = "".join(
+        f'<th scope="col">{period.name}<small>{"quarter" if i >= len(years) else "forecast" if period.forecast else "reported"}</small></th>' for i, period in enumerate(periods)
+    )
+    body = line("Sales<small>₹ crore</small>" if india else "Sales", [_growth_under(amount(p.sales), p.sales_growth) for p in periods])
+    body += spread([p.sales_range for p in periods], amount)
+    body += line("Profit per share", [_growth_under(eps(p.eps), p.eps_growth) for p in periods])
+    body += spread([p.eps_range for p in periods], eps)
+    if any(p.analysts > 0 for p in periods):
+        body += line("Analysts", [f"{p.analysts:.0f}" if p.analysts > 0 else "" for p in periods], "quiet")
+    return f'<div class="co-est" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def _targets(row, expected):
+    """Where analysts see the price in a year, and what they say to do. These are their views, passed on as they are."""
+    low, mean, high, asked = (facts.number(expected, f"target{name}") for name in ("Low", "Mean", "High", "Analysts"))
+    price, out = row["price"], ""
+    if mean > 0 and high >= low > 0 and price > 0:
+        change = mean / price - 1
+        out += f'<h3>Average price target</h3><b>{exact(mean)}</b><span class="{_tone(change)}">{change:+.1%} from today</span>'
+        start, end = min(low, price), max(high, price)
+        if end > start:
+            def at(value):
+                return f"{(value - start) / (end - start):.1%}"
+            out += f'<div class="co-span"><i class="now" style="--at: {at(price)}"></i><i style="--at: {at(mean)}"></i></div>'
+        out += f'<div class="co-ends"><span>Lowest {exact(low)}</span><span>Highest {exact(high)}</span></div><p>The green dot is the average, the other is today\'s price. {f"From {asked:.0f} analysts." if asked > 1 else ""}</p>'
+    votes = [facts.number(expected, name) for name in ("buys", "holds", "sells")]
+    if sum(vote for vote in votes if vote > 0) > 0:
+        kinds = list(zip("abc", ("Buy", "Hold", "Sell"), votes))
+        out += '<div class="co-split votes">' + "".join(f'<i class="{kind}" style="--part: {vote:.0f}"></i>' for kind, _, vote in kinds if vote > 0) + "</div>"
+        out += '<div class="co-legend votes">' + "".join(f'<span class="{kind}"><i></i>{name} <b>{vote:.0f}</b></span>' for kind, name, vote in kinds) + "</div>"
+    return f'<div class="co-target">{out}</div>' if out else ""
+
+
+def draw_estimates(row, expected, today):
+    years, quarters = facts.estimates(expected), facts.coming_quarters(expected, today)
+    if not years and not quarters:
+        st.html('<p class="co-note">No analyst forecasts on record. Few or no analysts follow this company.</p>')
+        return
+    st.html(f'<div class="co-estimates">{_estimate_table(years, quarters)}{_targets(row, expected)}</div>')
+    change = facts.revised(expected)
+    if pd.notna(change) and years:
+        year = next((period.name for period in years if period.forecast), "this year")
+        text = f"Analysts have {'raised' if change > 0 else 'cut'} their profit forecast for {year} by {abs(change):.1%} in the past 90 days." if abs(change) >= 0.005 else f"Analysts have kept their profit forecast for {year} about the same over the past 90 days."
+        st.html(f'<p class="co-note">{text}</p>')
+    blocks.words([
+        ("Forecast", "The average of what analysts expect. They are often too hopeful"), ("Growth", "Shown under each forecast. For a year it is against the year before, and for a quarter against the same quarter a year before"),
+        ("Profit per share", "The profit that belongs to one share, also called EPS. Analysts leave out one-off costs, so it can differ from the reported figure"),
+        ("Lowest and highest forecast", "The most careful and the most hopeful analyst. Far apart means that they disagree"),
+        ("Price target", "Where analysts think the price will be in about a year"),
+    ])
+
+
+# ---------------------------------------------------------------- the latest quarter
+
+
+def draw_quarter(ticker, changes, today):
+    """What moved in the latest quarter, a figure each."""
+    def tile(name, value, note):
+        return f"<div>{name}<b>{value}</b>{note}</div>"
+
+    out = []
+    for line in changes:
+        if line.kind == "percent":
+            value, points = f"{line.now * 100:,.1f}%", round(line.change * 100, 1)
+            change = "" if pd.isna(points) else f"{points:+,.1f} points" if points else "No change"
+        else:
+            value, change = dollars(line.now), f"{line.change:+.1%}" if pd.notna(line.change) else ""
+        if change:
+            note = f'<span class="{_tone(round(line.change, 3), line.better)}">{change}</span> on {line.ago}'
+        else:
+            note = f"{dollars(line.before)} {line.ago}" if pd.notna(line.before) else ""
+        out.append(tile(line.name, value, note))
+    owners, trades = data.load("owners"), data.load("trades")
+    counted = brief.large_owners(owners[owners["ticker"].eq(ticker)])
+    if counted:
+        added, cut, known = counted
+        out.append(tile("Large owners", f"{added} bought, {cut} sold", f"Of the {known} largest institutions"))
+    if country_choice.current().filings:
+        since = f"{today - pd.Timedelta(days=RECENT_TRADES):%Y-%m-%d}"
+        bought, sold = brief.insider_balance(trades[trades["ticker"].eq(ticker) & trades["date"].ge(since)])
+        value = "No trades" if not bought and not sold else f"{dollars(bought)} bought" if not sold else f"{dollars(sold)} sold"
+        note = f"{dollars(bought)} bought, past 3 months" if bought and sold else "By managers and directors, past 3 months"
+        out.append(tile("Insiders", value, note))
+    st.html(f'<div class="co-quarter">{"".join(out)}</div>' if out else '<p class="co-note">No quarterly figures on record.</p>')
+
+
+# ---------------------------------------------------------------- the growth cards
+
+
+def draw_growth(found, periods):
+    """Four cards: how fast sales, profit and the share price grew each year, and the return on equity."""
+    boxes = tables.growth_boxes(periods) if len(periods) else {}
+    blank = {span: float("nan") for span, _ in (*SPANS, ("Latest", ""))}
+
+    def card(title, rates, last):
+        lines = "".join(
+            f'<p>{name}<b class="{"none" if pd.isna(rate) else ""}">{"n/a" if pd.isna(rate) else f"{rate * 100:,.0f}%".replace("-0%", "0%")}</b></p>'
+            for name, rate in ((name, rates[span]) for span, name in (*SPANS, last))
+        )
+        return f"<section><h3>{title}</h3>{lines}</section>"
+
+    price = {span: own for span, (own, *_) in found.items()}
+    st.html(
+        '<div class="co-grow">' + card("Sales growth a year", {**blank, **dict(boxes.get("Sales growth", []))}, ("Latest", "Past year"))
+        + card("Profit growth a year", {**blank, **dict(boxes.get("Profit growth", []))}, ("Latest", "Past year"))
+        + card("Share price growth a year", price, ("1Y", "1 year"))
+        + card("Return on equity", {**blank, **dict(boxes.get(tables.EQUITY_RETURN, []))}, ("Latest", "Last year")) + "</div>"
+    )
+    years = len(tables.pick(periods, YEAR)) if len(periods) else 0
+    if years <= 10:
+        st.html(f'<p class="co-note">The reports we have go back {years} years, so longer periods say n/a.</p>' if years > 1 else '<p class="co-note">There are too few yearly reports to measure growth.</p>')
+
+
+# ---------------------------------------------------------------- the shareholding pattern
+
+
+def _pattern(row, groups):
+    """The table of owners. A group opens to show its largest holders by name."""
+    quarters = sorted(next(iter(groups))["shares"])
+    names = {**OWNERS, "insiders": OWNERS["insiders"] if country_choice.current().filings else ("Promoters and insiders", "Founders, parent companies and managers")}
+    if not country_choice.current().filings:  # most Indian companies have a promoter with the largest part
+        groups = sorted(groups, key=lambda group: ("insiders", "institutions", "public").index(group["key"]))
+    known = any(pd.notna(one["change"]) for group in groups for one in group["people"])
+    worth = row["marketCap"]
+
+    def share(value, digits=2):
+        return "" if pd.isna(value) else "<0.01%".replace("<", "&lt;") if 0 < value < 0.0001 else f"{value * 100:.{digits}f}%"
+
+    def line(name, note, values, change, value, kind=""):
+        small = f"<small>{html.escape(note)}</small>" if note else ""
+        cells = "".join(f"<td>{share(one)}</td>" for one in values)
+        return f'<tr class="{kind}"><th scope="row">{name}{small}</th>{cells}{change}<td>{dollars(value * worth) if pd.notna(value) and value > 0 else ""}</td></tr>'
+
+    def person(one):
+        change = "<td></td>" if pd.isna(one["change"]) else f'<td class="{_tone(one["change"]) if abs(one["change"]) >= 0.0005 else ""}">{one["change"] * 100:+,.1f}%</td>'.replace(">-0.0%", ">0.0%").replace(">+0.0%", ">0.0%")
+        return line(html.escape(one["name"]), one["note"], [*[float("nan")] * (len(quarters) - 1), one["share"]], change, one["share"])
+
+    def heading(text):
+        return f'<tr class="head"><th scope="row">{text}</th>{"<td></td>" * (len(quarters) + 2)}</tr>'
+
+    body = ""
+    for i, group in enumerate(groups):
+        name, note = names[group["key"]]
+        values = [group["shares"][quarter] for quarter in quarters]
+        points = (values[-1] - values[-2]) * 100 if len(values) > 1 else float("nan")
+        change = "<td></td>" if pd.isna(points) else f'<td class="{_tone(points) if abs(points) >= 0.005 else ""}">{points:+.2f} points</td>'
+        if group["count"] > 0:
+            note = f"{group['count']:,.0f} funds, banks, insurers and pensions"
+        inside = ""
+        if group["people"]:
+            inside = (heading("Largest institutions") if group["funds"] else "") + "".join(map(person, group["people"]))
+        if group["funds"]:
+            inside += heading("Largest funds, mostly run by these institutions") + "".join(map(person, group["funds"]))
+        label = f'<label><input type="checkbox" aria-label="Show the names">{name}</label>' if inside else name
+        body += f'<tbody>{line(label, note, values, change, values[-1], "odd" if i % 2 == 0 else "")}</tbody>'
+        body += f'<tbody class="more">{inside}</tbody>' if inside else ""
+    head = "".join(f'<th scope="col">{pd.Timestamp(quarter):%b %Y}</th>' if quarter else '<th scope="col">Owns</th>' for quarter in quarters)
+    changed = '<th scope="col">Change<small>in a quarter</small></th>' if known or len(quarters) > 1 else "<th></th>"
+    table = f'<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}{changed}<th scope="col">Worth</th></tr></thead>{body}</table></div>'
+    kinds = [(kind, names[group["key"]][0], group["shares"][quarters[-1]]) for kind, group in zip("abc", groups)]
+    split = '<div class="co-split" aria-hidden="true">' + "".join(f'<i class="{kind}" style="--part: {part * 1000:.0f}"></i>' for kind, _, part in kinds if part > 0) + "</div>"
+    legend = '<div class="co-legend">' + "".join(f'<span class="{kind}"><i></i>{name} <b>{part:.1%}</b></span>' for kind, name, part in kinds) + "</div>"
+    return split + legend + table
+
+
+def _trades(trades):
+    rows = "".join(
+        f'<tr class="{"odd" if i % 2 == 0 else ""}"><th scope="row">{html.escape(str(r.insider))}<small>{html.escape("" if pd.isna(r.position) else str(r.position))}</small></th>'
+        f'<td class="{"up" if r.kind == ownership.BUY else "down"}">{"Bought" if r.kind == ownership.BUY else "Sold"}</td><td>{dollars(r.value)}</td>'
+        f"<td>{pd.Timestamp(r.date):%b} {pd.Timestamp(r.date).day}, {pd.Timestamp(r.date).year}</td><td>{exact(r.price)}</td></tr>"
+        for i, r in enumerate(trades.itertuples())
+    )
+    head = "".join(f'<th scope="col">{name}</th>' for name in ("Trade", "Amount", "Date", "Price"))
+    return f'<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
+
+
+def draw_owners(ticker, row, share_count):
+    """Who owns the company, what its insiders traded, and how many shares there are. share_count is a finished table."""
+    def of(name):
+        table = data.load(name)
+        return table[table["ticker"].eq(ticker)]
+
+    trades, filed = of("trades"), country_choice.current().filings
+    groups = brief.owner_groups(row, of("ownership"), of("owners"), of("holders"), india=not filed)
+    parts = [("Who owns it", _pattern(row, groups) if groups else '<p class="co-note">Not on record.</p>')]
+    if filed:
+        parts.append((f"Insider trades ({len(trades)})" if len(trades) else "Insider trades", _trades(trades) if len(trades) else '<p class="co-note">No trades in the past six months.</p>'))
+    if share_count:
+        parts.append(("Number of shares", share_count))
+    pick = "".join(f'<label><input type="radio" name="co-own" class="o{i}"{" checked" if i == 0 else ""}>{name}</label>' for i, (name, _) in enumerate(parts))
+    st.html(f'<div class="co-own"><div class="co-groups" role="radiogroup" aria-label="What to show">{pick}</div>' + "".join(f'<div class="p{i}">{inside}</div>' for i, (_, inside) in enumerate(parts)) + "</div>")
+    st.html('<p class="co-note">' + (
+        "Institutions report 45 days after a quarter ends. Insider trades are open-market buys and sales of the past six months. Shares lent to short sellers count twice, so the groups are rounded to fit 100%."
+        if filed else "Names come from each owner's last filing, so some are missing and some are a year old. The split into foreign, Indian and government institutions isn't in our source.") + "</p>")

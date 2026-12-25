@@ -20,11 +20,13 @@ import streamlit as st
 import blocks
 import browser_store
 import company_news
+import company_panels as panels
 import company_ratios
 import countries
 import country_choice
 import scan_engine as scans
 import site_chart
+import stock_brief as brief
 import stock_detail as detail
 import statement_tables as tables
 import stock_facts as facts
@@ -32,13 +34,13 @@ import stock_view
 import tool_data as data
 from compare_view import closest_peers, show
 from forensic_view import draw_stock_flags
-from screener_engine import LISTED, in_core
+from screener_engine import LISTED
 from statements import LATEST, QUARTER, YEAR
 from stock_view import dollars
 from today_view import price_now, quote
 
 SECTIONS = {
-    "about": "About", "key-numbers": "Key numbers", "chart": "Chart", "news": "News", "analysis": "Pros & cons", "returns": "Returns",
+    "about": "About", "key-numbers": "Key numbers", "estimates": "Estimates", "chart": "Chart", "quarter": "This quarter", "news": "News", "analysis": "Pros & cons", "returns": "Returns",
     "peers": "Peers", "financials": "Financials", "investors": "Investors", "documents": "Documents", "score": "Score",
 }
 # The tabs of the financials block, by the name an address can use, as in /stock?stock=AAPL#balance-sheet
@@ -75,28 +77,6 @@ SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", 
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 INVESTED = 10_000  # the example amount under Historical returns
 OWN_GROUPS = ("Most traded", LISTED)  # what tickers.csv says about a stock that is in no index
-
-
-def _market():
-    """The index a stock is held against, as people call it."""
-    return country_choice.current().index_name
-
-
-def _exact(value, digits=2):
-    """A price or another amount in full, in the visitor's currency."""
-    return countries.exact(value, country_choice.current(), digits)
-
-
-def _count(value):
-    """A number of shares in the words that amounts use: 1.2B or 88.7 crore."""
-    return dollars(value).replace(country_choice.current().sign, "")
-
-
-def _written(value, form):
-    """form.format(value), with the digits grouped the Indian way in India."""
-    digits = {"{:,.0f}": 0, "{:,.1f}": 1, "{:,.2f}": 2}.get(form)
-    country = country_choice.current()
-    return form.format(value) if digits is None or country is countries.US else countries.grouped(value, digits, country)
 
 
 def _in_crores(table):
@@ -158,8 +138,6 @@ def _style(c):
     .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(var(--bar) + 72px);}}
     .st-key-company .block-title {{font-size: var(--block-title); line-height: 26px;}}
     .st-key-company .block-note {{font-size: var(--text); line-height: 22px; margin: 0; max-width: none;}}
-    .co-overview {{display: grid; grid-template-columns: 1fr 340px; gap: 8px 56px; align-items: center;}}
-    .co-short {{font-size: var(--text); line-height: 25px; margin: 0; color: {c["ink"]};}}
     .co-note {{color: {c["muted"]}; font-size: var(--text); line-height: 23px; margin: 8px 0 0;}}
 
     /* The top block */
@@ -196,7 +174,8 @@ def _style(c):
     .co-about dd {{margin: 0; font-size: var(--text); font-weight: 500; line-height: 22px; color: {c["ink"]};}}
 
     /* The cards with key numbers */
-    .co-cards {{display: grid; grid-template-columns: 7fr 7fr 10fr; gap: 16px;}}
+    .co-cards {{display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr; gap: 16px;}}
+    .co-card.tall {{grid-row: 1 / 3;}}
     .co-card {{background: {c["surface"]}; border: 1px solid {c["line"]}; border-radius: 16px; padding: 16px 24px 10px; min-width: 0;}}
     .co-card h3, .co-returns h3 {{font-size: var(--block-title); font-weight: 600; line-height: 26px; margin: 0 0 4px; padding: 0; color: {c["ink"]};}}
     .co-returns h3 {{font-size: var(--text); line-height: 22px;}}
@@ -211,8 +190,7 @@ def _style(c):
     :is(.co-card, .co-returns) td.down {{color: {down};}}
     :is(.co-card, .co-returns) td.none {{font-weight: 400; color: {c["soft"]};}}
     :is(.co-card, .co-returns) p {{font-size: var(--small); line-height: 20px; margin: 8px 0 4px; color: {c["muted"]};}}
-    .co-returns {{display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px 56px;}}
-    .co-returns > .all {{grid-column: 1 / -1;}}
+    .co-returns {{display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;}}
     .co-returns .key {{display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; background: {c["accent"]};}}
     .co-returns .key.market {{background: {c["soft"]};}}
     /* Bars above a table's figures: --z is where zero lies, and --a and --b are the two ends of a bar, all from the top */
@@ -284,7 +262,6 @@ def _style(c):
     .co-side ul {{margin: 0; padding-left: 16px;}}
     .co-side li {{margin: 0 0 4px; font-size: var(--text); line-height: 25px; color: {c["muted"]};}}
     .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;}}
-    .co-docs.three {{grid-template-columns: 1fr 1.3fr 1.3fr; margin-top: 8px;}}
     .co-doc {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 0 12px 16px; min-width: 0;}}
     .co-doc h3 {{font-size: var(--text); font-weight: 600; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
     .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 16px 0 0 !important; max-height: 300px; overflow-y: auto; scrollbar-width: thin;
@@ -297,15 +274,13 @@ def _style(c):
     @media (max-width: 1500px) {{ .st-key-co_bar button p {{display: none;}} }}
     @media (max-width: 1250px) {{
       .co-ratios {{grid-template-columns: repeat(5, 1fr);}}
-      .co-cards {{grid-template-columns: 1fr 1fr;}}
-      .co-card:last-child {{grid-column: 1 / -1;}}
-      .co-returns {{grid-template-columns: minmax(0, 1fr);}}
     }}
     @media (max-width: 1000px) {{
-      .co-docs, .co-docs.three {{grid-template-columns: 1fr 1fr;}}
+      .co-docs {{grid-template-columns: 1fr 1fr;}}
       .co-ratios {{grid-template-columns: repeat(4, 1fr);}}
       .co-about dl {{grid-template-columns: 1fr 1fr;}}
-      .co-overview {{grid-template-columns: 1fr;}}
+      .co-cards {{grid-template-columns: minmax(0, 1fr); grid-template-rows: none;}}
+      .co-card.tall {{grid-row: auto;}}
       .st-key-co_reading [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
       .st-key-co_reading [data-testid="stColumn"] {{width: 100%; flex: none;}}
     }}
@@ -333,7 +308,7 @@ def _style(c):
       .st-key-stock_actions {{justify-content: flex-start;}}
       .st-key-stock_actions button {{padding: 8px 12px;}}
       /* These lists sit side by side and are swiped, so that they don't make the page longer */
-      .co-docs, .co-docs.three {{display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin-right: -16px; padding-right: 16px;}}
+      .co-docs {{display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin-right: -16px; padding-right: 16px;}}
       .co-doc {{flex: 0 0 78%; scroll-snap-align: start;}}
       .st-key-company > [data-testid="stElementContainer"]:last-child {{padding: 0 16px;}}
     }}
@@ -404,7 +379,7 @@ _SCRIPT = """<script>
   // Tables can arrive late on a slow connection, so the page is watched instead of timed.
   window.offherdWatch && window.offherdWatch.disconnect();
   window.offherdWatch = new MutationObserver(() => requestAnimationFrame(settle));
-  window.offherdWatch.observe(document.querySelector('[data-testid="stMain"]') || document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected']});
+  window.offherdWatch.observe(document.querySelector('[data-testid="stMain"]') || document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'open']});
   settle();
 })();
 </script>"""
@@ -432,11 +407,11 @@ def _figure(value, unit, small=False):
     if unit == tables.PERCENT:
         return f"{value * 100:,.0f}%" if abs(value) >= 0.095 else f"{value * 100:,.1f}%".replace("-0.0%", "0.0%")
     if unit == tables.PER_SHARE:
-        return _written(value, "{:,.2f}")
+        return panels.written(value, "{:,.2f}")
     if unit == tables.TIMES:
         return f"{value:,.2f}" if abs(value) < 10 else f"{value:,.1f}"
     # Adding zero turns -0.0 into 0.0.
-    return _written(round(value, 1) + 0.0, "{:,.1f}") if small and unit != tables.DAYS else _written(round(value) + 0.0, "{:,.0f}")
+    return panels.written(round(value, 1) + 0.0, "{:,.1f}") if small and unit != tables.DAYS else panels.written(round(value) + 0.0, "{:,.0f}")
 
 
 def table_html(table, links=None, seasons=False):
@@ -591,28 +566,6 @@ def draw_about(table, ticker, chief, today):
     st.html(f'<div class="co-about"><p>{html.escape(text)}</p>{credit}<dl>{lines}</dl></div>')
 
 
-def in_short(row, table):
-    """The stock in two or three plain sentences: what its profit costs, how it is growing and how the price has moved."""
-    peers = table[in_core(table) & table["sector"].eq(row["sector"])]
-    typical = peers["trailingPE"].where(peers["trailingPE"] > 0).median()
-    paid, text = row["trailingPE"], []
-    if paid > 0 and typical > 0:
-        side = "about the same as" if abs(paid / typical - 1) < 0.05 else "more than" if paid > typical else "less than"
-        text.append(f"You pay {_exact(paid)} for each {_exact(1, 0)} of yearly profit, {side} the {_exact(typical)} that is typical in its sector.")
-    elif row["profitMargins"] < 0:
-        text.append("It lost money over the past year.")
-    sales, change = row["revenueGrowth"], row["return1y"]
-    parts = []
-    if pd.notna(sales):
-        parts.append(f"sales in the latest quarter were {'up' if sales >= 0 else 'down'} {abs(sales):.0%} on a year earlier")
-    if pd.notna(change):
-        parts.append(f"the share price {'rose' if change >= 0 else 'fell'} {abs(change):.0%} over the past year")
-    if parts:
-        sentence = " and ".join(parts)
-        text.append(f"{sentence[0].upper()}{sentence[1:]}.")
-    return " ".join(text)
-
-
 def ratio_grid(row, extra):
     """The key numbers, then any the visitor added."""
     price = row["price"]
@@ -627,18 +580,18 @@ def ratio_grid(row, extra):
     book = price / row["priceToBook"] if row["priceToBook"] > 0 else np.nan
     pairs = [
         ("Market cap", dollars(row["marketCap"])),
-        ("Price", _exact(price)),
-        ("Year high / low", "n/a" if pd.isna(high) else f"{_exact(high, 0)} / {_written(low, '{:,.0f}')}" if low >= 10 else f"{_exact(high)} / {low:,.2f}"),
+        ("Price", panels.exact(price)),
+        ("Year high / low", "n/a" if pd.isna(high) else f"{panels.exact(high, 0)} / {panels.written(low, '{:,.0f}')}" if low >= 10 else f"{panels.exact(high)} / {low:,.2f}"),
         ("P/E", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
         ("Forward P/E", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
-        ("Book value", _exact(book)),
+        ("Book value", panels.exact(book)),
         ("Dividend yield", plain(row["dividendYield"] * 100, "{:.2f}%")),
         ("ROCE", percent(row["roce"])),
         ("ROE", percent(row["returnOnEquity"])),
         ("Beta (5 years)", plain(row["beta"], "{:.2f}")),
         ("Volatility (1 year)", percent(row["volatility"])),
-        ("Volume (10 days)", _count(row["averageVolume10d"])),
-        ("Shares", _count(row["sharesOutstanding"])),
+        ("Volume (10 days)", panels.count(row["averageVolume10d"])),
+        ("Shares", panels.count(row["sharesOutstanding"])),
         ("Short interest", percent(row["shortShare"])),
     ]
     if not country_choice.current().filings:  # nobody publishes it for India
@@ -664,10 +617,10 @@ def _price_line(ticker):
         return ""
     price, change, detail = now
     kind = ' class="up"' if change > 0 else ' class="down"' if change < 0 else ""
-    return f'<div class="co-price"><b>{_exact(price)}</b><span{kind}>{change:+.2%}</span><small>{html.escape(detail)}</small></div>'
+    return f'<div class="co-price"><b>{panels.exact(price)}</b><span{kind}>{change:+.2%}</span><small>{html.escape(detail)}</small></div>'
 
 
-def draw_top(ticker, table, sheets, score, watch_button):
+def draw_top(ticker, table, sheets, score, watch_button, periods, compared):
     row = table.loc[ticker]
     title, buttons = st.columns([1.6, 1])
     title.html(f'<div class="co-top"><h1>{html.escape(row["company"])}</h1>{_price_line(ticker)}</div>')
@@ -688,10 +641,7 @@ def draw_top(ticker, table, sheets, score, watch_button):
         links.append(_link(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K", "SEC filings"))
     links.append(score)
     st.html(f'<div class="co-links">{"".join(links)}</div>')
-    summary = in_short(row, table)
-    if summary:
-        summary = f'<p class="co-short">{html.escape(summary)}</p>'
-    st.html(f'<div class="co-overview"><div>{summary}</div>{_year_range(row)}</div>')
+    st.html(f'<div class="co-brief">{panels.summary(periods, row, compared, _year_range(row))}</div>')
 
 
 def draw_key_numbers(table, ticker):
@@ -734,15 +684,6 @@ def draw_key_numbers(table, ticker):
 # ---------------------------------------------------------------- sections
 
 
-def _cell(text, kind=""):
-    return f'<td class="{kind if text else "none"}">{text or "n/a"}</td>'
-
-
-def _moved(value):
-    """A change in percent, green when it is up and red when it is down."""
-    return _cell("" if pd.isna(value) else f"{value * 100:+,.1f}%", "up" if value > 0 else "down" if value < 0 else "")
-
-
 def _bars(pairs):
     """A row of paired bars, the stock's and the market's, to stand above their figures in the same columns."""
     known = [value for pair in pairs for value in pair if pd.notna(value)]
@@ -762,47 +703,6 @@ def _bars(pairs):
     return f'<tr class="bars" aria-hidden="true"><th></th>{cells}</tr>'
 
 
-def _numbers(head, body, bars=""):
-    """A small table. head holds the columns' titles as HTML, and body holds (name, cells, whether it belongs to the row above)."""
-    head = f'<thead><tr><th></th>{"".join(f"<th scope='col'>{name}</th>" for name in head)}</tr></thead>' if head else ""
-    rows = "".join(f'<tr{" class='sub'" if sub else ""}><th scope="row">{name}</th>{"".join(cells)}</tr>' for name, cells, sub in body)
-    return f'<div class="co-numbers"><table>{head}<tbody>{bars}{rows}</tbody></table></div>'
-
-
-def draw_cards(row, expected, today):
-    """Valuation, capital and estimates side by side."""
-    def plain(value, form):
-        return "" if pd.isna(value) else form.format(value)
-
-    def money(value):
-        if country_choice.current() is not countries.US:
-            return "" if pd.isna(value) else dollars(value)
-        size, unit = next(((size, unit) for size, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")) if abs(value) >= size), (1, ""))
-        return "" if pd.isna(value) else f"{'-' if value < 0 else ''}${abs(value) / size:,.2f}{unit}"
-
-    def card(title, inside):
-        return f'<section class="co-card"><h3>{title}</h3>{inside}</section>'
-
-    lines = [(name, [_cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items()]
-    out = card("Valuation", _numbers(["Last<small>12 months</small>", "Next<small>12 months</small>"], lines))
-    out += card("Capital structure", _numbers([], [
-        *((name, [_cell(money(value))], False) for name, value in facts.capital(row).items()),
-        ("Debt to equity", [_cell(plain(row["debtToEquity"], "{:.2f}x"))], False),
-    ]))
-    years = facts.estimates(expected)
-    if years:
-        lines = [
-            ("Sales", [_cell(money(year.sales)) for year in years], False), ("Change", [_moved(year.sales_growth) if year.forecast else "<td></td>" for year in years], True),
-            ("EPS", [_cell(plain(year.eps, "{:,.2f}")) for year in years], False), ("Change", [_moved(year.eps_growth) if year.forecast else "<td></td>" for year in years], True),
-        ]
-        asked = facts.number(expected, "thisAnalysts")
-        inside = _numbers([f"{year.name}<small>{'forecast' if year.forecast else 'reported'}</small>" for year in years], lines)
-        inside += f"<p>The average of {asked:.0f} analysts.</p>" if asked > 1 else ""
-    else:
-        inside = "<p>No analyst forecasts on record.</p>"
-    st.html(f'<div class="co-cards">{out}{card("Analyst estimates", inside)}</div>')
-
-
 def _closes_of(ticker):
     """Month-end prices without dividends. Empty for a new listing."""
     closes = data.load("monthly_closes")
@@ -816,11 +716,11 @@ def _tiles(found, years, monthly, ticker):
     if span:
         count, own, market = span
         ago = "a year ago" if count == 1 else f"{count} years ago"
-        out.append((f"{dollars(INVESTED)} put in {ago} is now", dollars(facts.grown(own, count, INVESTED)), f"{dollars(facts.grown(market, count, INVESTED))} in the {_market()}"))
+        out.append((f"{dollars(INVESTED)} put in {ago} is now", dollars(facts.grown(own, count, INVESTED)), f"{dollars(facts.grown(market, count, INVESTED))} in the {panels.market()}"))
     if len(years) > 1:
         ahead, best, worst = int((years["stock"] > years["market"]).sum()), years["stock"].idxmax(), years["stock"].idxmin()
         out += [
-            (f"Beat the {_market()} in", f"{ahead} of {len(years)} years", "Full calendar years"),
+            (f"Beat the {panels.market()} in", f"{ahead} of {len(years)} years", "Full calendar years"),
             ("Best year", f"{years.at[best, 'stock']:+.1%}", str(best)), ("Worst year", f"{years.at[worst, 'stock']:+.1%}", str(worst)),
         ]
     fall = facts.deepest_fall(monthly[ticker]) if ticker in monthly else None
@@ -831,31 +731,27 @@ def _tiles(found, years, monthly, ticker):
 
 
 def draw_returns(ticker, row, periods, today):
-    """What the stock returned over each period and in each year, next to the S&P 500, and how the business grew."""
+    """How fast the business and the share price grew, in four cards. The comparison with the market opens below them."""
     spans, *_ = data.market_race()
     market = {key: span.market for key, span in spans.items()}
     monthly = data.load("monthly")
     found = facts.returns(row, data.price_only(ticker), _closes_of(ticker), market, today)
-    own, other = f'<span class="key"></span>{html.escape(countries.short(ticker))}', f'<span class="key market"></span>{html.escape(_market())}'
+    panels.draw_growth(found, periods)
+
+    own, other = f'<span class="key"></span>{html.escape(countries.short(ticker))}', f'<span class="key market"></span>{html.escape(panels.market())}'
     head = [f"{name}<small>{'a year' if name in ('3Y', '5Y', '10Y') else ''}</small>" for name in found]
-    lines = [(name, [_moved(three[i]) for three in found.values()], sub) for i, name, sub in ((1, own, False), (0, "Without dividends", True), (2, other, False))]
-    out = f"<div><h3>Over time</h3>{_numbers(head, lines, _bars([(with_paid, index) for _, with_paid, index in found.values()]))}</div>"
-
-    if len(periods):
-        growth = tables.growth_boxes(periods)
-        head = [f"{label}<small>{'a year' if label.endswith('Y') else ''}</small>" for label, _ in next(iter(growth.values()))]
-        lines = [(name, [_cell("" if pd.isna(rate) else f"{rate * 100:,.0f}%") if name == tables.EQUITY_RETURN else _moved(rate) for _, rate in rates], False) for name, rates in growth.items()]
-        out += f"<div><h3>The business</h3>{_numbers(head, lines)}</div>"
-
+    lines = [(name, [panels.moved(three[i]) for three in found.values()], sub) for i, name, sub in ((1, own, False), (0, "Without dividends", True), (2, other, False))]
+    out = f"<div><h3>Over time</h3>{panels.numbers(head, lines, _bars([(with_paid, index) for _, with_paid, index in found.values()]))}</div>"
     years = facts.calendar_years(monthly, ticker, data.benchmark())
     years = years[years.index < today.year]
     tiles = _tiles(found, years, monthly, ticker)
     if len(years):
         shown = pd.concat([years, pd.DataFrame({"stock": [found["YTD"][1]], "market": [found["YTD"][2]]}, index=[today.year])])
         head = [f"{year}{'<small>so far</small>' if year == today.year else ''}" for year in shown.index]
-        lines = [(name, [_moved(value) for value in shown[column]], False) for name, column in ((own, "stock"), (other, "market"))]
-        out += f'<div class="all"><h3>Year by year</h3>{_numbers(head, lines, _bars(list(zip(shown["stock"], shown["market"]))))}</div>'
-    st.html((f'<div class="co-tiles">{tiles}</div>' if tiles else "") + f'<div class="co-returns">{out}</div>')
+        lines = [(name, [panels.moved(value) for value in shown[column]], False) for name, column in ((own, "stock"), (other, "market"))]
+        out += f'<div class="all"><h3>Year by year</h3>{panels.numbers(head, lines, _bars(list(zip(shown["stock"], shown["market"]))))}</div>'
+    tiles = f'<div class="co-tiles">{tiles}</div>' if tiles else ""
+    st.html(f'<details class="co-more"><summary>Compare with the {html.escape(panels.market())}, year by year</summary>{tiles}<div class="co-returns">{out}</div></details>')
 
 
 def _year_range(row):
@@ -865,7 +761,7 @@ def _year_range(row):
         return ""
     at = (price - low) / (high - low)
     return (f'<div class="co-range"><div><span>Lowest in a year</span><span>Highest in a year</span></div><i style="--at: {at:.1%}"></i>'
-            f"<div><span>{_exact(low)}</span><span>{_exact(high)}</span></div></div>")
+            f"<div><span>{panels.exact(low)}</span><span>{panels.exact(high)}</span></div></div>")
 
 
 @st.fragment
@@ -932,7 +828,7 @@ def draw_peers(ticker, table):
 
     def cells(at):
         found = (pd.to_numeric(values).pipe(at) for _, _, values, _ in columns)
-        return "".join(f"<td>{'' if pd.isna(value) else _written(value, form)}</td>" for value, (*_, form) in zip(found, columns))
+        return "".join(f"<td>{'' if pd.isna(value) else panels.written(value, form)}</td>" for value, (*_, form) in zip(found, columns))
 
     head = "".join(f'<th scope="col"><small>{unit}</small>{name}</th>' for unit, name, *_ in columns)
     body = ""
@@ -975,32 +871,6 @@ def _filing_links(columns, reports):
     return links
 
 
-def draw_investors(ticker, table, periods):
-    """The share count over the years, then who holds the shares now."""
-    row, trades, owners = table.loc[ticker], data.load("trades"), data.load("owners")
-    if len(periods):
-        shares = tables.share_table(periods)
-        if shares.rows:
-            draw_table(_in_crores(shares) if country_choice.current() is countries.INDIA else shares)
-
-    def box(title, pairs, empty):
-        lines = "".join(f'<li class="pair"><span>{html.escape(a)}<small>{html.escape(note)}</small></span><b>{b}</b></li>' for a, note, b in pairs)
-        return f'<div class="co-doc"><h3>{title}</h3><ul>{lines or f"<li><small>{empty}</small></li>"}</ul></div>'
-
-    insiders, funds, parts = row.get("insiderShare"), row.get("institutionShare"), []
-    if pd.notna(insiders) and pd.notna(funds):
-        # Shares lent to short sellers are counted twice, so institutions can add up to more than everything.
-        rest = max(1 - insiders - funds, 0)
-        parts = [("Insiders", "Managers and directors" if country_choice.current().filings else "Founders, parent companies and managers", f"{insiders:.1%}"), ("Institutions", "Funds, banks and pensions", f"{min(funds, 1):.1%}"), ("Public", "Everyone else", f"{rest:.1%}")]
-    held = [(str(r.holder), "" if pd.isna(r.change) else f"{r.change:+.1%} since the quarter before", f"{r.share:.1%}") for r in owners[owners["ticker"].eq(ticker)].itertuples()]
-    traded = [(str(r.insider), f"{r.kind}, {pd.Timestamp(r.date):%b} {pd.Timestamp(r.date).day}", dollars(r.value)) for r in trades[trades["ticker"].eq(ticker)].itertuples()]
-    if not country_choice.current().filings:
-        st.html(f'<div class="co-docs">{box("Who owns it", parts, "Not on record.")}</div>')
-        return
-    st.html('<div class="co-docs three">' + box("Who owns it", parts, "Not on record.") + box("Largest institutions", held, "No owners on record.")
-            + box("Insider trades", traded, "No open-market trades in the past six months.") + "</div>")
-
-
 def draw_documents(ticker, reports):
     listed = data.load("filings")
     news = listed[listed["ticker"].eq(ticker) & listed["form"].str.startswith("8-K")] if len(listed) else listed
@@ -1032,6 +902,7 @@ def draw_documents(ticker, reports):
 def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans):
     """screen holds the visitor's strategy and its results. The functions passed in draw parts that other files own."""
     _style(colors)
+    panels.style(colors)
     today = pd.Timestamp.now(tz=country_choice.current().zone).tz_localize(None).normalize()
     table = at_live_price(data.scan_table(), ticker)
     row, periods, reports, expected = table.loc[ticker], data.load_periods(ticker), reports_of(ticker), data.estimates_of(ticker)
@@ -1058,6 +929,13 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             table.at[ticker, "roce"] = found.values[-1]
             row = table.loc[ticker]
 
+    # Competitors without statements, such as foreign banks, can't be measured the same way, so the next ones stand in.
+    rivals = {}
+    for other in closest_peers(table, ticker, 3 * RIVALS):
+        if len(rivals) < RIVALS and len(theirs := data.load_periods(other)):
+            rivals[other] = (table.loc[other], theirs)
+    compared, past_years = brief.compare(row, periods, _closes_of(ticker), list(rivals.values()))
+
     ranked = screen.universe
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
@@ -1069,14 +947,19 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             _nav(ticker, row["company"])
             came_back()
         with blocks.block("top"):
-            draw_top(ticker, table, sheets, score, watch_button)
+            draw_top(ticker, table, sheets, score, watch_button, periods, compared)
         with blocks.block("about", "About"):
             draw_about(table, ticker, str(expected["chief"]) if expected is not None and pd.notna(expected["chief"]) else "", today)
         with blocks.block("key-numbers"):
             draw_key_numbers(table, ticker)
-        draw_cards(row, expected, today)
+        panels.draw_cards(row, expected, today, compared, past_years, list(rivals))
+        with blocks.block("estimates", "Analyst estimates", "What analysts expect the company to sell and earn."):
+            panels.draw_estimates(row, expected, today)
         with blocks.block("chart", "Chart"):
             draw_chart(ticker, colors)
+        end, changes = brief.latest_quarter(periods, row["sector"])
+        with blocks.block("quarter", "What changed this quarter", f"The three months to {_month(end)}, the latest reported." if end is not None else ""):
+            panels.draw_quarter(ticker, changes, today)
         with st.container(key="co_reading"):
             if country.filings:
                 left, right = st.columns([1.25, 1], gap="small")
@@ -1106,8 +989,9 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
                 draw_table(sheets["Cash flow"])
             with tabs["ratios"]:
                 draw_table(sheets["Ratios"])
-        with blocks.block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings."):
-            draw_investors(ticker, table, periods)
+        with blocks.block("investors", "Shareholding pattern", "Who owns the company. Press + to see the names."):
+            shares = tables.share_table(periods) if has else none
+            panels.draw_owners(ticker, row, table_html(_in_crores(shares) if country is countries.INDIA else shares) if shares.rows else "")
         if country.filings:
             with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website."):
                 draw_documents(ticker, reports)
