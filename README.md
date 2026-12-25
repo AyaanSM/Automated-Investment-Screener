@@ -119,6 +119,7 @@ The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds
 - market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here, and in chart_symbols.py if it is in GROUPS
 - market_explorer.py: the tabs, the list and the chart that follows the pick, for any page
 - markets_view.py: the dashboard's two rows of buttons. VIEWS lists every view
+- market_pulse.py, pulse_view.py, fetch_pulse.py: Market pulse, the list of what is new: its rows and counts (no UI, no network), the page, and the daily collector of filings, insider trades and foreign money
 - market_sections.py, macro_view.py, calendar_view.py: the dashboard's lists of markets, its interest rates and economies, and its calendars
 - market_history.py: what a market did over a month and a year, from the price bars
 - macro_engine.py: the math on interest rates and economies. fetch_macro.py downloads them (US Treasury, OECD, World Bank; needs `pip install python-calamine`)
