@@ -127,6 +127,17 @@ def test_indicators_below_the_price():
     same(indicator("MFI", table, [14])["mfi"], 100 * gained / (gained + lost))
     same(indicator("OBV", table, [])["obv"], (np.sign(moves).fillna(0) * table["volume"]).cumsum())
 
+    lowest, highest = strength.rolling(14).min(), strength.rolling(14).max()
+    fast = (100 * (strength - lowest) / (highest - lowest)).rolling(3).mean()
+    quick = indicator("STOCHRSI", table, [14, 14, 3])
+    same(quick["k"], fast)
+    same(quick["d"], fast.rolling(3).mean())
+    recent = indicator("AROON", table, [25])
+    same(recent["up"], high.rolling(26).apply(lambda v: 4 * (25 - np.argmax(v[::-1])), raw=True))
+    same(recent["down"], low.rolling(26).apply(lambda v: 4 * (25 - np.argmin(v[::-1])), raw=True))
+    inside = (2 * close - high - low) / (high - low) * table["volume"]
+    same(indicator("CMF", table, [20])["cmf"], inside.rolling(20).sum() / table["volume"].rolling(20).sum())
+
     rise, fall = high.diff(), -low.diff()
     size = seeded(true_range(table).where(moves.notna()), 14, 1 / 14)
     plus = 100 * seeded(rise.where((rise > fall) & (rise > 0), 0).where(moves.notna()), 14, 1 / 14) / size
@@ -294,3 +305,16 @@ def test_a_chart_offers_its_markets_to_pick_from():
 
     app = AppTest.from_function(page, default_timeout=60).run()
     assert not app.exception
+
+
+@needs_node
+def test_gains_count_from_the_close_before_the_range():
+    code = "const bars = given.days.map(day => ({ timestamp: Date.parse(day + 'T14:30Z') })); return tool.startOfRange(bars, Date.parse(given.since), given.wide, given.days_only);"
+    days = ["2025-12-23", "2025-12-24", "2025-12-26", "2025-12-29"]
+    assert in_browser(code, days=days, since="2025-12-24T13:30Z", wide=False, days_only=False) == 1  # an hour off, as in summer
+    assert in_browser(code, days=days, since="2025-12-25T14:30Z", wide=False, days_only=False) == 1
+    assert in_browser(code, days=days, since="2025-12-29T00:00Z", wide=False, days_only=True) == 2
+    weeks = ["2025-12-15", "2025-12-22", "2025-12-29"]
+    assert in_browser(code, days=weeks, since="2025-12-24T14:30Z", wide=True, days_only=False) == 0
+    assert in_browser(code, days=weeks, since="2025-12-26T14:30Z", wide=True, days_only=False) == 1
+    assert in_browser(code, days=weeks, since="2020-01-01T14:30Z", wide=True, days_only=False) == 0

@@ -1,6 +1,6 @@
 """The site's one chart, as a Streamlit component. Pages don't call this file: they use site_chart.py.
 
-    chart_tool.draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key)
+    chart_tool.draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key, figures)
     chart_tool.send_quote(symbol, bar, others, text, key)
 
 The files in chart_tool/ hold the chart itself. klinecharts.min.js is KLineChart 10.1.1 (klinecharts.com), unchanged,
@@ -18,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import fundamentals
 from settings import BRAND
 
 FOLDER = Path(__file__).resolve().with_suffix("")
@@ -42,7 +43,7 @@ def _script():
     library = (FOLDER / "klinecharts.min.js").read_text()
     # The library fills "exports" when it finds one, and this keeps it off the page's global names.
     wrapped = f"const KLine = (() => {{ const exports = {{}}, module = {{ exports }};\n{library}\nreturn exports; }})();"
-    return "\n".join([wrapped, (FOLDER / "indicators.js").read_text(), (FOLDER / "chart.js").read_text()])
+    return "\n".join([wrapped, (FOLDER / "indicators.js").read_text(), (FOLDER / "figures.js").read_text(), (FOLDER / "chart.js").read_text()])
 
 
 _chart = st.components.v2.component("offherd_chart", css=(FOLDER / "chart.css").read_text(), js=_script())
@@ -86,7 +87,7 @@ OPTIONS = {
 }
 
 
-def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key):
+def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key, figures=None):
     """others maps the tickers to compare with to their daily and intraday bars. options are explained at the top of
     chart_tool/chart.js. What the visitor asks for is in session_state[key]."""
     columns = ["close"] if options.get("only") else ["open", "high", "low", "close", "volume"]
@@ -95,6 +96,8 @@ def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, o
         "compare": {ticker: {"daily": pack(bars, ["close"]), "intraday": pack(small, ["close"])} for ticker, (bars, small) in others.items()},
         "options": {**OPTIONS, **options},
     }
+    if figures and figures.get(symbol):  # {symbol: fundamentals.trends()}, which adds the Fundamental side
+        data["figures"] = {**figures, "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()}}
     # The browser compares this to know whether anything changed
     data["stamp"] = hashlib.md5(json.dumps(data).encode()).hexdigest()
     _chart(key=key, data=data, on_symbol_change=on_symbol, on_compare_change=on_compare)

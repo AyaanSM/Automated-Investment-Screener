@@ -13,6 +13,7 @@ import streamlit as st
 
 import chart_symbols
 import chart_tool
+import fundamentals
 import market_groups
 import tool_data as data
 from today_view import REDRAW_EVERY, bar_today, price_now
@@ -51,6 +52,23 @@ def _bars(symbol):
     return data.load_bars(symbol), data.load_bars(symbol, within_day=True)
 
 
+@st.cache_data(show_spinner=False, max_entries=300)
+def _trends(symbol, sector, closes, periods):
+    return fundamentals.trends(periods, closes, sector)
+
+
+def _figures(symbol, daily):
+    """A company's results over time, or None for a fund, an index and the few companies whose filings can't be read."""
+    table, closes = data.scan_table(), data.load("monthly_closes")
+    periods = data.load_periods(symbol) if symbol in table.index else pd.DataFrame()
+    if periods.empty:
+        return None
+    closes = closes[symbol].dropna() if symbol in closes else pd.Series(dtype=float)
+    if len(closes) and daily.index[-1] > closes.index[-1]:  # this month so far
+        closes.loc[daily.index[-1]] = daily["close"].iloc[-1]
+    return _trends(symbol, table.at[symbol, "sector"], closes, periods)
+
+
 def _dark():
     return st.context.theme.type == "dark"
 
@@ -69,7 +87,7 @@ def _follow_prices(symbol, last_days, key):
     chart_tool.send_quote(symbol, bars[symbol], others, price[2] if price else "", key)
 
 
-def _draw(symbol, colors, key, compared, options, change=None, pick=None):
+def _draw(symbol, colors, key, compared, options, change=None, pick=None, company=False):
     """False if there are no prices for the symbol."""
     daily, within = _bars(symbol)
     if daily.empty:
@@ -95,6 +113,7 @@ def _draw(symbol, colors, key, compared, options, change=None, pick=None):
     chart_tool.draw(
         symbol, daily, within, others, known, [*chart_symbols.FUNDS, *chart_symbols.INDEXES],
         colors, _dark(), options, changed, picked if pick else lambda: _keep_compared(key), key,
+        {name: _figures(name, bars) for name, bars in {symbol: daily, **{other: bars[0] for other, bars in others.items()}}.items()} if company else None,
     )
     _follow_prices(symbol, {symbol: daily.index[-1], **{other: bars[0].index[-1] for other, bars in others.items()}}, f"{key}_quote")
     return True
@@ -114,17 +133,17 @@ def market_choices(*groups):
 
 
 def stock(symbol, colors, key, change=None, height=None, store=None, start=None, choices=None, search=None):
-    """The full chart for one symbol. Returns False, and draws nothing, if there are no prices for it.
+    """The full chart for one symbol, with a Technical and, for a company, a Fundamental side. Returns False, and draws nothing, if there are no prices for it.
 
     change(symbol) is called when the visitor picks another stock in the chart. Without it, they can't.
-    height is in pixels, without the toolbars. start may set type, scale, range, period and indicators for a first visit.
+    height is in pixels, without the toolbars. start may set type, scale, range, period, indicators and mode ("fundamental") for a first visit.
 
     choices turns the title into a list to pick from, as {"Sectors": {"XLK": "Technology"}}. market_choices() makes one.
     change is then called with the key that was picked. A key that isn't a symbol, such as "sectors", is fine if the page
     knows what to draw for it. With choices, search=True also lets visitors look up every stock.
     """
     options = {"height": height, "store": store, "start": start or {}, "choices": choices, "chosen": symbol, "search": change is not None and (not choices if search is None else search)}
-    return _draw(symbol, colors, key, st.session_state.get(f"{key}_compared", []), options, change)
+    return _draw(symbol, colors, key, st.session_state.get(f"{key}_compared", []), options, change, company=True)
 
 
 def compare(symbols, colors, key, change=None, labels=None, height=None, span="1Y", choices=None, chosen=None, pick=None, search=False):
