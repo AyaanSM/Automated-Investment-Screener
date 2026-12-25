@@ -10,7 +10,7 @@ are left out. A company without an article, or whose article can't be matched sa
 import difflib
 import re
 
-LONGEST, ENOUGH = 520, 260  # characters. Sentences are added until there is enough, and never past the longest
+SHORTEST, LONGEST, ENOUGH = 40, 520, 260  # characters. Sentences are added until there is enough, and never past the longest. A shorter text says too little
 MATCHES = 0.72  # how alike the names must be, from 0 to 1
 ENDINGS = re.compile(
     r"\b(incorporated|inc|corporation|corp|company|co|companies|limited|ltd|llc|plc|lp|l\.p|nv|n\.v|sa|holdings?|group|the|class [a-c]|"
@@ -23,8 +23,8 @@ GONE = re.compile(r"^[^.]{0,160}?\b(was|were) (an?|the|one of)\b", re.I)
 DATED = re.compile(
     r"\bas of\b|\bin (january|february|march|april|may|june|july|august|september|october|november|december)\b|\bin (its )?(fiscal )?(year )?20\d\d\b|"
     r"\b(fiscal|calendar) (year )?20\d\d|fortune (global )?\d|\brank(ed|s|ing)?\b|\b\d+(st|nd|rd|th)[- ]largest|market cap|revenues? (of|in excess)|"
-    r"stock exchange|\bnyse\b|nasdaq|s&p 500|\blisted on|ticker|publicly traded|criticism|controvers|lawsuit|bankrupt|scandal|investigat", re.I)
-SHORT = re.compile(r"(\b(Inc|Corp|Co|Ltd|L\.P|LP|No|U\.S|St|Mr|Ms|Dr|vs|N\.A|S\.A|N\.V|plc|Jr|Sr|e\.g|i\.e|est|c)|\b[A-Z])\.$")
+    r"stock exchange|\bnyse\b|nasdaq|s&p 500|\blisted on|ticker|publicly traded|chapter 11|reorganization|\bfined?\b|agreed to|settle(d|ment)|expected to|year-end|announced|regulatory|component of|criticism|controvers|lawsuit|bankrupt|scandal|investigat", re.I)
+SHORT = re.compile(r"(\b(Inc|Corp|Co|Bros|Ltd|L\.P|LP|No|U\.S|St|Mr|Ms|Dr|vs|N\.A|S\.A|N\.V|plc|Jr|Sr|e\.g|i\.e|est|c)|\b[A-Z])\.$")
 
 
 def plain(name):
@@ -86,4 +86,5 @@ def shorten(extract):
         found.append(sentence)
         if len(" ".join(found)) >= ENOUGH:
             break
-    return " ".join(found)
+    text = re.sub(r"\b(publicly[- ]traded,? )?Fortune \d+,? ", "", " ".join(found)).replace(" a American", " an American")
+    return text if len(text) >= SHORTEST else ""
