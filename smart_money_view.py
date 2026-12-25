@@ -172,6 +172,8 @@ def _investor_table(investors, table, config):
             open_investor(table.index[cells[0][0]])
 
     shown = pd.DataFrame({"Name": [investors[key].name for key in table.index], "Firm": [investors[key].firm if investors[key].person else "" for key in table.index]}, index=table.index).join(table)
+    if tables.on_phone():  # what they did is worth more of a small screen than the firm's name
+        shown = shown[[name for name in shown if name != "Firm"] + ["Firm"]]
     tables.draw(shown, hide_index=True, key="sm_investors", on_select=follow, selection_mode="single-cell", row_height=32, placeholder="",
                 height=32 * min(len(shown), 25) + 39, column_config={"Name": st.column_config.TextColumn(width=150), "Firm": st.column_config.TextColumn(width=165), **config})
 
