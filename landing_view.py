@@ -12,6 +12,8 @@ import streamlit as st
 
 import backtest_engine as backtest
 import backtest_view
+import countries
+import country_choice
 import forensic_checks as forensic
 import market_board
 import market_explorer
@@ -25,6 +27,7 @@ import today_view
 import tool_data
 import top_bar
 from forensic_view import load_flags
+from portfolio_view import dollars
 from settings import HOME_PRESETS, PRESETS, TAGLINE, preset_rules
 
 CHART_HEIGHT = 340
@@ -40,6 +43,12 @@ POPULAR_SCREENS = {
     "strongest-stocks": "Rose more than 90% of stocks",
     "insider-buying": "Two or more insiders bought lately",
     "smaller-falls": "Fell far less on bad days",
+}
+# For a country without the figures that some of the above need
+SPARE_SCREENS = {
+    "pullback": "In an uptrend, after a short dip",
+    "high-on-volume": "New highs with heavy trading",
+    "high-returns": "Earn a lot on the money put in",
 }
 # The strategies in a few words. One without an entry shows its longer description from settings.py.
 STRATEGY_WORDS = {
@@ -219,9 +228,6 @@ def draw_market(colors):
 
 # ---------------------------------------------------------------- the portfolio
 
-def dollars(value, sign=False):
-    lead = ("+" if value >= 0 else "\u2212") if sign else ""
-    return f"{lead}${abs(value):,.{0 if abs(value) >= 100_000 else 2}f}"
 
 
 def percent(change):
@@ -235,7 +241,7 @@ def direction(value):
 def movers_list(title, holdings, names):
     rows = "".join(
         f'<li><a href="stock?stock={html.escape(ticker, quote=True)}" target="_self">'
-        f'<b>{html.escape(ticker)}</b><span>{html.escape(str(names.get(ticker, "")))}</span></a>'
+        f'<b>{html.escape(countries.short(ticker))}</b><span>{html.escape(str(names.get(ticker, "")))}</span></a>'
         + (f'<em>{dollars(row.gain, sign=True)}</em>' if pd.notna(row.gain) else "<em></em>")
         + f'<strong class="{direction(row.change)}">{percent(row.change)}</strong></li>'
         for ticker, row in holdings.iterrows()
@@ -299,14 +305,15 @@ def line(about, count):
 
 
 def draw_screens(pages):
-    matches = tool_data.scan_matches()
+    matches, screens = tool_data.scan_matches(), tool_data.screens()
+    popular = {key: about for key, about in {**POPULAR_SCREENS, **SPARE_SCREENS}.items() if key in screens}
     # Said on the page, because "popular" could be read as a count of visitors.
     with topic("screens", "Popular screeners", "Picked by us as good places to start, not ranked by visitors.") as end:
-        end.page_link(pages["Screener"], label=f"See all {len(library.SCANS)}")
+        end.page_link(pages["Screener"], label=f"See all {len(screens)}")
         with st.container(key="landing_screens"):
-            for key, about in POPULAR_SCREENS.items():
+            for key, about in list(popular.items())[:len(POPULAR_SCREENS)]:
                 with st.container(key=f"pick_screen_{key}"):
-                    st.page_link(pages["Screener"], query_params={"scan": key}, label=library.SCANS[key].name.split(",")[0])
+                    st.page_link(pages["Screener"], query_params={"scan": key}, label=screens[key].name.split(",")[0])
                     line(about, int(matches[key].sum()))
 
 
@@ -344,7 +351,7 @@ def draw_red_flags(open_view):
         return
     checked = int(summary["status"].ne("unavailable").sum())
     counts = flags.groupby("flag")["ticker"].nunique().sort_values(ascending=False)
-    note = f"From the SEC filings of {checked:,} companies. A flag is a question to look into, not proof that anything is wrong."
+    note = f"From the {tool_data.words('SEC filings')} of {checked:,} companies. A flag is a question to look into, not proof that anything is wrong."
     with topic("flags", f"{flags['ticker'].nunique():,} companies with warnings", note) as end:
         if end.button("See them", type="tertiary", key="flags_open"):
             open_view("Red flags")
@@ -352,6 +359,8 @@ def draw_red_flags(open_view):
 
 
 def draw_backtest(open_view):
+    if not country_choice.current().tested_strategies:
+        return
     try:
         results = backtest_view.load_results()
     except FileNotFoundError:
@@ -379,11 +388,14 @@ def draw_tools(pages):
                 with st.container(key=f"tools_{number}"):
                     st.html(f"<h3>{group}</h3>")
                     for tab, hint in tools.items():
+                        if not country_choice.has(tab):
+                            continue
                         page, view = (pages[tab], None) if tab in pages else (pages["Strategies"], {"tab": tab})
-                        st.page_link(page, label=top_bar.MAIN_PAGES.get(tab, tab), query_params=view, help=hint)
+                        st.page_link(page, label=top_bar.MAIN_PAGES.get(tab, tab), query_params=view, help=tool_data.words(hint))
         st.html(
-            '<p class="source">Prices come from Yahoo Finance and company figures from the SEC. They can be late or '
-            "wrong. Nothing here is investment advice.</p>"
+            '<p class="source">Prices come from Yahoo Finance and company figures from '
+            f"{'the SEC' if country_choice.current().filings else 'the companies’ reports, through Yahoo'}. They "
+            "can be late or wrong. Nothing here is investment advice.</p>"
         )
 
 

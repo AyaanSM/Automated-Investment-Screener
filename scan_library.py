@@ -6,7 +6,11 @@ query, columns and sort order must use metric names from scan_engine.FIELDS, whi
 Every limit here is a judgment, not a tested rule. None of these screens has been backtested.
 """
 
+import functools
+import re
 from typing import NamedTuple
+
+import countries
 
 
 class Scan(NamedTuple):
@@ -632,9 +636,32 @@ COLUMN_SETS = {
 }
 
 
-def by_collection():
+# What a company worth $1 billion, or trading $1 billion a day, compares with in another country, in its own unit. By rank
+# rather than by exchange rate: India's companies are smaller, and its shares change hands less.
+SCALES = {"in": {"Market cap": 5000, "Dollar volume": 500}}  # crores of rupees
+
+
+@functools.lru_cache(maxsize=None)
+def for_country(country):
+    """SCANS with the names, texts and size limits that fit a country."""
+    scales = SCALES.get(country.code)
+    if not scales:
+        return SCANS
+    size = re.compile(rf"({'|'.join(scales)}) ([<>]=?) ([\d.]+)")
+
+    def rescale(found):
+        return f"{found[1]} {found[2]} {float(found[3]) * scales[found[1]]:g}"
+
+    return {
+        key: scan._replace(**{name: countries.words(getattr(scan, name), country) for name in ("name", "about")},
+                           query=countries.words(size.sub(rescale, scan.query), country))
+        for key, scan in SCANS.items()
+    }
+
+
+def by_collection(screens=SCANS):
     """Screen keys grouped by collection, in the order of COLLECTIONS."""
-    return {name: [key for key, scan in SCANS.items() if scan.group == name] for name in COLLECTIONS}
+    return {name: [key for key, scan in screens.items() if scan.group == name] for name in COLLECTIONS}
 
 
 def kind_of(collection):

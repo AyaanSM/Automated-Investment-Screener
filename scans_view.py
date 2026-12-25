@@ -14,6 +14,8 @@ import streamlit as st
 
 import blocks
 import browser_store
+import countries
+import country_choice
 import relative_returns as relative
 import scan_engine as scans
 import scan_library as library
@@ -23,8 +25,11 @@ import tool_data as data
 STARTER = "Return on equity > 15 AND Forward P/E < 20 AND Revenue growth > 5"
 MOST_COLUMNS = 8
 FIRST_PERIOD = "1y"
-LARGE = 10  # billions of dollars
-SIZES = {"Over $100 billion": (100, None), "$10 to $100 billion": (10, 100), "Under $10 billion": (0, 10)}
+LARGE = {"us": (10, "$10 billion"), "in": (50_000, "₹50,000 crore")}  # billions of dollars, or crores of rupees
+SIZES = {
+    "us": {"Over $100 billion": (100, None), "$10 to $100 billion": (10, 100), "Under $10 billion": (0, 10)},
+    "in": {"Over ₹1 lakh crore": (100_000, None), "₹25,000 crore to ₹1 lakh crore": (25_000, 100_000), "Under ₹25,000 crore": (0, 25_000)},
+}
 INDEXES = ["S&P 500", "Nasdaq-100", "Dow 30", "S&P MidCap 400"]
 REPORTS = {  # metric, and the most days it may be
     "Reports within a week": ("Days to results", 7), "Reports within a month": ("Days to results", 31),
@@ -47,7 +52,7 @@ def _go(**address):
 
 
 def _edit(key):
-    scan = scans.SCANS[key]
+    scan = data.screens()[key]
     st.session_state.update(
         scan_query=scan.query, scan_columns=list(scan.columns), scan_sort=scan.sort,
         scan_ascending=scan.ascending, scan_ratio="",
@@ -60,12 +65,12 @@ def _edit(key):
 
 def _saved():
     """The visitor's saved screens, from their own browser: {"scan": key} or {"name": text, "q": rules}."""
-    items = browser_store.read("screens", [])
+    items = browser_store.read(country_choice.stored("screens"), [])
     good = []
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not all(isinstance(value, str) for value in item.values()):
             continue
-        if item.get("scan") in scans.SCANS:
+        if item.get("scan") in data.screens():
             good.append({"scan": item["scan"]})
         elif item.get("q") and item.get("name"):
             good.append({"name": item["name"][:LONGEST_NAME], "q": item["q"][:scans.MAX_LENGTH]})
@@ -73,11 +78,11 @@ def _saved():
 
 
 def _save(saved, item):
-    browser_store.write("screens", [item, *saved][:MOST_SAVED])
+    browser_store.write(country_choice.stored("screens"), [item, *saved][:MOST_SAVED])
 
 
 def _forget(saved, item):
-    browser_store.write("screens", [other for other in saved if other != item])
+    browser_store.write(country_choice.stored("screens"), [other for other in saved if other != item])
 
 
 def _save_named(saved, query):
@@ -205,7 +210,7 @@ def draw_gallery(table, matches, saved):
     with blocks.block("intro"):
         data.page_title(
             "Screener", f"A screen is a ready-made list of stocks that share something, such as steady growth or a high dividend. "
-            f"Pick one of {len(library.SCANS)} to see which of {len(table):,} US stocks fit today.",
+            f"Pick one of {len(data.screens())} to see which of {len(table):,} {country_choice.current().people} stocks fit today.",
         )
         search, create = st.columns([3, 1.1], vertical_alignment="bottom")
         wanted = search.text_input(
@@ -223,7 +228,10 @@ def draw_gallery(table, matches, saved):
         _draw_for_investor(name, investor, matches)
     elif name == ALL:
         for kind, entry in library.KINDS.items():
-            _draw_part(kind, entry.about, entry.featured, matches, sum(len(library.by_collection()[c]) for c in entry.collections))
+            keys = [key for c in entry.collections for key in library.by_collection(data.screens())[c]]
+            if keys:
+                first = [key for key in entry.featured if key in keys]
+                _draw_part(kind, data.words(entry.about), (first + [key for key in keys if key not in first])[:len(entry.featured)], matches, len(keys))
         with blocks.block("most", "Stocks on the most lists", "Some stocks fit many screens at once. See which ones, and which screens found them."):
             st.button("See stocks on the most lists", on_click=_go, kwargs={"view": "match"}, key="sc_most")
     else:
@@ -273,8 +281,8 @@ def _draw_part(kind, about, keys, matches, total=0):
 
 def _explain_metrics(keys):
     """The meaning of every term on the cards of these screens."""
-    names = dict.fromkeys(name for key in keys for name in scans.metrics_in(scans.SCANS[key].query))
-    blocks.words([(name, blocks.explain(name)) for name in names])
+    names = dict.fromkeys(name for key in keys for name in scans.metrics_in(data.screens()[key].query))
+    data.explain(names)
 
 
 def _draw_kind(name, table, matches):
@@ -283,7 +291,9 @@ def _draw_kind(name, table, matches):
     if library.AHEAD in kind.collections:
         _draw_race_panel(table)
     for collection in kind.collections:
-        entry, keys = library.COLLECTIONS[collection], library.by_collection()[collection]
+        entry, keys = library.COLLECTIONS[collection], library.by_collection(data.screens())[collection]
+        if not keys:
+            continue
         with blocks.block(f"part_{list(library.COLLECTIONS).index(collection)}", collection, html.escape(entry.question)):
             _draw_cards([_ready_card(key, matches) for key in keys], collection)
             st.html(f'<p class="sc-note"><b>Keep in mind:</b> {html.escape(entry.caution)}</p>')
@@ -301,7 +311,7 @@ def _draw_for_investor(name, investor, matches):
         st.html('<p class="sc-note">These lists are our starting points, not advice. Every other screen is under Every investor.</p>')
     shown = 0
     for kind in library.KINDS if name == ALL else [name]:
-        keys = [key for key in entry.screens if library.kind_of(library.SCANS[key].group) == kind]
+        keys = [key for key in entry.screens if key in data.screens() and library.kind_of(library.SCANS[key].group) == kind]
         if keys:
             _draw_part(kind, library.KINDS[kind].about, keys, matches)
         shown += len(keys)
@@ -332,12 +342,13 @@ def _draw_race_panel(table):
     with blocks.block("race", "Which stocks are beating the market?"):
         key = _choose_period(spans, st.session_state.get("sc_last_period"), _remember_period)
         ahead = _draw_race(table, spans, key)
-        large = ahead[scans.in_units(ahead, "Market cap") >= LARGE].head(5)
+        least, size = LARGE[country_choice.current().code]
+        large = ahead[scans.in_units(ahead, "Market cap") >= least].head(5)
         gap = relative.PERIODS[key].gap
         text, action = st.columns([4, 1.3], vertical_alignment="center")
         if len(large):
-            leaders = ", ".join(f"{html.escape(t)} {_points(large.at[t, gap])}" for t in large.index)
-            text.html(f'<p class="sc-note">Furthest ahead among companies over ${LARGE} billion, in points: {leaders}</p>')
+            leaders = ", ".join(f"{html.escape(countries.short(t))} {_points(large.at[t, gap])}" for t in large.index)
+            text.html(f'<p class="sc-note">Furthest ahead among companies over {size}, in points: {leaders}</p>')
         action.button(f"See all {len(ahead):,} stocks", type="primary", width="stretch",
                       on_click=_go, kwargs={"beat": key}, key="sc_race_all")
 
@@ -347,7 +358,7 @@ def _say(lead, text):
 
 
 def _draw_search(wanted, matches):
-    found = scans.find_screens(wanted)
+    found = scans.find_screens(wanted, data.screens())
     if not found:
         _say("No screen matches that.", "Try a word such as dividend, debt or growth, or create your own.")
         return
@@ -357,8 +368,8 @@ def _draw_search(wanted, matches):
 
 
 def _ready_card(key, matches):
-    scan = scans.SCANS[key]
-    return key, scan.name, scan.about, scans.metrics_in(scan.query), int(matches[key].sum()), {"scan": key}
+    scan = data.screens()[key]
+    return key, scan.name, scan.about, [data.words(name) for name in scans.metrics_in(scan.query)], int(matches[key].sum()), {"scan": key}
 
 
 def _draw_cards(cards, name):
@@ -415,21 +426,21 @@ def _choose_period(spans, current, on_change=None):
 
 
 def _draw_race(table, spans, key):
-    """The share of stocks ahead of SPY as one sentence and one bar. Returns those stocks, furthest ahead first."""
+    """The share of stocks ahead of the market as one sentence and one bar. Returns those stocks, furthest ahead first."""
     period, span = relative.PERIODS[key], spans[key]
     known = table[table[period.gap].notna()]
     ahead = known[known[period.gap] > 0].sort_values(period.gap, ascending=False)
     share = len(ahead) / len(known) if len(known) else 0
     yearly = " a year on average" if period.years else ""
-    st.html(
+    st.html(data.words(
         f'<p class="sc-text">SPY, a fund that follows the S&amp;P 500, returned <b>{span.market:+.1%}{yearly}</b> over '
         f"{period.title}, from {_day(span.start)} to {_day(span.end)}. "
         f"<b>{len(ahead):,} of {len(known):,}</b> stocks did better over the same dates.</p>"
-    )
-    st.html(
+    ))
+    st.html(data.words(
         f'<div class="sc-bar" aria-hidden="true"><i style="flex:{share:.4f}"></i><i style="flex:{1 - share:.4f}"></i></div>'
         f'<div class="sc-ends"><b>{share:.0%} ahead of SPY</b><span>{1 - share:.0%} behind or level</span></div>'
-    )
+    ))
     return ahead
 
 
@@ -451,7 +462,7 @@ def _race_caution(key, repeats, young):
         )
     if young:
         notes.append(f"{young:,} stocks have no price from the start of the period and are left out.")
-    st.html(f'<p class="sc-note">{" ".join(notes)}</p>')
+    st.html(data.words(f'<p class="sc-note">{" ".join(notes)}</p>'))
 
 
 def draw_beat(table):
@@ -499,13 +510,14 @@ def _narrow(found, name):
     chosen = _filter_choice("Industry", sorted(found.loc[keep, "industry"].dropna().unique()), f"sc_industry_{name}", True)
     if chosen:
         keep &= found["industry"].isin(chosen)
-    if "indexes" in found:
+    if "indexes" in found and country_choice.current() is countries.US:  # every Indian stock is in the one index
         chosen = _filter_choice("Index", INDEXES, f"sc_index_{name}")
         if chosen:
             keep &= found["indexes"].fillna("").map(lambda text: chosen in text.split("; "))
-    chosen = _filter_choice("Company size", list(SIZES), f"sc_size_{name}")
+    sizes = SIZES[country_choice.current().code]
+    chosen = _filter_choice("Company size", list(sizes), f"sc_size_{name}")
     if chosen:
-        low, high = SIZES[chosen]
+        low, high = sizes[chosen]
         worth = scans.in_units(found, "Market cap")
         keep &= worth.ge(low) & (worth.lt(high) if high else True)
     chosen = _filter_choice("Results date", list(REPORTS), f"sc_results_{name}")
@@ -516,7 +528,7 @@ def _narrow(found, name):
 
 
 def draw_screen(table, key, saved):
-    scan = scans.SCANS[key]
+    scan = data.screens()[key]
     if "sc_gallery" not in st.session_state:  # the visitor came by a link, so "All screens" leads to its kind
         st.session_state["sc_gallery"] = {"kind": library.KINDS[library.kind_of(scan.group)].slug}
     _back()
@@ -530,7 +542,7 @@ def draw_screen(table, key, saved):
         actions = actions.container(horizontal=True, horizontal_alignment="right", gap="medium")
         _draw_save(actions, saved, {"scan": key}, "sc_save")
         actions.button("Edit rules", icon=":material/tune:", type="tertiary", on_click=_edit, args=(key,), key="scan_edit")
-        blocks.words([(name, blocks.explain(name)) for name in used])
+        data.explain(used)
     if found.empty:
         _say("No stocks match right now.", "That is normal for a strict screen. Try another, or edit its rules.")
     else:
@@ -541,7 +553,7 @@ def draw_screen(table, key, saved):
         notes.append(f"Part of the starting set for: {', '.join(investors)}.")
     _, fall, _ = data.market_race()
     if fall and any(scans.FIELDS[name].column == "returnInFall" for name in used):
-        notes.append(f"SPY fell {-fall.market:.1%} from {_day(fall.start)} to {_day(fall.end)}.")
+        notes.append(data.words(f"SPY fell {-fall.market:.1%} from {_day(fall.start)} to {_day(fall.end)}."))
     volume = data.load("volume")
     if len(volume) and any(scans.FIELDS[name].group == scans.TRADING for name in used):
         notes.append(f"Volume and opening gaps are from {_day(pd.Timestamp(volume['date'].max()))}. They are updated weekly.")
@@ -568,13 +580,15 @@ def _download(shown, name, place=st):
 
 def _choose_columns(columns, sort):
     """Tabs with other sets of columns. The one the list is sorted by always stays in view."""
+    known = data.metrics()
+    sets = {title: names for title, names in library.COLUMN_SETS.items() if sum(name in known for name in names) >= min(3, len(names))}
     chosen = st.segmented_control(
-        "Columns", [library.OVERVIEW, *library.COLUMN_SETS, CHARTS], key="sc_columns", required=True,
+        "Columns", [library.OVERVIEW, *sets, CHARTS], key="sc_columns", required=True, format_func=data.words,
         default=library.OVERVIEW, label_visibility="collapsed",
     )
     if chosen == library.OVERVIEW:
         return chosen, list(columns)
-    names = ["1-year return"] if chosen == CHARTS else list(library.COLUMN_SETS[chosen])
+    names = ["1-year return"] if chosen == CHARTS else [name for name in sets[chosen] if name in known]
     return chosen, names + [name for name in [sort] if name in scans.FIELDS and name not in names]
 
 
@@ -613,7 +627,7 @@ def draw_found(table, found, columns, sort, ascending, name, order=None, unknown
     _download(shown, name, action)
     if unknown:
         st.caption(f"{unknown:,} {'stock' if unknown == 1 else 'stocks'} couldn't be fully checked because a number is missing, and that can keep a stock off the list.")
-    blocks.words([*words, *((column, blocks.explain(column)) for column in columns)], "What the columns mean")
+    data.explain(columns, "What the columns mean", words)
 
 
 # ---------------------------------------------------------------- writing your own
@@ -621,7 +635,7 @@ def draw_found(table, found, columns, sort, ascending, name, order=None, unknown
 
 def _add_rule():
     state = st.session_state
-    rule = f"{state['rule_metric']} {state['rule_sign']} {state['rule_value']:g}"
+    rule = f"{data.words(state['rule_metric'])} {state['rule_sign']} {state['rule_value']:g}"
     text = state.get("scan_query", "").strip()
     state["scan_query"] = f"{text} AND {rule}" if text else rule
 
@@ -630,7 +644,9 @@ def draw_builder(table, saved):
     _back()
     with blocks.block("intro"):
         data.page_title("Create your own screen", "Write rules in plain words, and every stock that meets them is listed below.")
-        state = st.session_state
+        state, known = st.session_state, data.metrics()
+        if "scan_columns" in state:  # chosen in another country, which has other metrics
+            state["scan_columns"] = [name for name in state["scan_columns"] if name in known]
         if "scan_query" not in state:
             state["scan_query"] = st.query_params.get("q", STARTER)[:scans.MAX_LENGTH]
             state["scan_columns"] = ["Market cap", "Forward P/E", "Return on equity", "Revenue growth"]
@@ -640,29 +656,29 @@ def draw_builder(table, saved):
             help="Join rules with AND, OR and NOT. Compare metrics with + - * / and brackets.",
         )
         metric, sign, value, add = st.columns([3, 1, 1.4, 1.2], vertical_alignment="bottom")
-        metric.selectbox("Add a rule", list(scans.FIELDS), key="rule_metric", index=list(scans.FIELDS).index("Return on equity"))
+        metric.selectbox("Add a rule", known, key="rule_metric", index=known.index("Return on equity"), format_func=data.words)
         sign.selectbox("Sign", [">", "<", ">=", "<=", "="], key="rule_sign", label_visibility="collapsed")
         value.number_input("Value", value=10.0, key="rule_value", label_visibility="collapsed")
         add.button("Add rule", on_click=_add_rule, width="stretch")
 
         with st.expander("Choose columns, sorting and your own ratio"):
-            st.multiselect("Columns", list(scans.FIELDS), key="scan_columns", max_selections=MOST_COLUMNS)
+            st.multiselect("Columns", known, key="scan_columns", format_func=data.words, max_selections=MOST_COLUMNS)
             left, right = st.columns(2)
             left.text_input("Your own ratio", key="scan_ratio", placeholder="Cash / Market cap", max_chars=200)
-            options = list(scans.FIELDS) + (["Your ratio"] if state["scan_ratio"].strip() else [])
+            options = known + (["Your ratio"] if state["scan_ratio"].strip() else [])
             if state["scan_sort"] not in options:
                 state["scan_sort"] = options[0]
-            right.selectbox("Sort by", options, key="scan_sort")
+            right.selectbox("Sort by", options, key="scan_sort", format_func=data.words)
             right.toggle("Smallest first", key="scan_ascending")
         with st.expander("Every metric you can use"):
             tables.draw(
                 pd.DataFrame([
-                    {"Metric": name, "Group": field.group, "Unit": field.unit or "number", "What it means": field.about,
+                    {"Metric": data.words(name), "Group": field.group, "Unit": data.unit_name(field.unit), "What it means": data.words(field.about),
                      "Also written": ", ".join(field.aliases), "Stocks with a value": int(table[field.column].notna().sum())}
-                    for name, field in scans.FIELDS.items()
+                    for name, field in scans.FIELDS.items() if name in known
                 ]), hide_index=True, height=360,
             )
-            st.caption("Write 15 for 15%, and 2 for $2 billion. Capital letters don't matter.")
+            st.caption(data.words("Write 15 for 15%, and 2 for $2 billion. Capital letters don't matter."))
 
     try:
         found, _, unknown = scans.run_query(table, state["scan_query"])
@@ -703,8 +719,8 @@ def draw_match(table, matches):
             draw_stock_scans(ticker, matches)
     top = ranked.head(30)
     rows = table.loc[top.index].assign(_scans=top["scans"])
-    good = [key for key, scan in scans.SCANS.items() if not scan.warning]
-    names = {t: ", ".join(scans.SCANS[k].name for k in good if matches.at[t, k]) for t in top.index}
+    good = [key for key, scan in data.screens().items() if not scan.warning]
+    names = {t: ", ".join(data.screens()[k].name for k in good if matches.at[t, k]) for t in top.index}
     shown = pd.DataFrame({
         "Ticker": rows["ticker"], "Company": rows["company"], "Sector": rows["sector"], "Screens": top["scans"],
         "Warnings": top["warnings"], "Found in": pd.Series(names),
@@ -728,8 +744,9 @@ def draw_match(table, matches):
 
 def draw_stock_scans(ticker, matches):
     """The scans one stock is in: what speaks for it, and what to worry about."""
-    keys = [key for key in scans.SCANS if ticker in matches.index and matches.at[ticker, key]]
-    good, bad = ([key for key in keys if scans.SCANS[key].warning is warning] for warning in (False, True))
+    screens = data.screens()
+    keys = [key for key in screens if ticker in matches.index and matches.at[ticker, key]]
+    good, bad = ([key for key in keys if screens[key].warning is warning] for warning in (False, True))
     left, right = st.columns(2, gap="large")
     for column, title, chosen, empty in (
         (left, "What speaks for it", good, "It isn't in any of the positive screens right now."),
@@ -740,7 +757,7 @@ def draw_stock_scans(ticker, matches):
             if not chosen:
                 st.caption(empty)
             for key in chosen:
-                scan = scans.SCANS[key]
+                scan = screens[key]
                 st.markdown(f"[{scan.name}](/screener?scan={key}): {scan.about}".replace("$", "\\$"))
 
 
@@ -751,7 +768,7 @@ def draw_scans(colors):
     draw_style(colors)
     table, matches = data.scan_table(), data.scan_matches()
     address, saved = st.query_params, _saved()
-    if address.get("scan") in scans.SCANS:
+    if address.get("scan") in data.screens():
         draw_screen(table, address["scan"], saved)
     elif "beat" in address:
         draw_beat(table)

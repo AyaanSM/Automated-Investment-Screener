@@ -42,6 +42,15 @@ AT_ONCE = 4
 WAITS = (3, 10, 30)
 TABLES = ("income_stmt", "quarterly_income_stmt", "balance_sheet", "quarterly_balance_sheet", "cashflow")
 RATE = "INR=X"
+SECTORS = {  # by the index's own industry, for the few companies whose sector Yahoo doesn't know
+    "Financial Services": "Financials", "Capital Goods": "Industrials", "Healthcare": "Health Care", "Services": "Industrials",
+    "Automobile and Auto Components": "Consumer Discretionary", "Consumer Services": "Consumer Discretionary",
+    "Fast Moving Consumer Goods": "Consumer Staples", "Information Technology": "Information Technology", "Chemicals": "Materials",
+    "Metals & Mining": "Materials", "Power": "Utilities", "Oil Gas & Consumable Fuels": "Energy", "Construction": "Industrials",
+    "Consumer Durables": "Consumer Discretionary", "Construction Materials": "Materials", "Realty": "Real Estate",
+    "Telecommunication": "Communication Services", "Textiles": "Consumer Discretionary",
+    "Media Entertainment & Publication": "Communication Services",
+}
 
 
 def rupees(amount):
@@ -62,7 +71,8 @@ def read_list(page):
     else:
         raise ValueError("Wikipedia's page has no table of companies any more")
     symbols = table["Symbol"].str.strip().str.upper()
-    listed = pd.DataFrame({"ticker": symbols + INDIA.suffix, "company": table["Company Name"].str.strip(), "sector": "", "source": INDEX})
+    listed = pd.DataFrame({"ticker": symbols + INDIA.suffix, "company": table["Company Name"].str.strip(), "sector": "", "source": INDEX,
+                           "industry": table["Industry"].str.strip()})
     return listed[~symbols.str.startswith("DUMMY")].drop_duplicates("ticker").reset_index(drop=True)
 
 
@@ -139,6 +149,8 @@ def describe(item, answer, rates):
     """(row of figures, statements, long-term measures, flags or None) for one company."""
     info = answer["info"]
     row = source.parse_info(item.ticker, info, "", item.sector)
+    if row["sector"] == "Unknown":
+        row["sector"] = SECTORS.get(getattr(item, "industry", ""), "Unknown")
     foreign = info.get("financialCurrency") not in (None, INDIA.currency)
     financial = row["sector"] == "Financials"
     periods = yahoo_statements.build(

@@ -297,10 +297,18 @@ def page_name(page):
     return next(name for name, other in PAGES.items() if other is page)
 
 
+def draw_us_only(name):
+    with blocks.block("intro"):
+        tool_data.page_title(name, f"This page covers US stocks only. There is no free source of the same data for {country_choice.current().name}.")
+        st.button("Switch to the USA", type="primary", on_click=country_choice.pick, args=(countries.US.code,))
+
+
 def draw_page(page):
     """The page, or an invitation to create an account if it needs one and the visitor has none."""
     name = page_name(page)
-    if not account.needs_account(name):
+    if not country_choice.has(name):
+        draw_us_only(name)
+    elif not account.needs_account(name):
         page.run()
     else:
         params = st.query_params.to_dict()

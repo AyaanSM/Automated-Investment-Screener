@@ -258,7 +258,7 @@ def measures(periods, financial):
     steps = [_change(_at(years, back, "revenue"), _at(years, back + 1, "revenue")) for back in range(len(years) - 1)]
     out["yearsMeasured"] = int(np.isfinite(steps).sum())
     free = years["operatingCash"] - years["capitalSpending"].fillna(0)
-    out["fcfYearsMeasured"], out["positiveFcfYears"] = int(free.notna().sum()), int((free > 0).sum())
+    out["fcfYearsMeasured"] = int(free.notna().sum())  # positiveFcfYears stays blank: it counts eleven years, and Yahoo has about four
 
     for name, column in (("quarterSales", "revenue"), ("quarterIncome", "netIncome")):
         out[name] = _at(quarters, 0, column) * MILLION

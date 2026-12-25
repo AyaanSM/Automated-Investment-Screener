@@ -5,6 +5,8 @@ import html
 import pandas as pd
 import streamlit as st
 
+import countries
+import country_choice
 import market_live
 import market_today as market
 import stock_view
@@ -31,7 +33,8 @@ def _live():
 
 
 def latest():
-    return _live().current()
+    """The newest market snapshot, or None. It covers the USA only."""
+    return _live().current() if country_choice.current() is countries.US else None
 
 
 def now():

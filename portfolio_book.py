@@ -19,6 +19,8 @@ import re
 
 import pandas as pd
 
+import countries
+
 from portfolio_engine import SAME_COMPANY
 
 KINDS = ("Stock", "Fund", "Bond", "Crypto", "Cash", "Real estate", "Other")
@@ -30,7 +32,9 @@ LARGEST = 1e12  # more shares or dollars than this is a mistake
 OLDEST = datetime.date(1950, 1, 1)
 
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-^=]{0,11}")
-_NUMBER = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?")
+_INDIAN_TICKER = re.compile(r"[A-Z0-9][A-Z0-9&\-]{0,14}")
+_NUMBER = re.compile(r"(?:\d{1,3}(?:,\d{2,3})*,\d{3}|\d+)?(?:\.\d+)?")
+_DAY_FIRST = ("%d-%m-%Y", "%d/%m/%Y", "%d/%m/%y", "%d-%m-%y")  # as Indian brokers write them
 _DATE_STYLES = ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%Y%m%d", "%Y/%m/%d", "%m-%d-%Y", "%b %d, %Y", "%d %b %Y", "%b-%d-%Y")
 
 # Column names used by the large US brokers and by portfolio trackers, most telling first.
@@ -70,7 +74,10 @@ def _day(value):
 
 def clean_ticker(value):
     """A ticker in this app's spelling (BRK.B becomes BRK-B), or None if it can't be one."""
-    text = str(value).strip().upper().replace("/", "-").replace(".", "-")
+    text, suffix = str(value).strip().upper(), countries.INDIA.suffix
+    if text.endswith(suffix):  # an Indian one, as in M&M.NS
+        return text if _INDIAN_TICKER.fullmatch(text[:-len(suffix)]) else None
+    text = text.replace("/", "-").replace(".", "-")
     return SAME_COMPANY.get(text, text) if _TICKER.fullmatch(text) else None
 
 
@@ -178,7 +185,7 @@ def _find_columns(row):
 
 def read_number(text):
     """(number, readable). An empty cell or a dash gives (None, True). Brackets mean a negative number."""
-    text = text.strip().strip("'\"").replace("$", "").replace("USD", "").replace(" ", "").replace("\u2212", "-").removeprefix("+")
+    text = text.strip().strip("'\"").replace("$", "").replace("USD", "").replace("₹", "").replace("INR", "").removeprefix("Rs.").replace(" ", "").replace("\u2212", "-").removeprefix("+")
     if text.lower() in ("", "-", "--", "n/a", "na", "nan"):
         return None, True
     if text.startswith("(") and text.endswith(")"):
@@ -189,11 +196,11 @@ def read_number(text):
     return sign * float(digits.replace(",", "")), True
 
 
-def read_date(text):
-    """An ISO date, or None. 03/04/2024 is March 4, the US order."""
+def read_date(text, day_first=False):
+    """An ISO date, or None. 03/04/2024 is March 4, the US order, unless the day comes first."""
     text = text.strip().split("T")[0]
     for part in dict.fromkeys((text, text.split(" ")[0])):  # the second drops a time of day
-        for style in _DATE_STYLES:
+        for style in (*(_DAY_FIRST if day_first else ()), *_DATE_STYLES):
             try:
                 return _day(datetime.datetime.strptime(part, style).date().isoformat())
             except ValueError:
@@ -201,7 +208,7 @@ def read_date(text):
     return None
 
 
-def read_csv(raw, known):
+def read_csv(raw, known, day_first=False):
     """Read a broker's export or our own template.
 
     raw is the file's bytes and known holds every ticker with prices. Returns (lots, problems, notes). problems lists
@@ -226,6 +233,8 @@ def read_csv(raw, known):
         if not written or _find_columns(row).keys() >= {"ticker", "shares"}:  # a total, a footnote or a second header
             continue
         ticker = clean_ticker(written)
+        if (indian := f"{written.strip().upper()}{countries.INDIA.suffix}") in known:
+            ticker = indian
         if shares is None and readable:
             problems.append((written, "no quantity" if ticker in known else "no quantity, such as cash or a total"))
             continue
@@ -242,7 +251,7 @@ def read_csv(raw, known):
         cost = read_number(cell("cost"))[0]
         if cost is None and (total := read_number(cell("total_cost"))[0]):
             cost = round(total / shares, 4)
-        lot = {"ticker": ticker, "shares": shares, "cost": cost, "date": read_date(cell("date"))}
+        lot = {"ticker": ticker, "shares": shares, "cost": cost, "date": read_date(cell("date"), day_first)}
         if cell("date") and not lot["date"]:
             undated.add(ticker)
         if ticker not in known:
@@ -254,7 +263,7 @@ def read_csv(raw, known):
             # Several lots of one thing share one price
             custom.setdefault(ticker, {"price": price, "name": clean_name(cell("name") or ticker), "kind": kind})
             lot |= custom[ticker]
-        elif ticker != written.upper().replace(".", "-").replace("/", "-"):
+        elif ticker != indian and ticker != written.upper().replace(".", "-").replace("/", "-"):
             renamed.add(f"{written.upper()} as {ticker}")
         lots.append(lot)
 

@@ -14,9 +14,13 @@ import streamlit as st
 import backtest_engine as backtest
 import backtest_view
 import blocks
+import countries
+import country_choice
+import scan_engine
 import scans_view
 import screener_engine as engine
 import site_chart
+import stock_view
 import strategy_test
 import tables
 import tool_data
@@ -100,7 +104,7 @@ def run_screen(stocks):
         "min_roe": None if state["min_roe"] == ROE_OFF else state["min_roe"] / 100,
         "min_rev_growth": None if state["min_growth"] == GROWTH_OFF else state["min_growth"] / 100,
         "require_positive_fcf": state["fcf"],
-        "sp500_only": state["sp500"],
+        "sp500_only": state["sp500"] and country_choice.current() is countries.US,
     }
     weights = [state[key] for key in WEIGHTS]
     ranked = universe = engine.compute_composite_score(stocks, *weights)
@@ -197,7 +201,9 @@ def draw_style(c):
 
 
 def load_record():
-    """The tests of every strategy, or None if they haven't been run."""
+    """The tests of every strategy, or None if they haven't been run on the visitor's market."""
+    if not country_choice.current().tested_strategies:
+        return None
     try:
         return backtest_view.load_results()
     except FileNotFoundError:
@@ -214,7 +220,7 @@ def draw_strategies(record):
     captions, names = [], [name for name, rules in PRESETS.items() if rules["kind"] == kind]
     for name in names:
         rules = PRESETS[name]
-        text = rules["about"]
+        text = tool_data.words(rules["about"])
         if record and name in record["metrics"].index:
             row, market = record["metrics"].loc[name], record["metrics"].loc[backtest.BENCHMARK, "cagr"]
             if row["passed"]:
@@ -327,7 +333,7 @@ def universe_label():
         label = "All sectors"
     else:
         label = sectors[0] if len(sectors) == 1 else f"{len(sectors)} sectors"
-    if st.session_state["sp500"]:
+    if st.session_state["sp500"] and country_choice.current() is countries.US:
         label = "S&P 500 only" if not sectors else f"S&P 500, {label}"
     if tickers:
         label += f", {len(tickers)} {'ticker' if len(tickers) == 1 else 'tickers'}"
@@ -344,7 +350,7 @@ def draw_rules(stocks):
         off = state["max_de"] == DE_OFF
         with st.popover("Any debt" if off else f"Debt up to {state['max_de']:.1f}x equity", key="rule_de"):
             st.slider("Highest debt to equity", 0.0, DE_OFF, step=0.1, format="%.1fx", key="max_de")
-            st.caption(f"Borrowed money for each dollar owners have in the business. {DE_OFF:.0f}x turns this off.")
+            st.caption(f"Borrowed money compared with what the owners have in the business. {DE_OFF:.0f}x turns this off.")
         off = state["min_roe"] == ROE_OFF
         with st.popover("Any return on equity" if off else f"Return on equity {state['min_roe']}%+", key="rule_roe"):
             st.slider("Lowest return on equity", ROE_OFF, 50, format="%d%%", key="min_roe")
@@ -357,12 +363,13 @@ def draw_rules(stocks):
             st.toggle("Positive free cash flow only", key="fcf")
             st.caption("Cash left after running the business and paying for equipment.")
         with st.popover(universe_label(), key="rule_universe"):
-            st.toggle("S&P 500 companies only", key="sp500")
+            if country_choice.current() is countries.US:
+                st.toggle("S&P 500 companies only", key="sp500")
             st.multiselect("Sectors", sorted(stocks["sector"].unique()), key="sectors", placeholder="All sectors")
             names = stocks.set_index("ticker")["company"].to_dict()
             st.multiselect(
                 "Only these tickers", sorted(names), key="tickers", placeholder="Search ticker or company",
-                format_func=lambda ticker: f"{ticker}, {names.get(ticker, '')}",
+                format_func=lambda ticker: f"{countries.short(ticker)}, {names.get(ticker, '')}",
             )
         rank_by = PRESETS[state["preset"]]["rank_by"]
         if rank_by:
@@ -386,6 +393,10 @@ def undo_changes():
 
 # ---------------------------------------------------------------- what the screen found
 
+def pair_name(pair):
+    return " and ".join(html.escape(countries.short(ticker)) for ticker in (pair.ticker_a, pair.ticker_b))
+
+
 def draw_outcome(screen, pairs):
     """The result in a sentence or two, right above the list."""
     count, total = len(screen.passing), len(screen.ranked)
@@ -404,7 +415,7 @@ def draw_outcome(screen, pairs):
         else:
             closest = pairs.iloc[0]
             detail.append(
-                f"In the top {compared}, <b>{html.escape(closest.ticker_a)} and {html.escape(closest.ticker_b)}</b> "
+                f"In the top {compared}, <b>{pair_name(closest)}</b> "
                 "move so alike that owning both is close to one bet."
             )
     st.html(
@@ -420,7 +431,7 @@ def describe_overlap(compared, pairs):
     closest = pairs.iloc[0]
     count = len(pairs)
     return [f"{count} {'pair' if count == 1 else 'pairs'} in your top {compared}", f"{'moves' if count == 1 else 'move'} together."], (
-        f"<b>{html.escape(closest.ticker_a)} and {html.escape(closest.ticker_b)}</b> rise and fall together so often "
+        f"<b>{pair_name(closest)}</b> rise and fall together so often "
         "that owning both is close to making the same bet twice."
     )
 
@@ -476,7 +487,7 @@ def herd_picture(scanned, passing, pairs, c):
         anchor = "middle" if abs(np.cos(a)) < 0.2 else "start" if np.cos(a) > 0 else "end"
         names += (
             f'<text x="{left + 15 * np.cos(a):.0f}" y="{high + 19 * np.sin(a) + 4.5:.0f}" '
-            f'text-anchor="{anchor}">{html.escape(ticker)}</text>'
+            f'text-anchor="{anchor}">{html.escape(countries.short(ticker))}</text>'
         )
     caption = f"Each dot is a stock, and green ones pass. On the right: the top {len(top)}."
     if len(pairs):
@@ -503,7 +514,7 @@ def find_twins(tickers, prices, most=None):
         twins[pair.ticker_a].append(pair.ticker_b)
         twins[pair.ticker_b].append(pair.ticker_a)
     def named(others):
-        return ", ".join(others[:most]) + (f" and {len(others) - most} more" if most and len(others) > most else "")
+        return ", ".join(map(countries.short, others[:most])) + (f" and {len(others) - most} more" if most and len(others) > most else "")
 
     return [named(twins[ticker]) for ticker in tickers]
 
@@ -514,9 +525,11 @@ def notice(title, body):
 
 def build_shortlist(top, prices):
     """Every metric with units in the headers, used for the table and the CSV download."""
+    country = country_choice.current()
+    size, unit = scan_engine.company_unit(country), "$B" if country is countries.US else "₹ crore"
     table = pd.DataFrame({
         "Rank": range(1, len(top) + 1),
-        "Ticker": top["ticker"].to_numpy(),
+        "Ticker": top["ticker"].map(countries.short).to_numpy(),
         "Company": top["company"].to_numpy(),
         "Sector": top["sector"].to_numpy(),
         "Score": top["compositeScore"].to_numpy(),
@@ -532,8 +545,8 @@ def build_shortlist(top, prices):
         "ROE (%)": (top["returnOnEquity"] * 100).round(1).to_numpy(),
         "Op. margin (%)": (top["operatingMargins"] * 100).round(1).to_numpy(),
         "Rev. growth (%)": (top["revenueGrowth"] * 100).round(1).to_numpy(),
-        "FCF ($B)": (top["freeCashflow"] / 1e9).round(2).to_numpy(),
-        "Market cap ($B)": (top["marketCap"] / 1e9).round(1).to_numpy(),
+        f"FCF ({unit})": (top["freeCashflow"] / size).round(2).to_numpy(),
+        f"Market cap ({unit})": (top["marketCap"] / size).round(1).to_numpy(),
         "Beta": top["beta"].round(2).to_numpy(),
         "Div. yield (%)": (top["dividendYield"] * 100).round(2).to_numpy(),
         "Moves with": find_twins(top["ticker"].tolist(), prices),
@@ -589,7 +602,8 @@ def draw_scatter(ranked, passing, filters, c):
         return
 
     data["growth"] = data["revenueGrowth"] * 100
-    data["cap"] = data["marketCap"] / 1e9
+    data["cap"] = data["marketCap"].map(stock_view.dollars)
+    data["name"] = data["ticker"].map(countries.short)
     data["status"] = np.where(data["passes"], PASSES, FAILS)
 
     # Fit the axes to the bulk of the passing stocks so a few extreme ones can't flatten the chart.
@@ -604,21 +618,21 @@ def draw_scatter(ranked, passing, filters, c):
     data = data[inside].sort_values("growth", ascending=False)
 
     top_tickers = set(passing["ticker"].head(CORRELATION_STOCKS))
-    data["label"] = data["ticker"].where(data["ticker"].isin(top_tickers), "")
+    data["label"] = data["name"].where(data["ticker"].isin(top_tickers), "")
     data["side"] = label_positions(data, x_end * 0.07, (y_end - y_start) * 0.07)
 
     figure = px.scatter(
-        data, x="forwardPE", y="growth", size="cap", color="status", text="label",
+        data, x="forwardPE", y="growth", size="marketCap", color="status", text="label",
         color_discrete_map={PASSES: c["accent"], FAILS: c["faded"]}, category_orders={"status": [FAILS, PASSES]},
         size_max=44, height=560,
-        custom_data=["ticker", "company", "sector", "cap", "compositeScore", "side"],
+        custom_data=["name", "company", "sector", "cap", "compositeScore", "side"],
         labels={"forwardPE": "Forward P/E", "growth": "Revenue growth (%)", "status": ""},
     )
     figure.update_traces(
         marker={"sizemin": 5, "opacity": 0.8, "line": {"width": 1.5, "color": c["surface"]}},
         hovertemplate=(
             "<b>%{customdata[0]}</b> %{customdata[1]}<br>%{customdata[2]}<br><br>Forward P/E %{x:.1f}<br>"
-            "Revenue growth %{y:.1f}%<br>Market cap $%{customdata[3]:,.0f}B<br>"
+            "Revenue growth %{y:.1f}%<br>Market cap %{customdata[3]}<br>"
             "Score %{customdata[4]:.0f}<extra></extra>"
         ),
     )
@@ -652,7 +666,7 @@ def draw_scatter(ranked, passing, filters, c):
     )
     if len(passing_outside):
         named = ", ".join(
-            f"{stock.ticker} (P/E {stock.forwardPE:.1f}, growth {stock.growth:.0f}%)"
+            f"{stock.name} (P/E {stock.forwardPE:.1f}, growth {stock.growth:.0f}%)"
             for stock in passing_outside.head(5).itertuples()
         )
         more = len(passing_outside) - 5
@@ -673,7 +687,7 @@ def draw_correlation(passing, matrix, pairs, c):
         notice("No hidden overlap.", f"Every pair in the top {len(matrix)} is at or below {CORRELATION_LIMIT}.")
     else:
         listed = ", ".join(
-            f"<b>{html.escape(pair.ticker_a)} and {html.escape(pair.ticker_b)}</b> ({pair.correlation:.2f})"
+            f"<b>{pair_name(pair)}</b> ({pair.correlation:.2f})"
             for pair in pairs.itertuples()
         )
         notice(
@@ -683,7 +697,7 @@ def draw_correlation(passing, matrix, pairs, c):
         )
 
     # Every stock matches itself perfectly, so the diagonal is left blank.
-    cells = matrix.mask(np.eye(len(matrix), dtype=bool))
+    cells = matrix.mask(np.eye(len(matrix), dtype=bool)).rename(index=countries.short, columns=countries.short)
     figure = px.imshow(
         cells, zmin=0, zmax=1, aspect="auto", height=540,
         color_continuous_scale=[c["surface"], c["heat"]], labels={"color": "Correlation"},
@@ -704,7 +718,7 @@ def draw_correlation(passing, matrix, pairs, c):
     note = "Correlation of daily returns over one year. 1 means lockstep. Zero or below has no shading."
     missing = [t for t in passing["ticker"].head(CORRELATION_STOCKS) if t not in matrix.columns]
     if missing:
-        note += " Too little price history to compare: " + ", ".join(missing) + "."
+        note += " Too little price history to compare: " + ", ".join(map(countries.short, missing)) + "."
     st.caption(note)
 
 
@@ -715,7 +729,7 @@ def draw_list(passing, prices, preset):
     place = pd.Series(range(1, len(ranked) + 1), index=ranked.index)
     text, number = st.column_config.TextColumn, st.column_config.NumberColumn
     lead = {
-        "Rank": (place, number(width=60, help="Place by score. The test held the top 20")),
+        "Rank": (place, number(width=60, help="Place by score. The strategy buys the top 20")),
         "Score": (ranked["compositeScore"], st.column_config.ProgressColumn(
             min_value=0, max_value=100, format="%.0f", width=120, color="primary", help="From 0 to 100. Higher is better",
         )),
@@ -736,13 +750,13 @@ def draw_list(passing, prices, preset):
     flags = flag_labels(ranked.index.to_series())
     if flags is not None:
         extra = {"Red flags": (pd.Series(list(flags), index=ranked.index), text(
-            width=150, help="Accounting warning signs in the company's SEC filings. See Red flags below.",
+            width=150, help=tool_data.words("Accounting warning signs in the company's SEC filings. See Red flags below."),
         )), **extra}
     scans_view.draw_found(
         table, table.loc[ranked.index], columns, "Score", False, "strategy", order=-place, lead=lead, extra=extra,
         words=[
             ("Score", score), *words,
-            ("Red flags", "Warning signs in the company's own reports to the SEC"),
+            ("Red flags", "Warning signs in the company's own reports" + (" to the SEC" if country_choice.current().filings else "")),
             ("Moves with", "Stocks in this list that rise and fall on the same days, so owning both is close to one bet"),
         ],
     )
@@ -790,14 +804,15 @@ def draw_screener(stocks, prices, c):
     draw_style(c)
     scans_view.draw_style(c)
     with st.container(key="screener"):
-        screen, record = run_screen(stocks), load_record()
+        screen, record, country = run_screen(stocks), load_record(), country_choice.current()
         # A link that names a view of the list came for that view, so it is shown before the rest.
         if "view_first" not in st.session_state:
             st.session_state["view_first"] = st.query_params.get("tab") in VIEWS
         with blocks.block("intro"):
             tool_data.page_title(
                 "Strategies", f"A strategy checks {len(stocks):,} stocks against a few rules and puts the best first. "
-                "Pick a kind, then a strategy. See how it would have done, then look through its stocks.",
+                + ("Pick a kind, then a strategy. See how it would have done, then look through its stocks." if country.tested_strategies
+                   else f"Pick a kind, then a strategy. We tested these rules on US stocks only, so they have no track record for {country.name}."),
             )
             draw_strategies(record)
         passing = screen.passing

@@ -11,6 +11,8 @@ import pandas as pd
 import streamlit as st
 
 import blocks
+import countries
+import country_choice
 import portfolio_book as book
 import portfolio_engine as xray
 import portfolio_store as store
@@ -23,7 +25,12 @@ PER_PAGE = 15
 SHOWN_PROBLEMS = 8
 COLUMNS = [2.6, 1.6, 1.6, 1.6, 1.3]
 OLDEST = datetime.date(1950, 1, 1)
-TEMPLATE = b"Ticker,Quantity,Cost per share,Purchase date\nAAPL,10,150.25,2024-03-15\nVOO,12.5,410,\nMSFT,5,,\n"
+TEMPLATES = {
+    "us": b"Ticker,Quantity,Cost per share,Purchase date\nAAPL,10,150.25,2024-03-15\nVOO,12.5,410,\nMSFT,5,,\n",
+    "in": b"Ticker,Quantity,Cost per share,Purchase date\nTCS,10,3550.25,2024-03-15\nNIFTYBEES,120,245,\nRELIANCE,5,,\n",
+}
+PASTED = {"us": "AAPL 10 @ 150\nMSFT 5\nVOO $2,000", "in": "TCS 10 @ 3550\nRELIANCE 5\nNIFTYBEES ₹20,000"}
+MONEY_ICONS = {"us": ":material/attach_money:", "in": ":material/currency_rupee:"}
 
 
 # ---------------------------------------------------------------- the draft
@@ -79,7 +86,7 @@ def _add_listed():
     if not ticker:
         return _error("Pick a ticker first.")
     if not lot["shares"]:
-        return _error(f"Enter how many shares of {ticker} you own.")
+        return _error(f"Enter how many shares of {countries.short(ticker)} you own.")
     if len(_draft()) >= book.MOST_LOTS:
         return _error(f"A portfolio can hold {book.MOST_LOTS} lines.")
     _add([{"ticker": ticker, **lot}])
@@ -139,7 +146,7 @@ def _another(number):
 def _save(on_save):
     empty = [lot["ticker"] for lot in _draft() if not lot["shares"] or not lot.get("price", 1)]
     if empty:
-        return _error(f"Enter a quantity for {', '.join(dict.fromkeys(empty))}, or remove the line.")
+        return _error(f"Enter a quantity for {', '.join(dict.fromkeys(map(countries.short, empty)))}, or remove the line.")
     try:
         store.save([{name: value for name, value in lot.items() if name != "id"} for lot in _draft()])
     except ValueError:
@@ -186,12 +193,12 @@ def _boxes(shares_key, cost_key, date_key, columns, label="collapsed", lot=None,
         placeholder="0.00", key=shares_key, **options("shares"),
     )
     columns[1].number_input(
-        "Cost per share", min_value=0.0, max_value=book.LARGEST, value=lot.get("cost"), step=None, format="%.10g", icon=":material/attach_money:",
+        "Cost per share", min_value=0.0, max_value=book.LARGEST, value=lot.get("cost"), step=None, format="%.10g", icon=MONEY_ICONS[country_choice.current().code],
         placeholder="0.00", key=cost_key, **options("cost"),
     )
     columns[2].date_input(
         "Purchase date", value=datetime.date.fromisoformat(lot["date"]) if lot.get("date") else None, min_value=OLDEST, max_value=today,
-        format="MM/DD/YYYY", key=date_key, **options("date"),
+        format="MM/DD/YYYY" if country_choice.current() is countries.US else "DD/MM/YYYY", key=date_key, **options("date"),
     )
 
 
@@ -221,7 +228,7 @@ def _draw_new_custom(known):
     first[1].text_input("Ticker (required)", key=_key("custom", "ticker"), max_chars=12, placeholder="CASH")
     first[2].selectbox("Type", book.KINDS, index=len(book.KINDS) - 1, key=_key("custom", "kind"))
     first[3].number_input(
-        "Price of one now (required)", min_value=0.0, max_value=book.LARGEST, value=None, step=None, format="%.10g", icon=":material/attach_money:",
+        "Price of one now (required)", min_value=0.0, max_value=book.LARGEST, value=None, step=None, format="%.10g", icon=MONEY_ICONS[country_choice.current().code],
         placeholder="1.00", key=_key("custom", "price"), help="For cash, enter 1 here and the amount as the quantity.",
     )
     second = st.columns([1.6, 1.6, 1.6, 1.8], vertical_alignment="bottom")
@@ -244,7 +251,7 @@ def _draw_lines(names):
             with st.container(key=f"portfolio_row_{number}"):
                 columns = st.columns(COLUMNS, vertical_alignment="center")
                 name = f"{lot['name']} ({lot['kind'].lower()})" if custom else names.get(lot["ticker"], "No longer in our data")
-                columns[0].html(f'<div class="pe-name"><b>{html.escape(lot["ticker"])}</b><span>{html.escape(str(name))}</span></div>')
+                columns[0].html(f'<div class="pe-name"><b>{html.escape(countries.short(lot["ticker"]))}</b><span>{html.escape(str(name))}</span></div>')
                 _boxes(f"portfolio_shares_{number}", f"portfolio_cost_{number}", f"portfolio_date_{number}", columns[1:4], lot=lot, change=_change)
                 with columns[4].container(horizontal=True, gap="small", horizontal_alignment="right"):
                     if custom:
@@ -253,10 +260,14 @@ def _draw_lines(names):
                                 f"Price of one {lot['ticker']} now", min_value=0.0, max_value=book.LARGEST, value=lot["price"], step=None, format="%.10g",
                                 key=f"portfolio_price_{number}", on_change=_change, args=(number, "price"),
                             )
-                    st.button("", icon=":material/add:", key=f"portfolio_more_{number}", on_click=_another, args=(number,), help=f"Add another purchase of {lot['ticker']}", type="tertiary")
-                    st.button("", icon=":material/delete:", key=f"portfolio_remove_{number}", on_click=_remove, args=(number,), help=f"Remove {lot['ticker']}", type="tertiary")
+                    st.button("", icon=":material/add:", key=f"portfolio_more_{number}", on_click=_another, args=(number,), help=f"Add another purchase of {countries.short(lot['ticker'])}", type="tertiary")
+                    st.button("", icon=":material/delete:", key=f"portfolio_remove_{number}", on_click=_remove, args=(number,), help=f"Remove {countries.short(lot['ticker'])}", type="tertiary")
     if pages > 1:
         st.segmented_control("Page", range(1, pages + 1), default=1, required=True, key="portfolio_page")
+
+
+def _exact(amount):
+    return countries.exact(amount, country_choice.current(), 0).replace("$", "\\$")
 
 
 def total_of(lots, quotes):
@@ -287,7 +298,7 @@ def draw_editor(options, names, quotes, on_save):
             st.caption("Nothing added yet. Cost and date are optional, and they let us show your total gain and compare it with the market.")
         words, cancel, save = st.columns([3, 1, 1.5], vertical_alignment="center")
         if draft:
-            words.markdown(f"**{len({lot['ticker'] for lot in draft})} holdings, about \\${total_of(draft, quotes):,.0f}** at the latest prices".replace("**1 holdings", "**1 holding"))
+            words.markdown(f"**{len({lot['ticker'] for lot in draft})} holdings, about {_exact(total_of(draft, quotes))}** at the latest prices".replace("**1 holdings", "**1 holding"))
         cancel.button("Cancel", key="portfolio_cancel", on_click=stop, width="stretch")
         save.button(
             "Create portfolio" if first_time else "Save changes", type="primary", key="portfolio_save", on_click=_save, args=(on_save,),
@@ -329,12 +340,12 @@ def _preview(lots, problems, notes, names, place):
         return
     tables.draw(
         pd.DataFrame({
-            "Ticker": [lot["ticker"] for lot in lots], "Name": [lot.get("name") or names.get(lot["ticker"], "") for lot in lots],
+            "Ticker": [countries.short(lot["ticker"]) for lot in lots], "Name": [lot.get("name") or names.get(lot["ticker"], "") for lot in lots],
             "Quantity": [lot["shares"] for lot in lots], "Cost per share": pd.Series([lot["cost"] for lot in lots], dtype=float),
             "Purchase date": [lot["date"] for lot in lots],
         }),
         hide_index=True, height=36 * min(len(lots) + 1, 8) + 3, row_height=36, placeholder="",
-        column_config={"Quantity": st.column_config.NumberColumn(format="%,.4g"), "Cost per share": st.column_config.NumberColumn(format="$%,.2f")},
+        column_config={"Quantity": st.column_config.NumberColumn(format="%,.4g"), "Cost per share": st.column_config.NumberColumn(format=f"{country_choice.current().sign}%,.2f")},
     )
     replace = True
     if _draft() if is_open() else store.lots():
@@ -356,24 +367,24 @@ def open_upload(names, quotes):
         file = st.file_uploader("CSV file", type=["csv", "txt"], max_upload_size=1, key="portfolio_file", label_visibility="collapsed")
         if file is None:
             st.markdown("It needs a **ticker** or **symbol** column and a **quantity** or **shares** column. Cost and purchase date are used if they're there.")
-            st.download_button("Download a template", TEMPLATE, "portfolio-template.csv", "text/csv", icon=":material/download:", type="tertiary", on_click="ignore")
+            st.download_button("Download a template", TEMPLATES[country_choice.current().code], "portfolio-template.csv", "text/csv", icon=":material/download:", type="tertiary", on_click="ignore")
         else:
             try:
-                lots, problems, notes = book.read_csv(file.getvalue(), set(quotes.index))
+                lots, problems, notes = book.read_csv(file.getvalue(), set(quotes.index), country_choice.current() is countries.INDIA)
             except book.UnreadableFile as error:
                 st.warning(str(error), icon=":material/info:")
             else:
                 _preview(lots, problems, notes, names, "file")
     with list_tab:
         text = st.text_area(
-            "One holding per line", key="portfolio_paste", height=150, max_chars=20_000, placeholder="AAPL 10 @ 150\nMSFT 5\nVOO $2,000",
+            "One holding per line", key="portfolio_paste", height=150, max_chars=20_000, placeholder=PASTED[country_choice.current().code],
             help="Add @ and the price you paid for one share to see your total gain or loss.",
         )
         unit, total = st.columns(2)
-        meaning = unit.segmented_control("The numbers are", list(store.UNITS), default="Shares", required=True, key="portfolio_paste_unit")
+        meaning = unit.segmented_control("The numbers are", list(store.UNITS), default="Shares", format_func=lambda unit: "Rupees" if unit == "Dollars" and country_choice.current().sign == "₹" else unit, required=True, key="portfolio_paste_unit")
         worth = store.NOTIONAL
         if meaning == "Percent" or "%" in text:
-            worth = total.number_input("Portfolio's total value", min_value=1.0, max_value=book.LARGEST, value=float(store.NOTIONAL), step=None, format="%.10g", icon=":material/attach_money:", key="portfolio_paste_total")
+            worth = total.number_input("Portfolio's total value", min_value=1.0, max_value=book.LARGEST, value=float(store.NOTIONAL), step=None, format="%.10g", icon=MONEY_ICONS[country_choice.current().code], key="portfolio_paste_total")
         st.button("Check my list", key="portfolio_check")  # leaving the box is enough, but not everyone knows that
         if text.strip():
             rows, problems = xray.parse_holdings(text, names, store.UNITS[meaning])

@@ -11,6 +11,7 @@ National Stock Exchange (NSE) publishes the next year. The evening session on Di
 
 import datetime
 import math
+import re
 from typing import NamedTuple
 
 import pandas as pd
@@ -114,6 +115,35 @@ def money(value, country=US, digits=1, blank="n/a"):
 
 def _missing(value):
     return value is None or pd.isna(value) or not math.isfinite(value)
+
+
+# ---------------------------------------------------------------- texts written for the USA
+
+# The app's texts are written once, for the USA. These turn them into India's, the longest match first. Sizes of companies
+# aren't converted at the exchange rate: $10 billion marks a large company in the USA and about 50,000 crore marks one in
+# India. scan_library.py uses the same scale for its rules.
+_INDIAN_WORDS = (
+    ("SPY, a fund that follows the S&P 500", "the Nifty 50, India's 50 largest listed companies"),
+    ("SPY, a fund that follows the S&amp;P 500", "The Nifty 50, India's 50 largest listed companies"),
+    ("vs SPY", "vs Nifty 50"), ("against SPY's", "against the Nifty 50's"), ("SPY's", "the Nifty 50's"),
+    ("Against SPY", "Against the Nifty 50"), ("SPY fell", "the Nifty 50 fell"), ("SPY", "the Nifty 50"),
+    ("the S&P 500", "the Nifty 50"), ("the S&amp;P 500", "the Nifty 50"), ("S&P 500", "Nifty 50"),
+    ("companies in the S&P 500", "companies here"), ("each dollar", "each rupee"),
+    ("SEC filings", "yearly reports"), ("US stocks", "Indian stocks"), ("in dollars", "in rupees"),
+    ("in billions of dollars", "in crores of rupees"), ("in billions", "in crores of rupees"), ("In billions", "In crores of rupees"),
+    ("$100 billion", "₹5 lakh crore"), ("$25 billion", "₹1.25 lakh crore"), ("$10 billion", "₹50,000 crore"),
+    ("$5 billion", "₹25,000 crore"), ("$2 billion", "₹2 crore"), ("$500 million", "₹250 crore"),
+)
+_INDIAN = dict(_INDIAN_WORDS)
+_WORDS = re.compile("|".join(re.escape(text) for text in sorted(_INDIAN, key=len, reverse=True)))
+
+
+def words(text, country=US):
+    """A text of the app as it reads for a country."""
+    if country is US:
+        return text
+    changed = _WORDS.sub(lambda found: _INDIAN[found[0]], text)
+    return changed[:1].upper() + changed[1:] if text[:1].isupper() else changed
 
 
 # ---------------------------------------------------------------- when the market is open

@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import blocks
 import company_news
 import countries
 import country_choice
@@ -20,6 +21,7 @@ import price_bars
 import price_signals as signals
 import relative_returns as relative
 import scan_engine as scans
+import scan_library as library
 import stock_view
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
 
@@ -163,7 +165,12 @@ def scan_table():
 
 @st.cache_data(show_spinner=False)
 def _matches(modified, today, code):
-    return scans.match_all(_table(modified, today, code))
+    return scans.match_all(_table(modified, today, code), library.for_country(countries.named(code)))
+
+
+@st.cache_data(show_spinner=False)
+def _measurable(modified, today, code):
+    return scans.measurable(_table(modified, today, code))
 
 
 def scan_matches():
@@ -290,6 +297,7 @@ def missing(script):
 
 
 def number_format(unit):
+    """How a table writes a metric. _styled writes crores instead, because a format can't group digits the Indian way."""
     return {
         scans.PERCENT: "%.1f%%", scans.TIMES: "%.2fx", scans.BILLIONS: "$%,.2fB", "$M": "$%,.1fM",
         scans.DAYS: "%.0f", scans.COUNT: "%.0f", scans.LINK: "%.2f",
@@ -300,10 +308,64 @@ def metric_columns(table, names):
     """Values as people write them, with a column format for each."""
     values = {name: scans.in_units(table, name).to_numpy() for name in names}
     config = {
-        name: st.column_config.NumberColumn(format=number_format(scans.FIELDS[name].unit), help=scans.FIELDS[name].about)
+        name: st.column_config.NumberColumn(format=number_format(scans.FIELDS[name].unit), help=words(scans.FIELDS[name].about))
         for name in names
     }
-    return values, config
+    if country_choice.current() is countries.US:
+        return values, config
+    for name in names:
+        if scans.FIELDS[name].unit == scans.BILLIONS:
+            config[name] = st.column_config.Column(help=config[name]["help"])
+    return tuple({words(name): column for name, column in part.items()} for part in (values, config))
+
+
+def words(text):
+    """One of the app's texts, or a metric's name, as it reads in the visitor's country. countries.py has the differences."""
+    return countries.words(text, country_choice.current())
+
+
+def explain(names, title="What these words mean", others=()):
+    """blocks.words for metrics, by name. others are pairs of a term and its meaning that come first."""
+    blocks.words([*others, *((words(name), words(blocks.explain(name))) for name in names)], title)
+
+
+def unit_name(unit):
+    """A metric's unit as the list of metrics shows it."""
+    if unit == scans.BILLIONS and country_choice.current() is not countries.US:
+        return "₹ crore"
+    return unit or "number"
+
+
+def metrics():
+    """Names of the metrics that at least one stock of the visitor's country has."""
+    return list(scans.FIELDS) if country_choice.current() is countries.US else _measurable(
+        tuple(modified(name) for name in SOURCES), _today(), country_choice.current().code)
+
+
+@functools.lru_cache(maxsize=None)
+def _needs(key):
+    """Names of the metrics that a ready-made screen is made of."""
+    scan = scans.SCANS[key]
+    return {*scans.metrics_in(scan.query), *scan.columns}
+
+
+def screens():
+    """The ready-made screens for the visitor's country, without those that need a figure nobody has there."""
+    country = country_choice.current()
+    if country is countries.US:
+        return scans.SCANS
+    known = set(metrics())
+    return {key: scan for key, scan in library.for_country(country).items() if known.issuperset(_needs(key))}
+
+
+def _styled(shown, names):
+    """The same table with its amounts written the Indian way, as in ₹15,12,345 cr. None if it has none, as in the USA."""
+    country = country_choice.current()
+    crores = [words(name) for name in names if scans.FIELDS[name].unit == scans.BILLIONS]
+    if country is countries.US or not crores:
+        return None
+    shown = shown.assign(Ticker=shown["Ticker"].map(countries.short))
+    return shown.style.format({name: lambda value: "n/a" if pd.isna(value) else f"₹{countries.grouped(value, 0, country)} cr" for name in crores})
 
 
 def _own_columns(table, columns):
@@ -328,7 +390,7 @@ def stock_table(table, names, key, height=None, extra=None, lead=None):
     config |= {**first_config, **last_config, "Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
                "Sector": st.column_config.TextColumn(width=150)}
     stock_view.draw_clickable(
-        shown, key, column_config=config, row_height=36, placeholder="n/a",
+        shown, key, _styled(shown, names), column_config=config, row_height=36, placeholder="n/a",
         height=height or 36 * (min(len(shown), 15) + 1) + 3,
     )
     return shown

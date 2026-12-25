@@ -19,6 +19,15 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 PARAM, KEY, PICKER, SAVED = "country", "country", "country_picker", "country"
 
 
+# Pages about something that only the USA's data has: filings, named owners, tested strategies, US funds and listings.
+US_PAGES = {"New listings", "Funds", "Results and filings", "Owners", "Backtest"}
+
+
+def has(page):
+    """Whether a page, by its name in app.py, has anything to show for the visitor's country."""
+    return current() is countries.US or page not in US_PAGES
+
+
 def available():
     return [country for country in countries.COUNTRIES.values() if country is countries.US or (DATA_DIR / country.folder / "stock_data.csv").exists()]
 
@@ -50,8 +59,13 @@ def resolve():
         st.session_state.setdefault(KEY, countries.US.code)
 
 
-def _pick():
-    code = st.session_state[PICKER]
+def stored(name):
+    """What the browser calls something that is kept for each country apart, such as a watchlist."""
+    code = current().code
+    return name if code == countries.US.code else f"{name}-{code}"
+
+
+def pick(code):
     st.session_state[KEY] = code
     st.session_state["country_changed"] = True
     browser_store.write(SAVED, code)
@@ -70,5 +84,5 @@ def draw():
     st.session_state[PICKER] = current().code
     st.selectbox(
         "Country", [country.code for country in offered], format_func=lambda code: countries.COUNTRIES[code].name, key=PICKER,
-        on_change=_pick, label_visibility="collapsed", filter_mode=None,
+        on_change=lambda: pick(st.session_state[PICKER]), label_visibility="collapsed", filter_mode=None,
     )

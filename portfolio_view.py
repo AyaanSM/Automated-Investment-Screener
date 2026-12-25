@@ -7,6 +7,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
+import countries
+import country_choice
+import indian_markets
 import market_board
 import portfolio_book as book
 import portfolio_editor as editor
@@ -24,12 +27,17 @@ CLOSEST_PAIRS = 8
 DOMINANT_RISK = 0.5  # one holding causing this share of the risk is worth a sentence
 CHART_HEIGHT = 380
 GROWTH, RISK = "Against the market", "Risk check"
-MARKET_NAME = "S&P 500 fund (SPY)"
+MARKET_NAMES = {"us": "S&P 500 fund (SPY)", "in": "Nifty 50 fund (NIFTYBEES)"}
 
 
 def name_list(names):
-    names = [f"<b>{html.escape(name)}</b>" for name in names]
+    names = [f"<b>{html.escape(countries.short(name))}</b>" for name in names]
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _sector_mix():
+    """What a portfolio's sectors are compared with. Nobody says freely what the Nifty 50 holds, so in India it is every company here."""
+    return "SPY" if country_choice.current() is countries.US else "India's 500 largest companies"
 
 
 def describe(weights, risk, market_volatility, groups, crowded, sectors, market, companies):
@@ -48,27 +56,27 @@ def describe(weights, risk, market_volatility, groups, crowded, sectors, market,
         )
     top, top_share = risk["share"].idxmax(), risk["share"].max()
     if count > 1 and top_share >= DOMINANT_RISK:
-        lines.append(f"<b>{html.escape(top)}</b> causes {top_share:.0%} of your risk, from {weights[top]:.0%} of your money.")
+        lines.append(f"<b>{html.escape(countries.short(top))}</b> causes {top_share:.0%} of your risk, from {weights[top]:.0%} of your money.")
     elif count > 1 and not groups:
         lines.append("No two of your holdings move in near lockstep.")
     for sector in crowded.index:
         lines.append(
             f"<b>{html.escape(sector)}</b> is {sectors[sector]:.0%} of your portfolio, "
-            f"against {market[sector]:.0%} of SPY."
+            f"against {market[sector]:.0%} of {_sector_mix()}."
         )
     big = companies[companies["total"] > xray.COMPANY_LIMIT]
     if len(big):
-        named = [f"{t} ({row.total:.0%}{' counting your funds' if row.throughFunds > 0.005 else ''})"
+        named = [f"{countries.short(t)} ({row.total:.0%}{' counting your funds' if row.throughFunds > 0.005 else ''})"
                  for t, row in big.iterrows()]
         lines.append(f"Single companies above {xray.COMPANY_LIMIT:.0%}: {name_list(named)}.")
     ratio = risk["volatility"] / market_volatility
     if abs(ratio - 1) < 0.05:
-        lines.append("Over the past year this mix would have swung about as much as SPY.")
+        lines.append(data.words("Over the past year this mix would have swung about as much as SPY."))
     else:
-        lines.append(
+        lines.append(data.words(
             f"Over the past year this mix would have swung {abs(ratio - 1):.0%} "
             f"{'more' if ratio > 1 else 'less'} than SPY."
-        )
+        ))
     items = "".join(f"<li>{line}</li>" for line in lines)
     return title, f'<ul class="px-points">{items}</ul>'
 
@@ -76,6 +84,7 @@ def describe(weights, risk, market_volatility, groups, crowded, sectors, market,
 def draw_risk(weights, risk, colors):
     """Each holding's share of the money next to its share of the swings."""
     share = risk["share"].sort_values(ascending=False)
+    share, weights = share.rename(countries.short), weights.rename(countries.short)
     shown = share.head(MAX_BARS).iloc[::-1]
     money = weights.reindex(share.index)
     money = (money / money.sum())[shown.index]
@@ -107,9 +116,9 @@ def draw_sectors(sectors, market, colors):
         width=0.55, hovertemplate="%{y}: %{x:.1%}<extra>You</extra>",
     )
     figure.add_scatter(
-        x=table["spy"], y=table.index, name="SPY", mode="markers",
+        x=table["spy"], y=table.index, name=_sector_mix(), mode="markers",
         marker={"symbol": "line-ns", "size": 16, "line": {"width": 3, "color": colors["ink"]}},
-        hovertemplate="%{y}: %{x:.1%}<extra>SPY</extra>",
+        hovertemplate="%{y}: %{x:.1%}<extra></extra>",
     )
     _finish(figure, len(table))
     st.plotly_chart(figure, key="xray_sectors")
@@ -129,8 +138,8 @@ def draw_pairs(returns, names, limit):
     pairs = flag_concentration_risk(returns.corr(), -1.1).head(CLOSEST_PAIRS)
     tables.draw(
         pd.DataFrame({
-            "First": [f"{t}, {names[t]}" for t in pairs["ticker_a"]],
-            "Second": [f"{t}, {names[t]}" for t in pairs["ticker_b"]],
+            "First": [f"{countries.short(t)}, {names[t]}" for t in pairs["ticker_a"]],
+            "Second": [f"{countries.short(t)}, {names[t]}" for t in pairs["ticker_b"]],
             "Correlation": pairs["correlation"],
         }),
         hide_index=True,
@@ -192,30 +201,31 @@ def draw_risk_check(lots, stocks, prices, passing, limit, colors):
 
     risk = xray.measure_risk(weights, returns)
     sectors = xray.sector_exposure(weights, stocks.set_index("ticker")["sector"], funds)
-    market = xray.sector_exposure(pd.Series({xray.BENCHMARK: 1.0}), {}, funds)
+    market = xray.sector_exposure(pd.Series({data.benchmark(): 1.0}), {}, funds)
     crowded = xray.crowded_sectors(sectors, market)
     companies = xray.company_exposure(weights, fund_holdings, funds)
     groups = xray.find_groups(returns.corr(), limit)
-    spy = prices[xray.BENCHMARK].pct_change(fill_method=None).reindex(returns.index)
+    spy = prices[data.benchmark()].pct_change(fill_method=None).reindex(returns.index)
     market_volatility = spy.std() * xray.TRADING_DAYS ** 0.5
 
     title, points = describe(weights, risk, market_volatility, groups, crowded, sectors, market, companies)
     with blocks.block("summary", title):
         st.html(f"<style>.px-points {{margin: 0; padding-left: 1.2rem; line-height: 1.6;}} .px-points li {{margin: 0 0 .35rem;}}</style>{points}")
         if unused := [ticker for ticker in weights.index if ticker not in returns.columns]:
-            st.caption(f"Too little price history to measure risk: {', '.join(unused)}. They still count in the sector and company shares.")
+            st.caption(f"Too little price history to measure risk: {', '.join(map(countries.short, unused))}. They still count in the sector and company shares.")
         if any(book.is_custom(lot) for lot in lots):
             st.caption("Custom holdings aren't part of this check, because we have no past prices for them.")
         blocks.words([
             ("Holding", "One stock or fund that you own"),
             ("They act like", "How many truly separate bets you have. Holdings that move together count as fewer"),
-            ("SPY", "A fund that follows the S&P 500, about 500 of the largest US companies"),
+            ("SPY", "A fund that follows the S&P 500, about 500 of the largest US companies") if country_choice.current() is countries.US
+            else ("Nifty 50", "India's 50 largest listed companies. Its numbers here are those of a fund that follows it"),
             ("Swing", "How far the value moves up and down over a year"),
         ])
     left, right = st.columns(2)
     with left, blocks.block("risk", "Where your risk comes from", "Each holding's share of your money, and its share of the ups and downs.", fill=True):
         draw_risk(weights, risk, colors)
-    with right, blocks.block("sectors", "Your sectors against SPY", "Where your money sits, next to the market as a whole.", fill=True):
+    with right, blocks.block("sectors", "Your sectors against SPY" if country_choice.current() is countries.US else "Your sectors against the market", "Where your money sits, next to the market as a whole.", fill=True):
         draw_sectors(sectors, market, colors)
     if len(returns.columns) > 1:
         with blocks.block("pairs", "Your closest pairs", "Holdings that tend to rise and fall on the same days."):
@@ -252,8 +262,9 @@ def draw_styles(colors):
 
 
 def dollars(value, sign=False):
+    """An amount in the visitor's currency."""
     lead = ("+" if value >= 0 else "\u2212") if sign else ""
-    return f"{lead}${abs(value):,.{0 if abs(value) >= 100_000 else 2}f}"
+    return lead + countries.exact(abs(value), country_choice.current(), 0 if abs(value) >= 100_000 else 2)
 
 
 def percent(change):
@@ -278,13 +289,13 @@ def draw_facts(lots, table, totals, closes):
     if totals["paid_gain"] is not None:
         part = f"on {totals['paid_count']} of {len(table)} holdings" if totals["paid_count"] < len(table) else ""
         facts.append(_fact("Total gain or loss", f"{dollars(totals['paid_gain'], sign=True)} ({percent(totals['paid_change'])})", totals["paid_change"], part))
-    market = data.load_bars(xray.BENCHMARK)
+    market = data.load_bars(data.benchmark())
     if len(market) and (against := book.against_market(lots, closes, market["close"])):
         yours, theirs, counted = against
         gap = (yours - theirs) * 100
         part = f", on {counted} of {len(lots)} purchases" if counted < len(lots) else ""
         facts.append(_fact(
-            "Against the S&amp;P 500", f"{'+' if gap >= 0 else chr(0x2212)}{abs(gap):.1f} points", gap / 100,
+            data.words("Against the S&amp;P 500"), f"{'+' if gap >= 0 else chr(0x2212)}{abs(gap):.1f} points", gap / 100,
             f"{yours:+.1%} against {theirs:+.1%}{part}".replace("-", "\u2212"),
         ))
     st.html(f'<div class="pf-facts">{"".join(facts)}</div>')
@@ -312,15 +323,19 @@ def draw_holdings(table, names, known, colors, down):
     signed = [name for name in ("Today", "Gain or loss", "Gain %") if name in shown]
     # Written out here, because a column format can't put the sign before the dollar
     styled = shown.style.map(tone, subset=signed).map(lambda _: f"color: {colors['link']}; font-weight: 500", subset=["Ticker"])
-    styled = styled.format({"Gain or loss": lambda gain: "" if pd.isna(gain) else dollars(gain, sign=True)} if "Gain or loss" in shown else {})
+    written = {"Gain or loss": lambda gain: "" if pd.isna(gain) else dollars(gain, sign=True), "Ticker": countries.short}
+    if country_choice.current() is countries.INDIA:  # nor group digits as 1,23,456
+        written |= dict.fromkeys(("Cost", "Price", "Value"), lambda value: "" if pd.isna(value) else dollars(value))
+    styled = styled.format({name: write for name, write in written.items() if name in shown})
+    plain = "$%,.2f" if country_choice.current() is countries.US else None
     number, text, key = st.column_config.NumberColumn, st.column_config.TextColumn, "portfolio_table"
     tables.draw(
         styled, hide_index=True, key=key, on_select=lambda: _open_holding(key, list(table.index), known), selection_mode="single-cell",
         row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="",
         column_config={
             "Ticker": text(width=80), "Name": text(width=190), "Shares": number(format="%,.6g"),
-            "Cost": number(format="$%,.2f", help="What you paid for one share, on average"), "Price": number(format="$%,.2f"),
-            "Today": number(format="%+.2f%%"), "Value": number(format="$%,.2f"), "Gain or loss": number(help="Since you bought, without dividends"),
+            "Cost": number(format=plain, help="What you paid for one share, on average"), "Price": number(format=plain),
+            "Today": number(format="%+.2f%%"), "Value": number(format=plain), "Gain or loss": number(help="Since you bought, without dividends"),
             "Gain %": number(format="%+.1f%%"),
             "Share of money": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=float(max(shown["Share of money"].max(), 1)), color="primary"),
         },
@@ -348,7 +363,7 @@ def draw_worth(lots, stocks, example, colors, down):
         if note := st.session_state.get(store.NOTE):
             st.info(note.replace("$", "\\$"), icon=":material/info:")
         if missing := sorted({lot["ticker"] for lot in lots} - set(table.index)):
-            st.caption(f"Not counted, because we have no price: {', '.join(missing)}. You can edit your holdings and add your own price under Custom holdings.")
+            st.caption(f"Not counted, because we have no price: {', '.join(map(countries.short, missing))}. You can edit your holdings and add your own price under Custom holdings.")
         if table.empty:
             return
         _, totals = xray.measure_value(book.as_rows(lots), quotes)
@@ -367,14 +382,14 @@ def draw_worth(lots, stocks, example, colors, down):
 def draw_history(lots, colors):
     """The value of today's shares on every past day, next to the market."""
     closes = _closes(lots)
-    worth, market = book.value_over_time(lots, closes), data.load_bars(xray.BENCHMARK)
+    worth, market = book.value_over_time(lots, closes), data.load_bars(data.benchmark())
     if len(worth) < 20 or market.empty:
         return
     youngest = max(closes, key=lambda ticker: closes[ticker].index[0])
-    with blocks.block("history", "Your mix against the market", "How the shares you own today would have grown, next to the S&amp;P 500, with dividends."):
-        lines = pd.DataFrame({"Your holdings": worth, MARKET_NAME: market["close"]}).dropna()
+    with blocks.block("history", "Your mix against the market", data.words("How the shares you own today would have grown, next to the S&amp;P 500, with dividends.")):
+        lines = pd.DataFrame({"Your holdings": worth, MARKET_NAMES[country_choice.current().code]: market["close"]}).dropna()
         site_chart.lines(lines, colors, "portfolio_history", height=CHART_HEIGHT)
-        note = f"Starts on {worth.index[0]:%B} {worth.index[0].day}, {worth.index[0].year}, when {youngest} has its first price. " if len(closes) > 1 else ""
+        note = f"Starts on {worth.index[0]:%B} {worth.index[0].day}, {worth.index[0].year}, when {countries.short(youngest)} has its first price. " if len(closes) > 1 else ""
         custom = "Custom holdings aren't in it. " if any(book.is_custom(lot) for lot in lots) else ""
         st.caption(
             f"{note}{custom}This isn't your own record: it assumes you held today's shares all along. "
@@ -384,6 +399,9 @@ def draw_history(lots, colors):
 
 def _options(stocks):
     """What the ticker box offers, the largest companies first and then the largest funds."""
+    if country_choice.current() is countries.INDIA:
+        ranked = stocks.sort_values("marketCap", ascending=False)
+        return [*((row.ticker, row.company, "stock") for row in ranked.itertuples()), *((ticker, name, "etf") for ticker, name in indian_markets.FUNDS.items())]
     funds = data.load("fund_list").sort_values("assets", ascending=False)
     return [
         *((row.ticker, row.company, "stock") for row in stocks.sort_values("marketCap", ascending=False).itertuples()),

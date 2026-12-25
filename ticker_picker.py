@@ -11,6 +11,8 @@ from pathlib import Path
 
 import streamlit as st
 
+import countries
+
 FOLDER = Path(__file__).resolve().with_suffix("")
 KINDS = {"stock": ("Stocks", "Stock"), "etf": ("ETFs", "ETF"), "fund": ("Mutual funds", "Mutual fund")}  # filter, and the word beside a result
 
@@ -37,11 +39,11 @@ _component = st.components.v2.component(
 def picked(key, options):
     """What was just picked, for use in on_pick. It comes from the browser, so it is checked."""
     ticker = getattr(st.session_state.get(key), "picked", None)
-    return ticker if isinstance(ticker, str) and any(ticker == option[0] for option in options) else None
+    return next((option[0] for option in options if countries.short(option[0]) == ticker), None)
 
 
 def draw(options, chosen, key, on_pick):
     _component(
         key=key, on_picked_change=on_pick,
-        data={"options": [list(option) for option in options], "chosen": chosen or "", "kinds": {kind: list(words) for kind, words in KINDS.items()}},
+        data={"options": [[countries.short(ticker), *rest] for ticker, *rest in options], "chosen": countries.short(chosen or ""), "kinds": {kind: list(words) for kind, words in KINDS.items()}},
     )

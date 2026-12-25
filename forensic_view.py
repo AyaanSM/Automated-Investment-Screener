@@ -6,6 +6,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import countries
+import country_choice
 import forensic_checks as forensic
 import tables
 
@@ -22,20 +24,21 @@ SHORT_NAMES = {
 
 
 @st.cache_data(show_spinner=False)
-def _load(modified):
+def _load(modified, folder):
     def read(path):
         return pd.read_csv(path, keep_default_na=False, na_values=[""])
 
-    summary = read(SUMMARY_FILE)
+    summary = read(DATA_DIR / folder / SUMMARY_FILE.name)
     names = ["checksRun", "checksSkipped", "notApplicable"]
     summary[names] = summary[names].fillna("")
-    return summary.set_index("ticker", drop=False), read(FLAGS_FILE)
+    return summary.set_index("ticker", drop=False), read(DATA_DIR / folder / FLAGS_FILE.name)
 
 
 def load_flags():
     """(summary by ticker, flags), or (None, None) before the first run of fetch_forensic_data.py."""
     try:
-        return _load((SUMMARY_FILE.stat().st_mtime_ns, FLAGS_FILE.stat().st_mtime_ns))
+        folder = country_choice.current().folder
+        return _load(tuple((DATA_DIR / folder / file.name).stat().st_mtime_ns for file in (SUMMARY_FILE, FLAGS_FILE)), folder)
     except FileNotFoundError:
         return None, None
 
@@ -62,6 +65,10 @@ def flag_labels(tickers):
     return None if summary is None else [label(ticker) for ticker in tickers]
 
 
+def _reports():
+    return countries.words("SEC filings", country_choice.current())
+
+
 def _names(ids):
     return ", ".join(SHORT_NAMES[name] for name in ids.split("; ") if name)
 
@@ -70,7 +77,8 @@ def draw_stock_flags(ticker):
     """One company's flags, what else was checked, and what couldn't be."""
     row, flags = stock_flags(ticker)
     if row is None or row["status"] == "unavailable":
-        st.caption("Not checked for red flags: the SEC's data service has no recent numbers these checks can use.")
+        source = "the SEC's data service has" if country_choice.current().filings else "there are"
+        st.caption(f"Not checked for red flags: {source} no recent numbers these checks can use.")
         return
     if flags.empty:
         ran = len(row["checksRun"].split("; "))
@@ -80,12 +88,13 @@ def draw_stock_flags(ticker):
             st.markdown(f"**{flag.title}** · {SEVERITY[flag.severity]}")
             # Plain dollar signs would start a formula.
             st.markdown(flag.detail.replace("$", "\\$"))
+            since = f"First raised by the filing of {pd.Timestamp(flag.since):%B %d, %Y}. " if pd.notna(flag.since) and flag.since else ""
             st.caption(
-                f"First raised by the filing of {pd.Timestamp(flag.since):%B %d, %Y}. "
+                since +
                 f"Often harmless: {forensic.CHECKS[flag.flag].innocent[0].lower()}"
                 f"{forensic.CHECKS[flag.flag].innocent[1:]}"
             )
-    note = f"From SEC filings through {pd.Timestamp(row['periodEnd']):%B %d, %Y}."
+    note = f"From {_reports()} through {pd.Timestamp(row['periodEnd']):%B %d, %Y}."
     if row["checksSkipped"]:
         note += f" Couldn't be checked: {_names(row['checksSkipped'])}."
     if row["notApplicable"]:
@@ -111,11 +120,11 @@ def draw_red_flags(passing, top):
     else:
         count = f"None of your top {len(leaders)} raised a red flag." if len(leaders) > len(unchecked) else ""
     st.markdown(
-        f"**{count}** Each company's own SEC filings are checked for six warning signs. A flag is a question "
+        f"**{count}** Each company's own {_reports()} are checked for six warning signs. A flag is a question "
         "to look into before buying, not proof that anything is wrong."
     )
     if unchecked:
-        st.caption("Not checked, because the SEC's data service has no recent numbers to use: " + ", ".join(unchecked) + ".")
+        st.caption("Not checked, because there are no recent numbers to use: " + ", ".join(map(countries.short, unchecked)) + ".")
 
     names = leaders.set_index("ticker")["company"]
     for ticker in leaders["ticker"]:
@@ -126,7 +135,7 @@ def draw_red_flags(passing, top):
         )
         if its_flags:
             with st.container(border=True):
-                st.html(f"<b>{html.escape(ticker)}</b> {html.escape(names[ticker])}{its_flags}")
+                st.html(f"<b>{html.escape(countries.short(ticker))}</b> {html.escape(names[ticker])}{its_flags}")
 
     st.markdown("**Look through every stock**")
     kinds = {name: check.title for name, check in forensic.CHECKS.items()}
@@ -145,9 +154,11 @@ def draw_red_flags(passing, top):
     if level:
         shown = shown[shown["severity"] == level]
     table = pd.DataFrame({
-        "Ticker": shown["ticker"], "Severity": shown["severity"].map(SEVERITY), "Red flag": shown["title"],
+        "Ticker": shown["ticker"].map(countries.short), "Severity": shown["severity"].map(SEVERITY), "Red flag": shown["title"],
         "What the filings show": shown["detail"], "Since": pd.to_datetime(shown["since"]),
     }).sort_values(["Since", "Ticker"], ascending=[False, True])
+    if table["Since"].isna().all():  # known only where there are filings with dates
+        table = table.drop(columns="Since")
     text = st.column_config.TextColumn
     tables.draw(table, hide_index=True, height=420, column_config={
         "Ticker": text(width=65), "Severity": text(width=75), "Red flag": text(width=270),

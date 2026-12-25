@@ -11,10 +11,11 @@ from typing import NamedTuple
 import streamlit as st
 
 import account
+import countries
 import country_choice
-import scan_engine as scans
 import search_box
 import stock_view
+import tool_data
 from settings import BRAND
 
 
@@ -57,9 +58,9 @@ ITEMS = [*MAIN, *(item for items in MENU.values() for item in items)]
 
 def search_options(companies):
     """What the search finds: tools first, then ready-made screens, then stocks. Maps each choice to its label."""
-    tools = {("tool", item.name): item.name for item in ITEMS}
-    screens = {("screen", key): scan.name for key, scan in scans.SCANS.items()}
-    stocks = {("stock", ticker): f"{ticker}, {companies[ticker]}" for ticker in sorted(companies)}
+    tools = {("tool", item.name): item.name for item in ITEMS if country_choice.has(item.page)}
+    screens = {("screen", key): scan.name for key, scan in tool_data.screens().items()}
+    stocks = {("stock", ticker): f"{countries.short(ticker)}, {companies[ticker]}" for ticker in sorted(companies)}
     return {**tools, **screens, **stocks}
 
 
@@ -88,9 +89,10 @@ def _draw_links(groups, pages):
         with st.container():
             st.html(f'<div class="menu-group">{title}</div>')
             for item in items:
-                st.page_link(
-                    pages[item.page], label=item.name, icon=f":material/{item.icon}:", query_params=item.params or None,
-                )
+                if country_choice.has(item.page):
+                    st.page_link(
+                        pages[item.page], label=item.name, icon=f":material/{item.icon}:", query_params=item.params or None,
+                    )
 
 
 def draw_top_bar(stocks, pages, current):
