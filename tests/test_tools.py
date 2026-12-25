@@ -204,3 +204,16 @@ def test_returns_cover_the_chosen_stretch():
     table = returns.price_window(["A", "B", "C", "A"], "20 years", files.get)
     assert list(table) == ["A", "B"] and table.index[0] == pd.Timestamp("2006-12-25") and table["B"].notna().sum() == 30
     assert len(returns.price_window(["B"], "1 year", files.get)) == 30 and returns.price_window(["C"], "1 year", files.get).empty
+
+
+def test_a_price_file_that_disappeared_is_fetched_again(monkeypatch, tmp_path):
+    import tool_data
+
+    found = iter([tmp_path / "gone.parquet", None])
+
+    def look(local):
+        return next(found)
+
+    look.clear = lambda: None
+    monkeypatch.setattr(tool_data, "_bars_file", look)
+    assert tool_data.load_bars("AAPL").empty and next(found, "used") == "used"

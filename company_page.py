@@ -32,7 +32,6 @@ from statements import LATEST, QUARTER, YEAR
 from stock_view import dollars
 from today_view import price_now, quote
 
-STATEMENTS_FILE = data.DATA_DIR / "statements.parquet"
 SECTIONS = {
     "about": "About", "key-numbers": "Key numbers", "chart": "Chart", "news": "News", "analysis": "Pros & cons", "peers": "Peers", "quarters": "Quarters", "profit-loss": "Profit & Loss",
     "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios", "investors": "Investors",
@@ -82,15 +81,6 @@ ABOUT_MULTIPLES = {
 
 
 # ---------------------------------------------------------------- data
-
-
-@st.cache_data(show_spinner=False, max_entries=300)
-def _periods(ticker, modified):
-    return pd.read_parquet(STATEMENTS_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
-
-
-def load_periods(ticker):
-    return _periods(ticker, STATEMENTS_FILE.stat().st_mtime_ns) if STATEMENTS_FILE.exists() else pd.DataFrame()
 
 
 def at_live_price(table, ticker):
@@ -949,7 +939,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     _style(colors)
     today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
     table = at_live_price(data.scan_table(), ticker)
-    row, periods, reports, expected = table.loc[ticker], load_periods(ticker), reports_of(ticker), data.estimates_of(ticker)
+    row, periods, reports, expected = table.loc[ticker], data.load_periods(ticker), reports_of(ticker), data.estimates_of(ticker)
     has = len(periods) > 0
     quarters, years = (tables.pick(periods, QUARTER), tables.pick(periods, YEAR)) if has else (periods, periods)
     with_ttm = pd.concat([years, tables.pick(periods, LATEST)], ignore_index=True) if has else periods

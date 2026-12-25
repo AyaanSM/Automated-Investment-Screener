@@ -14,6 +14,7 @@ const STORE = 'offherd:chart';
 const MOST_CHOSEN = 4; // lines a visitor can add. A page may send more.
 const MOST_INDICATORS = 10;
 const MOST_STEPS = 50;
+const LONG_PRESS = 500; // milliseconds, as in the library
 const PRICE_PANE = 'candle_pane';
 const DRAWN = 'drawing';
 const FONT = 'Inter, sans-serif';
@@ -22,6 +23,9 @@ const TYPES = {
   candles: { name: 'Candles', style: 'candle_solid' }, hollow: { name: 'Hollow candles', style: 'candle_up_stroke' },
   bars: { name: 'Bars', style: 'ohlc' }, line: { name: 'Line', style: 'area' }, area: { name: 'Area', style: 'area' },
   heikin: { name: 'Heikin Ashi', style: 'candle_solid', about: 'Averaged candles that make trends easier to see. Their prices are not real ones.' },
+};
+const MODES = {
+  technical: { name: 'Technical', about: 'The price, with indicators and drawing tools' }, fundamental: { name: 'Fundamental', about: 'Sales, profit, P/E and the rest of the business over time' },
 };
 const SCALES = {
   normal: { name: 'Dollars', axis: 'normal' }, percentage: { name: 'Percent', axis: 'percentage', about: 'Change since the first bar in view' },
@@ -35,8 +39,18 @@ const RANGES = {
   '20Y': { period: 'W', months: 240, narrow: 'M', about: '20 years' }, All: { period: 'M', all: true, about: 'Everything on file' },
 };
 const START = {
+  mode: 'technical', figure: 'revenue', every: 'yearly', price: false,
   period: 'D', type: 'candles', scale: 'normal', magnet: false, compare: [], range: '6M',
   indicators: [{ key: 'SMA', settings: [50] }, { key: 'SMA', settings: [200] }, { key: 'VOLUME', settings: [20] }],
+};
+
+// Whole sets of indicators for people who don't want to choose one by one
+const SETUPS = {
+  simple: { name: 'Simple', about: 'Only the price and the volume', list: ['VOLUME'] },
+  trend: { name: 'Trend', about: 'Is it going up or down over months?', list: [['SMA', 50], ['SMA', 200], 'VOLUME', 'MACD'] },
+  speed: { name: 'Momentum', about: 'Did it rise or fall too fast lately?', list: [['EMA', 20], 'RSI', 'STOCHASTIC'] },
+  swings: { name: 'Swings', about: 'How wild are the moves?', list: ['BOLLINGER', 'ATR', 'VOLUME'] },
+  business: { name: 'Price and business', about: 'The price with its P/E and earnings', list: [['SMA', 200], 'FIGURE_pe', 'FIGURE_yearEps'], company: true },
 };
 
 const icon = path => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -55,6 +69,7 @@ const ICONS = {
   extended: `<path d="M3 20 21 4"/>${dot(9, 14.7)}${dot(15, 9.3)}`, arrow: '<path d="M5 19 19 5m-8 0h8v8"/>',
   level: `<path d="M3 12h7m4 0h7"/>${dot(12, 12)}`, vertical: `<path d="M12 3v7m0 4v7"/>${dot(12, 12)}`,
   channel: `<path d="M3 15 16 4M8 20 21 9"/>${dot(9.5, 9.5)}${dot(14.5, 14.5)}`, fib: '<path d="M3 4h18M3 10h18M3 14.5h18M3 20h18"/>',
+  fork: '<path d="M4 12h17M9 5h12M9 19h12M9 5v14"/>',
   box: '<rect x="4" y="6" width="16" height="12" rx="1"/>', brush: '<path d="M4 20c4 0 5-2 5-4s2-3 3.5-1.5S13 19 9 20zM12 14 20 4"/>',
   text: '<path d="M5 6V4h14v2M12 4v16m-3 0h6"/>', measure: '<path d="m3 16 13-13 5 5L8 21z"/><path d="m7 12 2 2m1-5 3 3m0-6 2 2"/>',
 };
@@ -63,7 +78,7 @@ const TOOLS = {
   straightLine: { icon: 'extended', name: 'Line that goes on both ways' }, offherdArrow: { icon: 'arrow', name: 'Arrow' },
   offherdLevel: { icon: 'level', name: 'Price level' }, verticalStraightLine: { icon: 'vertical', name: 'Moment in time' },
   parallelStraightLine: { icon: 'channel', name: 'Channel, two parallel lines' }, offherdFib: { icon: 'fib', name: 'Fibonacci levels' },
-  offherdBox: { icon: 'box', name: 'Box' }, brush: { icon: 'brush', name: 'Brush, drawn by hand' }, offherdNote: { icon: 'text', name: 'Text' },
+  offherdFork: { icon: 'fork', name: 'Pitchfork, three points' }, offherdBox: { icon: 'box', name: 'Box' }, brush: { icon: 'brush', name: 'Brush, drawn by hand' }, offherdNote: { icon: 'text', name: 'Text' },
   offherdMeasure: { icon: 'measure', name: 'Measure the change between two points' },
 };
 
@@ -118,6 +133,18 @@ function registerTools() {
     },
   });
   KLine.registerOverlay({
+    name: 'offherdFork', totalStep: 4, needDefaultPointFigure: true,
+    createPointFigures: ({ coordinates, bounding }) => {
+      if (coordinates.length < 3) return coordinates.length < 2 ? [] : { type: 'line', attrs: { coordinates } };
+      const [a, b, c] = coordinates, middle = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 }, run = { x: middle.x - a.x, y: middle.y - a.y };
+      const on = from => { // the same direction, up to the edge of the chart
+        const times = run.x ? Math.max((run.x > 0 ? bounding.width - from.x : -from.x) / run.x, 0) : 10;
+        return { coordinates: [from, { x: from.x + run.x * times, y: from.y + run.y * times }] };
+      };
+      return [{ type: 'line', attrs: [on(a), on(b), on(c), { coordinates: [b, c] }] }];
+    },
+  });
+  KLine.registerOverlay({
     name: 'offherdNote', totalStep: 2, needDefaultPointFigure: true,
     createPointFigures: ({ coordinates, overlay }) => ({
       type: 'text', attrs: { x: coordinates[0].x, y: coordinates[0].y - 6, text: String(overlay.extendData || '…'), baseline: 'bottom' },
@@ -155,7 +182,7 @@ function registerIndicators(colors) {
         ...figure, ...(by && { baseValue: 0, styles: barColor(by) }), ...(figure.type === 'circle' && { styles: () => ({ style: 'fill', color: colors.accent }) }),
       })),
       calc: (bars, indicator) => {
-        const values = spec.calc(bars, indicator.calcParams);
+        const values = spec.calc(bars, indicator.calcParams, indicator.extendData);
         if (key === 'VOLUME') bars.forEach((bar, i) => { values[i].rose = bar.close >= bar.open; });
         return values;
       },
@@ -246,6 +273,10 @@ function cleanLayout(saved, start = START) {
   if (Object.hasOwn(TYPES, saved.type)) layout.type = saved.type;
   if (Object.hasOwn(SCALES, saved.scale)) layout.scale = saved.scale;
   if ('range' in saved) layout.range = Object.hasOwn(RANGES, saved.range) ? saved.range : null;
+  if (Object.hasOwn(MODES, saved.mode)) layout.mode = saved.mode;
+  if (typeof saved.figure === 'string') layout.figure = saved.figure.slice(0, 30);
+  if (Object.hasOwn(EVERY, saved.every)) layout.every = saved.every;
+  layout.price = saved.price === true;
   layout.magnet = saved.magnet === true;
   if (Array.isArray(saved.compare)) layout.compare = [...new Set(saved.compare.filter(isTicker))].slice(0, MOST_CHOSEN);
   if (Array.isArray(saved.indicators)) {
@@ -319,6 +350,7 @@ class ChartTool {
     this.chart.subscribeAction('onIndicatorTooltipFeatureClick', event => this.removeById((event.indicator || {}).id));
     this.sizes = new ResizeObserver(() => {
       this.fit();
+      if (!this.canvas.clientWidth) return; // the Fundamental side is open
       this.chart.resize();
       // The chart measures itself in the next frame
       requestAnimationFrame(() => { if (this.root.isConnected && this.layout.range && !this.moved && this.bars) this.showRange(this.layout.range, false); });
@@ -327,7 +359,8 @@ class ChartTool {
     // Once the visitor zooms or drags, the chart no longer shows exactly the chosen range
     const moved = () => { if (!this.moved && !this.tool) { this.moved = true; this.drawFooter(); } };
     this.canvas.addEventListener('wheel', moved, { passive: true });
-    this.canvas.addEventListener('pointermove', event => { if (event.buttons && !this.selected) moved(); });
+    this.canvas.addEventListener('pointermove', event => { if (event.buttons && !this.selected && event.pointerType !== 'touch') moved(); });
+    this.shareTouch(moved);
     this.onEscape = event => { if (event.key === 'Escape' && this.menuButton) { this.closeMenu(); event.stopPropagation(); } };
     this.onQuote = event => this.takeQuote(event.detail);
     this.onOutside = event => { if (!event.composedPath().some(node => node === this.menu || node === this.menuButton)) this.closeMenu(); };
@@ -338,11 +371,31 @@ class ChartTool {
     if (this.options.choose && !this.options.given && this.layout.compare.join() !== Object.keys(data.compare).join()) this.ask('compare', this.layout.compare);
   }
 
+  // A finger that moves up or down scrolls the page, as everywhere else on a phone. Sideways, with two fingers, after a
+  // long press or while drawing, it moves the chart. The library alone would hold on to every touch.
+  shareTouch(moved) {
+    let start = null, way = null;
+    this.canvas.addEventListener('touchstart', event => {
+      const [touch] = event.touches;
+      start = { x: touch.clientX, y: touch.clientY, time: event.timeStamp };
+      way = event.touches.length > 1 || this.tool || this.selected || this.root.classList.contains('full') ? 'chart' : null;
+    }, { capture: true, passive: true });
+    this.canvas.addEventListener('touchmove', event => {
+      const [touch] = event.touches, x = Math.abs(touch.clientX - start.x), y = Math.abs(touch.clientY - start.y);
+      if (event.touches.length > 1) way = 'chart';
+      if (!way && event.timeStamp - start.time > LONG_PRESS) way = 'crosshair';
+      if (!way && Math.max(x, y) > 4) way = y > x ? 'page' : 'chart';
+      if (way === 'chart' && !this.selected) moved();
+      if (way === 'page' || !way) event.stopImmediatePropagation();
+    }, { capture: true, passive: true });
+  }
+
   destroy() {
     window.removeEventListener('offherd-quote', this.onQuote);
     document.removeEventListener('pointerdown', this.onOutside, true);
     document.removeEventListener('keydown', this.onEscape, true);
     this.sizes.disconnect();
+    this.figures.destroy();
     KLine.dispose(this.canvas);
     this.root.remove();
   }
@@ -416,6 +469,7 @@ class ChartTool {
     if (moved) this.restoreDrawings();
     if ((moved || (this.options.only && !this.moved)) && this.layout.range) this.showRange(this.layout.range, false);
     this.drawFooter();
+    this.showMode();
   }
 
   // Only small-bar periods and the current day change while the market is open
@@ -499,7 +553,7 @@ class ChartTool {
         bars: [{ style: 'fill', borderSize: 0, upColor: c.upSoft, downColor: c.downSoft, noChangeColor: c.edge }],
         tooltip: {
           offsetLeft: 6, title: { ...text, color: c.ink, marginLeft: 6 }, legend: { ...text, color: c.muted, marginLeft: 4, marginRight: 4, defaultValue: '' },
-          features: [{ id: 'remove', position: 'right', marginLeft: 4, marginTop: 3, marginRight: 4, marginBottom: 0, paddingLeft: 3, paddingTop: 3, paddingRight: 3, paddingBottom: 3,
+          features: this.root.classList.contains('narrow') ? [] : [{ id: 'remove', position: 'right', marginLeft: 4, marginTop: 3, marginRight: 4, marginBottom: 0, paddingLeft: 3, paddingTop: 3, paddingRight: 3, paddingBottom: 3,
             size: 9, color: c.muted, activeColor: c.ink, backgroundColor: 'transparent', activeBackgroundColor: c.grid, borderRadius: 3, type: 'path',
             content: { style: 'stroke', path: 'M1 1 L8 8 M8 1 L1 8', lineWidth: 1.4 } }],
         },
@@ -528,7 +582,9 @@ class ChartTool {
     const before = prev ? prev.close : current.open, change = before ? current.close / before - 1 : 0, color = change >= 0 ? c.up : c.down;
     const part = (title, value) => ({ title: { text: `${title} `, color: c.muted }, value: { text: `${written(value, this.options.digits)}${this.options.unit === '%' ? '%' : ''}`, color: c.ink } });
     if (this.options.only) return [part(this.title(), current.close)];
-    const parts = ['line', 'area'].includes(this.layout.type) ? [part('Close', current.close)]
+    if (this.options.given && this.options.rebase) return []; // every line's gain is written with the lines
+    const small = this.root.classList.contains('narrow');
+    const parts = small || ['line', 'area'].includes(this.layout.type) ? [part('Close', current.close)]
       : [part('Open', current.open), part('High', current.high), part('Low', current.low), part('Close', current.close)];
     return [...parts, { title: { text: '', color }, value: { text: `${change >= 0 ? '+' : ''}${(100 * change).toFixed(2)}%`, color } }];
   }
@@ -551,21 +607,59 @@ class ChartTool {
     this.indicatorIds.filter(Boolean).forEach(id => this.chart.removeIndicator({ id }));
     this.indicatorIds = [];
     let used = 0, below = 0;
+    this.under = {};
+    this.lineKeys.hidden = true;
+    this.lineKeys.replaceChildren();
     const { lines } = this.colors;
     this.drawCompare();
     this.layout.indicators.forEach(({ key, settings }, place) => {
+      const spec = INDICATORS[key];
+      const figures = spec.where === 'company' ? this.figureLine(key) : null;
+      if (figures && !figures.length) return; // an index, or a company without this figure
       if (key === 'VOLUME' && !this.daily.some(bar => bar.volume)) return; // an index or a currency
-      const spec = INDICATORS[key], id = `indicator_${place}`, onPrice = spec.where === 'price';
+      const id = `indicator_${place}`, onPrice = spec.where === 'price';
       const start = onPrice ? used : 0;
       const palette = lines.map((_, k) => ({ color: lines[(start + k) % lines.length], size: 1.5, style: 'solid', smooth: false }));
       if (onPrice) used += spec.lines.filter(item => item.type === 'line').length;
       else below += 1;
-      this.chart.createIndicator({ name: `OFFHERD_${key}`, id, paneId: onPrice ? PRICE_PANE : `pane_${place}`, calcParams: settings, styles: { lines: palette } }, true);
-      if (!onPrice) this.chart.setPaneOptions({ id: `pane_${place}`, height: this.root.classList.contains('narrow') ? 78 : 104, minHeight: 50 });
+      this.chart.createIndicator({ name: `OFFHERD_${key}`, id, paneId: onPrice ? PRICE_PANE : `pane_${place}`, calcParams: settings, styles: { lines: palette }, ...(figures && { extendData: figures }),
+        ...(onPrice && this.root.classList.contains('narrow') && { createTooltipDataSource: ({ indicator, crosshair }) => {
+          const row = indicator.result[Math.min(crosshair.dataIndex ?? Infinity, indicator.result.length - 1)] || {};
+          return this.writeUnder(id, spec.lines.map((item, k) => [spec.lines.length > 1 ? item.title.replace(': ', '') : `${spec.name}${settings.length ? ` ${settings[0]}` : ''}`, row[item.key], palette[k % palette.length].color])
+            .filter(([, value]) => value !== undefined).map(([name, value, color]) => [name, written(value, this.options.digits), color]));
+        } }) }, true);
+      if (!onPrice) this.chart.setPaneOptions({ id: `pane_${place}`, height: this.root.classList.contains('narrow') ? 60 : 104, minHeight: 50 });
       this.indicatorIds[place] = id;
     });
     // Parts below the price make the chart taller, so that the price never gets squeezed
     this.canvas.style.setProperty('--extra', `${Math.max(below - 2, 0) * 104}px`);
+  }
+
+  // One of the company's own figures by the time it was known, such as FIGURE_pe
+  figureLine(key) {
+    const { t = [], values = {} } = ((this.data.figures || {})[this.symbol] || {}).monthly || {}, list = values[key.slice('FIGURE_'.length)] || [];
+    return t.map((second, i) => ({ timestamp: second * 1000, close: list[i] })).filter(({ close }) => close !== null && close !== undefined);
+  }
+
+  setMode(mode) {
+    this.layout.mode = mode;
+    this.closeMenu();
+    this.stopDrawing();
+    this.showMode();
+    this.save();
+  }
+
+  // The Fundamental side takes the place of the price for a company, and the price is all there is for the rest
+  showMode() {
+    const has = Boolean(this.data.figures), on = has && this.layout.mode === 'fundamental';
+    this.modes.hidden = !has;
+    this.root.classList.toggle('company', on);
+    [...this.modes.children].forEach((button, i) => {
+      const chosen = Object.keys(MODES)[i] === (on ? 'fundamental' : 'technical');
+      button.classList.toggle('on', chosen);
+      button.setAttribute('aria-pressed', chosen);
+    });
+    if (on) this.figures.draw();
   }
 
   removeById(id) {
@@ -600,16 +694,32 @@ class ChartTool {
           return { name: '', calcParamsText: '', features, legends: tickers.map((ticker, i) => say(this.short(ticker), row[ticker] === undefined ? 'n/a' : `${written(row[ticker], digits)}${unit === '%' ? '%' : ''}`, compared[i])) };
         }
         const own = this.bars[Math.min(crosshair.dataIndex ?? Infinity, this.bars.length - 1)], first = this.bars[this.compareFrom];
-        return { name: 'Since the left edge', calcParamsText: '', features, legends: [say(this.title(), percent(own && first ? own.close / first.close - 1 : undefined), this.ownColor()),
-          ...tickers.map((ticker, i) => say(this.short(ticker), percent(row[`${ticker} change`]), compared[i]))] };
+        const gains = [[this.title(), percent(own && first ? own.close / first.close - 1 : undefined), this.ownColor()],
+          ...tickers.map((ticker, i) => [this.short(ticker), percent(row[`${ticker} change`]), compared[i]])];
+        const under = this.options.given && (gains.length > 5 || this.root.classList.contains('narrow')); // too many to write over the lines
+        if (under) return this.writeUnder('compare', gains);
+        return { name: 'Since the left edge', calcParamsText: '', features, legends: gains.map(gain => say(...gain)) };
       },
     }, true);
   }
 
+  // On a phone, names and values stand under the chart, as they would cover the lines
+  writeUnder(id, entries) {
+    this.under[id] = entries;
+    this.lineKeys.hidden = false;
+    this.lineKeys.replaceChildren(...Object.values(this.under).flat().map(([name, value, color]) => {
+      const node = el('span', {}, el('i'), name, el('b', {}, value));
+      node.style.setProperty('--swatch', color);
+      return node;
+    }));
+    return { name: '', calcParamsText: '', features: [], legends: [] };
+  }
+
   // A narrow or low chart has its drawing tools in a row on top, as they don't fit beside it
   fit() {
-    const narrow = this.root.clientWidth < 700;
+    const narrow = this.root.clientWidth < 700, changed = narrow !== this.root.classList.contains('narrow');
     this.root.classList.toggle('narrow', narrow);
+    if (changed && this.bars) requestAnimationFrame(() => { if (this.root.isConnected) this.drawIndicators(); });
     this.root.classList.toggle('flat', narrow || (this.options.height && this.options.height < 590 && !this.root.classList.contains('full')));
     this.toolsButton.querySelector('.words').textContent = narrow ? 'Tools' : 'Draw';
   }
@@ -622,7 +732,7 @@ class ChartTool {
   heading() {
     const { choices, chosen, given, only } = this.options, rest = given && !only ? Object.keys(this.data.compare).length : 0;
     const group = Object.values(choices || {}).find(items => Object.hasOwn(items, chosen));
-    return group ? group[chosen] : `${this.title()}${rest ? ` and ${rest} more` : ''}`;
+    return group && !this.data.figures ? group[chosen] : `${this.title()}${rest ? ` and ${rest} more` : ''}`;
   }
 
   short(ticker) {
@@ -876,9 +986,17 @@ class ChartTool {
       this.closeMenu();
     }, 'Tools');
     this.toolsButton.classList.add('tools');
+    this.compareButton = this.options.choose ? menu('compare', 'Compare', () => this.compareMenu()) : null;
+    if (this.compareButton) this.compareButton.classList.add('compare');
     this.toolsButton.setAttribute('aria-expanded', false);
-    this.bar = el('div', { class: 'bar' }, this.symbolButton, this.toolsButton, this.periods, el('div', { class: 'group' }, this.typeButton,
-      menu('indicators', 'Indicators', () => this.indicatorMenu()), this.options.choose ? menu('compare', 'Compare', () => this.compareMenu()) : null, this.options.rebase ? this.scaleButton : null),
+    this.modes = el('div', { class: 'modes', role: 'group', 'aria-label': 'What the chart shows' }, ...Object.entries(MODES).map(([key, mode]) => {
+      const node = this.button(null, mode.about, () => this.setMode(key), mode.name);
+      node.setAttribute('aria-label', mode.name);
+      return node;
+    }));
+    this.figures = new Figures(this);
+    this.bar = el('div', { class: 'bar' }, this.symbolButton, this.modes, this.toolsButton, this.periods, el('div', { class: 'group' }, this.typeButton,
+      menu('indicators', 'Indicators', () => this.indicatorMenu()), this.compareButton, this.options.rebase ? this.scaleButton : null),
       el('div', { class: 'group end' }, this.undoButton, this.redoButton, this.button('picture', 'Save as a picture', () => this.savePicture()), this.expandButton));
 
     this.toolButtons = { '': this.button('cursor', 'Move around, and select drawings', () => this.start(null)) };
@@ -895,9 +1013,10 @@ class ChartTool {
     this.canvas = el('div', { class: 'canvas' });
     this.styleBar = el('div', { class: 'style-bar', hidden: true });
     this.stage = el('div', { class: 'stage' }, this.canvas, this.styleBar, el('div', { class: 'wait' }, 'Loading prices'));
+    this.lineKeys = el('div', { class: 'keys', hidden: true });
     this.footer = el('div', { class: 'footer' });
     this.menu = el('div', { class: 'menu', hidden: true });
-    this.root = el('div', { class: 'tool', tabindex: -1, onkeydown: event => this.keys(event) }, this.bar, el('div', { class: 'middle' }, this.rail, this.stage), this.footer, this.menu);
+    this.root = el('div', { class: 'tool', tabindex: -1, onkeydown: event => this.keys(event) }, this.bar, el('div', { class: 'middle' }, this.rail, this.stage), this.lineKeys, this.footer, this.figures.root, this.menu);
     parent.append(this.root);
     this.fit();
     this.paint();
@@ -1103,8 +1222,16 @@ class ChartTool {
     const full = list.length >= MOST_INDICATORS;
     const add = where => Object.entries(INDICATORS).filter(([, spec]) => spec.where === where).map(([key, spec]) => el('button', { type: 'button', class: 'choice', disabled: full,
       onclick: () => { this.setIndicators([...this.layout.indicators, { key, settings: spec.settings.map(setting => setting.value) }]); this.menu.scrollTop = 0; again(); } }, el('b', {}, spec.name), el('small', {}, spec.about)));
-    return [...(active.length ? [el('h3', {}, 'On your chart'), ...active] : []), ...(full ? [el('p', {}, `Up to ${MOST_INDICATORS} at a time.`)] : []),
-      el('h3', {}, 'Add over the price'), ...add('price'), el('h3', {}, 'Add below the price'), ...add('below')];
+    const setups = Object.values(SETUPS).filter(setup => !setup.company || this.data.figures).map(({ name, about, list: wanted }) => el('button', { type: 'button', title: about, onclick: () => {
+      this.setIndicators(wanted.map(item => {
+        const [key, ...values] = [item].flat();
+        return { key, settings: INDICATORS[key].settings.map((setting, i) => values[i] ?? setting.value) };
+      }));
+      again();
+    } }, name));
+    return [el('h3', {}, 'Ready-made sets'), el('div', { class: 'tabs' }, ...setups), ...(active.length ? [el('h3', {}, 'On your chart'), ...active] : []), ...(full ? [el('p', {}, `Up to ${MOST_INDICATORS} at a time.`)] : []),
+      el('h3', {}, 'Add over the price'), ...add('price'), el('h3', {}, 'Add below the price'), ...add('below'),
+      ...(this.data.figures ? [el('h3', {}, 'Add the company below the price'), ...add('company')] : [])];
   }
 
   // ---- the rest
@@ -1117,12 +1244,13 @@ class ChartTool {
     this.expandButton.title = label;
     this.expandButton.setAttribute('aria-label', label);
     this.closeMenu();
+    this.showMode();
   }
 
   // The chart with a line on top that says what it shows, as a picture is often passed on without the page
   async savePicture() {
-    const c = this.colors, period = PERIODS[this.layout.period], picture = new Image();
-    picture.src = this.chart.getConvertPictureUrl(true, 'png', c.surface);
+    const c = this.colors, business = this.root.classList.contains('company'), period = PERIODS[this.layout.period], picture = new Image();
+    picture.src = business ? this.figures.picture() : this.chart.getConvertPictureUrl(true, 'png', c.surface);
     await picture.decode();
     const scale = window.devicePixelRatio || 1, top = 40, canvas = el('canvas', { width: picture.width, height: picture.height + top * scale }), ctx = canvas.getContext('2d');
     ctx.fillStyle = c.surface;
@@ -1136,8 +1264,8 @@ class ChartTool {
     ctx.fillStyle = c.muted;
     ctx.font = `500 13px ${FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillText(`${period.name} bars, ${this.data.brand}`, picture.width / scale - 12, top / 2 + 2);
-    el('a', { href: canvas.toDataURL('image/png'), download: `${this.title().replace(/[^\w. -]/g, '')}-${period.short}.png` }).click();
+    ctx.fillText(`${business ? this.figures.title() : `${period.name} bars`}, ${this.data.brand}`, picture.width / scale - 12, top / 2 + 2);
+    el('a', { href: canvas.toDataURL('image/png'), download: `${this.title().replace(/[^\w. -]/g, '')}-${business ? this.figures.title() : period.short}.png` }).click();
   }
 
   keys(event) {

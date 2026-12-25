@@ -127,6 +127,17 @@ def test_indicators_below_the_price():
     same(indicator("MFI", table, [14])["mfi"], 100 * gained / (gained + lost))
     same(indicator("OBV", table, [])["obv"], (np.sign(moves).fillna(0) * table["volume"]).cumsum())
 
+    lowest, highest = strength.rolling(14).min(), strength.rolling(14).max()
+    fast = (100 * (strength - lowest) / (highest - lowest)).rolling(3).mean()
+    quick = indicator("STOCHRSI", table, [14, 14, 3])
+    same(quick["k"], fast)
+    same(quick["d"], fast.rolling(3).mean())
+    recent = indicator("AROON", table, [25])
+    same(recent["up"], high.rolling(26).apply(lambda v: 4 * (25 - np.argmax(v[::-1])), raw=True))
+    same(recent["down"], low.rolling(26).apply(lambda v: 4 * (25 - np.argmin(v[::-1])), raw=True))
+    inside = (2 * close - high - low) / (high - low) * table["volume"]
+    same(indicator("CMF", table, [20])["cmf"], inside.rolling(20).sum() / table["volume"].rolling(20).sum())
+
     rise, fall = high.diff(), -low.diff()
     size = seeded(true_range(table).where(moves.notna()), 14, 1 / 14)
     plus = 100 * seeded(rise.where((rise > fall) & (rise > 0), 0).where(moves.notna()), 14, 1 / 14) / size

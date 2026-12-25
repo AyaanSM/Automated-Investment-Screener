@@ -177,6 +177,14 @@ export const INDICATORS = {
     name: 'Weighted average', where: 'price', about: 'An average whose weights fall evenly with age.',
     settings: [whole('Bars', 20)], lines: [line('wma', 'WMA')], calc: (bars, [n]) => rows(bars, { wma: wma(pick(bars, 'close'), n) }),
   },
+  HULL: {
+    name: 'Hull average', where: 'price', about: 'An average built to follow the price closely and still be smooth.',
+    settings: [{ ...whole('Bars', 20), min: 2 }], lines: [line('hull', 'HMA')],
+    calc: (bars, [n]) => {
+      const closes = pick(bars, 'close'), half = wma(closes, Math.floor(n / 2)), all = wma(closes, n);
+      return rows(bars, { hull: wma(half.map((v, i) => 2 * v - all[i]), Math.max(Math.floor(Math.sqrt(n)), 1)) });
+    },
+  },
   VWAP: {
     name: 'VWAP', where: 'price', about: 'The average price paid per share. Starts over each day, or each month on daily bars and each year on longer ones.',
     settings: [], lines: [line('vwap', 'VWAP')], calc: vwap,
@@ -308,7 +316,59 @@ export const INDICATORS = {
     settings: [whole('Bars', 12)], lines: [line('roc', 'ROC')],
     calc: (bars, [n]) => rows(bars, { roc: bars.map((bar, i) => (i < n ? undefined : 100 * (bar.close / bars[i - n].close - 1))) }),
   },
+  STOCHRSI: {
+    name: 'Stochastic RSI', where: 'below', about: 'Where the RSI sits between its own recent low (0) and high (100). It moves faster than the RSI.', range: [0, 100], levels: [20, 80],
+    settings: [whole('RSI bars', 14), whole('Range bars', 14), whole('Smoothing', 3)], lines: [line('k', '%K'), line('d', '%D')],
+    calc: (bars, [n, span, smoothing]) => {
+      const values = rsi(bars, n);
+      const place = values.map((value, i) => {
+        const last = values.slice(Math.max(i - span + 1, 0), i + 1);
+        if (last.length < span || !last.every(known)) return undefined;
+        const low = Math.min(...last), high = Math.max(...last);
+        return high > low ? 100 * (value - low) / (high - low) : undefined;
+      });
+      const k = sma(place, smoothing);
+      return rows(bars, { k, d: sma(k, smoothing) });
+    },
+  },
+  AROON: {
+    name: 'Aroon', where: 'below', about: 'How recently the price made its high and its low. Up near 100 means a new high just now.', range: [0, 100], levels: [30, 70],
+    settings: [whole('Bars', 25)], lines: [line('up', 'Up'), line('down', 'Down')],
+    calc: (bars, [n]) => {
+      const since = (key, better) => bars.map((_, i) => {
+        if (i < n) return undefined;
+        let best = i - n;
+        for (let k = i - n; k <= i; k += 1) if (!better(bars[best][key], bars[k][key])) best = k; // the newest of equals
+        return 100 * (n - (i - best)) / n;
+      });
+      return rows(bars, { up: since('high', (a, b) => a > b), down: since('low', (a, b) => a < b) });
+    },
+  },
+  CMF: {
+    name: 'Chaikin money flow', where: 'below', about: 'Above 0, most shares traded on days that closed near their high. Below 0, near their low.', levels: [0],
+    settings: [whole('Bars', 20)], lines: [line('cmf', 'CMF')],
+    calc: (bars, [n]) => {
+      const flow = bars.map(({ high, low, close, volume }) => (high > low ? (2 * close - high - low) / (high - low) * volume : 0));
+      const money = sma(flow, n), shares = sma(pick(bars, 'volume'), n);
+      return rows(bars, { cmf: money.map((v, i) => (shares[i] ? v / shares[i] : undefined)) });
+    },
+  },
 };
+
+// A company's own figures under its price, as they were known at the time. The third argument has them, oldest first.
+const company = (name, title, about, more = {}) => ({
+  name, where: 'company', about, settings: [], lines: [line('value', title)], ...more,
+  calc: (bars, _, figures = []) => rows(bars, { value: alignCloses(bars, figures) }),
+});
+Object.assign(INDICATORS, {
+  FIGURE_pe: company('P/E', 'P/E', 'Share price divided by a year of earnings per share.'),
+  FIGURE_peg: company('PEG', 'PEG', 'P/E divided by the yearly growth of earnings per share.'),
+  FIGURE_ps: company('Price to sales', 'P/S', 'Value of the company divided by a year of revenue.'),
+  FIGURE_pb: company('Price to book', 'P/B', 'Value of the company divided by what it owns less what it owes.'),
+  FIGURE_evEbitda: company('EV to EBITDA', 'EV/EBITDA', 'Price of the company with its debt, divided by EBITDA.'),
+  FIGURE_yearEps: company('Earnings per share, 12 months', 'EPS', 'What the company earned for each share over the last year.'),
+  FIGURE_yearSales: company('Revenue, 12 months', 'Revenue', 'What customers paid the company over the last year.', { big: true }),
+});
 
 // ---------------------------------------------------------------- bars
 
