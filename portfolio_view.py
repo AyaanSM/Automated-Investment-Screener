@@ -234,18 +234,18 @@ def draw_styles(colors):
     down = market_board.FALLING["light" if colors["surface"] == "#ffffff" else "dark"]
     st.html(f"""<style>
 [data-testid="stMain"] > * > [data-testid="stVerticalBlock"] > :has(> .st-key-browser-store-portfolio) {{position: absolute;}}
-.pf-tag {{display: inline-block; background: {colors['tint']}; color: {colors['accent']}; border-radius: 999px; font-family: Inter, sans-serif;
-  font-size: 1rem; font-weight: 600; letter-spacing: 0; padding: .3rem .9rem; margin-left: .7rem; vertical-align: middle;}}
+.pf-tag {{display: inline-block; background: {colors['panel']}; color: {colors['muted']}; border-radius: 999px; font-family: Inter, sans-serif;
+  font-size: var(--text); font-weight: 500; letter-spacing: 0; padding: .2rem .75rem; margin-left: .7rem; vertical-align: middle;}}
 .pf-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1.2rem 1rem; margin-top: .4rem; font-variant-numeric: tabular-nums;}}
-.pf-facts span {{display: block; color: {colors['muted']}; font-size: 1rem;}}
-.pf-facts b {{display: block; font-size: 1.3rem; font-weight: 600; letter-spacing: -.015em; line-height: 1.5; white-space: nowrap;}}
-.pf-facts div:first-child b {{font-size: 2.1rem; line-height: 1.2; letter-spacing: -.03em;}}
-.pf-facts small {{display: block; color: {colors['muted']}; font-size: .94rem;}}
+.pf-facts span {{display: block; color: {colors['muted']}; font-size: var(--table);}}
+.pf-facts b {{display: block; font-size: var(--block-title); font-weight: 500; letter-spacing: -.015em; line-height: 1.5; white-space: nowrap;}}
+.pf-facts div:first-child b {{font-size: var(--number); font-weight: 700; line-height: 1.2; letter-spacing: -.03em;}}
+.pf-facts small {{display: block; color: {colors['muted']}; font-size: var(--small);}}
 .pf-up {{color: {colors['accent']};}}
 .pf-down {{color: {down};}}
 .pf-empty {{text-align: center; padding: 3.5rem 1rem .6rem;}}
-.pf-empty h1 {{font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; padding: 0; margin: 0 0 .3rem;}}
-.pf-empty p {{color: {colors['muted']}; font-size: 1.05rem; margin: 0;}}
+.pf-empty h1 {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.03em; padding: 0; margin: 0 0 .3rem;}}
+.pf-empty p {{color: {colors['muted']}; font-size: var(--text); margin: 0;}}
 .st-key-portfolio_start {{max-width: 27rem; margin: 0 auto; padding-bottom: 3rem;}}
 </style>""")
     return down
@@ -311,7 +311,7 @@ def draw_holdings(table, names, known, colors, down):
     tone = lambda value: f"color: {colors['accent']}" if value > 0 else f"color: {down}" if value < 0 else ""
     signed = [name for name in ("Today", "Gain or loss", "Gain %") if name in shown]
     # Written out here, because a column format can't put the sign before the dollar
-    styled = shown.style.map(tone, subset=signed).map(lambda _: f"color: {colors['accent']}; font-weight: 600", subset=["Ticker"])
+    styled = shown.style.map(tone, subset=signed).map(lambda _: f"color: {colors['link']}; font-weight: 500", subset=["Ticker"])
     styled = styled.format({"Gain or loss": lambda gain: "" if pd.isna(gain) else dollars(gain, sign=True)} if "Gain or loss" in shown else {})
     number, text, key = st.column_config.NumberColumn, st.column_config.TextColumn, "portfolio_table"
     tables.draw(

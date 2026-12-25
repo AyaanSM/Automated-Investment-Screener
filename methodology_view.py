@@ -84,6 +84,7 @@ Click any row in a table, or use the search at the top of every page. The page h
 - **Historical returns** use the same days for the price and dividend rows, so the gap between them is what dividends
   added. The S&P 500 row is the SPY fund with its dividends. Returns of 3 years and longer are averages per year. Year by
   year goes from one December's last close to the next, with dividends, and leaves out the year a stock was first listed.
+  The deepest fall is measured between month-ends, so a fall within a month can have been deeper.
 - **Quarterly results, Profit & Loss, Balance Sheet and Cash Flows** come from SEC filings, restated where the company
   restated them. Years after a merger or spin-off may not compare with the years before. A figure filed under an
   unusual label is left blank, not guessed. Annual reports leave out the fourth quarter, so it is the year less the
@@ -95,7 +96,9 @@ Click any row in a table, or use the search at the top of every page. The page h
   tested for predicting returns.
 - **PE ratio and other multiples over time** use the results that were out by then, taken as 45 days after a period
   ends. Prices there leave dividends out.
-- **ROCE and return on equity by year** use the balance sheet at year end, so they can differ from the current figures.
+- **Ratios by year** use the balance sheet at year end, so they can differ from the current figures. TTM uses the last
+  twelve months and the newest balance sheet. Growth is left blank from or to a loss, and days ratios count 365 days.
+  Most safety ratios are left out for banks and insurers, because debt is part of their business.
 - **Some companies have no statements:** recent listings, and foreign companies that don't file US-style accounts in dollars.
 - **Offherd score** splits the score into the points each pillar adds, using your weights.
 - **What it moves with** compares one year of daily returns with every other stock covered. Above

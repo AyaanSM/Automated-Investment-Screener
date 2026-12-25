@@ -121,24 +121,24 @@ def _show_gallery():
 
 def draw_style(colors):
     accent, muted, line, surface, ink = (colors[name] for name in ("accent", "muted", "line", "surface", "ink"))
-    edge, stripe, pale = (colors[name] for name in ("edge", "stripe", "tint"))
+    edge, stripe = colors["edge"], colors["stripe"]
     on_accent = colors["on_accent"]
-    # See-through shades of the two theme colors, so that both work on white and on the dark background.
-    tint, panel = f"color-mix(in srgb, {accent} 10%, transparent)", f"color-mix(in srgb, {muted} 12%, transparent)"
+    # A see-through gray, so that it works on white and on the dark background.
+    panel = f"color-mix(in srgb, {muted} 12%, transparent)"
     st.html(f"""
 <style>
 .sc-text {{line-height: 1.55; margin: 0; max-width: 46em;}}
-.sc-note {{color: {muted}; font-size: 1rem; line-height: 1.5; margin: 0; max-width: 52em;}}
+.sc-note {{color: {muted}; font-size: var(--text); line-height: 1.5; margin: 0; max-width: 52em;}}
 .sc-bar {{display: flex; height: 12px; gap: 3px; margin: .2rem 0 .45rem;}}
 .sc-bar i {{display: block; border-radius: 6px; background: {line}; min-width: 4px;}}
 .sc-bar i:first-child {{background: {accent};}}
-.sc-ends {{display: flex; justify-content: space-between; gap: 1rem; font-size: 1rem; color: {muted};}}
-.sc-ends b {{color: {accent}; font-weight: 600;}}
+.sc-ends {{display: flex; justify-content: space-between; gap: 1rem; font-size: var(--text); color: {muted};}}
+.sc-ends b {{color: {ink}; font-weight: 500;}}
 
 /* The numbers at the top of a screen */
 .sc-facts {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: .4rem 0;}}
 .sc-facts > div {{background: {stripe}; border-radius: 12px; padding: .9rem 1.1rem;}}
-.sc-facts b {{display: block; font-size: 1.6rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere;}}
+.sc-facts b {{display: block; font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere;}}
 .sc-facts span {{display: block; color: {muted}; line-height: 1.45;}}
 
 /* A card is a drawing with a see-through button over it, so all of it can be clicked or reached by keyboard */
@@ -147,7 +147,7 @@ def draw_style(colors):
 [class*="st-key-sc-card-"] {{position: relative; height: 100%; border: 1px solid {edge}; background: {surface};
   border-radius: 12px; padding: 1.1rem; transition: border-color .15s;}}
 [class*="st-key-sc-card-"]:is(:hover, :focus-within) {{border-color: {accent};}}
-[class*="st-key-sc-card-"]:is(:hover, :focus-within) .sc-count {{background: {accent}; color: {on_accent};}}
+[class*="st-key-sc-card-"]:is(:hover, :focus-within) .sc-count {{background: {accent}; border-color: {accent}; color: {on_accent};}}
 [class*="st-key-sc-card-"]:has(:focus-visible) {{outline: 2px solid {accent}; outline-offset: 2px;}}
 [class*="st-key-sc-card-"] > [data-testid="stElementContainer"] {{height: 100%;}}
 [class*="st-key-sc-card-"] [data-testid="stHtml"] {{height: 100%;}}
@@ -155,14 +155,14 @@ def draw_style(colors):
 [class*="st-key-sc-card-"] :is([data-testid="stButton"], button) {{width: 100%; height: 100%;}}
 [class*="st-key-sc-card-"] button {{opacity: 0;}}
 .sc-card {{display: flex; flex-direction: column; height: 100%;}}
-.sc-card b {{border-left: 3px solid {accent}; padding-left: .65rem; font-size: 1.1rem; font-weight: 600; line-height: 1.3; margin-bottom: .7rem;}}
-.sc-card p {{color: {muted}; font-size: 1rem; line-height: 1.5; margin: 0 0 1rem;}}
+.sc-card b {{font-size: var(--text); font-weight: 600; line-height: 1.3; margin-bottom: .5rem;}}
+.sc-card p {{color: {muted}; font-size: var(--text); line-height: 1.5; margin: 0 0 1rem;}}
 /* Looks like the button that the whole card is */
-.sc-card .sc-count {{background: {pale}; color: {accent}; font-weight: 600; text-align: center; border-radius: 9px; padding: .45rem .8rem;
+.sc-card .sc-count {{border: 1px solid {edge}; color: {ink}; font-weight: 500; text-align: center; border-radius: 9px; padding: .4rem .8rem;
   margin-top: auto; transition: background .15s, color .15s;}}
-.sc-card .sc-count.sc-none {{background: none; color: {muted};}}
-.sc-group {{font-size: 1.25rem; font-weight: 600; margin: 0; padding: 0;}}
-.sc-group span {{display: block; color: {muted}; font-size: 1rem; font-weight: 400; letter-spacing: 0; line-height: 1.5; margin-top: .2rem;}}
+.sc-card .sc-count.sc-none {{background: none; border-color: transparent; color: {muted};}}
+.sc-group {{font-size: var(--block-title); font-weight: 600; margin: 0; padding: 0;}}
+.sc-group span {{display: block; color: {muted}; font-size: var(--text); font-weight: 400; letter-spacing: 0; line-height: 1.5; margin-top: .2rem;}}
 .st-key-sc_kind, .st-key-sc_kind > div {{width: 100% !important;}}
 
 /* Filters stay in one line that wraps, and column sets look like tabs that scroll sideways on a phone */
@@ -171,22 +171,22 @@ def draw_style(colors):
   border-bottom: 1px solid {line};}}
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button {{flex: none; background: none; border: 0; border-bottom: 2px solid transparent;
   border-radius: 0; margin: 0; padding: .5rem 0 .6rem; color: {muted};}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button p {{font-size: 1rem; font-weight: 500;}}
+:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button p {{font-size: var(--text); font-weight: 500;}}
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button:hover {{color: {ink};}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] {{background: none !important; color: {accent}; border-bottom-color: {accent};}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] p {{font-weight: 600;}}
+:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] {{background: none !important; color: {ink}; border-bottom-color: {accent};}}
 
 .sc-note + .sc-tags {{margin-top: .5rem;}}
 .sc-tags {{display: flex; flex-wrap: wrap; gap: .35rem;}}
-.sc-tags span {{background: {tint}; color: {ink}; border-radius: 999px; padding: .3rem .8rem; font-size: .94rem; line-height: 1.35;}}
+.sc-tags span {{background: {panel}; color: {ink}; border-radius: 999px; padding: .25rem .75rem; font-size: var(--table); line-height: 1.35;}}
 .sc-card .sc-tags {{margin-bottom: .7rem; flex-wrap: nowrap;}}
-.sc-card .sc-tags span {{background: {panel}; color: {muted}; font-size: .875rem; padding: .2rem .6rem;
+.sc-card .sc-tags span {{background: {panel}; color: {muted}; font-size: var(--small); padding: .2rem .6rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 .sc-card .sc-tags span.sc-more {{flex: none;}}
 @media (max-width: 640px) {{
   .sc-facts {{grid-template-columns: 1fr; gap: .4rem;}}
   .sc-facts > div {{padding: .55rem .8rem;}}
-  .sc-facts :is(b, span) {{display: inline; font-size: 1rem;}}
+  .sc-facts :is(b, span) {{display: inline; font-size: var(--text);}}
+  .sc-facts b {{margin-right: .35em;}}
   /* The opening page shows each kind as one row of cards that slides sideways, with the next card in sight */
   [class*="st-key-sc-head-"] {{flex-wrap: wrap;}}
   [class*="st-key-sc-head-"] > div:first-child {{flex: 0 0 100%;}}
