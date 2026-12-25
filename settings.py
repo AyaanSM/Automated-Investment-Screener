@@ -17,7 +17,7 @@ PRESETS = {
         "max_pe": PE_OFF, "max_de": DE_OFF, "min_roe": ROE_OFF, "min_growth": GROWTH_OFF, "fcf": True, "sp500": True,
         "w_val": 0, "w_qual": 100, "w_growth": 0, "w_risk": 0,
     },
-    "Balanced GARP (Default)": {
+    "Balanced GARP": {
         "about": "Growth at a reasonable price: solid growth and quality without overpaying.",
         "max_pe": 25, "max_de": 1.0, "min_roe": 15, "min_growth": 5, "fcf": True, "sp500": False,
         "w_val": 35, "w_qual": 35, "w_growth": 20, "w_risk": 10,
@@ -38,7 +38,7 @@ PRESETS = {
         "w_val": 15, "w_qual": 15, "w_growth": 0, "w_risk": 70,
     },
 }
-DEFAULT_PRESET = "Balanced GARP (Default)"
+DEFAULT_PRESET = "Quality Leaders"
 
 
 def _rules(value=0, quality=0, growth=0, risk=0, trend=0, roe=ROE_OFF, sales=GROWTH_OFF, fcf=True):

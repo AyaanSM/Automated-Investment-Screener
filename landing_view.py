@@ -346,7 +346,7 @@ def draw_presets(stocks, prices, open_view):
                 ranked = engine.compute_composite_score(stocks, *rules["weights"])
                 passing = engine.apply_hard_filters(ranked, **rules["filters"])
                 picks = ", ".join(passing["ticker"].head(TOP_PICKS)) or "None"
-                title = name.removesuffix(" (Default)")
+                title = name
                 with st.container(key=f"preset_row_{number}"):
                     about, count, top, action = st.columns([4.6, 1.6, 2.4, 1], vertical_alignment="center")
                     about.html(
@@ -413,7 +413,7 @@ def draw_backtest(open_view):
         st.html(
             bars([
                 (
-                    "S&P 500 (the SPY fund)" if name == backtest.BENCHMARK else name.removesuffix(" (Default)"),
+                    "S&P 500 (the SPY fund)" if name == backtest.BENCHMARK else name,
                     value, f"{value:.1%}", name != backtest.BENCHMARK,
                 )
                 for name, value in yearly.items()

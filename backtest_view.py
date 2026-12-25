@@ -54,7 +54,7 @@ def load_coverage(modified):
 
 
 def plain_name(name):
-    return MARKET if name == backtest.BENCHMARK else name.removesuffix(" (Default)")
+    return MARKET if name == backtest.BENCHMARK else name
 
 
 def describe(metrics, names):

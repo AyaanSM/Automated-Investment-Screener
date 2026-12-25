@@ -34,10 +34,6 @@ COLUMNS = ("Forward P/E", "Return on equity", "Operating margin", "Revenue growt
 LISTED_TWINS = 3  # look-alikes named for each stock in the list
 
 
-def short_name(preset):
-    return preset.removesuffix(" (Default)")
-
-
 # ---------------------------------------------------------------- the visitor's choices
 # They live in the session, so the Portfolio page and the stock pages use the same strategy.
 
@@ -48,7 +44,7 @@ def apply_preset():
 
 def choose_preset():
     apply_preset()
-    name = short_name(st.session_state["preset"]).replace(" / ", " ").replace(" ", "-").lower()
+    name = st.session_state["preset"].replace(" / ", " ").replace(" ", "-").lower()
     count_event(f"preset-{name}")
 
 
@@ -95,7 +91,7 @@ def run_screen(stocks):
     if state["tickers"]:
         ranked = ranked[ranked["ticker"].isin(state["tickers"])]
     return Screen(
-        short_name(state["preset"]), filters, weights, universe, ranked, engine.apply_hard_filters(ranked, **filters)
+        state["preset"], filters, weights, universe, ranked, engine.apply_hard_filters(ranked, **filters)
     )
 
 
@@ -183,7 +179,7 @@ def draw_strategies(record):
                 text += f" **{row['cagr']:.1%} a year in our test.**"
         captions.append(text)
     st.radio(
-        "Strategy", list(PRESETS), key="preset", on_change=choose_preset, horizontal=True, format_func=short_name,
+        "Strategy", list(PRESETS), key="preset", on_change=choose_preset, horizontal=True,
         captions=captions, label_visibility="collapsed",
     )
 
@@ -200,7 +196,7 @@ def draw_record(record, c):
     preset = st.session_state["preset"]
     if not record or preset not in record["metrics"].index:
         return
-    values, name = record["values"], short_name(preset)
+    values, name = record["values"], preset
     row, market = record["metrics"].loc[preset], record["metrics"].loc[backtest.BENCHMARK]
     start = backtest_view.STARTING_AMOUNT
     own, other = values[preset].iloc[-1] * start, values[backtest.BENCHMARK].iloc[-1] * start
