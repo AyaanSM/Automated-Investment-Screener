@@ -26,6 +26,7 @@ SHOWN = 5  # headlines on a stock's page
 KEPT = 12  # headlines saved for each stock, so that newer ones can replace them
 DAYS = 45  # older headlines are dropped
 PER_OUTLET = 2  # of the headlines shown
+SAME = 0.75  # share of the shorter headline's words found in the other one
 PRESS_RELEASES = "PR Newswire"
 
 BUSINESS = {  # publishers that mostly write about companies
@@ -231,14 +232,20 @@ def about_business(item):
     return not advice and (item["publisher"] in BUSINESS.values() or bool(re.search(rf"\b({CONTEXT})\b", item["title"], re.I)))
 
 
+def same_story(one, other):
+    """Whether two headlines share most of their words, as when one event is written up twice."""
+    a, b = (set(re.findall(r"[a-z0-9']{3,}", item["title"].lower())) for item in (one, other))
+    return len(a & b) >= SAME * min(len(a), len(b))
+
+
 def top(listed, count=SHOWN):
     """The headlines to show, newest first. Business news goes before other stories, and variety before more of the same."""
     chosen, seen = [], {}
     for item in sorted(listed, key=lambda item: (not about_business(item), -item["time"])):
-        if seen.get(item["publisher"], 0) < PER_OUTLET:
+        if seen.get(item["publisher"], 0) < PER_OUTLET and not any(same_story(item, other) for other in chosen):
             chosen.append(item)
             seen[item["publisher"]] = seen.get(item["publisher"], 0) + 1
-    rest = [item for item in listed if item not in chosen]
+    rest = [item for item in listed if item not in chosen and not any(same_story(item, other) for other in chosen)]
     return sorted((chosen + rest)[:count], key=lambda item: -item["time"])
 
 

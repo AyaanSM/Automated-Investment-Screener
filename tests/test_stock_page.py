@@ -175,13 +175,16 @@ def test_headlines_are_cleaned_and_kept_once():
 
 
 def test_top_prefers_business_news_and_several_publishers():
-    listed = [{"title": f"Nike story number {i}", "publisher": publisher, "link": "", "time": NOW - i} for i, publisher in
+    names = ["sneakers", "running", "profit", "outlook", "factory", "lawyers", "history"]
+    listed = [{"title": f"Nike {names[i]}", "publisher": publisher, "link": "", "time": NOW - i} for i, publisher in
               enumerate(["Fox News", "CNBC", "CNBC", "CNBC", "Forbes", "Fortune", "MarketWatch"])]
     shown = news.top(listed)
     assert len(shown) == 5 and "Fox News" not in {item["publisher"] for item in shown}
     assert [item["publisher"] for item in shown].count("CNBC") == 2
     assert shown == sorted(shown, key=lambda item: -item["time"])
     assert len(news.top(listed[1:4])) == 3  # one publisher is better than an empty list
+    twice = [{**listed[1], "title": "Trump Accounts Top Apple's App Store"}, {**listed[4], "title": "Trump Accounts top Apple's App Store as shares are dispersed"}]
+    assert len(news.top(twice)) == 1
 
 
 def test_ago():
