@@ -66,7 +66,12 @@ def _latest(periods, row):
     """Every measure over the last twelve months, with today's multiples."""
     frame = company_ratios.with_latest(periods) if len(periods) else periods
     measured = fundamentals._by_period(frame, row["sector"] == fundamentals.FINANCIALS).iloc[-1] if len(frame) else pd.Series(dtype=float)
-    return {**measured.to_dict(), **facts.multiples(row)}
+    measured = {**measured.to_dict(), **facts.multiples(row)}
+    # The figures under Key numbers, so that the page doesn't give two for one stock.
+    for name, column in (("roe", "returnOnEquity"), ("roce", "roce")):
+        if pd.notna(shown := facts.number(row, column)) and not (name == "roce" and row["sector"] == fundamentals.FINANCIALS):
+            measured[name] = shown
+    return measured
 
 
 def _usual(periods, closes, sector):
@@ -86,7 +91,9 @@ def _usual(periods, closes, sector):
 
 
 def compare(row, periods, closes, rivals):
-    """([Compared], years behind "usual"). rivals holds (row, periods) of each competitor."""
+    """([Compared], years behind "usual"). rivals holds (row, periods) of each competitor.
+
+    A competitor without statements we can read, such as a foreign company, counts only where Yahoo has the figure."""
     now, (usual, years) = _latest(periods, row), _usual(periods, closes, row["sector"])
     others = pd.DataFrame([_latest(theirs, line) for line, theirs in rivals])
     out = []

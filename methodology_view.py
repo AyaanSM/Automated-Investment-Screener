@@ -153,9 +153,14 @@ Click any row in a table, or use the search at the top of every page. The page h
   two P/E columns aren't measured in quite the same way. EV / EBITDA has no free forecast.
 - **Enterprise value** isn't shown for banks and insurers, because debt and cash are what they trade in.
 - **Against its past and its competitors** calls the middle value of the past five years "usual", because one odd year would
-  pull an average away. Within 10% (or one point for a percentage) counts as similar. Competitors are the companies of the
-  same industry nearest in size whose reports can be read. A low price often has a reason, and none of this has been
+  pull an average away. Within 10% (or one point for a percentage) counts as similar. Competitors are the six companies
+  of the peer comparison, and a foreign one counts only where its figures are known. A low price often has a reason, and none of this has been
   tested for predicting returns.
+- **Peer comparison** picks the companies closest in size from the same industry. A company of another industry in the
+  same sector stands in when it is more than 20 times closer in size, because a giant tells little about a tiny company and
+  the other way around. Growth compares the latest quarter with the same quarter a year before. For foreign companies it
+  comes from Yahoo Finance, where profit growth can be measured per share.
+- **ROE** is a year's profit divided by the average of the owners' money at the start and the end of that year.
 - **Analyst estimates, price targets and ratings** come from Yahoo Finance and are the analysts' views, not ours.
 - **Shareholding pattern** comes from Yahoo Finance. Yahoo only gives the latest quarter, so earlier quarters appear as we
   collect them, from September 2026 on. India's owners come

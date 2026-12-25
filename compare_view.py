@@ -1,5 +1,6 @@
 """The Compare page: stocks side by side. Their returns are on the Returns page."""
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -11,6 +12,7 @@ import tables
 import tool_data as data
 
 MOST = 10
+OTHER_BUSINESS = 20
 START = {"us": ["AAPL", "MSFT", "GOOGL"], "in": ["TCS.NS", "INFY.NS", "HCLTECH.NS"]}
 # Metric: whether lower is better. None means neither, so nothing is marked.
 SECTIONS = {
@@ -29,13 +31,16 @@ MULTIPLES = {"Forward P/E", "P/E", "PEG", "Price to book", "Price to sales", "EV
 
 
 def closest_peers(table, ticker, count):
-    """The stocks in the same industry nearest in size, falling back to the sector for a rare industry."""
+    """The companies most like this one in business and size, closest first.
+
+    A company of the same industry comes first unless another one of the sector is OTHER_BUSINESS times closer in size.
+    Without that, the peers of a giant in a small industry would be companies a thousandth of its size.
+    """
     stock = table.loc[ticker]
-    peers = table[table["industry"].eq(stock["industry"])] if pd.notna(stock.get("industry")) else table.iloc[0:0]
-    if len(peers) <= 2:
-        peers = table[table["sector"].eq(stock["sector"])]
-    ratio = (peers["marketCap"] / stock["marketCap"]).drop(ticker)
-    return ratio.map(lambda size: max(size, 1 / size)).sort_values().head(count).index.tolist()
+    industry = table["industry"].eq(stock["industry"]) if pd.notna(stock.get("industry")) else pd.Series(False, index=table.index)
+    others = table[(industry | table["sector"].eq(stock["sector"])) & table["company"].ne(stock["company"]) & (table["marketCap"] > 0)]
+    distance = np.abs(np.log(others["marketCap"] / stock["marketCap"])) + np.where(industry[others.index], 0, np.log(OTHER_BUSINESS))
+    return distance.sort_values().head(count).index.tolist()
 
 
 def _add_peers(table):

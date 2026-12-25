@@ -46,7 +46,7 @@ def ratio_table(periods, closes=None, sector="", now=None):
     """Every ratio by fiscal year, then for the last twelve months.
 
     closes are month-end prices without dividends. now holds today's multiples by the names in fundamentals.MEASURES,
-    for the last column, and marketCap in the currency of the statements.
+    for the last column, with roe over the last twelve months, and marketCap in the currency of the statements.
     """
     frame = with_latest(periods)
     if frame.empty:
@@ -74,6 +74,8 @@ def ratio_table(periods, closes=None, sector="", now=None):
     if ended.iloc[-1]:
         now = now or {}
         value.iloc[-1] = [now.get(name, np.nan) for name in value.columns]
+        if pd.notna(now.get("roe", np.nan)):
+            shared.loc[shared.index[-1], "roe"] = now["roe"]
         value.loc[value.index[-1], "pfcf"] = over([now.get("marketCap", np.nan)], [shared["freeCash"].iloc[-1]]).iloc[0]
     for table, name in ((value, "dividendYield"), (shared, "dividendPerShare")):  # a row of zeros says nothing
         if not (table[name] > 0).any():
