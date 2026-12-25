@@ -2,100 +2,79 @@
 
 import html
 
+import pandas as pd
 import streamlit as st
 
 import blocks
 import market_board
-import market_groups
+import market_explorer
 import market_today as market
-import site_chart
 import today_view as today
 import tool_data as data
 
-START = ("^GSPC", "^DJI", "^NDX")  # on the chart at first, as in most market overviews
-MOST_PICKED = 5
-PICKED = "mb_picked"
-LEFT, RIGHT, BELOW = ("us", "sectors", "bonds"), ("world", "currencies", "commodities"), ("styles", "yields")
+MOVERS = 5  # rows in each of the short lists
+CHART_HEIGHT = 350
 
 
 def draw_styles(colors):
     down = market_board.FALLING["dark"]
     st.html(f"""<style>
-    .block-container:has(.st-key-dashboard) {{max-width: 1560px;}}
-    .st-key-dashboard [class*="st-key-block_"] {{padding: 1.25rem 1.3rem;}}
-    .st-key-dashboard .block-title {{font-size: 1.3rem;}}
-    .st-key-dashboard .block-note {{margin-top: .15rem;}}
-    .md-hero {{padding: 2rem 2.4rem;}}
-    .md-hero .finding {{margin-bottom: .7rem;}}
-    .md-hero p {{font-size: 1.15rem;}}
-    .md-facts {{display: flex; flex-wrap: wrap; gap: .5rem .6rem; margin-top: 1.2rem;}}
-    .md-facts span {{background: rgba(255, 255, 255, .09); border-radius: 999px; padding: .4rem .95rem; font-size: 1rem; color: {colors['hero_text']};}}
-    .md-facts span b {{color: {colors['glow']}; font-weight: 600;}} .md-facts span b.md-down {{color: {down};}}
-    .md-ten {{flex: 0 1 560px; margin: 0;}}
-    .md-dots {{display: flex; justify-content: space-between; gap: .4rem; padding: 1.1rem 0;}}
-    .md-dots i {{flex: 1 1 0; max-width: 3rem; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 1.35rem; line-height: 1; color: {colors['hero']};
-      animation: md-in .7s cubic-bezier(.2, .9, .3, 1.25) backwards; animation-delay: calc(var(--n) * 55ms);}}
-    .md-dots .md-u {{background: {colors['glow']}; transform: translateY(-.75rem);}}
-    .md-dots .md-f {{background: {colors['herd']};}}
-    .md-dots .md-d {{background: {down}; transform: translateY(.75rem);}}
-    @keyframes md-in {{from {{transform: none; opacity: 0;}}}}
+    .block-container:has(.st-key-dashboard) {{max-width: 1560px; padding-top: 5.7rem;}}
+    .st-key-dashboard {{gap: .75rem;}}
+    .st-key-dashboard [class*="st-key-block_"] {{padding: 1rem 1.1rem; gap: .5rem;}}
+    .st-key-dashboard .block-title {{font-size: 1.15rem;}}
+    .md-hero {{padding: .8rem 1.3rem; border-radius: 16px; gap: .5rem 1.8rem; justify-content: space-between;}}
+    .md-hero .finding {{font-size: 1.6rem; margin: 0;}}
+    .hero.md-hero p {{font-size: 1rem; max-width: none; margin: .1rem 0 0;}}
+    .hero.md-hero figure {{flex: 0 0 auto; display: flex; align-items: center; gap: .9rem;}}
+    .md-dots {{display: flex; gap: .3rem;}}
+    .md-dots i {{width: 1.35rem; height: 1.35rem; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .7rem; line-height: 1; color: {colors['hero']};
+      animation: md-in .5s ease-out backwards; animation-delay: calc(var(--n) * 40ms);}}
+    .md-dots .md-u {{background: {colors['glow']};}} .md-dots .md-f {{background: {colors['herd']};}} .md-dots .md-d {{background: {down};}}
+    @keyframes md-in {{from {{transform: scale(.4); opacity: 0;}}}}
     @media (prefers-reduced-motion: reduce) {{.md-dots i {{animation: none;}}}}
-    .hero.md-hero figcaption {{color: {colors['hero_muted']}; font-size: 1rem; margin: 0; text-align: center;}}
-    .md-how {{display: flex; flex-wrap: wrap; gap: .4rem 1.8rem; font-size: 1.05rem; color: {colors['muted']}; padding: 0 .3rem;}}
-    .md-how b {{font-weight: 600; color: {colors['ink']};}}
-    /* The chart follows along, so that a click far down the lists still shows what it did */
-    @media (min-width: 1241px) {{
-      .st-key-md_columns [data-testid="stLayoutWrapper"]:has(> .st-key-block_md_chart) {{position: sticky; top: 5.6rem;}}
+    .hero.md-hero figcaption {{color: {colors['hero_text']}; font-size: 1rem; margin: 0;}}
+    .md-list {{list-style: none; margin: 0 !important; padding: 0 !important; font-variant-numeric: tabular-nums;}}
+    .md-list li {{margin: 0 !important; padding: 0 !important; border-top: 1px solid {colors['line']};}}
+    .md-list li:first-child {{border-top: 0;}}
+    .md-list a {{display: flex; align-items: baseline; gap: .7rem; padding: .4rem 0; color: {colors['ink']}; text-decoration: none; line-height: 1.35;}}
+    .md-list a:is(:hover, :focus-visible) b {{color: {colors['accent']}; text-decoration: underline;}}
+    .md-list b {{font-weight: 600;}}
+    .md-list a > span:nth-child(2) {{flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: {colors['muted']};}}
+    .md-list .md-title {{flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
+    .md-list time {{color: {colors['muted']}; font-size: .9rem; white-space: nowrap;}}
+    @media (max-width: 1080px) {{
+      .st-key-md_below [data-testid="stHorizontalBlock"] {{flex-direction: column; gap: .75rem;}}
+      .st-key-md_below [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
     }}
-    @media (max-width: 1240px) {{
-      :is(.st-key-md_columns, .st-key-md_below) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
-      :is(.st-key-md_columns, .st-key-md_below) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
-      /* The chart comes first, before the long lists */
-      .st-key-md_columns [data-testid="stColumn"]:has(.st-key-block_md_chart) {{order: -1;}}
+    @media (max-width: 640px) {{
+      .st-key-dashboard {{gap: .6rem;}}
+      .st-key-dashboard [class*="st-key-block_"] {{padding: .8rem .85rem;}}
+      .md-hero {{padding: .8rem .95rem; border-radius: 14px;}} .md-hero .finding {{font-size: 1.45rem;}}
+      .hero.md-hero figure {{gap: .4rem .6rem; flex: 1 1 100%; min-width: 0; flex-wrap: wrap;}}
+      .md-dots i {{width: 1.2rem; height: 1.2rem;}} .hero.md-hero figcaption {{font-size: .95rem;}}
+      .md-list li:nth-child(n+4) {{display: none;}}
+      .md-list .md-title {{white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;}}
     }}
-    @media (max-width: 640px) {{.md-hero {{padding: 1.5rem 1.3rem;}} .md-dots {{gap: .25rem;}} .md-dots i {{font-size: .8rem;}}}}
     </style>""")
-
-
-# ---------------------------------------------------------------- what is on the chart
-
-def picked():
-    return st.session_state.setdefault(PICKED, list(START))
-
-
-def pick(symbol):
-    """Put a market on the chart, or take it off. When the chart is full, the oldest one makes room."""
-    chosen = [other for other in picked() if other != symbol]
-    if len(chosen) == len(picked()):
-        chosen = [*chosen, symbol][-MOST_PICKED:]
-    st.session_state[PICKED] = chosen or [symbol]
-
-
-def changed_in_chart(symbols):
-    """A visitor added or removed a line inside the chart itself."""
-    st.session_state[PICKED] = [symbol for symbol in symbols if isinstance(symbol, str)][:MOST_PICKED] or list(START)
 
 
 # ---------------------------------------------------------------- parts
 
 def hero_html(snapshot, table, now):
     up, flat, down = market.out_of_ten(table)
-    state, board = market.freshness(snapshot, now), snapshot.get("board") or {}
-    live = state["open"]
-    sectors = sorted((board[item.symbol]["change"], item.name) for item in market_groups.GROUPS["sectors"].markets if item.symbol in board)
-    facts = "".join(
-        f'<span>{label}: {html.escape(name)} <b class="{"md-down" if move < 0 else ""}">{move:+.1%}</b></span>'
-        for label, (move, name) in (("Best sector", sectors[-1]), ("Weakest sector", sectors[0]))
-    ) if len(sectors) > 1 else ""
+    state = market.freshness(snapshot, now)
     marks = [("md-u", "▲")] * up + [("md-f", "")] * flat + [("md-d", "▼")] * down
     dots = "".join(f'<i class="{kind}" style="--n: {n}">{arrow}</i>' for n, (kind, arrow) in enumerate(marks))
-    verbs = ("are up", "are down", "is up", "is down") if live else ("went up", "went down") * 2
-    counted = f"{up or 'none'} {verbs[2] if up == 1 else verbs[0]} and {down or 'none'} {verbs[3] if down == 1 else verbs[1]}"
+    if state["open"]:
+        verb = "is up" if up == 1 else "are up"
+    else:
+        verb = "went up"
     return (
-        f'<div class="hero md-hero"><div class="hero-text"><h1 class="finding">{market.plain_title(snapshot, table, now)}</h1>'
-        f'<p role="status"><b>{state["label"]}.</b> {html.escape(state["detail"])}</p><div class="md-facts">{facts}</div></div>'
-        f'<figure class="md-ten"><div class="md-dots" aria-hidden="true">{dots}</div>'
-        f"<figcaption>Out of every 10 stocks, {counted}.</figcaption></figure></div>"
+        f'<div class="hero md-hero"><div><h1 class="finding">{market.plain_title(snapshot, table, now)}</h1>'
+        f'<p role="status"><b>{state["label"]}.</b> {html.escape(state["detail"])}</p></div>'
+        f'<figure><div class="md-dots" aria-hidden="true">{dots}</div>'
+        f"<figcaption>{up or 'None'} of every 10 stocks {verb}</figcaption></figure></div>"
     )
 
 
@@ -105,20 +84,39 @@ def no_prices():
         data.missing("fetch_market.py")
 
 
-def draw_group_block(key, colors, lines, fill=False):
-    group = market_groups.GROUPS[key]
-    with blocks.block(f"mb_{key}", group.title, group.about, fill=fill):
-        if key in ("styles", "yields"):
-            market_board.draw_group(key, colors, explain=True)
+def movers_html(table, name):
+    rows = "".join(
+        f'<li><a href="stock?stock={html.escape(ticker, quote=True)}" target="_self"><b>{html.escape(ticker)}</b>'
+        f"<span>{html.escape(row.company)}</span><span>${row.price:,.2f}</span>{market_board.move_html('dollars', {'change': row.change})}</a></li>"
+        for ticker, row in market.movers(table, name, MOVERS).iterrows()
+    )
+    return f'<ul class="md-list">{rows}</ul>' if rows else ""
+
+
+def news_html(items, now):
+    rows = "".join(
+        f'<li><a href="{html.escape(item["link"], quote=True)}" target="_blank" rel="noopener noreferrer">'
+        f'<b class="md-title">{html.escape(item["title"])}</b>'
+        f'<time>{market.age_text(now - pd.Timestamp(item["time"], unit="s", tz="UTC"))}</time></a></li>'
+        for item in items
+    )
+    return f'<ul class="md-list">{rows}</ul>' if rows else ""
+
+
+def open_list(view, movers=None):
+    """Runs when a button under a short list is clicked."""
+    st.session_state["view"] = view
+    if movers:
+        st.session_state["movers"] = movers
+
+
+def draw_short_list(key, title, content, label, view, movers=None):
+    with blocks.block(key, title, fill=True):
+        if content:
+            st.html(content)
         else:
-            market_board.draw_picker(key, colors, lines, pick, ".st-key-block_md_chart")
-
-
-def draw_chart(colors):
-    names = {symbol: item.name for symbol, item in market_groups.MARKETS.items()}
-    drawn = site_chart.compare(picked(), colors, "market_chart", change=changed_in_chart, labels=names, height=380)
-    if not drawn:
-        st.caption(f"There are no past prices for {names.get(picked()[0], picked()[0])} yet. Click another name.")
+            st.caption("Nothing to show right now.")
+        st.button(label, type="tertiary", key=f"{key}_all", on_click=open_list, args=(view, movers))
 
 
 # ---------------------------------------------------------------- the views
@@ -128,47 +126,30 @@ def draw_dashboard(colors):
     if snapshot is None:
         no_prices()
         return
-    today.draw_styles(colors)
     draw_styles(colors)
-    now = today.now()
-    table = market.stock_table(snapshot)
+    now, table = today.now(), market.stock_table(snapshot)
     with st.container(key="dashboard"):
         st.html(hero_html(snapshot, table, now))
-        st.html(f"<style>{market_board.styles(colors)}</style>" '<div class="md-how"><span><span class="mb-up">▲</span> <b>Green</b> means it went up</span>'
-                '<span><span class="mb-down">▼</span> <b>Red</b> means it went down</span><span><b>Click any name</b> to see it on the chart</span></div>')
-        lines = dict(zip(picked(), site_chart.line_colors(len(picked()), colors)))
-        with st.container(key="md_columns"):
-            left, middle, right = st.columns([1, 1.25, 1])
-            with left:
-                for key in LEFT:
-                    draw_group_block(key, colors, lines)
-            with middle:
-                with blocks.block("md_chart", "Who is winning?", "How much each one gained or lost since the start of the chart."):
-                    draw_chart(colors)
-            with right:
-                for key in RIGHT:
-                    draw_group_block(key, colors, lines)
+        with blocks.block("explorer"):
+            market_explorer.draw("dashboard", colors, CHART_HEIGHT)
         with st.container(key="md_below"):
-            news, *places = st.columns([1.25, 1, 1])
-            with news, blocks.block("md_news", "In the news", fill=True):
-                if snapshot["headlines"]:
-                    today.headline_items([(None, item) for item in snapshot["headlines"][:4]])
-                else:
-                    st.caption("No recent headlines.")
-            for place, key in zip(places, BELOW):
-                with place:
-                    draw_group_block(key, colors, lines, fill=True)
+            up, down, news = st.columns([1, 1, 1.35], gap="small")
+            with up:
+                draw_short_list("md_up", "Went up most", movers_html(table, "Gainers"), "See more", "Big movers", "Gainers")
+            with down:
+                draw_short_list("md_down", "Went down most", movers_html(table, "Losers"), "See more", "Big movers", "Losers")
+            with news:
+                draw_short_list("md_news", "In the news", news_html(snapshot["headlines"][:MOVERS], now), "More news and dates", "News and dates")
         with st.expander("How this page works"):
             st.markdown(
-                "**What stands behind each name.** Kinds of companies, bonds, countries and company sizes are measured with a fund that "
+                "**What stands behind each name.** Sectors, bonds, countries and company sizes are measured with a fund that "
                 "holds many of them, so the price is the price of one share of that fund. Funds of other countries trade in US dollars, so a "
                 "change in the country's money moves them too. Interest rates cover the US only, because there is no free "
-                "source for other governments.\n\n"
+                "source for other governments. Value means cheaper stocks, and growth means faster-growing ones.\n\n"
                 "**Out of every 10 stocks** is a rounded share of the stocks in Offherd."
             )
             today.draw_market_method()
             today.draw_last_check()
-    today.watch_for_news(snapshot["taken"])
 
 
 def draw_movers_view(colors):

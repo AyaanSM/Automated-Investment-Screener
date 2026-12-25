@@ -177,6 +177,9 @@ def draw_markets(colors):
             f'.st-key-mk_views button:nth-of-type({n}) p::before {{content: "{icon}";}}' for n, icon in enumerate(VIEWS.values(), 1)
         )
         st.html(f"""<style>{icons}
+        .st-key-mk_views [data-testid="stButtonGroup"] > div {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
+        .st-key-mk_views button {{flex: 0 0 auto;}}
+        .block-container:has(.st-key-mk_views) {{padding-top: 5.7rem;}}
         .st-key-mk_views button p {{display: flex; align-items: center; gap: .45rem; font-size: 1.05rem; font-weight: 600;}}
         .st-key-mk_views button p::before {{font-family: "Material Symbols Rounded"; font-size: 1.3rem; font-weight: 400; line-height: 1; font-feature-settings: "liga";}}
         </style>""")
