@@ -416,7 +416,7 @@ def chart_table(table, names, key, prices, lead=None):
 
 def name_of(table):
     names = table["company"]
-    return lambda ticker: f"{ticker}, {names.get(ticker, '')}"
+    return lambda ticker: f"{countries.short(ticker)}, {names.get(ticker, '')}"
 
 
 def plain_layout(figure, colors, height, top=12):

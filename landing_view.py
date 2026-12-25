@@ -16,6 +16,7 @@ import countries
 import country_choice
 import forensic_checks as forensic
 import market_board
+import indian_market_view
 import market_explorer
 import portfolio_book as book
 import portfolio_editor
@@ -223,7 +224,10 @@ def topic(key, title, note=""):
 def draw_market(colors):
     """The day's prices in tabs, with a chart that shows what the visitor picks, and nothing else."""
     with st.container(key="block_market"):
-        market_explorer.draw("home", colors, height=CHART_HEIGHT)
+        if country_choice.current() is countries.US:
+            market_explorer.draw("home", colors, height=CHART_HEIGHT)
+        else:
+            indian_market_view.draw_explorer("home", colors, height=CHART_HEIGHT)
 
 
 # ---------------------------------------------------------------- the portfolio
@@ -318,7 +322,9 @@ def draw_screens(pages):
 
 
 def home_rules():
-    return preset_rules({name: PRESETS[name] for name in HOME_PRESETS})
+    """The strategies on Home. Those kept to the S&P 500 look at every stock in a country that has no S&P 500."""
+    usa = country_choice.current() is countries.US
+    return preset_rules({name: {**PRESETS[name], "sp500": usa and PRESETS[name]["sp500"]} for name in HOME_PRESETS})
 
 
 def draw_presets(stocks, open_view):
@@ -351,7 +357,7 @@ def draw_red_flags(open_view):
         return
     checked = int(summary["status"].ne("unavailable").sum())
     counts = flags.groupby("flag")["ticker"].nunique().sort_values(ascending=False)
-    note = f"From the {tool_data.words('SEC filings')} of {checked:,} companies. A flag is a question to look into, not proof that anything is wrong."
+    note = f"From the {tool_data.words('SEC filings') if country_choice.current().filings else 'yearly reports'} of {checked:,} companies. A flag is a question to look into, not proof that anything is wrong."
     with topic("flags", f"{flags['ticker'].nunique():,} companies with warnings", note) as end:
         if end.button("See them", type="tertiary", key="flags_open"):
             open_view("Red flags")
@@ -359,8 +365,6 @@ def draw_red_flags(open_view):
 
 
 def draw_backtest(open_view):
-    if not country_choice.current().tested_strategies:
-        return
     try:
         results = backtest_view.load_results()
     except FileNotFoundError:
@@ -409,7 +413,7 @@ def draw_landing(stocks, prices, colors, pages, open_view):
         with st.container(key="landing_start"):
             screens, strategies = st.columns(2)
         with st.container(key="landing_checks"):
-            flags, tests = st.columns(2)
+            flags, tests = st.columns(2) if country_choice.current().tested_strategies else (st.container(), None)
         draw_tools(pages)
         with strategies:
             draw_presets(stocks, open_view)
@@ -418,5 +422,6 @@ def draw_landing(stocks, prices, colors, pages, open_view):
         # Last, because their first run takes a few seconds and nothing else should wait for it.
         with screens:
             draw_screens(pages)
-        with tests:
-            draw_backtest(open_view)
+        if tests:
+            with tests:
+                draw_backtest(open_view)

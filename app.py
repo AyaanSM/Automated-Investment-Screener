@@ -25,6 +25,7 @@ import account
 import blocks
 import countries
 import country_choice
+import indian_market_view
 import indian_markets
 import look
 import screener_engine
@@ -215,7 +216,7 @@ def methodology_page():
 
 
 def markets_page():
-    draw_markets(CHART_COLORS)
+    (draw_markets if country_choice.current() is countries.US else indian_market_view.draw_markets)(CHART_COLORS)
 
 
 def compare_page():

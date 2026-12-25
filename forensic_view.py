@@ -179,7 +179,15 @@ def draw_flag_methodology():
     rows = "\n".join(
         f"| **{check.title}** | {check.rule} | {check.innocent} |" for check in forensic.CHECKS.values()
     )
-    st.markdown(
+    if country_choice.current().filings:
+        payments, gaps = ", such as Visa", """- **Some companies can't be checked.** The SEC's free data service is months behind for some that file
+  together with a subsidiary, including Duke Energy and Prologis. Others use labels these checks can't read,
+  or only report once a year. They show as not checked, never as clean.
+- **Since** is the date of the filing that first raised the flag, looking back two years at most."""
+    else:
+        payments, gaps = "", """- **Some companies can't be checked,** because their figures are missing at Yahoo Finance or are listed under other names.
+  They show as not checked, never as clean."""
+    st.markdown(countries.words(
         f"""
 Six checks run on each company's own SEC filings, using the latest twelve months and the year before.
 
@@ -195,11 +203,8 @@ Six checks run on each company's own SEC filings, using the latest twelve months
 - **Loss-making companies skip some tests.** The checks on cash, free cash flow and outside income all start
   from a reported profit, so a company without one can't raise them.
 - **Financials are only checked for dilution,** because lending changes what the other figures mean. That
-  also leaves out payment companies such as Visa.
+  also leaves out payment companies{payments}.
 - **Recently listed companies aren't checked for dilution,** because listing itself multiplies the share count.
-- **Some companies can't be checked.** The SEC's free data service is months behind for some that file
-  together with a subsidiary, including Duke Energy and Prologis. Others use labels these checks can't read,
-  or only report once a year. They show as not checked, never as clean.
-- **Since** is the date of the filing that first raised the flag, looking back two years at most.
-        """
-    )
+{gaps}
+        """, country_choice.current(),
+    ))

@@ -781,14 +781,15 @@ def draw_scans(colors):
 
 
 def draw_scans_method():
+    owners = """- **Institutional owners** are the ten largest per stock, from quarterly filings that arrive weeks late. They include
+  index funds, which buy whatever is in their index.
+""" if country_choice.current().filings else ""
     with st.expander("How the ready-made screens work"):
-        st.markdown(
-            """
+        st.markdown(data.words(
+            f"""
 - **The sets for each type of investor** are our own picks of what an individual, a fund manager, a hedge fund or a
   large investor tends to look for. They aren't advice, and the rules are the same whoever opens them.
-- **Institutional owners** are the ten largest per stock, from quarterly filings that arrive weeks late. They include
-  index funds, which buy whatever is in their index.
-- **Trading $500 million a day** is a simple test of whether a large order can be filled without moving the price much.
+{owners}- **Trading $500 million a day** is a simple test of whether a large order can be filled without moving the price much.
   It says nothing about the spread or how trading dries up in a crisis.
 - **Every screen is a list of rules** you can read and change. Nothing is hidden or adjusted by hand.
 - **A missing number fails a rule,** because it can't be checked. That is why some large companies are absent
@@ -817,4 +818,4 @@ def draw_scans_method():
 - **None of the screens has been backtested here.** Chart patterns such as a golden cross have a weak record in
   academic studies, and screens run on today's survivors look better in hindsight than they were.
             """
-        )
+        ))

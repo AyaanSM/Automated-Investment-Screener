@@ -2,6 +2,9 @@
 
 import streamlit as st
 
+import countries
+import country_choice
+import indian_market_view
 from forensic_view import draw_flag_methodology
 from portfolio_view import draw_portfolio_method
 from scans_view import draw_scans_method
@@ -9,23 +12,7 @@ from settings import CORRELATION_LIMIT, CORRELATION_STOCKS
 from today_view import draw_market_method
 
 
-def draw_methodology(counts_visits):
-    with st.expander("Which stocks are covered"):
-        st.markdown(
-            """
-The list holds every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
-1,200 with the most-traded other US companies. Most traded means average daily volume over three
-months times share price.
-
-- **One share class per company**, the most traded one. Alphabet appears as GOOGL, not GOOG.
-- **The top-up leaves out** foreign companies, funds and preferred shares.
-- **Stocks without usable Yahoo data are skipped**, so the number scanned can be slightly lower.
-- **Sectors** are the official GICS ones for the S&P 500 and Yahoo's closest match for the rest.
-- **Index lists are free community copies** and can lag an official change by a few days.
-- **Only today's members and most-traded names are here**, so companies that failed or were bought are
-  missing. That is survivorship bias.
-            """
-        )
+def _draw_scoring():
     with st.expander("1. Score every stock from 0 to 100", expanded=True):
         st.markdown(
             """
@@ -65,6 +52,70 @@ flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together beha
 the same test to every stock shown in the shortlist.
             """
         )
+
+
+def _draw_indian():
+    """The page for India: the same scores and checks, but other stocks, sources and gaps."""
+    with st.expander("Which stocks are covered", expanded=True):
+        st.markdown("""
+The list holds the companies of the Nifty 500, India's 500 largest listed companies. Together they make up
+about nine tenths of the value of the Indian stock market.
+
+- **Prices are from the National Stock Exchange** through Yahoo Finance, collected after the close. They don't move during the day.
+- **Sectors** are Yahoo Finance's, or the index's own where Yahoo has none.
+- **Only today's members are here**, so companies that failed or were bought are missing. That is survivorship bias.
+- **Amounts are in rupees.** A lakh is 100,000, a crore is 10 million, and a lakh crore is a trillion. A few companies report in
+  US dollars, such as Infosys. Their figures are converted at the exchange rate of the day they were collected.
+        """)
+    with st.expander("What is different from the USA"):
+        st.markdown("""
+- **Company accounts** come from Yahoo Finance, not from the filings themselves, and go back about four years and six quarters.
+  So growth over five or ten years is missing, and so are the screens that need it.
+- **There is no free source** for trades by insiders, the largest institutions or short selling, so those columns are left out.
+- **The strategies haven't been tested on Indian stocks.** Their past results were measured in the USA and aren't shown here.
+- **Size limits are scaled.** Where a screen asks for a company worth $10 billion in the USA, it asks for ₹50,000 crore here, which marks
+  about the same place on the list. Limits on growth, debt and price ratios are the same in both countries.
+- **The market** is the Nifty 50, measured with the NIFTYBEES fund, dividends included.
+- **Financial years** mostly end in March, so 2026 means April 2025 to March 2026.
+        """)
+    _draw_scoring()
+    with st.expander("4. Look for red flags in the accounts"):
+        draw_flag_methodology()
+    draw_scans_method()
+    draw_portfolio_method()
+    with st.expander("How the Market Dashboard is measured"):
+        st.markdown(indian_market_view.METHOD)
+    with st.expander("Limits to know about"):
+        st.markdown("""
+- **This is a starting list, not advice.** Read the company's annual report before acting on any result.
+- **The data can be late or wrong.** Confirm key figures in the company's own reports or on the exchange's website.
+- **Sectors aren't adjusted for.** Use the sector filter to compare like with like.
+- **Heavy investment can fail the cash flow filter**, even at a profitable company. Turn the toggle off to include them.
+- **Red flags are only a first look.** They catch six patterns in reported numbers and never affect the score.
+        """)
+
+
+def draw_methodology(counts_visits):
+    if country_choice.current() is not countries.US:
+        _draw_indian()
+        return
+    with st.expander("Which stocks are covered"):
+        st.markdown(
+            """
+The list holds every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
+1,200 with the most-traded other US companies. Most traded means average daily volume over three
+months times share price.
+
+- **One share class per company**, the most traded one. Alphabet appears as GOOGL, not GOOG.
+- **The top-up leaves out** foreign companies, funds and preferred shares.
+- **Stocks without usable Yahoo data are skipped**, so the number scanned can be slightly lower.
+- **Sectors** are the official GICS ones for the S&P 500 and Yahoo's closest match for the rest.
+- **Index lists are free community copies** and can lag an official change by a few days.
+- **Only today's members and most-traded names are here**, so companies that failed or were bought are
+  missing. That is survivorship bias.
+            """
+        )
+    _draw_scoring()
     with st.expander("4. Look for red flags in the filings"):
         draw_flag_methodology()
     with st.expander("How to read a stock's page"):

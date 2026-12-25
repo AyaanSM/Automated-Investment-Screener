@@ -459,8 +459,9 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
 
 def draw_portfolio_method():
     """The Portfolio page's section of the How it works page."""
+    covered = "about 1,200 US stocks and 105 popular funds" if country_choice.current() is countries.US else "500 Indian stocks and two funds"
     with st.expander("How the Portfolio risk check works"):
-        st.markdown(
+        st.markdown(data.words(
             f"""
 - **"They act like"** is the number of separate bets: the average volatility of your holdings divided by
   the volatility of the whole portfolio, squared. Ten equal, unrelated stocks score 10. Ten stocks in
@@ -482,7 +483,7 @@ def draw_portfolio_method():
 - **Picking the best of many candidates flatters them.** Expect a smaller effect in the future.
 - **Funds are only partly visible.** Yahoo lists their ten largest holdings, so company totals are a
   minimum, and its fund sectors can differ slightly from the official ones used for stocks.
-- **Coverage is limited** to about 1,200 US stocks and 105 popular funds. Custom holdings count in the total
+- **Coverage is limited** to {covered}. Custom holdings count in the total
   value but not in the risk check. Options and short positions aren't supported.
 - **Holdings with under {xray.MIN_HISTORY} days of returns** are left out of the risk figures.
 
@@ -493,4 +494,4 @@ def draw_portfolio_method():
   included, and compares it with the SPY fund over the same days for the same money. It assumes the day's closing price.
 - **Your mix against the market** applies today's shares to past prices. It isn't what you earned.
             """
-        )
+        ))

@@ -34,6 +34,8 @@ import yahoo_statements
 
 INDIA = countries.INDIA
 MOST_APART = 5  # Yahoo's yearly sales against the last reported year's. Beyond this, it has mixed up thousands or units
+EPS_APART = 2.5  # the same for profit per share, where a different way of counting can explain a smaller gap
+RUPEES_FROM = 10  # a statement this many times the sales in dollars is in rupees, which are about ninety to the dollar
 FOLDER = source.DATA_DIR / INDIA.folder
 LIST_URL = "https://en.wikipedia.org/wiki/NIFTY_500"
 INDEX = "Nifty 500"
@@ -136,6 +138,26 @@ def refigure(row, periods):
     }
 
 
+def mend_per_share(row, periods):
+    """Yahoo's figures for each share, corrected where its profit per share is far from the one in the company's reports.
+
+    Right after a split Yahoo counts the new shares in some figures and the old ones in others, which gave Bosch a P/E of 3
+    instead of 65. All of its figures for each share are then off by the same number of times.
+    """
+    latest = periods.loc[periods["kind"].eq("ttm"), "eps"].dropna()
+    given = row["trailingEps"]
+    if not len(latest) or not given or given <= 0 or latest.iloc[-1] <= 0:
+        return row
+    times = given / latest.iloc[-1]
+    if 1 / EPS_APART <= times <= EPS_APART:
+        return row
+    row = row | {"trailingEps": latest.iloc[-1], "trailingPE": row["price"] / latest.iloc[-1]}
+    if times > MOST_APART:
+        row |= {name: row[name] and row[name] * times for name in ("forwardPE", "priceToBook")}
+        row["forwardEps"] = row["forwardEps"] and row["forwardEps"] / times
+    return row
+
+
 def is_far_off(sales, periods):
     """Whether Yahoo's sales for the past year can't be right, as for Adani Enterprises, where they were a thirtieth."""
     years = periods.loc[periods["kind"].eq("year"), "revenue"].dropna()
@@ -143,6 +165,18 @@ def is_far_off(sales, periods):
         return False
     ratio = years.iloc[-1] * yahoo_statements.MILLION / sales
     return not 1 / MOST_APART <= ratio <= MOST_APART
+
+
+def already_in_rupees(answer):
+    """Whether the statements of a company marked as reporting in dollars came in rupees, as for HCL Technologies.
+
+    Yahoo's sales for the past year follow the mark, so statements in rupees are about ninety times as large.
+    """
+    income, sales = answer["income_stmt"], source.to_number(answer["info"].get("totalRevenue"))
+    if "Total Revenue" not in income.index or not sales:
+        return False
+    years = income.loc["Total Revenue"].dropna()
+    return bool(len(years)) and years.iloc[0] / sales > RUPEES_FROM
 
 
 def describe(item, answer, rates):
@@ -154,7 +188,7 @@ def describe(item, answer, rates):
     foreign = info.get("financialCurrency") not in (None, INDIA.currency)
     financial = row["sector"] == "Financials"
     periods = yahoo_statements.build(
-        *(answer[name] for name in TABLES), splits=answer["splits"], rates=rates if foreign else None,
+        *(answer[name] for name in TABLES), splits=answer["splits"], rates=rates if foreign and not already_in_rupees(answer) else None,
         quoted_shares=row["sharesOutstanding"] or np.nan, financial=financial,
     )
     if foreign:
@@ -162,6 +196,9 @@ def describe(item, answer, rates):
         periods = periods if info["financialCurrency"] == "USD" else periods.iloc[:0]
     elif not financial and is_far_off(row["totalRevenue"], periods):
         row = refigure(row, periods)
+    row = mend_per_share(row, periods)
+    if not row["priceToSales"] and (row["totalRevenue"] or 0) > 0:
+        row["priceToSales"] = row["marketCap"] / row["totalRevenue"]
     return row, periods.assign(ticker=item.ticker), {"ticker": item.ticker, **yahoo_statements.measures(periods, financial)}, \
         yahoo_statements.red_flags(periods, row["sector"], rupees)
 

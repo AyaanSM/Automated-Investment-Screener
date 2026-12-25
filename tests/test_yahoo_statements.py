@@ -9,6 +9,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import countries
+import fetch_india
 import forensic_checks as forensic
 import long_term
 import statements
@@ -117,3 +118,23 @@ def test_a_company_without_quarterly_balances():
 def test_nothing_from_an_empty_answer():
     empty = pd.DataFrame()
     assert yahoo.build(empty, empty, empty, empty, empty).empty
+
+
+def yearly_sales(value):
+    return {"info": {"totalRevenue": 14.8e9}, "income_stmt": table(["2026-03-31", "2025-03-31"], Total_Revenue=[value, value * .9])}
+
+
+def test_statements_marked_as_dollars_that_came_in_rupees():
+    assert fetch_india.already_in_rupees(yearly_sales(1301e9))
+    assert not fetch_india.already_in_rupees(yearly_sales(14.2e9))
+    assert not fetch_india.already_in_rupees({"info": {}, "income_stmt": pd.DataFrame()})
+
+
+def test_figures_for_each_share_after_a_split():
+    periods = pd.DataFrame({"kind": ["year", "ttm"], "eps": [40.0, 45.0]})
+    row = {"price": 2900.0, "trailingEps": 900.0, "trailingPE": 3.2, "forwardPE": 2.6, "forwardEps": 1100.0, "priceToBook": None}
+    mended = fetch_india.mend_per_share(row, periods)
+    assert mended["trailingPE"] == 2900 / 45 and mended["forwardPE"] == 2.6 * 20 and mended["forwardEps"] == 55 and mended["priceToBook"] is None
+    close = row | {"trailingEps": 60.0}
+    assert fetch_india.mend_per_share(close, periods) == close  # another way of counting, not a mistake
+    assert fetch_india.mend_per_share(row, periods.iloc[:0]) == row
