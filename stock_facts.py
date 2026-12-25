@@ -1,0 +1,120 @@
+"""The numbers in the key data blocks of a stock's page. No Streamlit and no network.
+
+LTM means the last twelve months. NTM means the next twelve: analysts give one figure for the current fiscal year
+and one for the year after, and the two are mixed by how much of the current year is left, which is how
+data firms do it. With four months left, a third comes from this year and two thirds from the next.
+
+Limits: analysts are often too hopeful. EV / EBITDA for the next twelve months is left out, because no free source
+has EBITDA forecasts. Free sources also stop at two years ahead, so the table starts with the last full year.
+"""
+
+from typing import NamedTuple
+
+import numpy as np
+import pandas as pd
+
+RETURNS = {"1M": ("price1m", "return1m"), "3M": ("price3m", "return3m"), "YTD": ("priceYtd", "returnYtd"), "1Y": ("price1y", "return1y")}
+FAR_OFF = 0.25  # of the market value
+OTHER_SALES = 1.3
+
+
+class Year(NamedTuple):
+    name: str  # such as FY 2027
+    forecast: bool
+    sales: float
+    sales_growth: float
+    eps: float
+    eps_growth: float
+
+
+def number(row, name):
+    """A number from a row, or NaN if it is missing."""
+    value = pd.to_numeric(row.get(name, np.nan), errors="coerce") if row is not None else np.nan
+    return float(value)
+
+
+def over(top, bottom):
+    """top / bottom, or NaN when a multiple would mean nothing."""
+    return top / bottom if bottom > 0 else np.nan
+
+
+def growth(new, old):
+    """The change in percent, or NaN after a loss, where a percentage would mislead."""
+    return new / old - 1 if old > 0 else np.nan
+
+
+def next_twelve_months(this, following, end, today):
+    """A mix of two fiscal years' forecasts. end is the last day of the first one."""
+    if pd.isna(this) or pd.isna(end):
+        return np.nan
+    left = float(np.clip((pd.Timestamp(end) - today).days / 365.25, 0, 1))
+    if left == 1:
+        return this
+    return this * left + following * (1 - left)
+
+
+def forecasts(expected, today):
+    """(sales, earnings per share) expected over the next twelve months."""
+    end = expected.get("thisEnd") if expected is not None else None
+    return tuple(next_twelve_months(number(expected, f"this{name}"), number(expected, f"next{name}"), end, today) for name in ("Sales", "Eps"))
+
+
+def enterprise_value(row):
+    """Market value with debt added and cash taken off. NaN for banks and insurers, whose debt and cash are their trade."""
+    own, debt, cash, value = (number(row, name) for name in ("marketCap", "totalDebt", "totalCash", "enterpriseValue"))
+    if row.get("sector") == "Financials" and np.isnan(number(row, "ebitda")):
+        return np.nan
+    simple = own + debt - cash
+    # Yahoo also counts minority owners, so its figure can be higher. One far lower has missed a kind of shares.
+    if np.isnan(value) or (own > 0 and simple - value > FAR_OFF * own):
+        value = simple
+    return value if value > 0 else np.nan
+
+
+def valuation(row, expected, today):
+    """{name: (last twelve months, next twelve months)}"""
+    sales, earnings = forecasts(expected, today)
+    value = enterprise_value(row)
+    # Analysts count the costs that hotel owners pay back to Marriott as sales, and Yahoo doesn't. Then the two can't be compared.
+    if number(expected, "lastSales") > OTHER_SALES * number(row, "totalRevenue"):
+        sales = np.nan
+    return {
+        "P/E": (number(row, "trailingPE") if number(row, "trailingPE") > 0 else np.nan, over(number(row, "price"), earnings)),
+        "EV / Sales": (over(value, number(row, "totalRevenue")), over(value, sales)),
+        "EV / EBITDA": (over(value, number(row, "ebitda")), np.nan),
+        "Price / Book": (number(row, "priceToBook") if number(row, "priceToBook") > 0 else np.nan, np.nan),
+    }
+
+
+def capital(row):
+    """What the whole company would cost: {name: dollars}"""
+    return {
+        "Market cap": number(row, "marketCap"), "Total debt": number(row, "totalDebt"),
+        "Cash and investments": number(row, "totalCash"), "Enterprise value": enterprise_value(row),
+    }
+
+
+def returns(row, price_only):
+    """{period: (price alone, with dividends)}"""
+    return {name: (number(price_only, own), number(row, total)) for name, (own, total) in RETURNS.items()}
+
+
+def fiscal_year(end):
+    """FY 2026 for a year that ended in it. One that ends in the first days of January belongs to the year before."""
+    return f"FY {(pd.Timestamp(end) - pd.Timedelta(days=10)).year}"
+
+
+def estimates(expected):
+    """The last full year and the two years analysts forecast. Empty if there is no forecast."""
+    if expected is None or pd.isna(expected.get("thisEnd")):
+        return []
+    end = pd.Timestamp(expected["thisEnd"])
+    following = expected.get("nextEnd")
+    ends = [end - pd.DateOffset(years=1), end, pd.Timestamp(following) if pd.notna(following) else end + pd.DateOffset(years=1)]
+    sales, eps = ([number(expected, f"{year}{name}") for year in ("last", "this", "next")] for name in ("Sales", "Eps"))
+    out = []
+    for i, when in enumerate(ends):
+        if pd.isna(sales[i]) and pd.isna(eps[i]):
+            continue
+        out.append(Year(fiscal_year(when), i > 0, sales[i], growth(sales[i], sales[i - 1]) if i else np.nan, eps[i], growth(eps[i], eps[i - 1]) if i else np.nan))
+    return out if any(year.forecast for year in out) else []

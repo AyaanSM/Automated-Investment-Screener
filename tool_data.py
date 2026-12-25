@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import company_news
 import ownership_engine as ownership
 import price_bars
 import price_signals as signals
@@ -42,6 +43,9 @@ SOURCES = {
     "new_listings": DATA_DIR / "new_listings.csv",
     "coming_listings": DATA_DIR / "coming_listings.csv",
     "volume": DATA_DIR / "volume.csv",
+    "estimates": DATA_DIR / "estimates.csv",
+    "about": DATA_DIR / "about.csv",
+    "price_returns": DATA_DIR / "price_returns.csv",
     "universe": DATA_DIR.parent / "tickers.csv",
 }
 DATED = ("prices", "funds", "monthly", "monthly_closes", "breadth", "commodities", "fund_monthly")
@@ -166,6 +170,49 @@ def load_bars(ticker, within_day=False):
     """Every daily bar on file for one symbol, or 60 days of 15-minute ones. Empty if there are none."""
     path = _bars_file(price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE)
     return _bars(ticker, str(path)) if path else pd.DataFrame()
+
+
+def _row_of(name, ticker):
+    """A stock's row in a file with one row per stock, or None."""
+    table = load(name)
+    found = table[table["ticker"].eq(ticker)] if "ticker" in table else table
+    return found.iloc[0] if len(found) else None
+
+
+def estimates_of(ticker):
+    return _row_of("estimates", ticker)
+
+
+def about_company(ticker):
+    """What Wikipedia says about a company, with title, text and url, or None."""
+    row = _row_of("about", ticker)
+    return None if row is None else row.to_dict()
+
+
+def price_only(ticker):
+    return _row_of("price_returns", ticker)
+
+
+@st.cache_resource(show_spinner=False, ttl="30m")
+def _downloaded_news():
+    saved = company_news.read_remote()
+    if saved is None:
+        raise ConnectionError("Could not download the news")  # not kept, so it is tried again
+    return saved
+
+
+@st.cache_resource(show_spinner=False, ttl="5m")
+def _news():
+    try:
+        downloaded = _downloaded_news()
+    except ConnectionError:
+        downloaded = None
+    return company_news.newest(company_news.read_local(), downloaded) or {"news": {}}
+
+
+def news_of(ticker):
+    """A company's saved headlines, newest first."""
+    return _news()["news"].get(ticker, [])
 
 
 # ---------------------------------------------------------------- moving between pages

@@ -14,8 +14,10 @@ import backtest_view
 import forensic_checks as forensic
 import market_board
 import market_groups
+import portfolio_book as book
+import portfolio_editor
 import portfolio_engine as xray
-import portfolio_view
+import portfolio_store
 import scan_library as library
 import screener_engine as engine
 import site_chart
@@ -41,8 +43,6 @@ STYLE_LABELS = {"IVW": "Large growth", "IVE": "Large value", "IJH": "Medium", "I
 CHART_HEIGHT = 340
 TOP_PICKS = 3
 MOVERS = 5
-# Shown until the visitor adds their own, with the word Example beside it.
-EXAMPLE_PORTFOLIO = "VOO 40\nNVDA 60\nAAPL 40\nMSFT 20\nAVGO 15\nTSLA 15\nJPM 20\nCOST 4\nXOM 40\nKO 50\nLLY 5\nNKE 60\nGLD 10\nBND 60"
 
 # Chosen by hand: ideas that investors often start from. No visits are counted, so this isn't a ranking, and the page
 # says so. Maps keys of scan_library.SCANS to a description without investing terms. If a screen's rules change
@@ -71,7 +71,7 @@ TOOLS = {
         "Funds": "What ETFs and mutual funds cost and return",
     },
     "Check for trouble": {
-        "Portfolio": "Find the overlap in what you own",
+        "Portfolio": "What yours is worth, and where it overlaps",
         "Diversification": "See which top picks move together",
         "Red flags": "Six warning signs from SEC filings",
         "Watchlist": "Your stocks, and what's new about them",
@@ -237,15 +237,6 @@ def direction(value):
     return "up" if value > 0 else "down" if value < 0 else ""
 
 
-def value_portfolio(text, unit, stocks, quotes, names):
-    """(holdings, totals) for pasted holdings, or (None, None) if nothing in them can be priced."""
-    rows, _ = xray.parse_holdings(text, names, unit)
-    try:
-        return xray.measure_value(rows, quotes)
-    except ValueError:  # shares and percentages mixed, which the Portfolio page explains
-        return None, None
-
-
 def movers_list(title, holdings, names):
     rows = "".join(
         f'<li><a href="stock?stock={html.escape(ticker, quote=True)}" target="_self">'
@@ -260,21 +251,15 @@ def movers_list(title, holdings, names):
 @st.fragment(run_every=today_view.REDRAW_EVERY)
 def draw_value(stocks):
     """The visitor's own portfolio if this browser has one, and otherwise an example that says so."""
+    lots = portfolio_store.lots()
+    own = bool(lots)
+    lots = lots or portfolio_store.example()
     try:
-        funds, _, fund_prices = portfolio_view.fund_table()
+        names, quotes = portfolio_store.market_data(stocks)
     except FileNotFoundError:
         return
-    names = {**stocks.set_index("ticker")["company"].to_dict(), **funds["name"].to_dict()}
-    quotes = portfolio_view.quotes(fund_prices)
-    kept = {**st.session_state.get("kept", {}), **st.session_state}
-    text = (kept.get("xray_text") or "").strip()
-    own = text not in ("", portfolio_view.EXAMPLE)
-    holdings, totals = None, None
-    if own:
-        holdings, totals = value_portfolio(text, portfolio_view.UNITS.get(kept.get("xray_unit"), "shares"), stocks, quotes, names)
-    own = holdings is not None
-    if not own:
-        holdings, totals = value_portfolio(EXAMPLE_PORTFOLIO, "shares", stocks, quotes, names)
+    quotes, names = book.with_custom(lots, quotes, names)
+    holdings, totals = xray.measure_value(book.as_rows(lots), quotes)
     if holdings is None:
         return
 
@@ -288,8 +273,7 @@ def draw_value(stocks):
             f'<div><span>Total gain or loss{part}</span><b class="{direction(totals["paid_gain"])}">'
             f'{dollars(totals["paid_gain"], sign=True)} ({percent(totals["paid_change"])})</b></div>'
         )
-    # A portfolio given in percentages has no dollar value.
-    total = f'<span>Total value</span><p>{dollars(totals["value"])}</p>' if totals["value"] is not None else ""
+    total = f'<span>Total value</span><p>{dollars(totals["value"])}</p>'
     gainers, losers = xray.rank_moves(holdings, MOVERS)
     left, right = st.columns([1, 2.1], gap="large")
     with left:
@@ -297,7 +281,7 @@ def draw_value(stocks):
         st.html(f'<h2 class="block-title">My Portfolio{tag}</h2><div class="worth">{total}{"".join(moves)}</div>')
         if st.button("Open my portfolio" if own else "Add my portfolio", type="primary", key="portfolio_open"):
             if not own:
-                portfolio_view.clear_example()
+                portfolio_editor.start()
             st.session_state["go_to"] = "Portfolio"
             st.rerun()
     right.html(f'<div class="moves">{movers_list("Top gainers", gainers, names)}{movers_list("Top losers", losers, names)}</div>')
@@ -306,7 +290,7 @@ def draw_value(stocks):
 def draw_portfolio(stocks, open_view):
     if go_to := st.session_state.pop("go_to", None):  # a fragment can't change the page by itself
         open_view(go_to)
-    portfolio_view.restore()
+    portfolio_store.restore(stocks)
     with st.container(key="block_portfolio"):
         draw_value(stocks)
 

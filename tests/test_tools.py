@@ -17,7 +17,7 @@ import fetch_listings
 import funds_engine as funds
 import listings_engine as listings
 import portfolio_engine
-import portfolio_view
+import portfolio_store
 import price_bars
 import price_signals as signals
 import returns_view as returns
@@ -192,7 +192,7 @@ def test_an_unrecorded_fund_payout_is_left_out():
 
 
 def test_the_portfolio_reads_only_sectors_from_the_fund_file():
-    inside, _, _ = portfolio_view.load_funds.__wrapped__(None)
+    inside, _, _ = portfolio_store.load_funds.__wrapped__(None)
     shares = portfolio_engine.sector_exposure(pd.Series({"VFIAX": 1.0}), pd.Series(dtype=object), inside)
     assert shares.sum() == pytest.approx(1, abs=0.02)
 
