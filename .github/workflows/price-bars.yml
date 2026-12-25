@@ -33,6 +33,17 @@ jobs:
           for file in data/price_history*.parquet data/intraday_history*.parquet; do
             gh release upload market-data "$file" --clobber
           done
+      # "Refresh market data" renews these every week. This only fills in for a release that doesn't have them yet.
+      - name: Publish the statements of the smaller companies if they are missing
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          if ! gh release view market-data --json assets --jq '.assets[].name' | grep -qx statements_more.parquet; then
+            python fetch_statements.py
+            gh release upload market-data data/statements_more.parquet --clobber
+          fi
       - name: Report a failed download
         if: steps.bars.outcome == 'failure'
         run: exit 1
