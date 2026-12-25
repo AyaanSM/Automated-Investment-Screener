@@ -217,3 +217,23 @@ def test_a_price_file_that_disappeared_is_fetched_again(monkeypatch, tmp_path):
     look.clear = lambda: None
     monkeypatch.setattr(tool_data, "_bars_file", look)
     assert tool_data.load_bars("AAPL").empty and next(found, "used") == "used"
+
+
+def test_the_small_price_copy_never_beats_a_full_one(tmp_path, monkeypatch):
+    """The small copy once held a newer day for four currencies, and every chart lost its history."""
+    import price_bars
+    import tool_data
+
+    full, small = tmp_path / "full.parquet", tmp_path / "small.parquet"
+    for path, day in ((full, "2026-12-24"), (small, "2026-12-25")):
+        price_bars.save(pd.DataFrame({"ticker": "A", "date": pd.to_datetime([day]), "volume": 1.0} | {name: 9.0 for name in ("open", "high", "low", "close")}), path)
+    monkeypatch.setattr(price_bars, "LOCAL_FILE", tmp_path / "none.parquet")
+    monkeypatch.setattr(price_bars, "STARTER", small)
+    find = tool_data._bars_file.__wrapped__
+    monkeypatch.setattr(tool_data, "_downloaded_bars", lambda name: full)
+    assert find(price_bars.LOCAL_FILE) == full
+
+    def fail(name):
+        raise ConnectionError
+    monkeypatch.setattr(tool_data, "_downloaded_bars", fail)
+    assert find(price_bars.LOCAL_FILE) == small
