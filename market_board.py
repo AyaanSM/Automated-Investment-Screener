@@ -1,8 +1,6 @@
 """The markets of the dashboard, group by group: each one's name, price and change today.
 
-    market_board.draw_group("us", colors)               only the table, for any page
-    market_board.draw_group("us", colors, explain=True) with a few plain words under each name
-    market_board.draw_picker("home", "us", colors, lines, on_pick, chart)   the same, and a click on a row picks it
+    market_board.draw_picker("home", "us", colors, lines, on_pick, chart)   a click on a row picks it
 
 GROUPS maps each group's key to its title. What is in a group is listed in market_groups.py.
 """
@@ -183,14 +181,6 @@ def _html(key, colors, explain, lines=None):
     board = (today_view.latest() or {}).get("board") or {}
     group = market_groups.GROUPS[key]
     return grid_html(group, board, colors, lines) if key == "styles" else table_html(group, board, explain, lines)
-
-
-@st.fragment(run_every=today_view.REDRAW_EVERY)
-def draw_group(key, colors, explain=False):
-    """One group's table and nothing else. Draws nothing while there are no prices."""
-    content = _html(key, colors, explain)
-    if content:
-        st.html(f"<style>{styles(colors)}</style>{content}")
 
 
 _picker = st.components.v2.component("offherd_market_rows", isolate_styles=False, js="""
