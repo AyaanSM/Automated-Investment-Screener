@@ -1,3 +1,5 @@
 .cache/
 __pycache__/
+data/intraday_history.parquet
+data/price_history.parquet
 data/intraday_bars.parquet
