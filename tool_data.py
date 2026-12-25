@@ -108,6 +108,33 @@ def _table(modified, today):
 
 
 @st.cache_data(show_spinner=False)
+def _fund_rows(modified):
+    """What prices alone say about each fund, in the columns of the scan table."""
+    prices, monthly, listed = load("funds"), load("fund_monthly"), load("fund_list")
+    if BENCHMARK not in prices or listed.empty:
+        return pd.DataFrame()
+    market = prices[BENCHMARK]
+    # Strength is a rank among the stocks, so a fund has none.
+    measured = signals.measure(prices, market).drop(columns="strength")
+    for more in (relative.against_market(prices, monthly, market)[0], relative.steadiness(prices, monthly, market)):
+        measured = measured.join(more[[column for column in more if column not in measured]])
+    names = listed.drop_duplicates("ticker").set_index("ticker")["name"]
+    return measured.assign(ticker=measured.index, company=names.reindex(measured.index), sector="Fund")
+
+
+def rows_of(tickers):
+    """The scan table's rows for these tickers, in their order. A fund has only the figures that come from its prices,
+    and a ticker that isn't known here has none."""
+    stocks = scan_table()
+    funds = _fund_rows(tuple(_modified(name) for name in ("funds", "fund_monthly", "fund_list")))
+    out = stocks.reindex(tickers)
+    held = [ticker for ticker in tickers if ticker in funds.index and ticker not in stocks.index]
+    for column in funds.columns.intersection(out.columns) if held else []:
+        out[column] = out[column].where(~out.index.isin(held), funds[column].reindex(out.index))
+    return out.assign(ticker=out.index)
+
+
+@st.cache_data(show_spinner=False)
 def _race(modified):
     """The dates and SPY's return for each period, the fall SPY went through, and how often leaders led again."""
     funds, monthly = load("funds"), load("monthly")
