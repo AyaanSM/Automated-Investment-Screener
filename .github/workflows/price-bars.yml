@@ -1,17 +1,20 @@
-name: Update price bars
+name: Update India's prices
 
 on:
   schedule:
-    - cron: "50 21 * * 1-5" # after the US close, in summer and winter
+    - cron: "40 10 * * 1-5" # 40 minutes after India's close
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: india-data
+
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -19,31 +22,24 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python fetch_bars.py
-        id: bars
-        continue-on-error: true # a problem with the smaller companies must not hold up the files that are ready
-      # A release file is replaced in place. A commit would add over 200 MB to the repository every day.
-      - name: Publish the bars
+      - run: python fetch_india.py live prices bars
+      - name: Commit the Indian data
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/in/
+          git diff --cached --quiet && exit 0
+          git commit -m "Update India's prices"
+          git pull --rebase
+          git push
+      # A release file is replaced in place, so that the large ones don't fill the repository's history.
+      - name: Publish the price bars
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view market-data > /dev/null 2>&1 || gh release create market-data --prerelease \
-            --title "Market data" --notes "The latest market data, replaced by scheduled jobs. The app reads it from here."
           shopt -s nullglob
-          for file in data/price_history*.parquet data/intraday_history*.parquet; do
+          for file in data/*_history_in.parquet; do
             gh release upload market-data "$file" --clobber
           done
-      # "Refresh market data" renews these every week. This only fills in for a release that doesn't have them yet.
-      - name: Publish the statements of the smaller companies if they are missing
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-        run: |
-          if ! gh release view market-data --json assets --jq '.assets[].name' | grep -qx statements_more.parquet; then
-            python fetch_statements.py
-            gh release upload market-data data/statements_more.parquet --clobber
-          fi
-      - name: Report a failed download
-        if: steps.bars.outcome == 'failure'
-        run: exit 1
