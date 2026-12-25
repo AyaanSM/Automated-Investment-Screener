@@ -93,8 +93,12 @@ Click any row in a table, or use the search at the top of every page. The page h
         draw_market_method()
     with st.expander("Charts, returns, new listings, funds and watchlists"):
         st.markdown("""
-- **Charts** use daily prices adjusted for splits and dividends, updated after each close. The ten-year view uses month-ends.
-  Averages and RSI describe the past and have a weak record as forecasts.
+- **Charts** use ten years of daily prices adjusted for splits and dividends, and 60 days of 15-minute prices adjusted for
+  splits only, both from Yahoo Finance and updated after each close. Today's daily bar follows the price during the day, with a delay.
+  Indicators use their usual definitions, and averages by Wilder start from a simple average, so they can differ a little from
+  the screens. They describe the past and have a weak record as forecasts. Comparisons start at the left edge of the chart.
+- **What you draw** on a chart stays in your own browser. The chart is built on KLineChart, copyright lihu, with parts of
+  TradingView Lightweight Charts, copyright [TradingView](https://www.tradingview.com). Both are under the Apache License 2.0.
 - **Your index** buys on the first day and never trades. Weighing it by company size uses today's sizes, which favors past
   winners. The year-by-year table goes back to the starting weights every January.
 - **New listings** come from Yahoo Finance's calendar. A company counts as new when its first price ever is within a week of

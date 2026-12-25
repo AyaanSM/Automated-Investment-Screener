@@ -139,9 +139,9 @@ def scan_matches():
 
 
 # Looks for newer bars every few hours. One copy serves every visitor.
-@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=1)
-def _bars_file():
-    return price_bars.newest()
+@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=2)
+def _bars_file(local):
+    return price_bars.newest(local)
 
 
 @st.cache_data(show_spinner=False, max_entries=200)
@@ -149,9 +149,9 @@ def _bars(ticker, path):
     return price_bars.read(path, ticker)
 
 
-def load_bars(ticker):
-    """Two years of daily bars for one stock. Empty if there are none."""
-    path = _bars_file()
+def load_bars(ticker, within_day=False):
+    """Up to ten years of daily bars for one stock, or 60 days of 15-minute ones. Empty if there are none."""
+    path = _bars_file(price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE)
     return _bars(ticker, str(path)) if path else pd.DataFrame()
 
 

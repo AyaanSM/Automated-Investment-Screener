@@ -120,7 +120,7 @@ def stock_row(ticker, company, sector, quote, now):
         "ticker": ticker, "company": company, "sector": sector, "price": number("regularMarketPrice"),
         "change": change_of(quote), "volume": number("regularMarketVolume"),
         "averageVolume": number("averageDailyVolume3Month"), "marketCap": number("marketCap"),
-        "dayHigh": number("regularMarketDayHigh"), "dayLow": number("regularMarketDayLow"),
+        "open": number("regularMarketOpen"), "dayHigh": number("regularMarketDayHigh"), "dayLow": number("regularMarketDayLow"),
         "yearHigh": number("fiftyTwoWeekHigh"), "yearLow": number("fiftyTwoWeekLow"),
         "daysListed": None if first is None else int((now.timestamp() - first / 1000) // 86400),
         "time": number("regularMarketTime"), "nextEarnings": number("earningsTimestampStart"),

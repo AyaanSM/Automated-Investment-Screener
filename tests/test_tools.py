@@ -30,18 +30,6 @@ def bars(count=300):
     return pd.DataFrame({"open": close - 1, "high": close + 2, "low": close - 2, "close": close, "volume": 10.0})
 
 
-def test_weekly_bars_keep_the_first_open_and_last_close():
-    daily = bars(15)  # Wednesday January 1 onwards, so the first week has three days
-    weeks = charts.weekly(daily)
-    assert weeks["volume"].iloc[0] == 30
-    assert weeks["open"].iloc[1] == daily["open"].iloc[3] and weeks["close"].iloc[1] == daily["close"].iloc[7]
-    assert weeks["high"].iloc[1] == daily["high"].iloc[3:8].max()
-    assert weeks.index[1] == daily.index[7]
-
-
-def test_rsi_over_time_ends_where_the_scan_measure_does():
-    closes = pd.Series(100 + np.random.default_rng(1).normal(0, 1, 120).cumsum(), index=pd.bdate_range("2026-01-01", periods=120))
-    assert charts.rsi(closes).iloc[-1] == pytest.approx(signals.relative_strength_index(closes.to_frame("A"))["A"])
 
 
 def test_chart_facts():
@@ -49,10 +37,6 @@ def test_chart_facts():
     assert facts["belowHigh"] == 0 and facts["over50"] > 0 and facts["fullYear"]
     assert charts.describe(bars(30)["close"])["over50"] is None
 
-
-def test_holidays_are_closed_up():
-    days = pd.DatetimeIndex(["2026-12-24", "2026-12-28"])
-    assert list(charts.missing_days(days)) == [pd.Timestamp("2026-12-25")]
 
 
 def test_impossible_bars_are_dropped():
@@ -156,6 +140,23 @@ def test_bars_survive_being_packed(tmp_path):
     assert back["close"].to_numpy() == pytest.approx(two["close"].to_numpy(), abs=0.006)
     assert back["high"].to_numpy() == pytest.approx(two["high"].to_numpy(), abs=0.006)
     assert back["volume"].iloc[0] == 1230000 and back.index[0] == two["date"].iloc[0]
+
+
+def test_bars_within_the_day_keep_their_time(tmp_path):
+    times = pd.date_range("2026-12-24 14:30", periods=3, freq="15min", tz="UTC")
+    price_bars.save(bars(3).reset_index(drop=True).assign(ticker="A", date=times), tmp_path / "bars.parquet")
+    back = price_bars.read(tmp_path / "bars.parquet", "A")
+    assert list(back.index) == list(times) and f"{back.index[0]:%H:%M}" == "09:30"
+
+
+def test_the_file_that_goes_back_further_wins(tmp_path, monkeypatch):
+    local, remote = tmp_path / "local.parquet", tmp_path / "remote.parquet"
+    price_bars.save(bars(300).reset_index().assign(ticker="A"), local)
+    price_bars.save(bars(300).iloc[-50:].reset_index().assign(ticker="A"), remote)
+    monkeypatch.setattr(price_bars, "download", lambda url: remote)
+    assert price_bars.newest(local) == local
+    price_bars.save(bars(301).iloc[-50:].reset_index().assign(ticker="A"), remote)
+    assert price_bars.newest(local) == remote
 
 
 def test_a_broken_download_is_ignored(tmp_path):

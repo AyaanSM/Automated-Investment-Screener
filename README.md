@@ -172,7 +172,7 @@ Pages beside the screener, reached from the bar at the top.
 - Screener: 90 ready-made screens in six kinds (fundamental, technical, against the market, risk and balance, smart money, and quality checks), with a starting set for individual investors, fund managers, hedge funds and large investors. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side.
-- Charts: daily or weekly price bars with averages, volume and RSI, and a ten-year view. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
+- Charts: a full charting tool. Bars from 15 minutes to a month, six chart types, 21 indicators with your own settings, 12 drawing tools, comparison with up to four other stocks, dollar, percent and log scales, and saving as a picture. Drawings and settings stay in the visitor's browser. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
 - Returns: stocks and funds against a benchmark you pick, and your own index with your own weights. The address holds the list.
 - New listings: companies that began trading in the past year, how they have done since, and ones expected soon.
 - Funds: what about a hundred ETFs and mutual funds cost, return and hold, with ready-made searches.
@@ -191,8 +191,10 @@ Files
 - fetch_ownership.py: insider trades and large owners from Yahoo Finance
 - tool_data.py: loads and joins the saved files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages
+- chart_tool.py and chart_tool/: the chart itself, a Streamlit component. indicators.js holds the math, chart.js the toolbar and drawing, and klinecharts.min.js is KLineChart 10.1.1 (Apache License 2.0, see LICENSE-klinecharts)
 - chart_engine.py, listings_engine.py, funds_engine.py: the math behind them. price_bars.py reads and writes the bars
 - fetch_bars.py, fetch_listings.py: collect the price bars and the new listings
+- tests/test_chart_tool.py: checks the indicators against pandas. It needs Node
 - tests/test_scans.py, tests/test_relative_returns.py, tests/test_volume_signals.py, tests/test_tools.py: run with pytest
 
 The weekly refresh runs every fetch script. If a source can't be reached, the last good file is kept.
