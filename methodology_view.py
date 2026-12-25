@@ -93,7 +93,7 @@ Click any row in a table, or use the search at the top of every page. The page h
         draw_market_method()
     with st.expander("Charts, returns, new listings, funds and watchlists"):
         st.markdown("""
-- **Charts** use ten years of daily prices adjusted for splits and dividends, and 60 days of 15-minute prices adjusted for
+- **Charts** use daily prices as far back as Yahoo Finance has them, adjusted for splits and dividends, and 60 days of 15-minute prices adjusted for
   splits only, both from Yahoo Finance and updated after each close. Today's daily bar follows the price during the day, with a delay.
   Indicators use their usual definitions, and averages by Wilder start from a simple average, so they can differ a little from
   the screens. They describe the past and have a weak record as forecasts. Comparisons start at the left edge of the chart.

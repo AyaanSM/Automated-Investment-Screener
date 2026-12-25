@@ -1,11 +1,16 @@
-// The chart on the Charts page: its toolbar, menus, drawing tools and what it remembers. chart_tool.py joins this file
+// The one chart used across the site: its toolbar, menus, drawing tools and what it remembers. chart_tool.py joins this file
 // with klinecharts.min.js (as KLine) and indicators.js, and hands it to Streamlit.
 //
 // Everything the visitor sets or draws is kept in their own browser and never sent to the server. The server is
 // only asked for prices: setTriggerValue("symbol", ...) for another stock, and ("compare", [...]) for lines to compare.
+//
+// data.options says how a page uses it: store (a name when the page keeps its own settings, otherwise they are shared),
+// start (settings to begin with), search and choose (whether the visitor may pick the stock and the lines to compare),
+// only ("lines" for values that aren't stock prices), rebase (whether compared lines start where the first one does),
+// unit, digits and height.
 
 const STORE = 'offherd:chart';
-const MOST_COMPARED = 4;
+const MOST_CHOSEN = 4; // lines a visitor can add. A page may send more.
 const MOST_INDICATORS = 10;
 const MOST_STEPS = 50;
 const PRICE_PANE = 'candle_pane';
@@ -23,9 +28,10 @@ const SCALES = {
 };
 // The bars that suit each stretch of time, with a coarser choice for narrow screens
 const RANGES = {
-  '5D': { period: '15m', days: 5, about: '5 days' }, '1M': { period: '1h', months: 1, about: '1 month' }, '3M': { period: 'D', months: 3, about: '3 months' },
+  '1D': { period: '15m', days: 1, about: '1 day' }, '5D': { period: '15m', days: 5, about: '5 days' }, '1M': { period: '1h', months: 1, about: '1 month' }, '3M': { period: 'D', months: 3, about: '3 months' },
   '6M': { period: 'D', months: 6, about: '6 months' }, YTD: { period: 'D', about: 'This year' }, '1Y': { period: 'D', months: 12, narrow: 'W', about: '1 year' },
-  '5Y': { period: 'W', months: 60, narrow: 'M', about: '5 years' }, '10Y': { period: 'W', months: 120, narrow: 'M', about: '10 years' },
+  '3Y': { period: 'D', months: 36, narrow: 'W', about: '3 years' }, '5Y': { period: 'W', months: 60, narrow: 'M', about: '5 years' }, '10Y': { period: 'W', months: 120, narrow: 'M', about: '10 years' },
+  '20Y': { period: 'W', months: 240, narrow: 'M', about: '20 years' }, All: { period: 'M', all: true, about: 'Everything on file' },
 };
 const START = {
   period: 'D', type: 'candles', scale: 'normal', magnet: false, compare: [], range: '6M',
@@ -64,7 +70,13 @@ const TOOLS = {
 
 const twoPoints = { totalStep: 3, needDefaultPointFigure: true };
 const FIBONACCI = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
-const dollars = value => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DAY = 864e5, YEAR = 365.25 * DAY;
+// A share that has split many times was worth cents in its early years, so those need more decimals
+const written = (value, digits = 2) => {
+  const places = digits === 2 && value > 0 && value < 1 ? 4 : digits;
+  return value.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });
+};
+const dollars = value => written(value);
 const between = ([a, b]) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) });
 
 function registerTools() {
@@ -190,7 +202,8 @@ function registerCompare() {
   KLine.registerIndicator({
     name: 'OFFHERD_COMPARE', shortName: 'Compare', series: 'price', figures: [], shouldUpdate: () => true, // a new left edge changes every value
     calc: (bars, { extendData }) => {
-      const { lines = [], from = 0 } = extendData || {};
+      const { lines = [], from = 0, rebase = true } = extendData || {};
+      if (!rebase) return bars.map((_, i) => Object.fromEntries(lines.filter(({ closes }) => closes[i] !== undefined).map(({ ticker, closes }) => [ticker, closes[i]])));
       const factors = lines.map(({ closes }) => {
         const first = closes.findIndex((value, i) => i >= from && value !== undefined);
         return first < 0 || !bars[first] ? undefined : { start: closes[first], times: bars[first].close / closes[first] };
@@ -222,18 +235,18 @@ function el(tag, attributes = {}, ...children) {
 }
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const isTicker = value => typeof value === 'string' && /^[A-Z0-9.-]{1,8}$/.test(value);
+const isTicker = value => typeof value === 'string' && /^[A-Z0-9.^=-]{1,10}$/.test(value);
 
 // The visitor can change what their browser holds, and older versions of this page may have saved it.
-function cleanLayout(saved) {
-  const layout = structuredClone(START);
+function cleanLayout(saved, start = START) {
+  const layout = structuredClone(start);
   if (!isObject(saved)) return layout;
   if (Object.hasOwn(PERIODS, saved.period)) layout.period = saved.period;
   if (Object.hasOwn(TYPES, saved.type)) layout.type = saved.type;
   if (Object.hasOwn(SCALES, saved.scale)) layout.scale = saved.scale;
-  layout.range = Object.hasOwn(RANGES, saved.range) ? saved.range : null;
+  if ('range' in saved) layout.range = Object.hasOwn(RANGES, saved.range) ? saved.range : null;
   layout.magnet = saved.magnet === true;
-  if (Array.isArray(saved.compare)) layout.compare = [...new Set(saved.compare.filter(isTicker))].slice(0, MOST_COMPARED);
+  if (Array.isArray(saved.compare)) layout.compare = [...new Set(saved.compare.filter(isTicker))].slice(0, MOST_CHOSEN);
   if (Array.isArray(saved.indicators)) {
     layout.indicators = saved.indicators.filter(item => isObject(item) && Object.hasOwn(INDICATORS, item.key)).slice(0, MOST_INDICATORS)
       .map(({ key, settings }) => ({ key, settings: INDICATORS[key].settings.map((setting, i) => cleanSetting(setting, Array.isArray(settings) ? settings[i] : undefined)) }));
@@ -252,7 +265,7 @@ function cleanDrawings(saved) {
   const out = {};
   if (!isObject(saved)) return out;
   for (const [ticker, list] of Object.entries(saved)) {
-    if (!isTicker(ticker) || !Array.isArray(list)) continue;
+    if (ticker.length > 80 || ticker === '__proto__' || !Array.isArray(list)) continue;
     out[ticker] = list.filter(item => isObject(item) && Object.hasOwn(TOOLS, item.name) && Array.isArray(item.points) && item.points.length
       && item.points.every(point => isObject(point) && Number.isFinite(point.value) && Number.isFinite(point.timestamp)))
       .map(({ name, points, color, size, text }) => ({
@@ -263,10 +276,13 @@ function cleanDrawings(saved) {
   return out;
 }
 
+const PRICE_UNIT = 1e4; // prices arrive in hundredths of a cent
+
 function unpack(packed) {
   if (!packed) return [];
   return packed.t.map((second, i) => ({
-    timestamp: second * 1000, open: packed.o[i] / 100, high: packed.h[i] / 100, low: packed.l[i] / 100, close: packed.c[i] / 100, volume: packed.v[i],
+    timestamp: second * 1000, open: (packed.o || packed.c)[i] / PRICE_UNIT, high: (packed.h || packed.c)[i] / PRICE_UNIT, low: (packed.l || packed.c)[i] / PRICE_UNIT,
+    close: packed.c[i] / PRICE_UNIT, volume: packed.v ? packed.v[i] : 0,
   }));
 }
 
@@ -277,8 +293,9 @@ class ChartTool {
     this.ask = ask;
     this.data = data;
     this.colors = data.colors;
-    const saved = this.load();
-    this.layout = cleanLayout(saved.layout);
+    this.options = data.options;
+    const saved = this.load(), { store, start } = this.options;
+    this.layout = cleanLayout(store ? (saved.pages || {})[store] : saved.layout, cleanLayout(start));
     this.drawings = cleanDrawings(saved.drawings);
     this.steps = [];
     this.undone = [];
@@ -316,7 +333,7 @@ class ChartTool {
     document.addEventListener('pointerdown', this.onOutside, true);
     document.addEventListener('keydown', this.onEscape, true);
     this.takeData(data);
-    if (this.layout.compare.join() !== Object.keys(data.compare).join()) this.ask('compare', this.layout.compare);
+    if (this.options.choose && !this.options.given && this.layout.compare.join() !== Object.keys(data.compare).join()) this.ask('compare', this.layout.compare);
   }
 
   destroy() {
@@ -331,6 +348,7 @@ class ChartTool {
   // ---- what the browser remembers
 
   load() {
+    if (this.unsaved) return this.unsaved;
     try {
       const saved = JSON.parse(window.localStorage.getItem(STORE));
       return isObject(saved) ? saved : {};
@@ -340,9 +358,17 @@ class ChartTool {
   }
 
   save() {
+    // Another tab or another chart may have saved something since, so only this chart's own part is replaced
+    const saved = this.load(), { store } = this.options, { [this.symbol]: _, ...others } = cleanDrawings(saved.drawings), own = this.drawings[this.symbol];
+    const next = {
+      ...saved, ...(store ? { pages: { ...(isObject(saved.pages) ? saved.pages : {}), [store]: this.layout } } : { layout: this.layout }),
+      drawings: { ...others, ...(own && { [this.symbol]: own }) },
+    };
     try {
-      window.localStorage.setItem(STORE, JSON.stringify({ layout: this.layout, drawings: this.drawings }));
-    } catch { /* see load */ }
+      window.localStorage.setItem(STORE, JSON.stringify(next));
+    } catch {
+      this.unsaved = next; // see load
+    }
   }
 
   // ---- prices
@@ -350,6 +376,10 @@ class ChartTool {
   takeData(data) {
     const first = !this.symbol, moved = data.symbol !== this.symbol;
     this.data = data;
+    this.options = data.options;
+    if (moved) this.drawings = cleanDrawings(this.load().drawings);
+    if (this.options.height) this.root.style.setProperty('--height', `${this.options.height}px`);
+    if (this.options.given) this.layout.compare = Object.keys(data.compare);
     if (JSON.stringify(data.colors) !== JSON.stringify(this.colors)) {
       this.colors = data.colors;
       registerIndicators(this.colors);
@@ -358,7 +388,7 @@ class ChartTool {
     }
     this.root.classList.remove('waiting');
     this.symbol = data.symbol;
-    this.symbolButton.lastChild.textContent = data.symbol;
+    this.symbolButton.lastChild.textContent = this.title();
     this.daily = unpack(data.daily);
     this.intraday = unpack(data.intraday);
     this.others = Object.fromEntries(Object.entries(data.compare).map(([ticker, packed]) => [ticker, {
@@ -368,6 +398,7 @@ class ChartTool {
       this.layout.period = 'D';
       this.layout.range = '6M';
     }
+    if (this.layout.range && !this.reaches(this.layout.range)) this.layout.range = 'All';
     this.applyQuote();
     if (moved) {
       this.steps = [];
@@ -378,7 +409,7 @@ class ChartTool {
     this.drawIndicators();
     this.drawScale();
     if (moved) this.restoreDrawings();
-    if (moved && this.layout.range) this.showRange(this.layout.range, false);
+    if ((moved || (this.options.only && !this.moved)) && this.layout.range) this.showRange(this.layout.range, false);
     this.drawFooter();
   }
 
@@ -393,7 +424,7 @@ class ChartTool {
   }
 
   applyQuote() {
-    const quote = this.quote || window.offherdQuote, last = this.daily[this.daily.length - 1];
+    const quote = this.quote || (window.offherdQuotes || {})[this.symbol], last = this.daily[this.daily.length - 1];
     if (!quote || quote.symbol !== this.symbol || !quote.bar || !last) return false;
     const bar = { ...quote.bar, timestamp: quote.bar.time * 1000 };
     if (bar.timestamp < last.timestamp) return false;
@@ -416,7 +447,7 @@ class ChartTool {
     this.makeBars();
     const { type, span } = PERIODS[this.layout.period];
     const now = this.chart.getPeriod();
-    if (changedSymbol) this.chart.setSymbol({ ticker: this.symbol, pricePrecision: 2, volumePrecision: 0 });
+    if (changedSymbol) this.chart.setSymbol({ ticker: this.symbol, pricePrecision: this.options.digits, volumePrecision: 0 });
     if (!now || now.type !== type || now.span !== span) this.chart.setPeriod({ type, span });
     else if (!changedSymbol) this.chart.resetData();
   }
@@ -473,7 +504,8 @@ class ChartTool {
     if (!current) return [];
     const c = this.colors;
     const before = prev ? prev.close : current.open, change = before ? current.close / before - 1 : 0, color = change >= 0 ? c.up : c.down;
-    const part = (title, value) => ({ title: { text: `${title} `, color: c.muted }, value: { text: dollars(value), color: c.ink } });
+    const part = (title, value) => ({ title: { text: `${title} `, color: c.muted }, value: { text: `${written(value, this.options.digits)}${this.options.unit === '%' ? '%' : ''}`, color: c.ink } });
+    if (this.options.only) return [part(this.title(), current.close)];
     const parts = ['line', 'area'].includes(this.layout.type) ? [part('Close', current.close)]
       : [part('Open', current.open), part('High', current.high), part('Low', current.low), part('Close', current.close)];
     return [...parts, { title: { text: '', color }, value: { text: `${change >= 0 ? '+' : ''}${(100 * change).toFixed(2)}%`, color } }];
@@ -494,12 +526,13 @@ class ChartTool {
   // ---- indicators, scale and comparison
 
   drawIndicators() {
-    this.indicatorIds.forEach(id => this.chart.removeIndicator({ id }));
+    this.indicatorIds.filter(Boolean).forEach(id => this.chart.removeIndicator({ id }));
     this.indicatorIds = [];
     let used = 0, below = 0;
     const { lines } = this.colors;
     this.drawCompare();
     this.layout.indicators.forEach(({ key, settings }, place) => {
+      if (key === 'VOLUME' && !this.daily.some(bar => bar.volume)) return; // an index or a currency
       const spec = INDICATORS[key], id = `indicator_${place}`, onPrice = spec.where === 'price';
       const start = onPrice ? used : 0;
       const palette = lines.map((_, k) => ({ color: lines[(start + k) % lines.length], size: 1.5, style: 'solid', smooth: false }));
@@ -507,7 +540,7 @@ class ChartTool {
       else below += 1;
       this.chart.createIndicator({ name: `OFFHERD_${key}`, id, paneId: onPrice ? PRICE_PANE : `pane_${place}`, calcParams: settings, styles: { lines: palette } }, true);
       if (!onPrice) this.chart.setPaneOptions({ id: `pane_${place}`, height: this.root.classList.contains('narrow') ? 78 : 104, minHeight: 50 });
-      this.indicatorIds.push(id);
+      this.indicatorIds[place] = id;
     });
     // Parts below the price make the chart taller, so that the price never gets squeezed
     this.canvas.style.setProperty('--extra', `${Math.max(below - 2, 0) * 104}px`);
@@ -529,20 +562,45 @@ class ChartTool {
     this.chart.removeIndicator({ id: 'compare' });
     const tickers = this.layout.compare.filter(ticker => this.others[ticker]);
     if (!tickers.length) return;
-    const from = PERIODS[this.layout.period].from, { compared } = this.colors;
+    const from = PERIODS[this.layout.period].from, { compared } = this.colors, { rebase, unit, digits } = this.options;
     this.compareFrom = Math.max(this.chart.getVisibleRange().from, 0);
     this.compareLines = tickers.map(ticker => ({ ticker, closes: alignCloses(this.bars, this.others[ticker][from]) }));
     this.chart.createIndicator({
-      name: 'OFFHERD_COMPARE', id: 'compare', paneId: PRICE_PANE, extendData: { lines: this.compareLines, from: this.compareFrom },
+      name: 'OFFHERD_COMPARE', id: 'compare', paneId: PRICE_PANE, extendData: { lines: this.compareLines, from: this.compareFrom, rebase },
       figures: tickers.map(ticker => ({ key: ticker, title: `${ticker}: `, type: 'line' })), styles: { lines: tickers.map((_, i) => ({ color: compared[i], size: 2, style: 'solid', smooth: false })) },
       createTooltipDataSource: ({ indicator, crosshair }) => {
         const row = indicator.result[Math.min(crosshair.dataIndex ?? Infinity, indicator.result.length - 1)] || {};
-        return { name: 'Since the left edge', calcParamsText: '', features: this.chart.getStyles().indicator.tooltip.features, legends: tickers.map((ticker, i) => {
-          const change = row[`${ticker} change`];
-          return { title: { text: `${ticker} `, color: compared[i] }, value: { text: change === undefined ? 'n/a' : `${change >= 0 ? '+' : ''}${(100 * change).toFixed(1)}%`, color: compared[i] } };
-        }) };
+        const say = (name, value, color) => ({ title: { text: `${name} `, color }, value: { text: value, color } });
+        const percent = change => (change === undefined ? 'n/a' : `${change >= 0 ? '+' : ''}${(100 * change).toFixed(1)}%`);
+        const features = this.options.choose ? this.chart.getStyles().indicator.tooltip.features : [];
+        if (!rebase) {
+          return { name: '', calcParamsText: '', features, legends: tickers.map((ticker, i) => say(this.short(ticker), row[ticker] === undefined ? 'n/a' : `${written(row[ticker], digits)}${unit === '%' ? '%' : ''}`, compared[i])) };
+        }
+        const own = this.bars[Math.min(crosshair.dataIndex ?? Infinity, this.bars.length - 1)], first = this.bars[this.compareFrom];
+        return { name: 'Since the left edge', calcParamsText: '', features, legends: [say(this.title(), percent(own && first ? own.close / first.close - 1 : undefined), this.ownColor()),
+          ...tickers.map((ticker, i) => say(this.short(ticker), percent(row[`${ticker} change`]), compared[i]))] };
       },
     }, true);
+  }
+
+  title() {
+    return this.options.title || this.symbol;
+  }
+
+  short(ticker) {
+    return (this.options.labels || {})[ticker] || ticker;
+  }
+
+  ownColor() {
+    return ['line', 'area'].includes(this.layout.type) ? this.colors.accent : this.colors.ink;
+  }
+
+  // Whether the prices go back far enough for this range to show more than the one before it
+  reaches(name) {
+    const { months } = RANGES[name];
+    if (!months || months <= 6 || !this.daily.length) return true;
+    const shorter = Math.max(...Object.values(RANGES).map(range => range.months || 0).filter(count => count < months));
+    return this.daily[this.daily.length - 1].timestamp - this.daily[0].timestamp > shorter / 12 * YEAR;
   }
 
   moveCompareBase() {
@@ -552,7 +610,7 @@ class ChartTool {
       const from = Math.max(this.chart.getVisibleRange().from, 0);
       if (from === this.compareFrom) return;
       this.compareFrom = from;
-      this.chart.overrideIndicator({ id: 'compare', name: 'OFFHERD_COMPARE', extendData: { lines: this.compareLines, from } });
+      this.chart.overrideIndicator({ id: 'compare', name: 'OFFHERD_COMPARE', extendData: { lines: this.compareLines, from, rebase: this.options.rebase } });
     });
   }
 
@@ -560,7 +618,7 @@ class ChartTool {
     const wasPercent = this.layout.compare.length > 0;
     this.layout.compare = tickers;
     // Different prices only compare as percentages. The visitor can still pick another scale afterwards.
-    if (tickers.length && !wasPercent) this.layout.scale = 'percentage';
+    if (tickers.length && !wasPercent && this.options.rebase) this.layout.scale = 'percentage';
     if (!tickers.length && this.layout.scale === 'percentage') this.layout.scale = 'normal';
     this.drawCompare();
     this.drawScale();
@@ -589,8 +647,10 @@ class ChartTool {
   }
 
   showRange(name, remember = true) {
-    const range = RANGES[name], narrow = this.root.clientWidth < 700;
+    const range = RANGES[name], narrow = this.root.clientWidth < 500;
     let period = narrow && range.narrow ? range.narrow : range.period;
+    // A company with a short past gets smaller bars
+    if (range.all && this.daily.length && Date.now() - this.daily[0].timestamp < 21 * YEAR) period = Date.now() - this.daily[0].timestamp < 3 * YEAR ? 'D' : 'W';
     if (PERIODS[period].from === 'intraday' && !this.intraday.length) period = 'D';
     if (remember || period !== this.layout.period) this.setPeriod(period, name);
     this.moved = false;
@@ -598,7 +658,9 @@ class ChartTool {
     if (!this.bars.length) return;
     let since;
     const last = new Date(this.bars[this.bars.length - 1].timestamp);
-    if (range.days) {
+    if (range.all) {
+      since = -Infinity;
+    } else if (range.days) {
       const days = [...new Set(this.bars.map(bar => new Date(bar.timestamp).toISOString().slice(0, 10)))];
       since = Date.parse(days[Math.max(days.length - range.days, 0)]);
     } else {
@@ -750,7 +812,7 @@ class ChartTool {
       node.setAttribute('aria-haspopup', 'true');
       return node;
     };
-    this.symbolButton = menu('search', 'Change stock', () => this.searchMenu('Find a stock', this.data.names, ticker => this.changeSymbol(ticker)), this.data.symbol);
+    this.symbolButton = this.options.search ? menu('search', 'Change stock', () => this.searchMenu('Find a stock', this.data.names, ticker => this.changeSymbol(ticker)), this.title()) : el('b', {}, el('span', {}, this.title()));
     this.symbolButton.classList.add('symbol');
     this.periods = el('div', { class: 'group', role: 'group', 'aria-label': 'Length of each bar' });
     this.typeButton = menu('candles', 'Chart type', () => this.typeMenu(), null);
@@ -759,7 +821,7 @@ class ChartTool {
     this.redoButton = this.button('redo', 'Redo', () => this.step(this.undone, this.steps));
     this.expandButton = this.button('expand', 'Fill the window', () => this.expand());
     this.bar = el('div', { class: 'bar' }, this.symbolButton, this.periods, el('div', { class: 'group' }, this.typeButton,
-      menu('indicators', 'Indicators', () => this.indicatorMenu()), menu('compare', 'Compare', () => this.compareMenu()), this.scaleButton),
+      menu('indicators', 'Indicators', () => this.indicatorMenu()), this.options.choose ? menu('compare', 'Compare', () => this.compareMenu()) : null, this.options.rebase ? this.scaleButton : null),
       el('div', { class: 'group end' }, this.undoButton, this.redoButton, this.button('picture', 'Save as a picture', () => this.savePicture()), this.expandButton));
 
     this.toolButtons = { '': this.button('cursor', 'Move around, and select drawings', () => this.start(null)) };
@@ -799,7 +861,7 @@ class ChartTool {
   }
 
   drawBarButtons() {
-    this.periods.replaceChildren(...Object.entries(PERIODS).map(([key, period]) => {
+    this.periods.replaceChildren(...Object.entries(PERIODS).filter(([, period]) => !this.options.only || period.from === 'daily').map(([key, period]) => {
       const node = this.button(null, `${period.name} bars`, () => this.setPeriod(key), period.short);
       node.disabled = period.from === 'intraday' && !this.intraday.length;
       node.classList.toggle('on', key === this.layout.period);
@@ -809,7 +871,7 @@ class ChartTool {
   }
 
   drawFooter() {
-    const ranges = Object.entries(RANGES).map(([key, range]) => {
+    const ranges = Object.entries(RANGES).filter(([name, range]) => this.reaches(name) && !(this.options.only && PERIODS[range.period].from === 'intraday')).map(([key, range]) => {
       const node = this.button(null, range.about, () => this.showRange(key), key);
       node.classList.toggle('on', key === this.layout.range && !this.moved);
       node.disabled = PERIODS[range.period].from === 'intraday' && !this.intraday.length;
@@ -869,7 +931,8 @@ class ChartTool {
   }
 
   typeMenu() {
-    return this.choiceMenu('Chart type', TYPES, this.layout.type, key => {
+    const types = this.options.only ? { line: TYPES.line, area: TYPES.area } : TYPES;
+    return this.choiceMenu('Chart type', types, this.layout.type, key => {
       const rebuilt = (key === 'heikin') !== (this.layout.type === 'heikin');
       this.layout.type = key;
       this.chart.setStyles(this.styles());
@@ -892,7 +955,7 @@ class ChartTool {
       if (typed) found.sort((a, b) => rank(a) - rank(b));
       found = found.slice(0, 40);
       list.replaceChildren(...(found.length ? found.map(([ticker, name]) => el('button', { type: 'button', class: 'choice row', onclick: () => { this.closeMenu(); pick(ticker); } }, el('b', {}, ticker), el('small', {}, name)))
-        : [el('p', {}, 'Nothing found. This chart covers about 1,200 US stocks and four index funds.')]));
+        : [el('p', {}, 'Nothing found. This chart covers about 1,200 US stocks, and the main indexes, funds, currencies and commodities.')]));
     };
     input.addEventListener('input', show);
     input.addEventListener('keydown', event => {
@@ -922,14 +985,14 @@ class ChartTool {
 
   compareMenu() {
     const { compare } = this.layout, rows = compare.map((ticker, i) => {
-      const chip = el('span', { class: 'chip' }, el('i'), ticker, this.button('close', `Stop comparing with ${ticker}`, () => { this.closeMenu(); this.setCompare(compare.filter(other => other !== ticker)); }));
+      const chip = el('span', { class: 'chip' }, el('i'), this.short(ticker), this.button('close', `Stop comparing with ${ticker}`, () => { this.closeMenu(); this.setCompare(compare.filter(other => other !== ticker)); }));
       chip.style.setProperty('--swatch', this.colors.compared[i]);
       return chip;
     });
     const names = Object.fromEntries(Object.entries(this.data.names).filter(([ticker]) => ticker !== this.symbol && !compare.includes(ticker)));
     const first = Object.fromEntries(this.data.funds.filter(ticker => names[ticker]).map(ticker => [ticker, names[ticker]]));
-    const search = compare.length < MOST_COMPARED ? this.searchMenu('Compare with', { ...first, ...names }, ticker => this.setCompare([...compare, ticker]))
-      : [el('h3', {}, 'Compare with'), el('p', {}, `Up to ${MOST_COMPARED} at a time. Remove one to add another.`)];
+    const search = compare.length < MOST_CHOSEN ? this.searchMenu('Compare with', { ...first, ...names }, ticker => this.setCompare([...compare, ticker]))
+      : [el('h3', {}, 'Compare with'), el('p', {}, `Up to ${MOST_CHOSEN} at a time. Remove one to add another.`)];
     return rows.length ? [search[0], el('div', { class: 'chips' }, ...rows), ...search.slice(1)] : search;
   }
 
@@ -985,12 +1048,12 @@ class ChartTool {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = c.ink;
     ctx.font = `600 16px ${FONT}`;
-    ctx.fillText(`${this.symbol}  ${this.data.names[this.symbol] || ''}`, 12, top / 2 + 2, picture.width / scale - 220);
+    ctx.fillText(`${this.title()}  ${this.data.names[this.symbol] || ''}`, 12, top / 2 + 2, picture.width / scale - 220);
     ctx.fillStyle = c.muted;
     ctx.font = `500 13px ${FONT}`;
     ctx.textAlign = 'right';
     ctx.fillText(`${period.name} bars, ${this.data.brand}`, picture.width / scale - 12, top / 2 + 2);
-    el('a', { href: canvas.toDataURL('image/png'), download: `${this.symbol}-${period.short}.png` }).click();
+    el('a', { href: canvas.toDataURL('image/png'), download: `${this.title().replace(/[^\w. -]/g, '')}-${period.short}.png` }).click();
   }
 
   keys(event) {
@@ -1008,7 +1071,7 @@ class ChartTool {
 }
 
 function unpackCloses(packed) {
-  return packed ? packed.t.map((second, i) => ({ timestamp: second * 1000, close: packed.c[i] / 100 })) : [];
+  return packed ? packed.t.map((second, i) => ({ timestamp: second * 1000, close: packed.c[i] / PRICE_UNIT })) : [];
 }
 
 function bigNumber(value) {

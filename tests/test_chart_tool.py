@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 import chart_tool
 import charts_view
+import price_bars
 import price_signals as signals
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="Node isn't installed")
@@ -231,7 +232,7 @@ def test_every_indicator_copes_with_a_new_listing():
 def test_bars_are_packed_for_the_browser():
     table = bars(3)
     packed = chart_tool.pack(table)
-    assert packed["c"] == (table["close"] * 100).round().astype(int).tolist() and set(packed) == set("tohlcv")
+    assert packed["c"] == (table["close"] * 10_000).round().astype(int).tolist() and set(packed) == set("tohlcv")
     assert pd.Timestamp(packed["t"][0], unit="s", tz="America/New_York") == pd.Timestamp("2025-01-01 09:30", tz="America/New_York")
     assert chart_tool.seconds(pd.DatetimeIndex(["2026-07-01"]))[0] % 86400 == OPENING
     assert chart_tool.pack(pd.DataFrame()) is None
@@ -245,3 +246,29 @@ def test_the_library_keeps_its_license():
 def test_a_price_on_its_average_is_called_level():
     facts = {"last": 10.0, "belowHigh": 0.1, "fullYear": True, "over50": 0.001, "over200": -0.1}
     assert "level with its 50-day average and 10% below its 200-day average" in charts_view.facts_line(facts, "A")
+
+
+def test_every_chart_on_the_site_can_find_its_symbols():
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        import pandas as pd
+        import look
+        import site_chart
+        colors = look.colors(False)
+        assert site_chart.stock("AAPL", colors, "one") and not site_chart.stock("NOT-A-STOCK", colors, "none")
+        assert site_chart.compare(["SPY", "QQQ", "SPY"], colors, "several")
+        site_chart.lines(pd.DataFrame({"Fund": [1.0, 2], "Market": [1.0, None]}, index=pd.to_datetime(["2026-01-02", "2026-01-05"])), colors, "values", unit="%", together=False)
+        assert len(set(site_chart.line_colors(13, colors))) == 13
+
+    app = AppTest.from_function(page, default_timeout=60).run()
+    assert not app.exception
+
+
+def test_old_split_prices_keep_their_detail(tmp_path):
+    table = pd.DataFrame({"ticker": "A", "date": pd.to_datetime(["1980-12-12", "1980-12-15", "2026-12-24"]), "open": [0.0981, 0.0934, 345.671], "high": [0.0985, 0.0934, 346.0],
+                          "low": [0.0981, 0.0929, 340.0], "close": [0.0982, 0.093, 345.67], "volume": 10.0})
+    price_bars.save(table, tmp_path / "bars.parquet")
+    back = price_bars.read(tmp_path / "bars.parquet", "A")
+    assert back["close"].tolist() == pytest.approx([0.0982, 0.093, 345.67]) and back["open"].iloc[-1] == pytest.approx(345.67)
+    assert price_bars.last_day(tmp_path / "bars.parquet") == pd.Timestamp("2026-12-24")
