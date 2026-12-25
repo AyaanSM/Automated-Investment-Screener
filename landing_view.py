@@ -322,7 +322,7 @@ def draw_presets(stocks, prices, open_view):
     with st.container(key="block_strategies"):
         heading(
             "Popular strategies",
-            f"A strategy gives every company a score from 0 to 100, then ranks them. All four were run on {len(stocks):,} US "
+            f"A strategy gives every company a score from 0 to 100, then ranks them. Each one was run on {len(stocks):,} US "
             f"stocks, with prices through {prices.index.max():%B} {prices.index.max().day}.",
         )
         with st.container(key="landing_presets"):
@@ -330,7 +330,7 @@ def draw_presets(stocks, prices, open_view):
                 ranked = engine.compute_composite_score(stocks, *rules["weights"])
                 passing = engine.apply_hard_filters(ranked, **rules["filters"])
                 picks = ", ".join(passing["ticker"].head(TOP_PICKS)) or "None"
-                title = name.removesuffix(" (Default)")
+                title = name
                 with st.container(key=f"preset_row_{number}"):
                     about, count, top, action = st.columns([4.6, 1.6, 2.4, 1], vertical_alignment="center")
                     about.html(
@@ -389,8 +389,7 @@ def draw_backtest(open_view):
             open_view("Backtest")
     with right:
         try:
-            modified = (backtest_view.SNAPSHOTS_FILE.stat().st_mtime_ns, backtest_view.PRICES_FILE.stat().st_mtime_ns)
-            results = backtest_view.load_results(modified, strategies)
+            results = backtest_view.load_results()
         except FileNotFoundError:
             return
         metrics, dates = results["metrics"], results["values"].index
@@ -398,7 +397,7 @@ def draw_backtest(open_view):
         st.html(
             bars([
                 (
-                    "S&P 500 (the SPY fund)" if name == backtest.BENCHMARK else name.removesuffix(" (Default)"),
+                    "S&P 500 (the SPY fund)" if name == backtest.BENCHMARK else name,
                     value, f"{value:.1%}", name != backtest.BENCHMARK,
                 )
                 for name, value in yearly.items()
@@ -408,7 +407,7 @@ def draw_backtest(open_view):
             "returns.</p>"
         )
     # The Backtest page's own sentence, in this page's words.
-    verdict = backtest_view.describe(metrics, list(strategies)).replace("SPY", "the S&P 500")
+    verdict = backtest_view.describe(metrics, list(results["holdings"]))
     text.html(
         "<h2 class='block-title'>We test our own strategies, and show the result</h2>"
         f"<p class='block-note'>{html.escape(verdict)} Use {BRAND} to "

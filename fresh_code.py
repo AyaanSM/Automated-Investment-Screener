@@ -1,8 +1,8 @@
-"""Makes a running app pick up new code after a deploy. No Streamlit and no network.
+"""Makes a running app pick up new code after a deploy. No network.
 
-Streamlit Cloud pulls new files without restarting the app. app.py is read again on every visit, but
-the files it imports can stay in memory in their old form. New and old code then get mixed, and the
-page fails until someone reboots the app.
+Streamlit Cloud pulls new files without restarting the app. The files that app.py imports can stay in
+memory in their old form, and so can app.py itself for as long as any visitor has the app open. New and
+old code then get mixed, and pages fail until someone reboots the app.
 """
 
 import sys
@@ -13,6 +13,16 @@ FOLDER = Path(__file__).resolve().parent
 
 _lock = threading.Lock()
 _seen = None
+
+
+def forget_app():
+    """Make Streamlit read app.py from disk on the next run. It has no public call for this."""
+    from streamlit import runtime
+
+    if runtime.exists():
+        memory = getattr(runtime.get_instance(), "_script_cache", None)
+        if memory is not None:
+            memory.clear()
 
 
 def forget_changed_modules(folder=FOLDER):

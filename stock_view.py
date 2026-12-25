@@ -90,6 +90,7 @@ def failed_rules(stock, filters):
         ),
         "require_positive_fcf": lambda: "free cash flow is missing from the data"
         if pd.isna(row["freeCashflow"]) else f"free cash flow is {dollars(row['freeCashflow'])}",
+        "sp500_only": lambda: "it isn't in the S&P 500",
     }
     return [reasons[name]() for name, passed in checks.items() if not passed]
 
