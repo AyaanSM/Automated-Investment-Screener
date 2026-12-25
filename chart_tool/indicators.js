@@ -415,6 +415,14 @@ export function heikinAshi(bars) {
   });
 }
 
+// The place of the last bar that had closed when a range begins. Bars are dated by their start, so a week or a month
+// counts as closed when the next one begins within half a week, which allows for the weekend. A range in days begins before that day's first bar.
+export function startOfRange(bars, since, wide, byDay) {
+  if (!Number.isFinite(since)) return 0;
+  const by = since + (byDay ? 0 : wide ? 84 * HOUR : 12 * HOUR), closed = bars.findLastIndex((bar, i) => (wide ? i + 1 < bars.length && bars[i + 1].timestamp <= by : byDay ? bar.timestamp < by : bar.timestamp <= by));
+  return Math.max(closed, 0);
+}
+
 // The other stock's last close by the end of each bar, whatever the length of the bars.
 export function alignCloses(bars, other) {
   let k = -1;

@@ -28,7 +28,7 @@ const MODES = {
   technical: { name: 'Technical', about: 'The price, with indicators and drawing tools' }, fundamental: { name: 'Fundamental', about: 'Sales, profit, P/E and the rest of the business over time' },
 };
 const SCALES = {
-  normal: { name: 'Dollars', axis: 'normal' }, percentage: { name: 'Percent', axis: 'percentage', about: 'Change since the first bar in view' },
+  normal: { name: 'Dollars', axis: 'normal' }, percentage: { name: 'Percent', axis: 'offherdPercent', about: 'Change since the first bar in view' },
   logarithm: { name: 'Log', axis: 'logarithm', about: 'Equal steps are equal percentage gains' },
 };
 // The bars that suit each stretch of time, with a coarser choice for narrow screens
@@ -225,6 +225,22 @@ function fillCloud(ctx, result, xAxis, yAxis, colors) {
   ctx.restore();
 }
 
+// The library's own percent scale starts from a bar well left of the picture, so its numbers don't fit what is on show
+const toolOf = new WeakMap();
+function registerPercentScale() {
+  KLine.registerYAxis({
+    name: 'offherdPercent', minSpan: () => 0.01, displayValueToText: value => `${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+    valueToRealValue: (value, { range }) => (range.range ? (value - range.from) / range.range * range.realRange + range.realFrom : range.realFrom),
+    realValueToValue: (value, { range }) => (range.realRange ? (value - range.realFrom) / range.realRange * range.range + range.from : range.from),
+    createRange: ({ chart, defaultRange }) => {
+      const tool = toolOf.get(chart), base = tool && tool.bars && tool.bars[tool.baseBar()];
+      if (!base || !base.close) return defaultRange;
+      const part = value => 100 * (value / base.close - 1), from = part(defaultRange.from), to = part(defaultRange.to);
+      return { ...defaultRange, realFrom: from, realTo: to, realRange: to - from, displayFrom: from, displayTo: to, displayRange: to - from };
+    },
+  });
+}
+
 function registerCompare() {
   // Other stocks, moved to start where this one does at the left edge of the picture, so that the gap is the difference in return
   KLine.registerIndicator({
@@ -337,10 +353,12 @@ class ChartTool {
     registerTools();
     registerIndicators(this.colors);
     registerCompare();
+    registerPercentScale();
     this.chart = KLine.init(this.canvas, {
       timezone: 'America/New_York', styles: this.styles(), hotkey: { enabled: false }, zoomAnchor: { main: 'cursor', xAxis: 'last_bar' },
       layout: { barSpaceLimit: { min: 0.05, max: 60 } }, thousandsSeparator: { sign: ',' }, formatter: { formatDate: params => this.dateText(params), formatBigNumber: bigNumber },
     });
+    toolOf.set(this.chart, this);
     this.chart.setOffsetRightDistance(60);
     this.chart.setDataLoader({
       getBars: ({ callback }) => callback(this.bars, false),
@@ -579,14 +597,17 @@ class ChartTool {
   legend({ prev, current }) {
     if (!current) return [];
     const c = this.colors;
-    const before = prev ? prev.close : current.open, change = before ? current.close / before - 1 : 0, color = change >= 0 ? c.up : c.down;
+    // On week and month bars the newest one says how the day went, as every list on the site does, and older ones say what they cover
+    const { period } = this.layout, days = this.daily, wide = { W: ' in the week', M: ' in the month' }[period] || '';
+    const newest = wide && days.length > 1 && current.timestamp === this.bars[this.bars.length - 1].timestamp;
+    const before = newest ? days[days.length - 2].close : prev ? prev.close : current.open, change = before ? current.close / before - 1 : 0, color = change >= 0 ? c.up : c.down;
     const part = (title, value) => ({ title: { text: `${title} `, color: c.muted }, value: { text: `${written(value, this.options.digits)}${this.options.unit === '%' ? '%' : ''}`, color: c.ink } });
     if (this.options.only) return [part(this.title(), current.close)];
     if (this.options.given && this.options.rebase) return []; // every line's gain is written with the lines
     const small = this.root.classList.contains('narrow');
     const parts = small || ['line', 'area'].includes(this.layout.type) ? [part('Close', current.close)]
       : [part('Open', current.open), part('High', current.high), part('Low', current.low), part('Close', current.close)];
-    return [...parts, { title: { text: '', color }, value: { text: `${change >= 0 ? '+' : ''}${(100 * change).toFixed(2)}%`, color } }];
+    return [...parts, { title: { text: '', color }, value: { text: `${change >= 0 ? '+' : ''}${(100 * change).toFixed(2)}%${newest ? '' : wide}`, color } }];
   }
 
   dateText({ timestamp, type }) {
@@ -680,7 +701,7 @@ class ChartTool {
     const tickers = this.layout.compare.filter(ticker => this.others[ticker]);
     if (!tickers.length) return;
     const from = PERIODS[this.layout.period].from, { compared } = this.colors, { rebase, unit, digits } = this.options;
-    this.compareFrom = Math.max(this.chart.getVisibleRange().from, 0);
+    this.compareFrom = this.baseBar();
     this.compareLines = tickers.map(ticker => ({ ticker, closes: alignCloses(this.bars, this.others[ticker][from]) }));
     this.chart.createIndicator({
       name: 'OFFHERD_COMPARE', id: 'compare', paneId: PRICE_PANE, extendData: { lines: this.compareLines, from: this.compareFrom, rebase },
@@ -751,6 +772,13 @@ class ChartTool {
     return this.daily[this.daily.length - 1].timestamp - this.daily[0].timestamp > shorter / 12 * YEAR;
   }
 
+  // The bar that gains are counted from: where the chosen range starts, and otherwise the first one in the picture
+  baseBar() {
+    const last = Math.max((this.bars || []).length - 1, 0);
+    if (this.rangeStart !== null && this.rangeStart !== undefined && !this.moved && this.layout.range) return Math.min(this.rangeStart, last);
+    return Math.min(Math.max(Math.ceil(this.chart.getVisibleRange().realFrom), 0), last);
+  }
+
   // The compared lines again, after a new price or a new left edge
   moveCompare() {
     const from = PERIODS[this.layout.period].from;
@@ -762,7 +790,7 @@ class ChartTool {
     if (!this.compareLines || !this.layout.compare.length || this.moving) return;
     this.moving = requestAnimationFrame(() => {
       this.moving = 0;
-      const from = Math.max(this.chart.getVisibleRange().from, 0);
+      const from = this.baseBar();
       if (from === this.compareFrom) return;
       this.compareFrom = from;
       this.chart.overrideIndicator({ id: 'compare', name: 'OFFHERD_COMPARE', extendData: { lines: this.compareLines, from, rebase: this.options.rebase } });
@@ -803,7 +831,8 @@ class ChartTool {
 
   showRange(name, remember = true) {
     const range = RANGES[name], narrow = this.root.clientWidth < 500;
-    let period = narrow && range.narrow ? range.narrow : range.period;
+    // Lines stay clear with small bars, and then a phone gives the same gains as a computer
+    let period = narrow && range.narrow && !['line', 'area'].includes(this.layout.type) ? range.narrow : range.period;
     // A company with a short past gets smaller bars
     if (this.options.only) period = this.daily.length > 6000 ? 'W' : 'D'; // days, so that the change shown is from the very first value
     else if (range.all && this.daily.length && Date.now() - this.daily[0].timestamp < 21 * YEAR) period = Date.now() - this.daily[0].timestamp < 3 * YEAR ? 'D' : 'W';
@@ -813,7 +842,8 @@ class ChartTool {
     this.drawFooter();
     if (!this.bars.length) return;
     let since;
-    const last = new Date(this.bars[this.bars.length - 1].timestamp);
+    this.rangeStart = null;
+    const newest = PERIODS[period].from === 'daily' ? this.daily : this.bars, last = new Date(newest[newest.length - 1].timestamp); // a week's bar is dated by its first day
     if (range.all) {
       since = -Infinity;
     } else if (range.days) {
@@ -822,12 +852,20 @@ class ChartTool {
     } else {
       since = range.months ? new Date(last).setUTCMonth(last.getUTCMonth() - range.months) : Date.UTC(last.getUTCFullYear(), 0, 1);
     }
-    const count = Math.max(this.bars.filter(bar => bar.timestamp >= since).length, 5);
-    const { width } = this.chart.getSize(PRICE_PANE, 'main') || { width: 800 };
-    const gap = narrow ? 20 : 60;
-    this.chart.setOffsetRightDistance(gap);
-    this.chart.setBarSpace((width - gap) / count);
-    this.chart.scrollToRealTime();
+    // Gains count from the last close before the range, as everywhere else: a year's gain starts at the close a year ago
+    const start = startOfRange(this.bars, since, ['W', 'M'].includes(period), Boolean(range.days));
+    this.rangeStart = Math.max(Math.min(start, this.bars.length - 5), 0);
+    const count = this.bars.length - this.rangeStart, gap = narrow ? 20 : 60;
+    const place = again => {
+      const { width } = this.chart.getSize(PRICE_PANE, 'main') || { width: 800 };
+      this.chart.setOffsetRightDistance(gap);
+      this.chart.setBarSpace((width - gap) / count);
+      this.chart.scrollToRealTime();
+      // New prices can need a wider scale, which leaves less room for the bars
+      if (again) requestAnimationFrame(() => { if (this.root.isConnected && !this.moved && this.layout.range === name && this.canvas.clientWidth) place(false); });
+    };
+    place(true);
+    this.moveCompareBase();
   }
 
   // ---- drawings
