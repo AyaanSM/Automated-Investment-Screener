@@ -54,7 +54,7 @@ MEASURES = {
     "grossMargin": Measure("Gross margin", "quality", PERCENT, "Part of each dollar of revenue left after making or buying the products."),
     "operatingMargin": Measure("Operating margin", "quality", PERCENT, "Part of each dollar of revenue left after the costs of running the business."),
     "netMargin": Measure("Net margin", "quality", PERCENT, "Part of each dollar of revenue that ends up as profit."),
-    "roe": Measure("Return on equity", "quality", PERCENT, "A year's profit as a share of the shareholders' money in the company. Buybacks and debt can push it very high."),
+    "roe": Measure("Return on equity", "quality", PERCENT, "A year's profit as a share of the shareholders' average money in the company over that year. Buybacks and debt can push it very high."),
     "roce": Measure("Return on capital", "quality", PERCENT, "A year's operating income as a share of all the money put in, by owners and lenders."),
     "roa": Measure("Return on assets", "quality", PERCENT, "A year's profit as a share of everything the company owns."),
     "freeCashMargin": Measure("Free cash flow margin", "quality", PERCENT, "Part of each dollar of revenue that ends up as free cash."),
@@ -93,7 +93,7 @@ def _by_period(frame, financial):
     out = pd.DataFrame({
         "revenue": sales, "grossProfit": gross, "ebitda": lines["ebitda"], "operatingIncome": lines["ebit"], "netIncome": frame["netIncome"], "eps": frame["eps"], "freeCash": free,
         "grossMargin": over(gross, sales), "operatingMargin": over(lines["ebit"], sales), "netMargin": over(frame["netIncome"], sales),
-        "roe": over(frame["netIncome"], equity), "roce": over(lines["ebit"], equity + frame["debt"]), "roa": over(frame["netIncome"], frame["assets"]),
+        "roe": tables.return_on_equity(frame, equity), "roce": over(lines["ebit"], equity + frame["debt"]), "roa": over(frame["netIncome"], frame["assets"]),
         "equity": equity, "debt": frame["debt"], "cash": held.where(frame["cash"].notna()), "debtToEquity": over(frame["debt"], equity), "currentRatio": over(frame["currentAssets"], frame["currentLiabilities"]),
         "bookPerShare": equity / shares.where(shares > 0), "dividendPerShare": frame["dividends"] / shares.where(shares > 0), "buybacks": frame["buybacks"], "shares": shares,
         "freeCashMargin": over(free, sales), "cashFromProfit": over(frame["operatingCash"], frame["netIncome"]), "assetTurnover": over(sales, frame["assets"]),

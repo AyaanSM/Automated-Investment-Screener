@@ -84,23 +84,24 @@ def style(c):
     .co-brief .co-range {{margin-top: 10px;}}
 
     /* Key ratios in context, and the estimates */
-    :is(.co-card, .co-returns) td small, .co-est td small {{display: block; font-size: var(--small); line-height: 18px; color: {c["muted"]};}}
+    .co-est td small {{font-size: var(--small); line-height: 18px; margin-left: 6px; color: {c["muted"]};}}
     :is(.co-card, .co-est) td small.up {{color: {c["accent"]};}}
     :is(.co-card, .co-est) td small.down {{color: {down};}}
     .co-card.tall td:nth-child(2) {{font-weight: 500;}}
-    .co-card.tall :is(th, td) {{vertical-align: top;}}
+    .co-card td small {{display: inline-block; width: 64px; margin-left: 8px; text-align: left; font-size: var(--table); color: {c["muted"]};}}
+    .co-card.tall :is(th, td.none):nth-child(n+3) {{padding-right: 72px;}}
     .co-estimates {{display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px 48px; align-items: start;}}
     .co-est {{overflow-x: auto; scrollbar-width: thin;}}
     .co-est table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
-    .co-est :is(th, td) {{padding: 10px 0 10px 16px; border: 0; border-top: 1px solid {c["rule"]}; font-size: var(--text); line-height: 22px; text-align: right; vertical-align: top; font-weight: 400; white-space: nowrap; color: {c["ink"]};}}
+    .co-est :is(th, td) {{padding: 7px 0 7px 16px; border: 0; border-top: 1px solid {c["rule"]}; font-size: var(--text); line-height: 22px; text-align: right; vertical-align: top; font-weight: 400; white-space: nowrap; color: {c["ink"]};}}
     .co-est :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 0; padding-right: 8px; font-weight: 500; background: {c["surface"]};}}
     .co-est thead th {{border-top: 0; padding-top: 0; font-size: var(--table); line-height: 20px; font-weight: 500; vertical-align: bottom;}}
     .co-est :is(thead, th) small {{display: block; font-size: var(--small); font-weight: 400; line-height: 18px; color: {c["muted"]};}}
-    .co-est tr.quiet > * {{font-size: var(--table); font-weight: 400; color: {c["muted"]}; padding-top: 7px; padding-bottom: 7px;}}
+    .co-est tr.quiet > * {{font-size: var(--table); font-weight: 400; color: {c["muted"]}; border-top: 0; padding-top: 0;}}
     .co-target h3 {{font-size: var(--table); font-weight: 500; line-height: 20px; margin: 0; padding: 0; color: {c["muted"]};}}
     .co-target h3 + b {{font-size: var(--number); line-height: 1.3; font-weight: 600; color: {c["ink"]}; margin-right: 8px;}}
     .co-target p {{font-size: var(--small); line-height: 20px; margin: 2px 0 0; color: {c["muted"]};}}
-    .co-span {{position: relative; height: 6px; border-radius: 3px; margin: 14px 0 6px; background: {c["rule"]};}}
+    .co-span {{position: relative; height: 6px; border-radius: 3px; margin: 10px 0 6px; background: {c["rule"]};}}
     .co-span i {{position: absolute; top: 50%; left: var(--at); width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); background: {c["accent"]}; border: 3px solid {c["surface"]};}}
     .co-span i.now {{background: {c["ink"]};}}
     .co-ends {{display: flex; justify-content: space-between; gap: 12px; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
@@ -157,6 +158,10 @@ def style(c):
       .co-card.tall th:first-child {{white-space: normal;}}
       .co-own .co-table tbody.more th:first-child {{padding-left: 26px;}}
       .co-est :is(th, td) {{padding-left: 14px;}}
+      .co-est td small {{display: block; margin: 0;}}
+      .co-card td small {{display: block; width: auto; margin: 0; text-align: right; font-size: var(--small); line-height: 16px;}}
+      .co-card.tall :is(th, td.none):nth-child(n+3) {{padding-right: 0;}}
+      .co-card.tall :is(th, td) {{padding-top: 5px; padding-bottom: 5px;}}
     }}
     </style>""")
 
@@ -211,14 +216,14 @@ def summary(periods, row, compared, price_range):
 
 
 def _against(line, other):
-    """The figure to compare with, and in a word how the stock stands against it."""
+    """The figure to compare with, and beside it in a word how the stock stands against it."""
     if pd.isna(other):
         return cell("")
     side = brief.side(line.now, other, line.percent)
     if line.key in brief.PRICED:
-        word = {-1: "cheaper now", 0: "similar", 1: "pricier now"}[side]
+        word = {-1: "cheaper", 0: "similar", 1: "pricier"}[side]
     else:
-        word = {-1: "lower now", 0: "similar", 1: "higher now"}[side]
+        word = {-1: "lower", 0: "similar", 1: "higher"}[side]
     return f'<td>{_ratio(other, line.percent)}<small class="{_tone(side, line.better)}">{word}</small></td>'
 
 
@@ -232,14 +237,15 @@ def draw_cards(row, expected, today, compared, past_years, rivals):
 
     past = f"Past {past_years} years" if past_years else "Past years"
     lines = [(html.escape(line.name), [cell(_ratio(line.now, line.percent)), _against(line, line.usual), _against(line, line.rivals)], False) for line in compared]
-    against = f"Compared with {html.escape(', '.join(countries.short(name) for name in rivals))}. " if rivals else ""
-    inside = numbers(["Now", f"{past}<small>usual</small>", f"Competitors<small>middle of {len(rivals)}</small>"], lines) + f"<p>{against}From the companies' own reports. Debt is without leases, so it can differ from the figure under Capital structure.</p>" if lines else "<p>There isn't enough history to compare.</p>"
+    against = f"Competitors: {html.escape(', '.join(countries.short(name) for name in rivals))}. " if rivals else ""
+    inside = numbers(["Now", past, "Competitors"], lines) + f"<p>{against}Both columns show the middle value.{' Debt here is without leases.' if any(line.key == 'debtToEquity' for line in compared) else ''}</p>" if lines else "<p>There isn't enough history to compare.</p>"
     out = card("Against its past and its competitors", inside, "tall")
-    lines = [(name, [cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items()]
-    out += card("Valuation", numbers(["Last<small>12 months</small>", "Next<small>12 months</small>"], lines))
+    # A row that is empty from end to end, such as EV / EBITDA for a bank, only takes space.
+    lines = [(name, [cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items() if any(pd.notna(value) for value in pair)]
+    out += card("Valuation", numbers(["Last<small>12 months</small>", "Next<small>12 months</small>"], lines) if lines else "<p>Not available for this company.</p>")
     out += card("Capital structure", numbers([], [
-        *((name, [cell(_money(value))], False) for name, value in facts.capital(row).items()),
-        ("Debt to equity", [cell(plain(row["debtToEquity"], "{:.2f}x"))], False),
+        *((name, [cell(_money(value))], False) for name, value in facts.capital(row).items() if pd.notna(value)),
+        *([("Debt to equity", [cell(f'{row["debtToEquity"]:.2f}x')], False)] if pd.notna(row["debtToEquity"]) else []),
     ]))
     st.html(f'<div class="co-cards">{out}</div>')
 
@@ -271,13 +277,13 @@ def _estimate_table(years, quarters):
     def spread(ranges, form):
         if all(pd.isna(low) for low, _ in ranges):
             return ""
-        return "".join(line(name, [form(pair[i]) for pair in ranges], "quiet") for i, name in enumerate(("Lowest forecast", "Highest forecast")))
+        return line("Lowest to highest", [f"{form(low)} – {form(high)}" if pd.notna(low) and pd.notna(high) else "" for low, high in ranges], "quiet")
 
     head = "".join(
         f'<th scope="col">{period.name}<small>{"quarter" if i >= len(years) else "forecast" if period.forecast else "reported"}</small></th>' for i, period in enumerate(periods)
     )
     body = line("Sales<small>₹ crore</small>" if india else "Sales", [_growth_under(amount(p.sales), p.sales_growth) for p in periods])
-    body += spread([p.sales_range for p in periods], amount)
+    body += spread([p.sales_range for p in periods], amount if india else dollars)
     body += line("Profit per share", [_growth_under(eps(p.eps), p.eps_growth) for p in periods])
     body += spread([p.eps_range for p in periods], eps)
     if any(p.analysts > 0 for p in periods):
@@ -320,7 +326,7 @@ def draw_estimates(row, expected, today):
     blocks.words([
         ("Forecast", "The average of what analysts expect. They are often too hopeful"), ("Growth", "Shown under each forecast. For a year it is against the year before, and for a quarter against the same quarter a year before"),
         ("Profit per share", "The profit that belongs to one share, also called EPS. Analysts leave out one-off costs, so it can differ from the reported figure"),
-        ("Lowest and highest forecast", "The most careful and the most hopeful analyst. Far apart means that they disagree"),
+        ("Lowest to highest", "The most careful and the most hopeful analyst. Far apart means that they disagree"),
         ("Price target", "Where analysts think the price will be in about a year"),
     ])
 

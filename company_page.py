@@ -11,6 +11,7 @@ can be linked to, as in /stock?stock=AAPL#balance-sheet.
 import html
 import io
 import json
+import math
 import re
 
 import numpy as np
@@ -41,8 +42,8 @@ from stock_view import dollars
 from today_view import price_now, quote
 
 SECTIONS = {
-    "about": "About", "key-numbers": "Key numbers", "estimates": "Estimates", "chart": "Chart", "quarter": "This quarter", "news": "News", "analysis": "Pros & cons", "returns": "Returns",
-    "peers": "Peers", "financials": "Financials", "investors": "Investors", "documents": "Documents", "score": "Score",
+    "about": "About", "key-numbers": "Key numbers", "estimates": "Estimates", "chart": "Chart", "quarter": "This quarter", "news": "News", "analysis": "Pros & cons",
+    "peers": "Peers", "financials": "Financials", "returns": "Returns", "investors": "Investors", "documents": "Documents", "score": "Score",
 }
 # The tabs of the financials block, by the name an address can use, as in /stock?stock=AAPL#balance-sheet
 FINANCIALS = {"quarters": "Quarterly P&L", "profit-loss": "Yearly P&L", "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios"}
@@ -69,12 +70,11 @@ PLAIN_ROWS = {  # what a line in a statement means, where statement_tables.py ha
     "Paid as dividends": "Cash paid out to shareholders",
 }
 QUIET_ROWS = {"Free Cash Flow", "CFO/OP %"}  # rows in gray, because they are worked out from the ones above
-PEERS = 6
+PEERS = 6  # in the peer table, and behind the competitors' figures above it
 LOWEST_BOOK = 0.02  # anything lower is a mistake: Yahoo divides Berkshire's book value by its other kind of shares
-RIVALS = 5  # shown among the key numbers
 ANNOUNCEMENT_DAYS = 90  # how far back the company's own filings can fill up a short list of news
 CHART_HEIGHT = 480
-SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Beta", "Volatility")  # already among the key numbers
+SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Debt to equity", "Beta", "Volatility")  # already among the key numbers
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 INVESTED = 10_000  # the example amount under Historical returns
 OWN_GROUPS = ("Most traded", LISTED)  # what tickers.csv says about a stock that is in no index
@@ -158,14 +158,10 @@ def _style(c):
     .st-key-stock_actions > :has(.st-key-browser-store-watchlist) {{position: absolute;}}
     .st-key-stock_actions button {{min-height: 44px; padding: 10px 16px;}}
     .st-key-stock_actions button p {{white-space: nowrap;}}
-    .co-ratios {{display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px 24px; margin: 0 !important; padding: 0 !important; list-style: none;}}
-    .co-ratios li {{margin: 0; min-width: 0; font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
-    .co-ratios b {{display: block; font-size: var(--block-title); font-weight: 500; line-height: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
+    .co-ratios {{display: grid; grid-template-rows: repeat(var(--wide), auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 40px; margin: 0 !important; padding: 0 !important; list-style: none;}}
+    .co-ratios li {{display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; min-width: 0; border-top: 1px solid {c["rule"]}; font-size: var(--table); line-height: 22px; color: {c["muted"]};}}
+    .co-ratios b {{font-size: var(--text); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
     .co-ratios b u {{font-weight: 400; text-decoration: none; color: {c["soft"]};}}
-    .co-kin {{display: flex; flex-wrap: wrap; gap: 4px 40px; font-size: var(--text); line-height: 24px; padding-top: 10px; border-top: 1px solid {c["rule"]}; color: {c["muted"]};}}
-    .co-kin b {{font-weight: 500; margin-left: 8px; color: {c["ink"]};}}
-    .co-kin a {{color: {c["link"]}; text-decoration: none; margin-left: 10px; font-weight: 500;}}
-    .co-kin a:hover {{text-decoration: underline;}}
     .co-about p {{font-size: var(--text); line-height: 25px; margin: 0; color: {c["ink"]};}}
     .co-about p.co-credit {{font-size: var(--small); line-height: 20px; margin-top: 2px; color: {c["muted"]};}}
     .co-about :is(p, dd) a, .co-credit a {{color: {c["link"]}; text-decoration: none;}}
@@ -211,11 +207,10 @@ def _style(c):
 
     /* News */
     .co-news {{list-style: none; margin: 0 !important; padding: 0 !important;}}
-    .co-news li {{margin: 0; padding: 9px 0; border-top: 1px solid {c["rule"]};}}
-    .co-news li:first-child {{border-top: 0; padding-top: 2px;}}
+    .co-news li {{display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin: 0; padding: 6px 0; border-top: 1px solid {c["rule"]};}}
     .co-news a {{font-size: var(--text); font-weight: 500; line-height: 23px; color: {c["ink"]}; text-decoration: none;}}
     .co-news a:hover {{text-decoration: underline;}}
-    .co-news small {{display: block; font-size: var(--small); line-height: 20px; margin-top: 1px; color: {c["muted"]};}}
+    .co-news small {{flex: none; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
 
     /* Tables reach the block's edges */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
@@ -250,13 +245,17 @@ def _style(c):
     {" ".join(f".co-groups:has(.g{i}:checked) + .co-table tbody.g{i}{',' if i < 5 else ''}" for i in range(6))} {{display: table-row-group !important;}}
     .co-table tbody.group > tr > * {{padding-top: 16px; font-weight: 500;}}
     .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: var(--small); font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 10px; padding-bottom: 10px;}}
-    .co-table tr.own > * {{font-weight: 500;}}
+    .co-table tr.own > * {{font-weight: 500; background: {c["stripe2"]};}}
+    .co-peers thead tr.over th {{border-bottom: 0; padding-bottom: 0; text-align: left; font-size: var(--small); font-weight: 400;}}
+    .co-peers .first {{border-left: 1px solid {c["rule"]};}}
+    .co-peers :is(th, td) {{padding-top: 8px; padding-bottom: 8px;}}
+    .co-peers td.none {{color: {c["soft"]};}}
     .co-groups + .co-table :is(th, td):first-child {{min-width: 184px;}}
     .co-table tr.quiet a {{color: {c["muted"]};}}
     [class*="st-key-co_peer_buttons"], :has(> [class*="st-key-co_peer_buttons"]) {{display: none;}}
     .st-key-company :is(:has(> [data-testid="stHtml"] > .block-anchor), :has(> [class*="st-key-browser-store"])) {{position: absolute; width: 1px;}}
 
-    .co-sides {{display: grid; gap: 14px;}}
+    .co-sides {{display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;}}
     .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 12px 16px 10px;}}
     .co-side.good {{border-color: {c["good"]};}}
     .co-side h3 {{font-size: var(--text); font-weight: 600; line-height: 22px; margin: 0 0 6px; padding: 0; color: {c["ink"]};}}
@@ -273,12 +272,9 @@ def _style(c):
     .co-doc li.pair b {{font-weight: 500; white-space: nowrap; text-align: right;}}
     .co-doc small {{display: block; color: {c["muted"]}; font-size: var(--small); line-height: 20px;}}
     @media (max-width: 1500px) {{ .st-key-co_bar button p {{display: none;}} }}
-    @media (max-width: 1250px) {{
-      .co-ratios {{grid-template-columns: repeat(5, 1fr);}}
-    }}
     @media (max-width: 1000px) {{
       .co-docs {{grid-template-columns: 1fr 1fr;}}
-      .co-ratios {{grid-template-columns: repeat(4, 1fr);}}
+      .co-ratios {{grid-template-rows: repeat(var(--narrow), auto);}}
       .co-about dl {{grid-template-columns: 1fr 1fr;}}
       .co-cards {{grid-template-columns: minmax(0, 1fr); grid-template-rows: none;}}
       .co-card.tall {{grid-row: auto;}}
@@ -293,10 +289,14 @@ def _style(c):
       .st-key-company [class*="st-key-block_"] {{padding: 14px 16px; border-radius: 0; border-width: 1px 0;}}
       .co-table {{margin: 0 -16px 8px;}}
       .co-table :is(th, td):first-child {{padding-left: 16px; min-width: 113px; max-width: 113px;}}
+      .co-peers :is(th, td):first-child {{min-width: 126px; max-width: 126px;}}
       .co-groups + .co-table :is(th, td):first-child {{min-width: 128px; max-width: 128px;}}
       .co-top {{flex-direction: column; align-items: flex-start;}}
       .co-links {{gap: 0 20px;}}
-      .co-ratios {{grid-template-columns: 1fr 1fr; gap: 10px 20px;}}
+      .co-news li {{display: block;}}
+      .co-news small {{display: block;}}
+      .co-ratios {{gap: 0 20px;}}
+      .co-ratios b {{font-size: var(--table);}}
       .co-tiles {{grid-template-columns: 1fr 1fr; gap: 10px 20px;}}
       .co-tiles div:first-child {{grid-column: 1 / -1;}}
       .co-groups {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px;}}
@@ -568,7 +568,7 @@ def draw_about(table, ticker, chief, today):
 
 
 def ratio_grid(row, extra):
-    """The key numbers, then any the visitor added."""
+    """The key numbers as a table that reads down its columns, then any the visitor added."""
     price = row["price"]
     high, low = (max(row["yearHigh"], price), min(row["yearLow"], price)) if pd.notna(row.get("yearHigh")) else (np.nan, np.nan)
 
@@ -582,13 +582,15 @@ def ratio_grid(row, extra):
     pairs = [
         ("Market cap", dollars(row["marketCap"])),
         ("Price", panels.exact(price)),
-        ("Year high / low", "n/a" if pd.isna(high) else f"{panels.exact(high, 0)} / {panels.written(low, '{:,.0f}')}" if low >= 10 else f"{panels.exact(high)} / {low:,.2f}"),
+        ("Year high", panels.exact(high)),
+        ("Year low", panels.exact(low)),
         ("P/E", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
         ("Forward P/E", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
         ("Book value", panels.exact(book)),
         ("Dividend yield", plain(row["dividendYield"] * 100, "{:.2f}%")),
         ("ROCE", percent(row["roce"])),
         ("ROE", percent(row["returnOnEquity"])),
+        ("Debt to equity", plain(row["debtToEquity"], "{:.2f}")),
         ("Beta (5 years)", plain(row["beta"], "{:.2f}")),
         ("Volatility (1 year)", percent(row["volatility"])),
         ("Volume (10 days)", panels.count(row["averageVolume10d"])),
@@ -599,7 +601,8 @@ def ratio_grid(row, extra):
         pairs.pop()
     frame = row.to_frame().T
     pairs += [(data.words(name), show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
-    st.html('<ul class="co-ratios">' + "".join(f"<li>{html.escape(name)}<b>{_with_units(value)}</b></li>" for name, value in pairs) + "</ul>")
+    lines = "".join(f"<li><span>{html.escape(name)}</span><b>{_with_units(value)}</b></li>" for name, value in pairs)
+    st.html(f'<ul class="co-ratios" style="--wide: {math.ceil(len(pairs) / 4)}; --narrow: {math.ceil(len(pairs) / 2)}">{lines}</ul>')
 
 
 def _with_units(value):
@@ -646,7 +649,7 @@ def draw_top(ticker, table, sheets, score, watch_button, periods, compared):
 
 
 def draw_key_numbers(table, ticker):
-    """The key numbers, with the industry and its nearest competitors underneath."""
+    """The key numbers, with what they mean underneath."""
     row = table.loc[ticker]
     names = [name for name in data.metrics() if name not in SHOWN]
     saved = browser_store.read("ratios", [])
@@ -661,13 +664,6 @@ def draw_key_numbers(table, ticker):
                 placeholder="Such as operating margin", format_func=data.words,
             )
     ratio_grid(row, saved)
-    rivals = closest_peers(table, ticker, RIVALS)
-    links = " ".join(f'<a href="?stock={html.escape(other)}" data-peer="r{i}" target="_self" title="{html.escape(str(table.at[other, "company"]))}">{html.escape(countries.short(other))}</a>' for i, other in enumerate(rivals))
-    industry = f'<span>Industry<b>{html.escape(str(row["industry"]))}</b></span>' if pd.notna(row.get("industry")) else ""
-    st.html(f'<div class="co-kin">{industry}<span>Competitors{links}</span></div>')
-    with st.container(key="co_peer_buttons_rivals"):
-        for i, other in enumerate(rivals):
-            st.button(countries.short(other), key=f"peer_r{i}", on_click=stock_view.open_stock, args=(other,))
     blocks.words([
         ("P/E", blocks.explain("P/E")), ("Forward P/E", blocks.explain("Forward P/E")), ("Book value", "What the company owns per share, after its debts"),
         ("Dividend yield", blocks.explain("Dividend yield")), ("ROCE", blocks.explain("ROCE")), ("ROE", blocks.explain("Return on equity")),
@@ -773,7 +769,7 @@ def draw_chart(ticker, colors):
         st.info("There isn't enough data for this chart. The company may be newly listed.")
 
 
-def draw_news(ticker, company, now):
+def draw_news(ticker, now):
     """The newest headlines. A company that is seldom in the news gets its own announcements as well."""
     seen = set()
     items = [(item["title"], f"{item['publisher']} · {company_news.ago(item['time'], now)}", item["link"], item["time"]) for item in company_news.top(data.news_of(ticker))]
@@ -784,13 +780,13 @@ def draw_news(ticker, company, now):
             when = int(pd.Timestamp(r.filed).timestamp())
             if len(items) < company_news.SHOWN and now - when < ANNOUNCEMENT_DAYS * 86400 and (r.topic, when) not in seen:
                 seen.add((r.topic, when))
-                items.append((r.topic, f"Announced by {company} to the SEC · {company_news.ago(when, now)}", r.url, when))
+                items.append((r.topic, f"Company announcement · {company_news.ago(when, now)}", r.url, when))
     if not items:
         st.html('<p class="co-note">No headlines in the past weeks.</p>')
         return
     items.sort(key=lambda item: -item[3])
     st.html('<ul class="co-news">' + "".join(f"<li>{_link(url, title)}<small>{html.escape(source)}</small></li>" for title, source, url, _ in items) + "</ul>")
-    st.html(f'<p class="co-note co-credit">Headlines open on the publisher\'s site. Found through {_link("https://www.gdeltproject.org/", "the GDELT Project")} and picked by rules, so one can be off the mark.</p>')
+    st.html(f'<p class="co-note co-credit">Found through {_link("https://www.gdeltproject.org/", "the GDELT Project")} and picked by rules, so one can be off the mark.</p>')
 
 
 def draw_analysis(periods, row):
@@ -810,50 +806,61 @@ def _trail(row):
     return " › ".join(html.escape(str(part)) for part in dict.fromkeys((row["sector"], row["industry"])) if pd.notna(part))
 
 
-def draw_peers(ticker, table):
+def draw_peers(ticker, table, rivals):
+    """The stock on top, then its competitors by size. The columns stand in groups, from the price to the debt."""
     row = table.loc[ticker]
-    same = table[table["industry"].eq(row["industry"])] if pd.notna(row.get("industry")) else table.iloc[0:0]
-    group = same if len(same) > 2 else table[table["sector"].eq(row["sector"])]
-    everyone = st.session_state.get("co_all_peers", False) and len(group) > PEERS + 1
-    chosen = group if everyone else table.loc[[ticker, *closest_peers(table, ticker, PEERS)]]
-    chosen = chosen.sort_values("marketCap", ascending=False)
+    industry = table.index[table["industry"].eq(row["industry"])] if pd.notna(row.get("industry")) else table.index[:0]
+    group = industry.union(rivals).drop(ticker, errors="ignore")
+    everyone = st.session_state.get("co_all_peers", False) and len(group) > PEERS
+    others = table.loc[group if everyone else rivals].sort_values("marketCap", ascending=False)
+    chosen = pd.concat([table.loc[[ticker]], others])
     country = country_choice.current()
-    sign, large, billion, small, million = ("$", "$ billion", 1e9, "$ million", 1e6) if country is countries.US else ("₹", "₹ crore", countries.CRORE, "₹ crore", countries.CRORE)
-    columns = [
-        (sign, "Price", chosen["price"], "{:,.2f}"), ("", "P/E", chosen["trailingPE"].where(chosen["trailingPE"] > 0), "{:,.1f}"),
-        (large, "Mar Cap", chosen["marketCap"] / billion, "{:,.1f}" if country is countries.US else "{:,.0f}"), ("", "Div Yld", chosen["dividendYield"] * 100, "{:.1f}%"),
-        (small, "Profit Qtr", chosen["quarterIncome"] / million, "{:,.0f}"), ("a year", "Profit growth", chosen["quarterIncomeGrowth"] * 100, "{:,.0f}%"),
-        (small, "Sales Qtr", chosen["quarterSales"] / million, "{:,.0f}"), ("a year", "Sales growth", chosen["quarterSalesGrowth"] * 100, "{:,.0f}%"),
-        ("", "ROCE", chosen["roce"] * 100, "{:.0f}%"),
-    ]
+    sign, large, billion = ("$", "$ billion", 1e9) if country is countries.US else ("₹", "₹ crore", countries.CRORE)
+    # Foreign companies have no quarterly statements here, but Yahoo gives their latest quarter's growth.
+    sales, profit = (chosen[own].combine_first(chosen[yahoo]) for own, yahoo in (("quarterSalesGrowth", "revenueGrowth"), ("quarterIncomeGrowth", "earningsGrowth")))
+    above = {name: chosen[name].where(chosen[name] > 0) for name in ("trailingPE", "forwardPE", "evToEbitda")}  # a multiple of a loss means nothing
+    groups = {
+        "Size and price": [(large, "Market cap", chosen["marketCap"] / billion, "{:,.1f}" if country is countries.US else "{:,.0f}"), (sign, "Price", chosen["price"], "{:,.2f}"), ("", "1 year", chosen["return1y"] * 100, "{:+,.0f}%")],
+        "Valuation": [("", "P/E", above["trailingPE"], "{:,.1f}"), ("next year", "P/E", above["forwardPE"], "{:,.1f}"), ("", "EV / EBITDA", above["evToEbitda"], "{:,.1f}"), ("", "Dividend", chosen["dividendYield"] * 100, "{:.1f}%")],
+        "Growth in a year": [("", "Sales", sales * 100, "{:+,.0f}%"), ("", "Profit", profit * 100, "{:+,.0f}%")],
+        "Profitability": [("", "Net margin", chosen["profitMargins"] * 100, "{:,.0f}%"), ("", "ROE", chosen["returnOnEquity"] * 100, "{:,.0f}%"), ("", "ROCE", chosen["roce"] * 100, "{:,.0f}%")],
+        "Debt": [("", "To equity", chosen["debtToEquity"], "{:,.2f}")],
+    }
+    # A column without a single figure, such as debt to equity among banks, is left out.
+    groups = {name: kept for name, inside in groups.items() if (kept := [column for column in inside if pd.to_numeric(column[2]).notna().any()])}
+    columns = [(*column, "first" if not i else "") for inside in groups.values() for i, column in enumerate(inside)]
 
     def cells(at):
-        found = (pd.to_numeric(values).pipe(at) for _, _, values, _ in columns)
-        return "".join(f"<td>{'' if pd.isna(value) else panels.written(value, form)}</td>" for value, (*_, form) in zip(found, columns))
+        out = ""
+        for _, _, values, form, kind in columns:
+            value = at(pd.to_numeric(values))
+            text = "n/a" if pd.isna(value) else re.sub(r"^[+-](0(?:\.0+)?%?)$", r"\1", panels.written(value, form))
+            out += f'<td class="{kind}{" none" if pd.isna(value) else ""}">{text}</td>'
+        return out
 
-    head = "".join(f'<th scope="col"><small>{unit}</small>{name}</th>' for unit, name, *_ in columns)
+    over = "".join(f'<th scope="colgroup" colspan="{len(inside)}" class="first">{name}</th>' for name, inside in groups.items())
+    head = "".join(f'<th scope="col" class="{kind}"><small>{unit}</small>{name}</th>' for unit, name, _, _, kind in columns)
     body = ""
     for i, (other, line) in enumerate(chosen.iterrows()):
-        name = html.escape(str(line["company"]))
+        name = html.escape(re.sub(r" (Limited|Ltd\.?)$", "", str(line["company"])))
         name = name if other == ticker else f'<a href="?stock={html.escape(other)}" data-peer="{i}" target="_self">{name}</a>'
-        kind = " ".join(word for word, wanted in (("odd", i % 2 == 0), ("own", other == ticker)) if wanted)
-        body += f'<tr class="{kind}"><th scope="row">{name}</th>{cells(lambda values, i=i: values.iloc[i])}</tr>'
-    foot = f'<tr><th scope="row">Median of {len(chosen)}</th>{cells(lambda values: values.median())}</tr>'
-    st.html(f'<div class="co-table"><table><thead><tr><th>Company</th>{head}</tr></thead><tbody>{body}</tbody><tfoot>{foot}</tfoot></table></div>')
+        body += f'<tr class="{"own" if other == ticker else ""}"><th scope="row">{name}</th>{cells(lambda values, i=i: values.iloc[i])}</tr>'
+    foot = f'<tr><th scope="row">Middle of the {len(others)} others</th>{cells(lambda values: values.iloc[1:].median())}</tr>'
+    st.html(f'<div class="co-table co-peers"><table><thead><tr class="over"><th></th>{over}</tr><tr><th>Company</th>{head}</tr></thead><tbody>{body}</tbody><tfoot>{foot}</tfoot></table></div>')
     with st.container(key="co_peer_buttons"):
         for i, other in enumerate(chosen.index):
             st.button(countries.short(other), key=f"peer_{i}", on_click=stock_view.open_stock, args=(other,))
     blocks.words([
-        ("P/E", blocks.explain("P/E")), ("Mar Cap", "What the whole company is worth"), ("Div Yld", blocks.explain("Dividend yield")),
-        ("Qtr", "The latest three months reported"), ("ROCE", blocks.explain("ROCE")),
-        ("Median", "The middle of the list, with half above it and half below"),
+        ("Market cap", "What the whole company is worth"), ("1 year", "The return over the past year, with dividends"), ("P/E", blocks.explain("P/E")),
+        ("P/E next year", blocks.explain("Forward P/E")), ("EV / EBITDA", blocks.explain("EV to EBITDA")), ("Growth in a year", "The latest reported quarter against the same quarter a year before"),
+        ("Net margin", blocks.explain("Net margin")), ("ROE", blocks.explain("Return on equity")), ("ROCE", blocks.explain("ROCE")), ("Debt to equity", blocks.explain("Debt to equity")),
+        ("Middle", "Half of the other companies are above it and half below"), ("n/a", "Not available, or it would mean nothing, such as a P/E after a loss"),
     ])
     left, right = st.columns(2, vertical_alignment="center")
-    if len(group) > PEERS + 1:
+    if len(group) > PEERS:
         left.toggle(f"Show all {len(group)}", key="co_all_peers")
-    others = [t for t in chosen.index if t != ticker][:5]
     with right.container(horizontal=True, horizontal_alignment="right"):
-        data.link_to("Compare", "Detailed comparison", ":material/compare_arrows:", stocks=",".join([ticker, *others]))
+        data.link_to("Compare", "Detailed comparison", ":material/compare_arrows:", stocks=",".join([ticker, *rivals]))
 
 
 def reports_of(ticker):
@@ -916,7 +923,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         "Profit and loss": tables.income_table(with_ttm) if has else none,
         "Balance sheet": tables.balance_table(periods) if has else none,
         "Cash flow": tables.cash_table(years, row["sector"]) if has else none,
-        "Ratios": company_ratios.ratio_table(periods, _closes_of(ticker), row["sector"], facts.multiples(row)) if has else none,
+        "Ratios": company_ratios.ratio_table(periods, _closes_of(ticker), row["sector"], {**facts.multiples(row), "roe": row["returnOnEquity"]}) if has else none,
     }
     country = country_choice.current()
     if country is countries.INDIA:
@@ -930,11 +937,8 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             table.at[ticker, "roce"] = found.values[-1]
             row = table.loc[ticker]
 
-    # Competitors without statements, such as foreign banks, can't be measured the same way, so the next ones stand in.
-    rivals = {}
-    for other in closest_peers(table, ticker, 3 * RIVALS):
-        if len(rivals) < RIVALS and len(theirs := data.load_periods(other)):
-            rivals[other] = (table.loc[other], theirs)
+    # The same companies stand in the peer table and behind the competitors' figures above it.
+    rivals = {other: (table.loc[other], data.load_periods(other)) for other in closest_peers(table, ticker, PEERS)}
     compared, past_years = brief.compare(row, periods, _closes_of(ticker), list(rivals.values()))
 
     ranked = screen.universe
@@ -954,30 +958,25 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         with blocks.block("key-numbers"):
             draw_key_numbers(table, ticker)
         panels.draw_cards(row, expected, today, compared, past_years, list(rivals))
-        with blocks.block("estimates", "Analyst estimates", "What analysts expect the company to sell and earn."):
+        with blocks.block("estimates", "Analyst estimates"):
             panels.draw_estimates(row, expected, today)
         with blocks.block("chart", "Chart"):
             draw_chart(ticker, colors)
         end, changes = brief.latest_quarter(periods, row["sector"])
         with blocks.block("quarter", "What changed this quarter", f"The three months to {_month(end)}, the latest reported." if end is not None else ""):
             panels.draw_quarter(ticker, changes, today)
+        if country.filings:  # no news is collected for India
+            with blocks.block("news", "Latest news"):
+                draw_news(ticker, int(pd.Timestamp.now(tz="UTC").timestamp()))
         with st.container(key="co_reading"):
-            if country.filings:
-                left, right = st.columns([1.25, 1], gap="small")
-                with left, blocks.block("news", "Latest news", fill=True):
-                    draw_news(ticker, row["company"], int(pd.Timestamp.now(tz="UTC").timestamp()))
-                pros = flagged = right
-            else:  # no news is collected for India
-                pros, flagged = st.columns([1.25, 1], gap="small")
-            with pros, blocks.block("analysis", "Pros and cons", fill=not country.filings):
+            pros, flagged = st.columns([1.8, 1], gap="small")
+            with pros, blocks.block("analysis", "Pros and cons", fill=True):
                 draw_analysis(periods, row)
             with flagged, blocks.block("flags", "Red flags in the filings" if country.filings else "Red flags in the accounts",
                                        "Warning signs in its reports to the SEC." if country.filings else "Warning signs in its yearly reports.", fill=True):
                 draw_stock_flags(ticker)
-        with blocks.block("returns", "Historical returns"):
-            draw_returns(ticker, row, periods, today)
-        with blocks.block("peers", "Peer comparison", f"Similar companies side by side. {_trail(row)}"):
-            draw_peers(ticker, table)
+        with blocks.block("peers", "Peer comparison", f"The companies closest to it in business and size. {_trail(row)}"):
+            draw_peers(ticker, table, list(rivals))
         with blocks.block("financials", "Financials", units):
             tabs = dict(zip(FINANCIALS, st.tabs(list(FINANCIALS.values()))))
             with tabs["quarters"]:
@@ -990,6 +989,8 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
                 draw_table(sheets["Cash flow"])
             with tabs["ratios"]:
                 draw_table(sheets["Ratios"])
+        with blocks.block("returns", "Historical returns"):
+            draw_returns(ticker, row, periods, today)
         with blocks.block("investors", "Shareholding pattern", "Who owns the company. Press + to see the names."):
             shares = tables.share_table(periods) if has else none
             panels.draw_owners(ticker, row, table_html(_in_crores(shares) if country is countries.INDIA else shares) if shares.rows else "")

@@ -21,6 +21,7 @@ REPORT_LAG = 45  # days from a period's end until most companies have reported i
 MOST_PE = 200  # a multiple above this only says that profit was close to zero
 FEW_YEARS = 3
 EQUITY_RETURN = "Return on equity"
+NEAR_A_YEAR = 25  # days that two fiscal years' ends can be off from a year apart
 
 
 class Row(NamedTuple):
@@ -54,6 +55,20 @@ def _rows(*rows):
 def _over(top, bottom):
     bottom = pd.Series(bottom).astype(float)
     return pd.Series(top).astype(float) / bottom.where(bottom > 0)
+
+
+def return_on_equity(frame, equity=None):
+    """Profit over the average of the owners' money at the start and the end of the year, as Yahoo Finance measures it, so
+    that every ROE on a stock's page can be compared. Where the start isn't known, the end stands in alone."""
+    equity = (frame["equity"] if equity is None else equity).astype(float)
+    ends = pd.to_datetime(frame["periodEnd"])
+    known = pd.Series(equity.to_numpy(), index=ends)
+    known = known[~known.index.duplicated(keep="last")].dropna().sort_index()
+    before = pd.Series(np.nan, index=frame.index)
+    if len(known):
+        at = known.index.get_indexer(ends - pd.DateOffset(years=1), method="nearest", tolerance=pd.Timedelta(days=NEAR_A_YEAR))
+        before = pd.Series(np.where(at >= 0, known.to_numpy()[at], np.nan), index=frame.index)
+    return _over(frame["netIncome"], ((equity + before.where(before > 0)) / 2).fillna(equity).where(equity > 0))
 
 
 def _growth(values, back=1):
@@ -281,7 +296,7 @@ def _latest_growth(periods, column):
 def growth_boxes(periods):
     """{name: [(span, rate)]}: how fast sales and profit grew per year, and the average return on equity."""
     years = pick(periods, YEAR)
-    roe = _over(years["netIncome"], years["equity"])
+    roe = return_on_equity(years)
 
     def average(count):
         return roe.tail(count).mean() if len(roe) >= count and roe.tail(count).notna().all() else np.nan
@@ -338,7 +353,7 @@ def pros_and_cons(periods, row):
     elif rate < 0.05:
         bad.append(f"Sales {'shrank' if rate < 0 else 'grew only'} {abs(rate):.0%} a year over the last 5 years.")
 
-    roe = _over(profit, years["equity"]).tail(FEW_YEARS)
+    roe = return_on_equity(years).tail(FEW_YEARS)
     if len(roe) == FEW_YEARS and roe.notna().all():
         if roe.min() >= 0.15:
             good.append(f"Good return on equity: {roe.mean():.0%} on average over 3 years.")

@@ -8,7 +8,9 @@ from test_fundamentals import company as reports
 
 import fetch_estimates
 import stock_brief as brief
+import statement_tables as tables
 import stock_facts as facts
+from compare_view import closest_peers
 
 
 def filed(kind, ends, **columns):
@@ -39,7 +41,7 @@ def test_a_stock_against_its_past_and_its_competitors():
     compared, years = brief.compare(row, reports(), closes(), [(rival, reports())] * 3)
     found = {one.key: one for one in compared}
     assert years == 5 and found["pe"].now == 30 and found["pe"].usual < 20 and found["pe"].rivals == 10
-    assert found["roe"].now == pytest.approx(0.2) and found["roe"].usual == pytest.approx(0.2)
+    assert found["roe"].now == found["roe"].usual == pytest.approx(0.2, abs=0.01)
     assert brief.price_verdict(compared)[0] == "expensive"
     compared, years = brief.compare(row, reports(2), closes(), [(rival, reports())] * 2)
     assert not compared and years == 0  # two years and two competitors are too few to call anything usual
@@ -130,3 +132,33 @@ def test_the_latest_quarter():
     assert np.isnan(found["Net profit"].change) and found["Net profit"].before == -5e6  # a percentage after a loss means nothing
     assert found["Debt"].ago == "half a year ago" and found["Debt"].change == pytest.approx(0.25)
     assert "Debt" not in {change.name for change in brief.latest_quarter(quarters, "Financials")[1]}
+
+
+def test_the_page_gives_one_return_on_equity():
+    row = pd.Series({"sector": "Industrials", "price": 60.0, "trailingPE": 30.0, "marketCap": 3e9, "totalRevenue": 2e9, "priceToBook": 6.0, "returnOnEquity": 0.33, "roce": 0.21})
+    found = {one.key: one.now for one in brief.compare(row, reports(), closes(), [])[0]}
+    assert found["roe"] == 0.33 and found["roce"] == 0.21
+
+
+def test_a_foreign_competitor_counts_where_its_figures_are_known():
+    row = pd.Series({"sector": "Industrials", "price": 60.0, "trailingPE": 30.0, "marketCap": 3e9, "totalRevenue": 2e9, "priceToBook": 6.0})
+    foreign = pd.Series({"sector": "Industrials", "trailingPE": 10.0, "marketCap": 3e9})
+    found = {one.key: one for one in brief.compare(row, reports(), closes(), [(foreign, reports().iloc[:0])] * 3)[0]}
+    assert found["pe"].rivals == 10 and np.isnan(found["operatingMargin"].rivals)
+
+
+def test_return_on_equity_uses_the_average_of_the_year():
+    years = pd.DataFrame({"periodEnd": ["2023-09-30", "2024-09-28", "2025-09-27"], "netIncome": [10.0, 30.0, 30.0], "equity": [100.0, 200.0, -5.0]})
+    earned = tables.return_on_equity(years)
+    assert earned[0] == pytest.approx(0.1) and earned[1] == pytest.approx(0.2)  # the first year has no start, so its end stands alone
+    assert np.isnan(earned[2])  # the company owes more than it owns
+
+
+def test_the_closest_peers_are_alike_in_business_and_size():
+    names = ["GIANT", "TWIN", "SMALL", "BIG", "BANK", "GIANT-B"]
+    table = pd.DataFrame({
+        "company": ["Giant", "Twin", "Small", "Big", "Bank", "Giant"], "sector": ["Tech"] * 4 + ["Banks", "Tech"],
+        "industry": ["Phones", "Phones", "Phones", "Chips", "Lending", "Phones"], "marketCap": [1e12, 1e11, 1e8, 8e11, 1e12, 1e12],
+    }, index=names)
+    assert closest_peers(table, "GIANT", 6) == ["TWIN", "BIG", "SMALL"]  # not its own second share class, nor another sector
+    assert closest_peers(table, "SMALL", 1) == ["TWIN"]
