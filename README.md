@@ -116,8 +116,13 @@ The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds
 - market_feed.py: reads the newest snapshot (no UI, no Yahoo)
 - market_live.py: the shared copy inside the running app, which looks for a new snapshot every 20 seconds (no UI, no Yahoo)
 - market_today.py: rankings, returns, wording and how old the prices are (no UI, no network)
-- market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here and in chart_symbols.py
+- market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here, and in chart_symbols.py if it is in GROUPS
 - market_explorer.py: the tabs, the list and the chart that follows the pick, for any page
+- markets_view.py: the dashboard's two rows of buttons. VIEWS lists every view
+- market_sections.py, macro_view.py, calendar_view.py: the dashboard's lists of markets, its interest rates and economies, and its calendars
+- market_history.py: what a market did over a month and a year, from the price bars
+- macro_engine.py: the math on interest rates and economies. fetch_macro.py downloads them (US Treasury, OECD, World Bank; needs `pip install python-calamine`)
+- fetch_calendar.py: downloads dividends, splits and economic reports outside the US
 - market_board.py: draws one group of markets, for any page
 - dashboard_view.py: the dashboard, Big movers, and News and dates
 - today_view.py: the shared snapshot, and live prices for other pages

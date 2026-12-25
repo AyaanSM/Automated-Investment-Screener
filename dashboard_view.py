@@ -14,18 +14,18 @@ import tool_data as data
 
 MOVERS = 5  # rows in each of the short lists
 CHART_HEIGHT = 350
+NEWS_ROWS = 9
 
 
 def draw_styles(colors):
     down = market_board.FALLING["dark"]
     st.html(f"""<style>
-    .block-container:has(.st-key-dashboard) {{max-width: 1560px; padding-top: calc(var(--bar-full) + .9rem);}}
+    .block-container:has(.st-key-dashboard) {{max-width: 1560px;}}
     .st-key-dashboard {{gap: .75rem;}}
     .st-key-dashboard [class*="st-key-block_"] {{padding: 1rem 1.1rem; gap: .5rem;}}
-    .st-key-dashboard .block-title {{font-size: 1.15rem;}}
-    .md-hero {{padding: .8rem 1.3rem; border-radius: 16px; gap: .5rem 1.8rem; justify-content: space-between;}}
-    .md-hero .finding {{font-size: 1.6rem; margin: 0;}}
-    .hero.md-hero p {{font-size: 1rem; max-width: none; margin: .1rem 0 0;}}
+        .md-hero {{padding: .8rem 1.3rem; border-radius: 16px; gap: .5rem 1.8rem; justify-content: space-between;}}
+    .md-hero .finding {{font-size: var(--number); margin: 0;}}
+    .hero.md-hero p {{font-size: var(--text); max-width: none; margin: .1rem 0 0;}}
     .hero.md-hero figure {{flex: 0 0 auto; display: flex; align-items: center; gap: .9rem;}}
     .md-dots {{display: flex; gap: .3rem;}}
     .md-dots i {{width: 1.35rem; height: 1.35rem; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .7rem; line-height: 1; color: {colors['hero']};
@@ -33,16 +33,16 @@ def draw_styles(colors):
     .md-dots .md-u {{background: {colors['glow']};}} .md-dots .md-f {{background: {colors['herd']};}} .md-dots .md-d {{background: {down};}}
     @keyframes md-in {{from {{transform: scale(.4); opacity: 0;}}}}
     @media (prefers-reduced-motion: reduce) {{.md-dots i {{animation: none;}}}}
-    .hero.md-hero figcaption {{color: {colors['hero_text']}; font-size: 1rem; margin: 0;}}
-    .md-list {{list-style: none; margin: 0 !important; padding: 0 !important; font-variant-numeric: tabular-nums;}}
+    .hero.md-hero figcaption {{color: {colors['hero_text']}; font-size: var(--text); margin: 0;}}
+    .md-list {{list-style: none; margin: 0 !important; padding: 0 !important; font-variant-numeric: tabular-nums; font-size: var(--table);}}
     .md-list li {{margin: 0 !important; padding: 0 !important; border-top: 1px solid {colors['line']};}}
     .md-list li:first-child {{border-top: 0;}}
     .md-list a {{display: flex; align-items: baseline; gap: .7rem; padding: .4rem 0; color: {colors['ink']}; text-decoration: none; line-height: 1.35;}}
-    .md-list a:is(:hover, :focus-visible) b {{color: {colors['accent']}; text-decoration: underline;}}
-    .md-list b {{font-weight: 600;}}
+    .md-list a:is(:hover, :focus-visible) b {{text-decoration: underline;}}
+    .md-list b {{font-weight: 500;}}
     .md-list a > span:nth-child(2) {{flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: {colors['muted']};}}
     .md-list .md-title {{flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
-    .md-list time {{color: {colors['muted']}; font-size: .9rem; white-space: nowrap;}}
+    .md-list time {{color: {colors['muted']}; font-size: var(--small); white-space: nowrap;}}
     @media (max-width: 1080px) {{
       .st-key-md_below [data-testid="stHorizontalBlock"] {{flex-direction: column; gap: .75rem;}}
       .st-key-md_below [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
@@ -50,9 +50,9 @@ def draw_styles(colors):
     @media (max-width: 640px) {{
       .st-key-dashboard {{gap: .6rem;}}
       .st-key-dashboard [class*="st-key-block_"] {{padding: .8rem .85rem;}}
-      .md-hero {{padding: .8rem .95rem; border-radius: 14px;}} .md-hero .finding {{font-size: 1.45rem;}}
+      .md-hero {{padding: .8rem .95rem; border-radius: 14px;}}
       .hero.md-hero figure {{gap: .4rem .6rem; flex: 1 1 100%; min-width: 0; flex-wrap: wrap;}}
-      .md-dots i {{width: 1.2rem; height: 1.2rem;}} .hero.md-hero figcaption {{font-size: .95rem;}}
+      .md-dots i {{width: 1.2rem; height: 1.2rem;}}
       .md-list li:nth-child(n+4) {{display: none;}}
       .md-list .md-title {{white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;}}
     }}
@@ -121,7 +121,8 @@ def draw_short_list(key, title, content, label, view, movers=None):
 
 # ---------------------------------------------------------------- the views
 
-def draw_dashboard(colors):
+def draw_dashboard(colors, more=lambda: None):
+    """more draws what stands between the short lists and the explanation."""
     snapshot = today.latest()
     if snapshot is None:
         no_prices()
@@ -139,13 +140,14 @@ def draw_dashboard(colors):
             with down:
                 draw_short_list("md_down", "Went down most", movers_html(table, "Losers"), "See more", "Big movers", "Losers")
             with news:
-                draw_short_list("md_news", "In the news", news_html(snapshot["headlines"][:MOVERS], now), "More news and dates", "News and dates")
+                draw_short_list("md_news", "In the news", news_html(snapshot["headlines"][:MOVERS], now), "More news", "News")
+        more()
         with st.expander("How this page works"):
             st.markdown(
                 "**What stands behind each name.** Sectors, bonds, countries and company sizes are measured with a fund that "
                 "holds many of them, so the price is the price of one share of that fund. Funds of other countries trade in US dollars, so a "
-                "change in the country's money moves them too. Interest rates cover the US only, because there is no free "
-                "source for other governments. Value means cheaper stocks, and growth means faster-growing ones.\n\n"
+                "change in the country's money moves them too. Interest rates of other countries, under Rates and bonds, are monthly averages, because there is no free "
+                "daily source for them. Value means cheaper stocks, and growth means faster-growing ones.\n\n"
                 "**Out of every 10 stocks** is a rounded share of the stocks in Offherd."
             )
             today.draw_market_method()
@@ -172,6 +174,7 @@ def draw_news_view(colors):
         no_prices()
         return
     today.draw_styles(colors)
+    named = [(ticker, item) for ticker, items in snapshot["stockHeadlines"].items() for item in items]
     left, right = st.columns(2)
     with left, blocks.block("news", fill=True):
         data.page_title("In the news", "What people are writing about the market.")
@@ -179,8 +182,9 @@ def draw_news_view(colors):
             today.headline_items([(None, item) for item in snapshot["headlines"]])
         else:
             st.caption("No recent headlines.")
-    with right, blocks.block("events", "Economic news ahead", "Reports that often move the whole market.", fill=True):
-        today.draw_events(snapshot)
-    with blocks.block("results", "Reporting results next", "Companies about to say how much they sold and earned."):
-        today.draw_results(market.stock_table(snapshot))
+    with right, blocks.block("stock_news", "Stocks on the move", "Headlines about the stocks at the top of the lists of big movers. They may not be the reason for the move.", fill=True):
+        if named:
+            today.headline_items(sorted(named, key=lambda pair: -pair[1]["time"])[:NEWS_ROWS])
+        else:
+            st.caption("No recent headlines.")
     today.watch_for_news(snapshot["taken"])

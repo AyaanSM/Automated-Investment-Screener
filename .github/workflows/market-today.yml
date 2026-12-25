@@ -32,6 +32,13 @@ jobs:
           gh release upload market-data data/market_today.json.gz --clobber
       - name: Refresh the daily closes
         run: python fetch_market.py --closes
+      # Rates, economies and calendars keep their last figures when a source is down, and never hold up the closes.
+      - name: Refresh interest rates and economies
+        run: pip install python-calamine && python fetch_macro.py
+        continue-on-error: true
+      - name: Refresh the calendars
+        run: python fetch_calendar.py
+        continue-on-error: true
       - name: Commit the daily closes
         run: |
           git config user.name "github-actions[bot]"
