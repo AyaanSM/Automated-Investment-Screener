@@ -10,6 +10,7 @@ reached and for your own computer, where fetch_bars.py replaces it with the full
 Prices are stored as whole cents, as the distance from the close, which makes the file a third of the size.
 """
 
+import logging
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -81,7 +82,8 @@ def download(url):
             raise
         _tidy_up(name)
         return Path(file.name)
-    except (OSError, ValueError, KeyError):  # URLError and timeouts are OSErrors, and a broken file is a ValueError
+    except (OSError, ValueError, KeyError) as error:  # URLError and timeouts are OSErrors, and a broken file is a ValueError
+        logging.getLogger(__name__).warning("Could not download %s: %r", url, error)
         return None
 
 
@@ -96,8 +98,8 @@ def last_day(path):
     return pd.to_datetime(pd.read_parquet(path, columns=["date"])["date"].max())
 
 
-def newest(local=LOCAL_FILE):
-    """The file with the latest bars, or None if there is no file at all."""
-    files = [path for path in (download(RELEASE + local.name), local if local.exists() else None) if path]
+def newest(local, downloaded):
+    """The file with the latest bars, or None if there is no file at all. downloaded is None if that failed."""
+    files = [path for path in (downloaded, local if local.exists() else None) if path]
     # With the same last day, the larger file is the one that goes back further
     return max(files, key=lambda path: (last_day(path), path.stat().st_size), default=None)

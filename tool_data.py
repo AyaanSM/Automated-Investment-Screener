@@ -140,8 +140,21 @@ def scan_matches():
 
 # Looks for newer bars every few hours. One copy serves every visitor.
 @st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=2)
+def _downloaded_bars(name):
+    path = price_bars.download(price_bars.RELEASE + name)
+    if path is None:
+        raise ConnectionError(f"Could not download {name}")  # Streamlit doesn't keep an error, so this is tried again
+    return path
+
+
+# Kept only briefly, so that one failed download doesn't leave the charts on the old copy for hours.
+@st.cache_resource(show_spinner="Loading price bars", ttl="5m", max_entries=2)
 def _bars_file(local):
-    return price_bars.newest(local)
+    try:
+        downloaded = _downloaded_bars(local.name)
+    except ConnectionError:
+        downloaded = None
+    return price_bars.newest(local, downloaded)
 
 
 @st.cache_data(show_spinner=False, max_entries=200)
