@@ -1,4 +1,4 @@
-# Stocks covered: 5183 on US exchanges, built by build_universe.py on 2026-12-25.
+# Stocks covered: 5145 on US exchanges, built by build_universe.py on 2026-12-25.
 # Lines that start with # are ignored by fetch_data.py.
 # TO REFRESH: python build_universe.py (about once a quarter), then python fetch_data.py
 # TO USE YOUR OWN LIST: replace the rows below the header and rerun: python fetch_data.py
@@ -357,7 +357,6 @@ ARBE,Arbe Robotics,,Listed
 ARBK,Argo Blockchain,,Listed
 ARCB,ArcBest,,Listed
 ARCC,Ares Capital,,Most traded
-ARCI,Archimedes Tech SPAC Partners III Co.,,Listed
 ARCO,Arcos Dorados Holdings,,Listed
 ARCT,Arcturus Therapeutics Holdings,,Listed
 ARDT,Ardent Health,,Listed
@@ -392,7 +391,6 @@ ARWR,Arrowhead Pharmaceuticals,,S&P MidCap 400
 ARX,Accelerant Holdings,,Listed
 ARXS,Arxis,,Most traded
 AS,Amer Sports,,Listed
-ASA,ASA Gold and Precious Metals,,Listed
 ASAN,Asana,,Listed
 ASB,Associated Banc-Corp,,S&P MidCap 400
 ASBH,"American Savings Bank, National Association",,Listed
@@ -581,7 +579,6 @@ BCPC,Balchem,,Listed
 BCRX,BioCryst Pharmaceuticals,,Listed
 BCS,Barclays,,Listed
 BCSF,Bain Capital Specialty Finance,,Listed
-BCSS,Bain Capital GSS Investment,,Listed
 BCTX,BriaCell Therapeutics,,Listed
 BCYC,Bicycle Therapeutics,,Listed
 BDAI,Biddance AI Systems,,Listed
@@ -595,7 +592,6 @@ BDX,Becton Dickinson,Health Care,S&P 500
 BE,Bloom Energy,Industrials,S&P 500
 BEAM,Beam Therapeutics,,Listed
 BEAT,HeartBeam,,Listed
-BEBE,TGE Value Creative Solutions,,Listed
 BEEM,Beam Global,,Listed
 BEEP,Mobile Infrastructure,,Listed
 BEKE,KE Holdings,,Listed
@@ -724,7 +720,6 @@ BOOM,DMC Global,,Listed
 BOOT,Boot Barn Holdings,,Most traded
 BORR,Borr Drilling,,Listed
 BOSC,B.O.S. Better Online Solutions,,Listed
-BOT,Robostrategy,,Listed
 BOTJ,Bank of the James Financial Group,,Listed
 BOX,Box,,Most traded
 BOXL,Boxlight,,Listed
@@ -897,7 +892,6 @@ CCB,Coastal Financial,,Listed
 CCBG,Capital City Bank Group,,Listed
 CCC,CCC Intelligent Solutions Holdings,,Most traded
 CCCC,C4 Therapeutics,,Listed
-CCCT,Columbus Circle Capital Corp III,,Listed
 CCEC,Capital Clean Energy Carriers,,Listed
 CCEL,Cryo-Cell International,,Listed
 CCEP,Coca-Cola Europacific Partners,,Nasdaq-100
@@ -970,7 +964,6 @@ CHCT,Community Healthcare Trust,,Listed
 CHD,Church & Dwight,Consumer Staples,S&P 500
 CHDN,Churchill Downs,,S&P MidCap 400
 CHE,Chemed,,S&P MidCap 400
-CHEC,Chenghe Acquisition III Co.,,Listed
 CHEF,The Chefs' Warehouse,,Listed
 CHGA,Change Agents,,Listed
 CHGG,Chegg,,Listed
@@ -1241,7 +1234,6 @@ CTVA,Corteva,,S&P MidCap 400
 CTW,CTW,,Listed
 CTXR,Citius Pharmaceuticals,,Listed
 CTY,City Therapeutics,,Listed
-CUB,Lionheart Holdings,,Listed
 CUBE,,,S&P MidCap 400
 CUBI,Customers Bancorp,,Listed
 CUE,Cue Biopharma,,Listed
@@ -1459,7 +1451,6 @@ DXLG,Destination XL Group,,Listed
 DXPE,DXP Enterprises,,Listed
 DXR,Daxor,,Listed
 DXST,Decent Holding,,Listed
-DXYZ,Destiny Tech100,,Listed
 DY,Dycom Industries,,S&P MidCap 400
 DYAI,Dyadic International,,Listed
 DYN,Dyne Therapeutics,,Listed
@@ -1764,7 +1755,6 @@ FIVE,Five Below,,S&P MidCap 400
 FIVN,Five9,,Listed
 FIX,Comfort Systems USA,Industrials,S&P 500
 FIZZ,National Beverage,,Listed
-FJDI,ARC Group Securities Acquisition I,,Listed
 FJET,Starfighters Space,,Listed
 FKWL,Franklin Wireless,,Listed
 FLD,Fold Holdings,,Listed
@@ -1911,7 +1901,6 @@ GBLI,"Global Indemnity Group, LLC",,Listed
 GBR,New Concept Energy,,Listed
 GBX,The Greenbrier Companies,,Listed
 GCBC,Greene Bancorp,,Listed
-GCGR,General Catalyst Global Resilience Merger,,Listed
 GCL,GCL Global Holdings,,Listed
 GCMG,GCM Grosvenor,,Listed
 GCO,Genesco,,Listed
@@ -1962,7 +1951,6 @@ GHG,GreenTree Hospitality Group,,Listed
 GHI,Greystone Housing Impact Investors LP,,Listed
 GHM,Graham,,Listed
 GHRS,GH Research,,Listed
-GHXI,Gores Holdings XI,,Listed
 GIB,CGI,,Listed
 GIBO,GIBO Holdings,,Listed
 GIC,Global Industrial,,Listed
@@ -2080,7 +2068,6 @@ GT,The Goodyear Tire & Rubber,,Listed
 GTBP,GT Biopharma,,Listed
 GTE,Gran Tierra Energy,,Listed
 GTEC,Greenland Technologies Holding,,Listed
-GTEN,Gores Holdings X,,Listed
 GTES,Gates Industrial Corporation,,Listed
 GTIM,Good Times Restaurants,,Listed
 GTLB,GitLab,,Most traded
@@ -2130,7 +2117,6 @@ HCAI,Huachen AI Parking Management Technology Holding Co.,,Listed
 HCAT,Health Catalyst,,Listed
 HCC,Warrior Met Coal,,Listed
 HCI,HCI Group,,Listed
-HCIC,Hennessy Capital Investment Corp. VIII,,Listed
 HCKT,The Hackett Group,,Listed
 HCM,HUTCHMED (China),,Listed
 HCSG,Healthcare Services Group,,Listed
@@ -2263,7 +2249,6 @@ HURC,Hurco Companies,,Listed
 HURN,Huron Consulting Group,,Listed
 HUT,Hut 8,,Most traded
 HUYA,HUYA,,Listed
-HVMC,Highview Merger,,Listed
 HVT,Haverty Furniture Companies,,Listed
 HWBK,Hawthorn Bancshares,,Listed
 HWC,Hancock Whitney,,S&P MidCap 400
@@ -2307,7 +2292,6 @@ ICON,Icon Energy,,Listed
 ICU,SeaStar Medical Holding,,Listed
 ICUI,ICU Medical,,Listed
 IDA,IDACORP,,S&P MidCap 400
-IDAC,Iron Dome Acquisition I,,Listed
 IDAI,T Stamp,,Listed
 IDCC,InterDigital,,S&P MidCap 400
 IDN,Intellicheck,,Listed
@@ -2608,7 +2592,6 @@ KOP,Koppers Holdings,,Listed
 KOPN,Kopin,,Listed
 KOS,Kosmos Energy,,Listed
 KOSS,Koss,,Listed
-KPET,KPET Ultra Paceline,,Listed
 KPLT,Katapult Holdings,,Listed
 KPRX,Kiora Pharmaceuticals,,Listed
 KR,Kroger,Consumer Staples,S&P 500
@@ -2688,7 +2671,6 @@ LEDS,SemiLEDs,,Listed
 LEE,Lee Enterprises,,Listed
 LEGH,Legacy Housing,,Listed
 LEGN,Legend Biotech,,Listed
-LEGO,Legato Merger Corp. IV,,Listed
 LEN,Lennar,Consumer Discretionary,S&P 500
 LENZ,LENZ Therapeutics,,Listed
 LEU,Centrus Energy,,Most traded
@@ -2878,7 +2860,6 @@ MBLY,Mobileye Global,,Listed
 MBOT,Microbot Medical,,Listed
 MBRX,Moleculin Biotech,,Listed
 MBUU,Malibu Boats,,Listed
-MBVI,M3-Brigade Acquisition Vi,,Listed
 MBWM,Mercantile Bank,,Listed
 MBX,MBX Biosciences,,Listed
 MC,Moelis &,,Listed
@@ -3085,7 +3066,6 @@ MTH,Meritage Homes,,Listed
 MTLS,Materialise NV,,Listed
 MTN,Vail Resorts,,S&P MidCap 400
 MTNB,Matinas BioPharma Holdings,,Listed
-MTNE,CH4 Natural Solutions,,Listed
 MTR,Mesa Royalty Trust,,Listed
 MTRI,Mentari Therapeutics,,Listed
 MTRN,Materion,,Listed
@@ -3159,7 +3139,6 @@ NCLH,Norwegian Cruise Line Holdings,Consumer Discretionary,S&P 500
 NCMI,National CineMedia,,Listed
 NCNA,NuCana,,Listed
 NCNO,nCino,,Listed
-NCO,Southern Cross Acquisition I,,Listed
 NCPL,Netcapital,,Listed
 NCRA,Nocera,,Listed
 NCT,Intercont (Cayman),,Listed
@@ -3250,7 +3229,6 @@ NOA,North American Construction Group,,Listed
 NOAH,Noah Holdings,,Listed
 NOC,Northrop Grumman,Industrials,S&P 500
 NODK,NI Holdings,,Listed
-NOEM,CO2 Energy Transition,,Listed
 NOG,Northern Oil and Gas,,Listed
 NOK,Nokia Oyj,,Listed
 NOMA,Nomadar,,Listed
@@ -3474,7 +3452,6 @@ ORGO,Organogenesis Holdings,,Listed
 ORI,Old Republic International,,S&P MidCap 400
 ORIC,ORIC Pharmaceuticals,,Listed
 ORIO,Orion Digital,,Listed
-ORIQ,Origin Investment Corp I,,Listed
 ORKA,Oruka Therapeutics,,Most traded
 ORKT,Orangekloud Technology,,Listed
 ORLY,O'Reilly Automotive,Consumer Discretionary,S&P 500; Nasdaq-100
@@ -3516,7 +3493,6 @@ PAAI,Paradium AI,,Listed
 PAAS,Pan American Silver,,Listed
 PAC,"Grupo Aeroportuario del Pacífico, S.A.B. de C.V.",,Listed
 PACB,Pacific Biosciences of California,,Listed
-PACH,Pioneer Acquisition I,,Listed
 PACK,Ranpak Holdings,,Listed
 PACS,PACS Group,,Listed
 PAG,Penske Automotive Group,,S&P MidCap 400
@@ -3570,7 +3546,6 @@ PCVX,Vaxcyte,,Most traded
 PCYO,Pure Cycle,,Listed
 PD,PagerDuty,,Listed
 PDC,Perpetuals.com,,Listed
-PDCC,Pearl Diver Credit Company,,Listed
 PDD,PDD Holdings,,Nasdaq-100
 PDEX,Pro-Dex,,Listed
 PDFS,PDF Solutions,,Listed
@@ -3760,7 +3735,6 @@ PSNY,Polestar Automotive Holding UK,,Listed
 PSO,Pearson,,Listed
 PSQL,Pasqal Holding SA,,Listed
 PSTL,Postal Realty Trust,,Listed
-PSUS,Pershing Square USA,,Listed
 PSX,Phillips 66,Energy,S&P 500
 PTC,PTC Inc.,Information Technology,S&P 500
 PTCT,PTC Therapeutics,,Listed
@@ -3785,7 +3759,6 @@ PW,Power REIT,,Listed
 PWCM,PowerCompute,,Listed
 PWP,Perella Weinberg Partners,,Listed
 PWR,Quanta Services,Industrials,S&P 500
-PWRL,Powerlaw,,Listed
 PXED,Phoenix Education Partners,,Listed
 PXLW,Pixelworks,,Listed
 PXS,Pyxis Tankers,,Listed
@@ -3833,9 +3806,7 @@ QVCG,QVC Group,,Listed
 QXL,Quantum X Labs,,Listed
 QXO,QXO,,Most traded
 R,Ryder System,,S&P MidCap 400
-RACD,Research Alliance Corporation IV,,Listed
 RACE,Ferrari N.V.,,Listed
-RACV,Research Alliance Corporation V,,Listed
 RADX,Radiopharm Theranostics,,Listed
 RAIL,FreightCar America,,Listed
 RAIN,Rain Enhancement Technologies Holdco,,Listed
@@ -4078,7 +4049,6 @@ SBS,Companhia de Saneamento Básico do Estado de São Paulo - SABESP,,Listed
 SBSI,Southside Bancshares,,Listed
 SBSW,Sibanye Stillwater,,Listed
 SBUX,Starbucks,Consumer Discretionary,S&P 500; Nasdaq-100
-SBXE,SilverBox Corp V,,Listed
 SCAG,Scage Future,,Listed
 SCCO,Southern Copper,,Most traded
 SCHL,Scholastic,,Listed
@@ -4090,7 +4060,6 @@ SCM,Stellus Capital Investment,,Listed
 SCNI,Scinai Immunotherapeutics,,Listed
 SCNX,Scienture Holdings,,Listed
 SCOR,comScore,,Listed
-SCPQ,Social Commerce Partners,,Listed
 SCSC,ScanSource,,Listed
 SCTX,Scribe Therapeutics,,Listed
 SCWO,374Water,,Listed
@@ -4165,7 +4134,6 @@ SHO,Sunstone Hotel Investors,,Listed
 SHOE,Shoe Station Group,,Listed
 SHOO,Steven Madden,,Listed
 SHOP,Shopify,,Nasdaq-100
-SHOT,RMG ML Sports Holdings,,Listed
 SHPH,Shuttle Pharmaceuticals Holdings,,Listed
 SHW,Sherwin-Williams,Materials,S&P 500; Dow 30
 SI,Shoulder Innovations,,Listed
@@ -4416,7 +4384,6 @@ SUPX,SuperX AI Technology,,Listed
 SURG,SurgePays,,Listed
 SUZ,Suzano S.A.,,Listed
 SVC,Service Properties Trust,,Listed
-SVCC,Stellar V Capital,,Listed
 SVCO,Silvaco Group,,Listed
 SVIA,Silvia,,Listed
 SVM,Silvercorp Metals,,Listed
@@ -4678,9 +4645,7 @@ TURB,"Turbo Energy, S.A.",,Listed
 TUSK,Mammoth Energy Services,,Listed
 TUYA,Tuya,,Listed
 TV,"Grupo Televisa, S.A.B.",,Listed
-TVA,Texas Ventures Acquisition III,,Listed
 TVGN,Tevogen,,Listed
-TVIV,Texas Ventures Acquisition IV,,Listed
 TVRD,Tvardi Therapeutics,,Listed
 TVTX,Travere Therapeutics,,Most traded
 TW,Tradeweb Markets,,Most traded
@@ -4833,7 +4798,6 @@ VG,Venture Global,,Most traded
 VGAS,Verde Clean Fuels,,Listed
 VGNT,Versigent,,Listed
 VHC,VirnetX Holding,,Listed
-VHCP,Vine Hill Capital Investment Corp. II,,Listed
 VHI,Valhi,,Listed
 VHUB,VenHub Global,,Listed
 VIA,Via Transportation,,Listed
@@ -4861,7 +4825,6 @@ VKTX,Viking Therapeutics,,Most traded
 VLGEA,Village Super Market,,Listed
 VLN,Valens Semiconductor,,Listed
 VLO,Valero Energy,Energy,S&P 500
-VLOS,Velos Acquisition I,,Listed
 VLRS,"Controladora Vuela Compañía de Aviación, S.A.B. de C.V.",,Listed
 VLTO,Veralto,Industrials,S&P 500
 VLY,Valley National Bancorp,,S&P MidCap 400
@@ -5076,7 +5039,6 @@ XHG,XChange TEC.INC,,Listed
 XHLD,TEN Holdings,,Listed
 XHR,Xenia Hotels & Resorts,,Listed
 XIFR,"XPLR Infrastructure, LP",,Listed
-XIII,Churchill Capital Corp XIII,,Listed
 XLAB,Exascale Labs Holdings,,Listed
 XLO,Xilio Therapeutics,,Listed
 XMAX,XMax,,Listed

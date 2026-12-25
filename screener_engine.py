@@ -197,6 +197,8 @@ def rank_by_figure(df, figure):
 
 def run_strategy(df, filters, weights, rank_by=None):
     """The stocks that pass a strategy's rules, best first, from its entry in settings.preset_rules."""
+    if filters.get("core_only"):
+        df = df[in_core(df)]  # ranks only compare with the core, so nothing changes except the time it takes
     ranked = compute_composite_score(df, *weights)
     if rank_by:
         ranked = rank_by_figure(ranked, rank_by)

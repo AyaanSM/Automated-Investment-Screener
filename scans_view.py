@@ -776,7 +776,7 @@ def draw_match(table, matches):
         _choose_scope()
         ticker = st.selectbox(
             "Look up a stock", sorted(table.index), index=None, key="match_ticker", placeholder="Ticker or company",
-            format_func=data.name_of(table), label_visibility="collapsed",
+            format_func=data.name_of(), label_visibility="collapsed",
         )
         if ticker:
             draw_stock_scans(ticker, matches)

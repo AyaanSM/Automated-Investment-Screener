@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import build_universe
 import fetch_data
+import screener_engine as engine
+import settings
 
 
 def make_inputs():
@@ -141,3 +143,13 @@ def test_impossible_ratios_of_tiny_companies_are_left_blank():
     row = fetch_data.parse_info("X", info)
     assert row["trailingPE"] is None and row["forwardPE"] == 12 and row["dividendYield"] is None
     assert fetch_data.parse_info("X", info | {"trailingPE": -3.0})["trailingPE"] == -3  # a loss is real
+
+
+def test_a_strategy_picks_the_same_whether_smaller_companies_are_scored_or_not():
+    stocks = pd.read_csv(fetch_data.DATA_DIR / "stock_data.csv", keep_default_na=False, na_values=[""])
+    universe = pd.read_csv(fetch_data.DATA_DIR.parent / "tickers.csv", comment="#", keep_default_na=False).set_index("ticker")["source"]
+    stocks = stocks.assign(indexes=stocks["ticker"].map(universe))
+    rules = settings.preset_rules()["Balanced GARP"]
+    everyone = engine.compute_composite_score(stocks, *rules["weights"])
+    expected = engine.apply_hard_filters(everyone, **rules["filters"])
+    assert engine.run_strategy(stocks, **rules)[["ticker", "compositeScore"]].values.tolist() == expected[["ticker", "compositeScore"]].values.tolist()

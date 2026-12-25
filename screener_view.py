@@ -366,10 +366,9 @@ def draw_rules(stocks):
             if small and not state["sp500"]:
                 st.toggle(f"Include {small:,} smaller and foreign companies", key="small", help="Most trade less and have more gaps in their figures. No strategy here was tested on them.")
             st.multiselect("Sectors", sorted(stocks["sector"].unique()), key="sectors", placeholder="All sectors")
-            names = stocks.set_index("ticker")["company"].to_dict()
             st.multiselect(
-                "Only these tickers", sorted(names), key="tickers", placeholder="Search ticker or company",
-                format_func=lambda ticker: f"{ticker}, {names.get(ticker, '')}",
+                "Only these tickers", sorted(stocks["ticker"]), key="tickers", placeholder="Search ticker or company",
+                format_func=tool_data.name_of(),
             )
         rank_by = PRESETS[state["preset"]]["rank_by"]
         if rank_by:

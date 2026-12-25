@@ -402,9 +402,17 @@ def chart_table(table, names, key, prices, lead=None):
     return shown
 
 
-def name_of(table):
-    names = table["company"]
-    return lambda ticker: f"{ticker}, {names.get(ticker, '')}"
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _labels(modified):
+    stocks = load("stocks").sort_values("ticker")
+    return {ticker: f"{ticker}, {company}" for ticker, company in zip(stocks["ticker"], stocks["company"])}
+
+
+def name_of():
+    """For search boxes: what they show for a ticker, such as "NKE, Nike". Every visitor's boxes point to the same few
+    thousand texts, because Streamlit keeps the choices of each box for as long as a visit lasts."""
+    labels = _labels(_modified("stocks"))  # looked up once, since a box asks for thousands
+    return lambda ticker: labels.get(ticker, ticker)
 
 
 def plain_layout(figure, colors, height, top=12):

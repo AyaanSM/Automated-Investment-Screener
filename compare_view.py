@@ -85,7 +85,7 @@ def draw_compare(colors):
         data.page_title("Compare", "Put up to ten stocks side by side, and see which is best on each number.")
         picker, peers = st.columns([4, 1.2], vertical_alignment="bottom")
         tickers = picker.multiselect(
-            "Stocks", sorted(table.index), select_all=False, key="compare", max_selections=MOST, format_func=data.name_of(table),
+            "Stocks", sorted(table.index), select_all=False, key="compare", max_selections=MOST, format_func=data.name_of(),
             placeholder="Search ticker or company",
         )
         if not tickers:
