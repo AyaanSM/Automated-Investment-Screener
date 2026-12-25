@@ -381,7 +381,8 @@ def _largest_moves(moves, last, stocks):
     return first
 
 
-def draw_american_tab(investors):
+def draw_american_tab(investors, most=None):
+    """Cards for the most popular investors, or only the first of them."""
     found = _reported(investors)
     if found is None:
         return
@@ -396,7 +397,7 @@ def draw_american_tab(investors):
         old = "" if last.at[key, "quarter"] == quarters["quarter"].max() else f", {pd.Timestamp(last.at[key, 'quarter']):%b %Y}"
         return f"{countries.money(last.at[key, 'value'])} in {last.at[key, 'positions']:,} stocks{old}"
 
-    _cards(investors, [key for key in investor_list.FAMOUS if key in investors], worth, did)
+    _cards(investors, [key for key in investor_list.FAMOUS if key in investors][:most], worth, did)
     st.caption(f"Each card names the largest change of each kind in the newest report, which for most is {_months(quarters['quarter'].max())}.")
 
 
@@ -488,7 +489,7 @@ def _indian_moves(table, investors, key, names=True):
         st.caption("The stake was sold, or fell below 1%, where companies stop naming the owner.")
 
 
-def draw_indian_tab(investors):
+def draw_indian_tab(investors, most=None):
     table = load_indian().sort_values(["value", "stake"], ascending=False, na_position="last")
     held = table[~table["action"].isin(GONE)]
 
@@ -497,7 +498,7 @@ def draw_indian_tab(investors):
         return [(what, own[what]) for what in INDIAN_CHANGES if what in own] or [("Owns", held[held["investor"].eq(key)]["company"].iloc[0])]
 
     count = held.groupby("investor").size()
-    _cards(investors, list(investors), lambda key: f"{count[key]} {'stake' if count[key] == 1 else 'stakes'} found", did)
+    _cards(investors, list(investors)[:most], lambda key: f"{count[key]} {'stake' if count[key] == 1 else 'stakes'} found", did)
     st.caption(PARTIAL)
 
 
@@ -522,6 +523,19 @@ def draw_indian(investors):
 
 
 # ---------------------------------------------------------------- both
+
+
+def draw_part(count, open_tab):
+    """The first few popular investors, as a block of the Screener's opening page. open_tab leads to the rest."""
+    country = country_choice.current()
+    investors = investor_list.of_country(country.code)
+    st.session_state["sm_from"] = {}
+    with st.container(border=True, key="block_smart-investors"):
+        with st.container(horizontal=True, vertical_alignment="center", key="sc-head-smart-investors"):
+            with st.container(width="stretch"):
+                blocks.heading("smart-investors", TITLE, "What well-known investors own, bought and sold.")
+            st.button("See more investors", type="primary", on_click=open_tab, key="sm_all")
+        (draw_american_tab if country is countries.US else draw_indian_tab)(investors, count)
 
 
 def draw_tab():
