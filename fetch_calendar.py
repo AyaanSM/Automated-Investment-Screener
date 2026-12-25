@@ -1,12 +1,14 @@
-"""Downloads what is coming up: economic reports by country, share splits and dividend payments. Runs once a day on GitHub.
+"""Downloads what is coming up: economic reports by country, share splits, dividend payments and earnings calls. Runs once a day on GitHub.
 
 Usage:  python fetch_calendar.py       about a minute
 
 Writes  data/world_events.csv    important reports of the coming weeks, outside the US (those come with the market snapshot)
         data/splits.csv          stocks in Offherd that are about to split
         data/dividends.csv       the coming dividend payments of stocks in Offherd
+        data/calls.csv           the coming earnings calls that already have a time
 """
 
+import functools
 import re
 import sys
 
@@ -83,10 +85,30 @@ def splits(known):
     ], columns=["date", "ticker", "company", "before", "after"])
 
 
+@functools.cache
+def quotes_of(tickers):
+    """Yahoo's quotes for these stocks, or None if too few came. Dividends and calls are both in them, so they are asked once."""
+    found = quotes.fetch_quotes(list(tickers))
+    return found if source.enough(found, list(tickers)) else None
+
+
+def calls(known):
+    """Earnings calls of the coming DAYS. Yahoo gives a time only once the company has announced it."""
+    found, now = quotes_of(tuple(known)), pd.Timestamp.now(tz="UTC")
+    if found is None:
+        return None
+    rows = []
+    for ticker, quote in found.items():
+        stamp = source.to_number(quote.get("earningsCallTimestampStart"))
+        if stamp and now <= pd.Timestamp(stamp, unit="s", tz="UTC") <= now + pd.Timedelta(days=DAYS):
+            rows.append({"time": pd.Timestamp(stamp, unit="s", tz="UTC").isoformat(), "ticker": ticker})
+    return pd.DataFrame(rows, columns=["time", "ticker"]).sort_values(["time", "ticker"])
+
+
 def dividends(known):
     """Payments of the coming DAYS. Yahoo gives the day a dividend is paid, not the last day to buy the stock for it."""
-    found, now = quotes.fetch_quotes(list(known)), pd.Timestamp.now(tz="UTC").normalize()
-    if not source.enough(found, list(known)):
+    found, now = quotes_of(tuple(known)), pd.Timestamp.now(tz="UTC").normalize()
+    if found is None:
         return None
     rows = []
     for ticker, quote in found.items():
@@ -100,7 +122,7 @@ def dividends(known):
 def main():
     stocks = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company"])
     known, failed = dict(zip(stocks["ticker"], stocks["company"])), 0
-    for name, collect in (("dividends", lambda: dividends(known)), ("splits", lambda: splits(known)), ("world_events", world_events)):
+    for name, collect in (("dividends", lambda: dividends(known)), ("calls", lambda: calls(known)), ("splits", lambda: splits(known)), ("world_events", world_events)):
         table = collect()
         if table is None:
             print(f"{name} NOT SAVED: Yahoo didn't answer in full.")

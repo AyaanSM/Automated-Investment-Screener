@@ -16,6 +16,7 @@ import market_board
 import market_explorer
 import market_today as market
 import markets_view
+import pulse_view as pulse
 import site_chart
 import stock_view
 import today_view as today
@@ -57,7 +58,7 @@ TABS = {
 NAMES = {market.symbol: market.name for group in GROUPS.values() for market in group.markets}
 MOVERS, LONG = 5, 100
 LEAST_VALUE = 1000 * countries.CRORE  # a company has to be worth this much for the lists, or tiny ones would fill them
-VIEWS = ("Dashboard", "Big movers", "Sectors and industries", "Market health")
+VIEWS = ("Dashboard", pulse.VIEW, "Big movers", "Sectors and industries", "Market health")
 LISTS = {"Gainers": ("return1d", False), "Losers": ("return1d", True), "Most traded": ("traded", False)}
 PERIODS = {"1 day": "return1d", "1 week": "return1w", "1 month": "return1m", "3 months": "return3m", "1 year": "return1y"}
 
@@ -235,6 +236,12 @@ def draw_movers(table, day, fresh):
         st.caption(f"{note} Returns over a week or more run through {day:%B} {day.day}." if fresh and period != "1 day" else note)
 
 
+def draw_industries(table):
+    with blocks.block("intro"):
+        data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
+    markets_view.draw_groups(table)
+
+
 def draw_markets(colors):
     # As wide as the Dashboard in every view, so that the buttons stay in place
     st.html("<style>.block-container:has(.st-key-mk_views) {max-width: 1560px; padding-top: calc(var(--bar-full) + .9rem);}</style>")
@@ -242,18 +249,22 @@ def draw_markets(colors):
     day, snapshot = data.load("prices").index.max(), today.latest()
     if snapshot:
         table, fresh = today.with_live_prices(table)
+    # A link can lead to one row of Market pulse. The other views have no address here
+    first = pulse.VIEW if pulse.PARAM in st.query_params else VIEWS[0]
     with st.container(key="mk_views"):
-        view = st.segmented_control("View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="in_view")
+        view = st.segmented_control("View", VIEWS, default=first, required=True, label_visibility="collapsed", key="in_view")
+    if view != pulse.VIEW:
+        pulse.close()
     if view == "Dashboard":
         draw_dashboard(colors, table, day, snapshot)
+    elif view == pulse.VIEW:
+        pulse.draw_pulse(colors, lambda colors: draw_industries(table))
     elif view == "Big movers":
         draw_movers(table, day, fresh if snapshot else None)
     elif view == "Market health":
         markets_view.draw_health(data.load("breadth"), colors, blocks.block("intro"))
     else:
-        with blocks.block("intro"):
-            data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
-        markets_view.draw_groups(table)
+        draw_industries(table)
     if snapshot:
         today.watch_for_news(snapshot["taken"])
 
