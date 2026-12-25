@@ -1,6 +1,9 @@
-"""The bar on every page: the logo, one search for everything, the main pages, and a menu with every tool.
+"""The bar on every page: the logo, one search for everything, the main pages, and a menu with the rest.
 
 To add a page, register it in PAGES in app.py and add a line to MENU here. The search picks it up by itself.
+
+Wide windows show the main pages in the bar and the others under More. Where those don't fit, look.py hides both
+and shows one Menu button with every page. The server can't know the width, so both are always sent.
 """
 
 from typing import NamedTuple
@@ -13,8 +16,6 @@ import search_box
 import stock_view
 from settings import BRAND
 
-MAIN_PAGES = {"Market": "Market Dashboard", "Screener": "Screener", "Strategies": "Strategies", "Portfolio": "Portfolio"}  # and their labels
-
 
 class Item(NamedTuple):
     name: str
@@ -23,34 +24,39 @@ class Item(NamedTuple):
     params: dict = {}
 
 
-MENU = {
-    "Scans": [
-        Item("Screener", "explore", "Screener"),
-        Item("Strategies", "tune", "Strategies"),
+MAIN = [  # in the bar itself
+    Item("Market Dashboard", "monitoring", "Market"),
+    Item("Screener", "explore", "Screener"),
+    Item("Strategies", "tune", "Strategies"),
+    Item("Portfolio", "pie_chart", "Portfolio"),
+    Item("Watchlist", "bookmark", "Watchlist"),
+    Item("Charts", "candlestick_chart", "Charts"),
+]
+MAIN_PAGES = {item.page: item.name for item in MAIN}  # and their labels
+
+MENU = {  # everything else
+    "Find stocks": [
         Item("Build your own", "edit_note", "Screener", {"view": "build"}),
+        Item("Scan match", "join_inner", "Screener", {"view": "match"}),
         Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),
         Item("Results and filings", "description", "Results and filings"),
         Item("Owners", "groups", "Owners"),
     ],
     "Tools": [
-        Item("Market Dashboard", "monitoring", "Market"),
-        Item("Portfolio", "pie_chart", "Portfolio"),
-        Item("Watchlist", "bookmark", "Watchlist"),
-        Item("Charts", "candlestick_chart", "Charts"),
         Item("Returns", "show_chart", "Returns"),
-        Item("Scan match", "join_inner", "Screener", {"view": "match"}),
         Item("Compare", "compare_arrows", "Compare"),
         Item("Calculators", "calculate", "Calculators"),
         Item("Backtest", "history", "Backtest"),
         Item("How it works", "menu_book", "How it works"),
     ],
 }
+ITEMS = [*MAIN, *(item for items in MENU.values() for item in items)]
 
 
 def search_options(companies):
     """What the search finds: tools first, then ready-made screens, then stocks. Maps each choice to its label."""
-    tools = {("tool", item.name): item.name for group in MENU.values() for item in group}
+    tools = {("tool", item.name): item.name for item in ITEMS}
     screens = {("screen", key): scan.name for key, scan in scans.SCANS.items()}
     stocks = {("stock", ticker): f"{ticker}, {companies[ticker]}" for ticker in sorted(companies)}
     return {**tools, **screens, **stocks}
@@ -72,8 +78,18 @@ def _go_to_found(pages):
     if kind == "screen":
         st.switch_page(pages["Screener"], query_params={"scan": name})
     if kind == "tool":
-        item = next(item for group in MENU.values() for item in group if item.name == name)
+        item = next(item for item in ITEMS if item.name == name)
         st.switch_page(pages[item.page], query_params=item.params)
+
+
+def _draw_links(groups, pages):
+    for title, items in groups.items():
+        with st.container():
+            st.html(f'<div class="menu-group">{title}</div>')
+            for item in items:
+                st.page_link(
+                    pages[item.page], label=item.name, icon=f":material/{item.icon}:", query_params=item.params or None,
+                )
 
 
 def draw_top_bar(stocks, pages, current):
@@ -85,19 +101,16 @@ def draw_top_bar(stocks, pages, current):
         with st.container(key="search"):
             search_box.draw(labels, on_found=lambda: _open_found(labels))
         with st.container(key="main_pages", horizontal=True):
-            for name, label in MAIN_PAGES.items():
-                with st.container(key="open_page" if pages[name] is current else f"page_{name}", width="content"):
-                    st.page_link(pages[name], label=label)
-        # The key changes with the page, so the menu closes once a page has been picked.
-        with st.container(key="all_pages"), st.popover("All tools", type="tertiary", key=f"menu_on_{current.url_path}"):
-            account.draw_in_menu(pages)
+            for item in MAIN:
+                with st.container(key="open_page" if pages[item.page] is current else f"page_{item.page}", width="content"):
+                    st.page_link(pages[item.page], label=item.name)
+        # The keys change with the page, so a menu closes once a page has been picked.
+        with st.container(key="more"), st.popover("More", type="tertiary", key=f"more_on_{current.url_path}"):
             with st.container(key="menu", horizontal=True):
-                for title, items in MENU.items():
-                    with st.container(key=f"menu_{title}"):
-                        st.html(f'<div class="menu-group">{title}</div>')
-                        for item in items:
-                            st.page_link(
-                                pages[item.page], label=item.name, icon=f":material/{item.icon}:",
-                                query_params=item.params or None,
-                            )
+                _draw_links(MENU, pages)
+        with st.container(key="all_pages"):
+            with st.popover("Menu", type="tertiary", icon=":material/menu:", key=f"menu_on_{current.url_path}"):
+                with st.container(key="full_menu"):
+                    account.draw_in_menu(pages)
+                    _draw_links({"Main pages": [Item("Home", "home", "Home"), *MAIN], **MENU}, pages)
         account.draw_in_bar(pages)

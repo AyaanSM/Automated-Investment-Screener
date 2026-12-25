@@ -32,7 +32,7 @@ The codebase separates data ingestion, quantitative logic, and UI rendering so t
 
 us-fundamental-screener/
 ├── app.py                  # The app's shell: pages and how visitors move between them
-├── top_bar.py              # Logo, search and the menu on every page
+├── top_bar.py              # Logo, search, main pages and the More menu, or one Menu on phones
 ├── look.py                 # Colors and styles every page shares
 ├── scans_view.py           # The Screener page: ready-made screens and your own
 ├── scan_library.py         # The ready-made screens, their kinds and the sets for each type of investor

@@ -20,15 +20,21 @@ def page_names():
 
 def test_every_link_leads_to_a_page():
     names = page_names()
-    assert {item.page for group in top_bar.MENU.values() for item in group} <= names
+    assert {item.page for item in top_bar.ITEMS} <= names
     assert set(top_bar.MAIN_PAGES) <= names
     linked = {name for group in landing_view.TOOLS.values() for name in group}
     assert linked <= names | set(screener_view.VIEWS)
 
 
 def test_every_page_is_in_the_menu():
-    in_menu = {item.page for group in top_bar.MENU.values() for item in group}
-    assert page_names() - in_menu == {"Home", "Stock", "OLD_SCREENER", "Account", "Privacy"}  # the logo, the tables, old links, Sign in and the footer lead to these
+    in_menu = {item.page for item in top_bar.ITEMS}
+    assert page_names() - in_menu == {"Home", "Stock", "OLD_SCREENER", "Account", "Privacy"}  # the logo, tables, old links, Sign in and the footer lead to these
+
+
+def test_more_repeats_nothing_from_the_bar():
+    more = [item for items in top_bar.MENU.values() for item in items]
+    assert not {item.name for item in more} & {item.name for item in top_bar.MAIN}
+    assert all(item.params for item in more if item.page in top_bar.MAIN_PAGES)
 
 
 def test_search_covers_tools_screens_and_stocks():

@@ -182,7 +182,17 @@ def draw_style(colors):
 .sc-card .sc-tags span {{background: {panel}; color: {muted}; font-size: .875rem; padding: .2rem .6rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 .sc-card .sc-tags span.sc-more {{flex: none;}}
-@media (max-width: 640px) {{ .sc-facts {{grid-template-columns: 1fr; gap: .6rem;}} }}
+@media (max-width: 640px) {{
+  .sc-facts {{grid-template-columns: 1fr; gap: .4rem;}}
+  .sc-facts > div {{padding: .55rem .8rem;}}
+  .sc-facts :is(b, span) {{display: inline; font-size: 1rem;}}
+  /* The opening page shows each kind as one row of cards that slides sideways, with the next card in sight */
+  [class*="st-key-sc-head-"] {{flex-wrap: wrap;}}
+  [class*="st-key-sc-head-"] > div:first-child {{flex: 0 0 100%;}}
+  [data-testid="stVerticalBlock"]:has(> * > [class*="st-key-sc-head-"]) [class*="st-key-sc-grid"] {{grid-auto-flow: column; grid-template-columns: none;
+    grid-auto-columns: 82%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -1rem; padding: 2px 1rem; width: calc(100% + 2rem); max-width: none; scroll-padding: 1rem;}}
+  [data-testid="stVerticalBlock"]:has(> * > [class*="st-key-sc-head-"]) [class*="st-key-sc-grid"] > div {{scroll-snap-align: start;}}
+}}
 </style>
 """)
 
@@ -250,7 +260,7 @@ def _draw_part(kind, about, keys, matches, total=0):
     """One block of the opening page. total adds a way to see the rest of its screens."""
     slug = library.KINDS[kind].slug
     with st.container(border=True, key=f"block_{slug}"):
-        with st.container(horizontal=True, vertical_alignment="center"):
+        with st.container(horizontal=True, vertical_alignment="center", key=f"sc-head-{slug}"):
             with st.container(width="stretch"):
                 blocks.heading(slug, kind, html.escape(about))
             if total > len(keys):

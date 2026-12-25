@@ -118,12 +118,12 @@ def _style(c):
     """The layout and spacing follow Screener.in's company page. Blocks, buttons, text and colors come from look.py."""
     down = "#b3261e" if c["surface"] == "#ffffff" else "#f28b82"
     st.html(f"""<style>
-    .block-container:has(.co-nav) {{max-width: 1360px; padding: 4.8rem 48px 4rem;}}
+    .block-container:has(.co-nav) {{max-width: 1360px; padding: var(--bar-full) 48px 4rem;}}
     .block-container:has(.co-nav) > [data-testid="stVerticalBlock"] {{gap: 0;}}
     .st-key-company {{gap: 24px;}}
 
     /* The bar of links under the app's own bar */
-    .st-key-co_bar {{position: sticky; top: 4.8rem; z-index: 90; height: 44px; gap: 0; background: {c["surface"]};
+    .st-key-co_bar {{position: sticky; top: var(--bar); z-index: 90; height: 44px; gap: 0; background: {c["surface"]};
       box-shadow: 0 0 0 100vmax {c["surface"]}; clip-path: inset(0 -100vmax);}}
     .st-key-co_bar > :has(.co-nav) {{min-width: 0; flex: 1 1 0;}}
     .co-nav {{display: flex; overflow-x: auto; scrollbar-width: none; height: 44px;}}
@@ -135,7 +135,7 @@ def _style(c):
 
     /* Blocks */
     .st-key-company [class*="st-key-block_"] {{padding: 24px; gap: 12px;}}
-    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(4.8rem + 84px);}}
+    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(var(--bar) + 84px);}}
     .co-short {{font-size: 17px; line-height: 27px; margin: 4px 0 0; max-width: 62em; color: {c["ink"]};}}
     .co-note {{color: {c["muted"]}; font-size: 15px; line-height: 23px; margin: 8px 0 0;}}
 
@@ -283,7 +283,7 @@ def _style(c):
       .co-cards .co-card {{grid-column: auto;}}
     }}
     @media (max-width: 640px) {{
-      .block-container:has(.co-nav) {{padding: 4.8rem 0 2rem;}}
+      .block-container:has(.co-nav) {{padding: var(--bar-full) 0 2rem;}}
       .st-key-company {{gap: 16px;}}
       .st-key-co_bar {{padding-right: 12px;}}
       .st-key-company [class*="st-key-block_"] {{padding: 20px; border-radius: 0; border-width: 1px 0;}}
