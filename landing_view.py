@@ -1,7 +1,7 @@
 """The landing page: the market, a portfolio, screens and strategies to start from, then everything else.
 
 Only drawing happens here; every number on it comes from the engines and saved data. Each topic is a white
-block, a container whose key starts with "block_".
+block, a container whose key starts with "block_", styled in look.py.
 """
 
 import html
@@ -11,6 +11,7 @@ import streamlit as st
 
 import backtest_engine as backtest
 import backtest_view
+import blocks
 import forensic_checks as forensic
 import market_today as market
 import portfolio_engine as xray
@@ -71,14 +72,8 @@ TOOLS = {
 def draw_style(c):
     st.html(f"""
 <style>
-[data-testid="stMain"] {{background: {c["page"]};}}
 .st-key-landing {{gap: 1.6rem;}}
-.st-key-landing [class*="st-key-block_"] {{background: {c["surface"]}; border-radius: 16px; padding: 1.8rem; gap: 1.1rem;
-  box-shadow: 0 23px 20px -24px {c["shadow"]};}}
-.st-key-landing h2 {{font-size: 1.65rem; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; padding: 0;
-  margin: 0 0 .4rem;}}
-.st-key-landing .lead {{color: {c["muted"]}; font-size: 1.08rem; line-height: 1.55; margin: 0; max-width: 46em;}}
-.st-key-landing .lead b {{color: {c["ink"]}; font-weight: 600;}}
+.st-key-landing .block-note b {{color: {c["ink"]}; font-weight: 600;}}
 .source {{color: {c["muted"]}; font-size: .95rem; line-height: 1.5; margin: 0; max-width: 60em;}}
 .tag {{display: inline-block; background: {c["tint"]}; color: {c["accent"]}; border-radius: 999px; font-family: inherit;
   font-size: .95rem; font-weight: 600; letter-spacing: 0; padding: .2rem .8rem; margin-left: .6rem; vertical-align: middle;}}
@@ -120,8 +115,6 @@ def draw_style(c):
 [class*="st-key-preset_row"] {{border-top: 1px solid {c["line"]}; padding: 1.1rem 0;}}
 .count b {{font-size: 1.6rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums;}}
 .picks b {{white-space: nowrap; font-weight: 600; line-height: 1.7;}}
-[class*="st-key-preset_open"] button {{border-color: {c["accent"]}; color: {c["accent"]};}}
-[class*="st-key-preset_open"] button p {{font-weight: 600;}}
 
 /* Bars, used for red flags and yearly returns */
 .st-key-landing dl.bars {{display: grid; gap: 1rem; margin: 0; padding: 0;}}
@@ -142,7 +135,6 @@ def draw_style(c):
   .facts {{grid-template-columns: repeat(2, 1fr);}}
 }}
 @media (max-width: 640px) {{
-  .st-key-landing [class*="st-key-block_"] {{padding: 1.3rem 1.1rem;}}
   .st-key-landing_screens {{grid-template-columns: 1fr;}}
   .owned td span {{display: none;}}
   .owned i {{display: block; margin: .3rem 0 0;}}
@@ -161,7 +153,7 @@ def draw_style(c):
 def heading(title, lead, tag=""):
     """A block's title and what it is about. title and lead are HTML."""
     tag = f'<span class="tag">{html.escape(tag)}</span>' if tag else ""
-    st.html(f'<h2>{title}{tag}</h2><p class="lead">{lead}</p>')
+    st.html(f'<h2 class="block-title">{title}{tag}</h2><p class="block-note">{lead}</p>')
 
 
 # ---------------------------------------------------------------- the market
@@ -174,11 +166,13 @@ def draw_market(colors, open_view):
         title, detail = market.summarize(snapshot, market.stock_table(snapshot), today_view.now())
         heading("The market today", f"<b>{html.escape(title)}</b> {html.escape(detail)}")
         today_view.draw_market_strip(colors)
-        st.html(
-            '<p class="source">Each index follows a group of companies. The S&P 500 is 500 of the largest in the US, the '
-            "Nasdaq leans toward technology and the Dow is 30 well-known names. The fear gauge rises when investors "
-            "expect bigger swings.</p>"
-        )
+        blocks.words([
+            ("S&P 500", "500 of the largest US companies. Often used to mean the market as a whole"),
+            ("Nasdaq", "Over 3,000 companies listed on the Nasdaq exchange, many of them in technology"),
+            ("Dow 30", "30 large, well-known US companies"),
+            ("Small companies", "The Russell 2000, about 2,000 smaller US companies"),
+            ("Fear gauge (VIX)", "How much investors expect prices to swing over the next month. Higher means more worry"),
+        ])
         if st.button("See what moved today", type="primary", key="market_open"):
             open_view("Market")
 
@@ -354,8 +348,8 @@ def draw_red_flags(open_view):
     left, right = st.container(key="block_flags").columns([1, 1.15], gap="large", vertical_alignment="center")
     with left:
         st.html(
-            f"<h2>{flags['ticker'].nunique():,} companies have something to explain</h2>"
-            f"<p class='lead'>A cheap stock can be cheap for a reason. {BRAND} reads the numbers {checked:,} "
+            f"<h2 class='block-title'>{flags['ticker'].nunique():,} companies have something to explain</h2>"
+            f"<p class='block-note'>A cheap stock can be cheap for a reason. {BRAND} reads the numbers {checked:,} "
             "companies filed with the SEC and looks for six warning signs. A flag is a question to look into, "
             "not proof that anything is wrong.</p>"
         )
@@ -371,7 +365,7 @@ def draw_backtest(open_view):
     left, right = st.container(key="block_backtest").columns([1, 1.15], gap="large", vertical_alignment="center")
     with left:
         text = st.empty()
-        text.html("<h2>We test our own strategies, and show the result</h2>")
+        text.html("<h2 class='block-title'>We test our own strategies, and show the result</h2>")
         if st.button("Read the backtest", type="primary", key="backtest_open"):
             open_view("Backtest")
     with right:
@@ -394,9 +388,11 @@ def draw_backtest(open_view):
             "real trades. Some failed companies are missing from the data. Past results don't predict future "
             "returns.</p>"
         )
+    # The Backtest page's own sentence, in this page's words.
+    verdict = backtest_view.describe(metrics, list(strategies)).replace("presets", "strategies").replace("SPY", "the S&P 500")
     text.html(
-        "<h2>We test our own strategies, and show the result</h2>"
-        f"<p class='lead'>{html.escape(backtest_view.describe(metrics, list(strategies)))} Use {BRAND} to "
+        "<h2 class='block-title'>We test our own strategies, and show the result</h2>"
+        f"<p class='block-note'>{html.escape(verdict)} Use {BRAND} to "
         "narrow the field and spot risk, not as a promise to beat the market.</p>"
     )
 
