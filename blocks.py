@@ -36,6 +36,11 @@ def explain(term):
     return scans.FIELDS[name].about if name else ""
 
 
+def explain_column(column):
+    """Like explain, by the name of a column in the scan table, such as forwardPE."""
+    return next((field.about for field in scans.FIELDS.values() if field.column == column), "")
+
+
 def words(pairs, title="What these words mean"):
     """A line that opens a list of terms. pairs holds a term and its meaning, and those without a meaning are left out."""
     lines = "".join(f"<dt>{html.escape(term)}</dt><dd>{html.escape(meaning)}.</dd>" for term, meaning in pairs if meaning)

@@ -12,6 +12,7 @@ import html
 import pandas as pd
 import streamlit as st
 
+import blocks
 import browser_store
 import relative_returns as relative
 import scan_engine as scans
@@ -34,7 +35,7 @@ SAVED = "Saved"
 EVERYONE = "Every investor"
 MOST_SAVED = 50
 LONGEST_NAME = 60
-TAGS_WIDTH = 31  # letters that fit on one line of a card, beside "+2"
+TAGS_WIDTH = 20  # letters that fit on one line of a card, beside "+2"
 
 
 # ---------------------------------------------------------------- moving between views
@@ -119,28 +120,33 @@ def _show_gallery():
 
 def _style(colors):
     accent, muted, line, surface, ink = (colors[name] for name in ("accent", "muted", "line", "surface", "ink"))
+    edge, stripe, pale = (colors[name] for name in ("edge", "stripe", "tint"))
+    on_accent = colors["on_accent"]
     # See-through shades of the two theme colors, so that both work on white and on the dark background.
     tint, panel = f"color-mix(in srgb, {accent} 10%, transparent)", f"color-mix(in srgb, {muted} 12%, transparent)"
     st.html(f"""
 <style>
-.sc-question {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.45rem; font-weight: 700;
-  letter-spacing: -.025em; line-height: 1.2; margin: 0;}}
 .sc-text {{line-height: 1.55; margin: 0; max-width: 46em;}}
-.sc-note {{color: {muted}; font-size: .92rem; line-height: 1.5; margin: 0; max-width: 52em;}}
+.sc-note {{color: {muted}; font-size: 1rem; line-height: 1.5; margin: 0; max-width: 52em;}}
 .sc-bar {{display: flex; height: 12px; gap: 3px; margin: .2rem 0 .45rem;}}
 .sc-bar i {{display: block; border-radius: 6px; background: {line}; min-width: 4px;}}
 .sc-bar i:first-child {{background: {accent};}}
-.sc-ends {{display: flex; justify-content: space-between; gap: 1rem; font-size: .92rem; color: {muted};}}
+.sc-ends {{display: flex; justify-content: space-between; gap: 1rem; font-size: 1rem; color: {muted};}}
 .sc-ends b {{color: {accent}; font-weight: 600;}}
 
-.st-key-sc_race_all button p {{color: {surface};}}
+/* The numbers at the top of a screen */
+.sc-facts {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: .4rem 0;}}
+.sc-facts > div {{background: {stripe}; border-radius: 12px; padding: .9rem 1.1rem;}}
+.sc-facts b {{display: block; font-size: 1.6rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere;}}
+.sc-facts span {{display: block; color: {muted}; line-height: 1.45;}}
 
 /* A card is a drawing with a see-through button over it, so all of it can be clicked or reached by keyboard */
-[class*="st-key-sc-grid"] {{display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: .9rem;}}
+[class*="st-key-sc-grid"] {{display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr)); gap: .9rem;}}
 [class*="st-key-sc-grid"] > div {{height: 100%; width: 100%; max-width: none;}}
-[class*="st-key-sc-card-"] {{position: relative; height: 100%; border: 1px solid {line}; background: {surface};
-  border-radius: 14px; padding: 1rem 1.1rem; transition: border-color .15s;}}
+[class*="st-key-sc-card-"] {{position: relative; height: 100%; border: 1px solid {edge}; background: {surface};
+  border-radius: 12px; padding: 1.1rem; transition: border-color .15s;}}
 [class*="st-key-sc-card-"]:is(:hover, :focus-within) {{border-color: {accent};}}
+[class*="st-key-sc-card-"]:is(:hover, :focus-within) .sc-count {{background: {accent}; color: {on_accent};}}
 [class*="st-key-sc-card-"]:has(:focus-visible) {{outline: 2px solid {accent}; outline-offset: 2px;}}
 [class*="st-key-sc-card-"] > [data-testid="stElementContainer"] {{height: 100%;}}
 [class*="st-key-sc-card-"] [data-testid="stHtml"] {{height: 100%;}}
@@ -148,12 +154,14 @@ def _style(colors):
 [class*="st-key-sc-card-"] :is([data-testid="stButton"], button) {{width: 100%; height: 100%;}}
 [class*="st-key-sc-card-"] button {{opacity: 0;}}
 .sc-card {{display: flex; flex-direction: column; height: 100%;}}
-.sc-card b {{border-left: 3px solid {accent}; padding-left: .65rem; font-size: 1.04rem; font-weight: 600; line-height: 1.3; margin-bottom: .7rem;}}
-.sc-card p {{color: {muted}; font-size: .92rem; line-height: 1.45; margin: 0 0 .7rem;}}
-.sc-card .sc-count {{color: {accent}; font-size: .9rem; font-weight: 600; margin-top: auto;}}
-.sc-group {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.12rem; font-weight: 600; letter-spacing: -.01em; margin: .6rem 0 0;}}
-.sc-group span {{color: {muted}; font-family: "Hanken Grotesk", sans-serif; font-size: .98rem; font-weight: 400; letter-spacing: 0; margin-left: .5rem;}}
-[class*="st-key-sc-part"] {{gap: .8rem; margin-top: 1.1rem;}}
+.sc-card b {{border-left: 3px solid {accent}; padding-left: .65rem; font-size: 1.1rem; font-weight: 600; line-height: 1.3; margin-bottom: .7rem;}}
+.sc-card p {{color: {muted}; font-size: 1rem; line-height: 1.5; margin: 0 0 1rem;}}
+/* Looks like the button that the whole card is */
+.sc-card .sc-count {{background: {pale}; color: {accent}; font-weight: 600; text-align: center; border-radius: 9px; padding: .45rem .8rem;
+  margin-top: auto; transition: background .15s, color .15s;}}
+.sc-card .sc-count.sc-none {{background: none; color: {muted};}}
+.sc-group {{font-size: 1.25rem; font-weight: 600; margin: 0; padding: 0;}}
+.sc-group span {{display: block; color: {muted}; font-size: 1rem; font-weight: 400; letter-spacing: 0; line-height: 1.5; margin-top: .2rem;}}
 .st-key-sc_kind, .st-key-sc_kind > div {{width: 100% !important;}}
 
 /* Filters stay in one line that wraps, and column sets look like tabs that scroll sideways on a phone */
@@ -161,17 +169,20 @@ def _style(colors):
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] {{flex-wrap: nowrap; overflow-x: auto; width: 100%; gap: 1.5rem; scrollbar-width: none;
   border-bottom: 1px solid {line};}}
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button {{flex: none; background: none; border: 0; border-bottom: 2px solid transparent;
-  border-radius: 0; margin: 0; padding: .4rem 0 .5rem; color: {muted};}}
+  border-radius: 0; margin: 0; padding: .5rem 0 .6rem; color: {muted};}}
+:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button p {{font-size: 1rem; font-weight: 500;}}
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button:hover {{color: {ink};}}
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] {{background: none !important; color: {accent}; border-bottom-color: {accent};}}
 :is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] p {{font-weight: 600;}}
 
+.sc-note + .sc-tags {{margin-top: .5rem;}}
 .sc-tags {{display: flex; flex-wrap: wrap; gap: .35rem;}}
-.sc-tags span {{background: {tint}; color: {ink}; border-radius: 999px; padding: .22rem .7rem; font-size: .84rem; line-height: 1.35;}}
+.sc-tags span {{background: {tint}; color: {ink}; border-radius: 999px; padding: .3rem .8rem; font-size: .94rem; line-height: 1.35;}}
 .sc-card .sc-tags {{margin-bottom: .7rem; flex-wrap: nowrap;}}
-.sc-card .sc-tags span {{background: {panel}; color: {muted}; font-size: .78rem; padding: .15rem .55rem;
+.sc-card .sc-tags span {{background: {panel}; color: {muted}; font-size: .875rem; padding: .2rem .6rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 .sc-card .sc-tags span.sc-more {{flex: none;}}
+@media (max-width: 640px) {{ .sc-facts {{grid-template-columns: 1fr; gap: .6rem;}} }}
 </style>
 """)
 
@@ -180,17 +191,36 @@ def _style(colors):
 
 
 def draw_gallery(table, matches, saved):
-    title, search, create = st.columns([3.2, 1.7, 1.1], vertical_alignment="bottom")
-    with title:
-        data.page_title("Screener", f"{len(library.SCANS)} ready-made screens of {len(table):,} US stocks. Open one, then change any rule.")
-    wanted = search.text_input(
-        "Search screens", key="sc_search", placeholder="Search screens", icon=":material/search:", label_visibility="collapsed",
-    ).strip()
-    create.button("Create a screen", icon=":material/add:", width="stretch", on_click=_go, kwargs={"view": "build"}, key="sc_own")
+    with blocks.block("intro"):
+        data.page_title(
+            "Screener", f"A screen is a ready-made list of stocks that share something, such as steady growth or a high dividend. "
+            f"Pick one of {len(library.SCANS)} to see which of {len(table):,} US stocks fit today.",
+        )
+        search, create = st.columns([3, 1.1], vertical_alignment="bottom")
+        wanted = search.text_input(
+            "Search screens", key="sc_search", placeholder="Search screens, such as dividend or low debt", icon=":material/search:",
+            label_visibility="collapsed",
+        ).strip()
+        create.button("Create your own", icon=":material/add:", width="stretch", on_click=_go, kwargs={"view": "build"}, key="sc_own")
+        if not wanted:
+            name, investor = _choose_gallery(saved)
     if wanted:
         _draw_search(wanted, matches)
-        return
+    elif name == SAVED:
+        _draw_saved(table, matches, saved)
+    elif investor != EVERYONE:
+        _draw_for_investor(name, investor, matches)
+    elif name == ALL:
+        for kind, entry in library.KINDS.items():
+            _draw_part(kind, entry.about, entry.featured, matches, sum(len(library.by_collection()[c]) for c in entry.collections))
+        with blocks.block("most", "Stocks on the most lists", "Some stocks fit many screens at once. See which ones, and which screens found them."):
+            st.button("See stocks on the most lists", on_click=_go, kwargs={"view": "match"}, key="sc_most")
+    else:
+        _draw_kind(name, table, matches)
 
+
+def _choose_gallery(saved):
+    """The kind of screen and the type of investor to show."""
     kinds = [ALL, *library.KINDS] + ([SAVED] if saved else [])
     # The address decides, so that the browser's Back button and shared links work. A click updates it first.
     showing_saved = bool(saved) and st.query_params.get("kind") == "saved"
@@ -206,16 +236,7 @@ def draw_gallery(table, matches, saved):
         "Screens for", [EVERYONE, *library.INVESTORS], key="sc_investor", on_change=_show_gallery, label_visibility="collapsed",
         format_func=lambda name: f"For: {name.lower()}",
     )
-    if name == SAVED:
-        _draw_saved(table, matches, saved)
-    elif investor != EVERYONE:
-        _draw_for_investor(name, investor, matches)
-    elif name == ALL:
-        for kind, entry in library.KINDS.items():
-            _draw_part(kind, entry.about, entry.featured, matches, sum(len(library.by_collection()[c]) for c in entry.collections))
-        st.button("See stocks on the most lists", icon=":material/stacks:", type="tertiary", on_click=_go, kwargs={"view": "match"}, key="sc_most")
-    else:
-        _draw_kind(name, table, matches)
+    return name, investor
 
 
 def _open_kind(kind):
@@ -226,43 +247,47 @@ def _open_kind(kind):
 
 
 def _draw_part(kind, about, keys, matches, total=0):
-    """One titled row of the opening page. total adds a way to see the rest of its screens."""
-    with st.container(key=f"sc-part-{library.KINDS[kind].slug}"):
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            st.html(f'<h2 class="sc-question">{kind}</h2><p class="sc-note">{html.escape(about)}</p>', width="stretch")
+    """One block of the opening page. total adds a way to see the rest of its screens."""
+    slug = library.KINDS[kind].slug
+    with st.container(border=True, key=f"block_{slug}"):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            with st.container(width="stretch"):
+                blocks.heading(slug, kind, html.escape(about))
             if total > len(keys):
-                st.button(f"See all {total}", icon=":material/arrow_forward:", icon_position="right", type="tertiary",
-                          on_click=_open_kind, args=(kind,), key=f"sc_all_{library.KINDS[kind].slug}",
+                st.button(f"See all {total} screens", type="primary", on_click=_open_kind, args=(kind,), key=f"sc_all_{slug}",
                           help=f"Every screen under {kind}")
-        _draw_cards([_ready_card(key, matches) for key in keys], library.KINDS[kind].slug)
+        _draw_cards([_ready_card(key, matches) for key in keys], slug)
+        _explain_metrics(keys)
+
+
+def _explain_metrics(keys):
+    """The meaning of every term on the cards of these screens."""
+    names = dict.fromkeys(name for key in keys for name in scans.metrics_in(scans.SCANS[key].query))
+    blocks.words([(name, blocks.explain(name)) for name in names])
 
 
 def _draw_kind(name, table, matches):
-    """Every screen of one kind, under a heading for each collection."""
+    """Every screen of one kind, with a block for each collection."""
     kind = library.KINDS[name]
     if library.AHEAD in kind.collections:
         _draw_race_panel(table)
-    else:
-        st.html(f'<p class="sc-text">{html.escape(kind.about)}</p>')
     for collection in kind.collections:
-        with st.container(key=f"sc-part-{list(library.COLLECTIONS).index(collection)}"):
-            entry = library.COLLECTIONS[collection]
-            st.html(f'<h2 class="sc-group">{collection}<span>{html.escape(entry.question)}</span></h2>')
-            _draw_cards([_ready_card(key, matches) for key in library.by_collection()[collection]], collection)
-            st.html(f'<p class="sc-note">{html.escape(entry.caution)}</p>')
+        entry, keys = library.COLLECTIONS[collection], library.by_collection()[collection]
+        with blocks.block(f"part_{list(library.COLLECTIONS).index(collection)}", collection, html.escape(entry.question)):
+            _draw_cards([_ready_card(key, matches) for key in keys], collection)
+            st.html(f'<p class="sc-note"><b>Keep in mind:</b> {html.escape(entry.caution)}</p>')
+            _explain_metrics(keys)
     if name == "Fundamental":
-        with st.container(border=True, horizontal=True, vertical_alignment="center", key="sc-strategies"):
-            st.html(
-                '<h2 class="sc-group">Rank every company instead</h2><p class="sc-note">A strategy scores each one on value, '
-                "quality, growth and risk, and you decide how much each counts.</p>", width="stretch",
-            )
+        with blocks.block("strategies", "Rank every company instead", "A strategy scores each one on value, quality, growth and "
+                          "risk, and you decide how much each counts."):
             data.link_to("Strategies", "Open Strategies", ":material/arrow_forward:")
 
 
 def _draw_for_investor(name, investor, matches):
     """The starting set for one type of investor, under the kind each screen belongs to."""
     entry = library.INVESTORS[investor]
-    st.html(f'<p class="sc-text">{html.escape(entry.about)}</p>')
+    with blocks.block("investor", investor, html.escape(entry.about)):
+        st.html('<p class="sc-note">These lists are our starting points, not advice. Every other screen is under Every investor.</p>')
     shown = 0
     for kind in library.KINDS if name == ALL else [name]:
         keys = [key for key in entry.screens if library.kind_of(library.SCANS[key].group) == kind]
@@ -271,11 +296,9 @@ def _draw_for_investor(name, investor, matches):
         shown += len(keys)
     if not shown:
         _say("Nothing here for this type of investor.", "Choose another kind of screen, or every investor.")
-    st.html('<p class="sc-note">These sets are our starting points, not advice. Every other screen is under Every investor.</p>')
 
 
 def _draw_saved(table, matches, saved):
-    st.html('<h2 class="sc-question">Your saved screens</h2>')
     cards = []
     for number, item in enumerate(saved):
         if "scan" in item:
@@ -287,16 +310,15 @@ def _draw_saved(table, matches, saved):
         except scans.QueryError:  # a metric was renamed since, or the visitor edited the stored text
             count, rules = 0, [item["q"]]
         cards.append((f"own-{number}", item["name"], "", rules, count, {"q": item["q"]}))
-    _draw_cards(cards, "saved")
-    st.html('<p class="sc-note">Saved in this browser only. Clearing your browsing data removes them.</p>')
+    with blocks.block("saved", "Your saved screens", "Saved in this browser only. Clearing your browsing data removes them."):
+        _draw_cards(cards, "saved")
 
 
 def _draw_race_panel(table):
     spans, _, _ = data.market_race()
     if not spans:
         return
-    with st.container(border=True, gap="small", key="sc-race"):
-        st.html('<h2 class="sc-question">Which stocks are beating the market?</h2>')
+    with blocks.block("race", "Which stocks are beating the market?"):
         key = _choose_period(spans, st.session_state.get("sc_last_period"), _remember_period)
         ahead = _draw_race(table, spans, key)
         large = ahead[scans.in_units(ahead, "Market cap") >= LARGE].head(5)
@@ -318,8 +340,9 @@ def _draw_search(wanted, matches):
     if not found:
         _say("No screen matches that.", "Try a word such as dividend, debt or growth, or create your own.")
         return
-    st.html(f'<h2 class="sc-question">{len(found)} {"screen" if len(found) == 1 else "screens"} for \u201c{html.escape(wanted)}\u201d</h2>')
-    _draw_cards([_ready_card(key, matches) for key in found], "found")
+    with blocks.block("found", f"{len(found)} {'screen' if len(found) == 1 else 'screens'} for \u201c{wanted}\u201d"):
+        _draw_cards([_ready_card(key, matches) for key in found], "found")
+        _explain_metrics(found)
 
 
 def _ready_card(key, matches):
@@ -339,13 +362,13 @@ def _tags(texts, more=0):
 
 
 def _draw_card(key, name, about, tags, count, address):
-    found = f"{count:,} {'stock' if count == 1 else 'stocks'}" if count else "None right now"
+    found = f"See {count:,} {'stock' if count == 1 else 'stocks'}" if count else "None right now"
     text = f"<p>{html.escape(about)}</p>" if about else ""
     fit = 2 if len("".join(tags[:2])) <= TAGS_WIDTH else 1
     with st.container(key=f"sc-card-{key}"):
         st.html(
             f'<div class="sc-card"><b>{html.escape(name)}</b>'
-            f'{_tags(tags[:fit], len(tags) - fit)}{text}<span class="sc-count">{found}</span></div>'
+            f'{_tags(tags[:fit], len(tags) - fit)}{text}<span class="sc-count{'' if count else ' sc-none'}">{found}</span></div>'
         )
         st.button(f"Open {name}", on_click=_go, kwargs=address, key=f"sc_open_{key}")
 
@@ -423,14 +446,15 @@ def _race_caution(key, repeats, young):
 def draw_beat(table):
     _back()
     spans, _, repeats = data.market_race()
-    st.html('<h1 class="page-title">Beating the market</h1>')
-    if not spans:
-        data.missing("fetch_funds.py")
-        return
-    key = _choose_period(spans, st.query_params.get("beat"), _put_period_in_address)
-    ahead = _draw_race(table, spans, key)
-    period = relative.PERIODS[key]
-    _race_caution(key, repeats, int(table[period.gap].isna().sum()))
+    with blocks.block("intro"):
+        data.page_title("Beating the market", "Stocks that earned more than the market as a whole. Choose how far back to look.")
+        if not spans:
+            data.missing("fetch_funds.py")
+            return
+        key = _choose_period(spans, st.query_params.get("beat"), _put_period_in_address)
+        ahead = _draw_race(table, spans, key)
+        period = relative.PERIODS[key]
+        _race_caution(key, repeats, int(table[period.gap].isna().sum()))
     names = {field.column: name for name, field in scans.FIELDS.items()}
     draw_results(
         table, ahead, (names[period.gap], names[period.column], "Volatility", "Forward P/E"),
@@ -485,15 +509,17 @@ def draw_screen(table, key, saved):
     if "sc_gallery" not in st.session_state:  # the visitor came by a link, so "All screens" leads to its kind
         st.session_state["sc_gallery"] = {"kind": library.KINDS[library.kind_of(scan.group)].slug}
     _back()
-    st.html(
-        f'<h1 class="page-title">{html.escape(scan.name)}</h1><p class="page-lead">{html.escape(scan.about)}</p>'
-    )
     found, used, unknown = scans.run_query(table, scan.query)
-    rules, actions = st.columns([4.2, 1.4], vertical_alignment="center")
-    rules.html(_tags(scans.split_rules(scan.query)))
-    actions = actions.container(horizontal=True, gap="medium")
-    _draw_save(actions, saved, {"scan": key}, "sc_save")
-    actions.button("Edit rules", icon=":material/tune:", type="tertiary", on_click=_edit, args=(key,), key="scan_edit")
+    with blocks.block("intro"):
+        data.page_title(scan.name, scan.about)
+        if len(found):
+            _draw_facts(table, found)
+        rules, actions = st.columns([4, 1.5], vertical_alignment="center")
+        rules.html(f'<p class="sc-note">A stock is listed when it meets every rule:</p>{_tags(scans.split_rules(scan.query))}')
+        actions = actions.container(horizontal=True, horizontal_alignment="right", gap="medium")
+        _draw_save(actions, saved, {"scan": key}, "sc_save")
+        actions.button("Edit rules", icon=":material/tune:", type="tertiary", on_click=_edit, args=(key,), key="scan_edit")
+        blocks.words([(name, blocks.explain(name)) for name in used])
     if found.empty:
         _say("No stocks match right now.", "That is normal for a strict screen. Try another, or edit its rules.")
     else:
@@ -508,13 +534,24 @@ def draw_screen(table, key, saved):
     volume = data.load("volume")
     if len(volume) and any(scans.FIELDS[name].group == scans.TRADING for name in used):
         notes.append(f"Volume and opening gaps are from {_day(pd.Timestamp(volume['date'].max()))}. They are updated weekly.")
-    st.html(f'<p class="sc-note">{html.escape(" ".join(notes))}</p>')
+    blocks.block("caution", "Before you rely on it", html.escape(" ".join(notes)))
+
+
+def _draw_facts(table, found):
+    """How many stocks a screen found and what they are like, in three numbers."""
+    largest = found.loc[found["marketCap"].idxmax()]
+    typical, everyone = (scans.in_units(stocks, "1-year return").median() for stocks in (found, table))
+    facts = [(f"{len(found):,} {'stock' if len(found) == 1 else 'stocks'}", f"fit today, out of {len(table):,}")]
+    if pd.notna(typical):
+        facts.append((f"{typical:+.0f}%", f"typical return over the past year, against {everyone:+.0f}% for all stocks here"))
+    facts.append((largest["company"], f"is the largest, worth {data.stock_view.dollars(largest['marketCap'])}"))
+    st.html('<div class="sc-facts">' + "".join(f"<div><b>{html.escape(a)}</b><span>{html.escape(b)}</span></div>" for a, b in facts) + "</div>")
 
 
 def _download(shown, name, place=st):
     place.download_button(
         "Download", shown.to_csv(index=False).encode("utf-8-sig"), f"offherd-{name}.csv", "text/csv",
-        icon=":material/download:", key=f"export_{name}", width="stretch",
+        icon=":material/download:", key=f"export_{name}", width="stretch", type="primary",
     )
 
 
@@ -534,6 +571,11 @@ def draw_results(table, found, columns, sort, ascending, unknown, name, ratio=No
     if found.empty:
         _say("No stocks match right now.", "Loosen a rule to see some.")
         return
+    with blocks.block("stocks", "The stocks", "Click a row to open that stock's page."):
+        _draw_found(table, found, columns, sort, ascending, unknown, name, ratio)
+
+
+def _draw_found(table, found, columns, sort, ascending, unknown, name, ratio):
     with st.container(horizontal=True, gap="small"):
         found = _narrow(found, name)
     chosen, columns = _choose_columns(columns, sort)
@@ -551,10 +593,9 @@ def draw_results(table, found, columns, sort, ascending, unknown, name, ratio=No
     else:
         shown = data.stock_table(found, columns, f"scan_table_{name}_{chosen}", extra=extra)
     _download(shown, name, action)
-    text = "Click a row to open that stock's page."
     if unknown:
-        text += f" {unknown:,} {'stock' if unknown == 1 else 'stocks'} couldn't be fully checked because a number is missing, and that can keep a stock off the list."
-    st.caption(text)
+        st.caption(f"{unknown:,} {'stock' if unknown == 1 else 'stocks'} couldn't be fully checked because a number is missing, and that can keep a stock off the list.")
+    blocks.words([(column, blocks.explain(column)) for column in columns], "What the columns mean")
 
 
 # ---------------------------------------------------------------- writing your own
@@ -569,40 +610,41 @@ def _add_rule():
 
 def draw_builder(table, saved):
     _back()
-    data.page_title("Create a screen", "Search every stock with rules in plain words.")
-    state = st.session_state
-    if "scan_query" not in state:
-        state["scan_query"] = st.query_params.get("q", STARTER)[:scans.MAX_LENGTH]
-        state["scan_columns"] = ["Market cap", "Forward P/E", "Return on equity", "Revenue growth"]
-        state["scan_sort"], state["scan_ascending"], state["scan_ratio"] = "Market cap", False, ""
-    st.text_area(
-        "Your rules", key="scan_query", height=110, max_chars=scans.MAX_LENGTH,
-        help="Join rules with AND, OR and NOT. Compare metrics with + - * / and brackets.",
-    )
-    metric, sign, value, add = st.columns([3, 1, 1.4, 1.2], vertical_alignment="bottom")
-    metric.selectbox("Add a rule", list(scans.FIELDS), key="rule_metric", index=list(scans.FIELDS).index("Return on equity"))
-    sign.selectbox("Sign", [">", "<", ">=", "<=", "="], key="rule_sign", label_visibility="collapsed")
-    value.number_input("Value", value=10.0, key="rule_value", label_visibility="collapsed")
-    add.button("Add rule", on_click=_add_rule, width="stretch")
-
-    with st.expander("Choose columns, sorting and your own ratio"):
-        st.multiselect("Columns", list(scans.FIELDS), key="scan_columns", max_selections=MOST_COLUMNS)
-        left, right = st.columns(2)
-        left.text_input("Your own ratio", key="scan_ratio", placeholder="Cash / Market cap", max_chars=200)
-        options = list(scans.FIELDS) + (["Your ratio"] if state["scan_ratio"].strip() else [])
-        if state["scan_sort"] not in options:
-            state["scan_sort"] = options[0]
-        right.selectbox("Sort by", options, key="scan_sort")
-        right.toggle("Smallest first", key="scan_ascending")
-    with st.expander("Every metric you can use"):
-        st.dataframe(
-            pd.DataFrame([
-                {"Metric": name, "Group": field.group, "Unit": field.unit or "number", "What it means": field.about,
-                 "Also written": ", ".join(field.aliases), "Stocks with a value": int(table[field.column].notna().sum())}
-                for name, field in scans.FIELDS.items()
-            ]), hide_index=True, height=360,
+    with blocks.block("intro"):
+        data.page_title("Create your own screen", "Write rules in plain words, and every stock that meets them is listed below.")
+        state = st.session_state
+        if "scan_query" not in state:
+            state["scan_query"] = st.query_params.get("q", STARTER)[:scans.MAX_LENGTH]
+            state["scan_columns"] = ["Market cap", "Forward P/E", "Return on equity", "Revenue growth"]
+            state["scan_sort"], state["scan_ascending"], state["scan_ratio"] = "Market cap", False, ""
+        st.text_area(
+            "Your rules", key="scan_query", height=110, max_chars=scans.MAX_LENGTH,
+            help="Join rules with AND, OR and NOT. Compare metrics with + - * / and brackets.",
         )
-        st.caption("Write 15 for 15%, and 2 for $2 billion. Capital letters don't matter.")
+        metric, sign, value, add = st.columns([3, 1, 1.4, 1.2], vertical_alignment="bottom")
+        metric.selectbox("Add a rule", list(scans.FIELDS), key="rule_metric", index=list(scans.FIELDS).index("Return on equity"))
+        sign.selectbox("Sign", [">", "<", ">=", "<=", "="], key="rule_sign", label_visibility="collapsed")
+        value.number_input("Value", value=10.0, key="rule_value", label_visibility="collapsed")
+        add.button("Add rule", on_click=_add_rule, width="stretch")
+
+        with st.expander("Choose columns, sorting and your own ratio"):
+            st.multiselect("Columns", list(scans.FIELDS), key="scan_columns", max_selections=MOST_COLUMNS)
+            left, right = st.columns(2)
+            left.text_input("Your own ratio", key="scan_ratio", placeholder="Cash / Market cap", max_chars=200)
+            options = list(scans.FIELDS) + (["Your ratio"] if state["scan_ratio"].strip() else [])
+            if state["scan_sort"] not in options:
+                state["scan_sort"] = options[0]
+            right.selectbox("Sort by", options, key="scan_sort")
+            right.toggle("Smallest first", key="scan_ascending")
+        with st.expander("Every metric you can use"):
+            st.dataframe(
+                pd.DataFrame([
+                    {"Metric": name, "Group": field.group, "Unit": field.unit or "number", "What it means": field.about,
+                     "Also written": ", ".join(field.aliases), "Stocks with a value": int(table[field.column].notna().sum())}
+                    for name, field in scans.FIELDS.items()
+                ]), hide_index=True, height=360,
+            )
+            st.caption("Write 15 for 15%, and 2 for $2 billion. Capital letters don't matter.")
 
     try:
         found, _, unknown = scans.run_query(table, state["scan_query"])
@@ -612,7 +654,8 @@ def draw_builder(table, saved):
         return
     st.query_params["q"] = state["scan_query"]
     draw_results(table, found, state["scan_columns"], state["scan_sort"], state["scan_ascending"], unknown, "custom", ratio)
-    _draw_save_named(saved, state["scan_query"])
+    with blocks.block("save", "Keep this screen", "It stays in this browser. To share it, copy this page's address, which holds your rules."):
+        _draw_save_named(saved, state["scan_query"])
 
 
 def _draw_save_named(saved, query):
@@ -624,7 +667,6 @@ def _draw_save_named(saved, query):
     else:
         name.text_input("Save this screen as", key="sc_save_name", placeholder="My screen", max_chars=LONGEST_NAME)
         action.button("Save", icon=":material/bookmark:", on_click=_save_named, args=(saved, query), width="stretch", key="sc_save_own")
-    st.caption("Saved screens stay in this browser. To share one, copy this page's address. It holds your rules.")
 
 
 # ---------------------------------------------------------------- stocks on the most lists
@@ -633,14 +675,14 @@ def _draw_save_named(saved, query):
 def draw_match(table, matches):
     ranked = scans.best_matches(matches)
     _back()
-    data.page_title("On the most lists", "Stocks found by several screens have more than one thing going for them.")
-    ticker = st.selectbox(
-        "Look up a stock", sorted(table.index), index=None, key="match_ticker", placeholder="Ticker or company",
-        format_func=data.name_of(table), label_visibility="collapsed",
-    )
-    if ticker:
-        draw_stock_scans(ticker, matches)
-    st.subheader("Found by the most screens")
+    with blocks.block("intro"):
+        data.page_title("On the most lists", "Stocks found by several screens have more than one thing going for them.")
+        ticker = st.selectbox(
+            "Look up a stock", sorted(table.index), index=None, key="match_ticker", placeholder="Ticker or company",
+            format_func=data.name_of(table), label_visibility="collapsed",
+        )
+        if ticker:
+            draw_stock_scans(ticker, matches)
     top = ranked.head(30)
     rows = table.loc[top.index].assign(_scans=top["scans"])
     good = [key for key, scan in scans.SCANS.items() if not scan.warning]
@@ -649,20 +691,21 @@ def draw_match(table, matches):
         "Ticker": rows["ticker"], "Company": rows["company"], "Sector": rows["sector"], "Screens": top["scans"],
         "Warnings": top["warnings"], "Found in": pd.Series(names),
     })
-    data.stock_view.draw_clickable(
-        shown, "match_table", row_height=36, height=36 * 16 + 3,
-        column_config={
-            "Ticker": st.column_config.TextColumn(width=70), "Screens": st.column_config.ProgressColumn(
-                min_value=0, max_value=int(top["scans"].max()) if len(top) else 1, format="%d", color="primary", width=110),
-            "Warnings": st.column_config.NumberColumn(width=80, help="Lists of trouble it also appears in"),
-            "Found in": st.column_config.TextColumn(width=520),
-        },
-    )
-    _download(shown, "scan-match", st.columns([1, 5])[0])
-    st.caption(
-        "A high count isn't a recommendation. Several screens measure similar things, so a stock on a long run "
-        "collects the trend and market-beating ones all at once."
-    )
+    with blocks.block("stocks", "Found by the most screens", "Click a row to open that stock's page."):
+        data.stock_view.draw_clickable(
+            shown, "match_table", row_height=36, height=36 * 16 + 3,
+            column_config={
+                "Ticker": st.column_config.TextColumn(width=70), "Screens": st.column_config.ProgressColumn(
+                    min_value=0, max_value=int(top["scans"].max()) if len(top) else 1, format="%d", color="primary", width=110),
+                "Warnings": st.column_config.NumberColumn(width=80, help="Lists of trouble it also appears in"),
+                "Found in": st.column_config.TextColumn(width=520),
+            },
+        )
+        _download(shown, "scan-match", st.columns([1, 5])[0])
+        st.caption(
+            "A high count isn't a recommendation. Several screens measure similar things, so a stock on a long run "
+            "collects the trend and market-beating ones all at once."
+        )
 
 
 def draw_stock_scans(ticker, matches):

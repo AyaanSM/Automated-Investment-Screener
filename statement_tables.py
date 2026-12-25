@@ -240,7 +240,7 @@ def cash_table(frame, sector):
         )),
         Row("Net Cash Flow", operating + investing + financing, strong=True, about="Before the effect of exchange rates"),
         None if financial else Row("Free Cash Flow", operating - spending, strong=True, about="Operating cash less buildings and equipment"),
-        None if financial else Row("CFO/OP %", _over(operating, lines["operating"]), PERCENT, about="Operating cash as a share of operating profit"),
+        None if financial else Row("CFO/OP %", _over(operating, lines["operating"]), PERCENT, about="Share of the operating profit that arrived as cash"),
     )
     notes = ["Free cash flow is left out, because customer money distorts it for financial companies."] if financial else []
     return Table(_columns(frame), rows, notes)
@@ -264,13 +264,13 @@ def ratio_table(frame):
     cycle = debtors + inventory.fillna(0) - payables
     rows = _rows(
         Row("Debtor Days", debtors, DAYS, about="Days of sales that customers still owe"),
-        Row("Inventory Days", inventory, DAYS, about="Days of sales sitting in stock, at cost"),
+        Row("Inventory Days", inventory, DAYS, about="Days that products wait before they are sold"),
         Row("Days Payable", payables, DAYS, about="Days the company takes to pay suppliers"),
-        Row("Cash Conversion Cycle", cycle, DAYS, strong=True, about="Debtor days plus inventory days less days payable"),
+        Row("Cash Conversion Cycle", cycle, DAYS, strong=True, about="Days between paying suppliers and being paid by customers. Below zero, customers pay first"),
         Row("Working Capital Days", _over(frame["currentAssets"] - frame["currentLiabilities"], sales) * 365, DAYS,
-            about="Current assets less current liabilities, in days of sales"),
+            about="Money tied up in running the business, in days of sales"),
         Row("ROCE %", _over(lines["ebit"], frame["equity"] + frame["debt"]), PERCENT, strong=True,
-            about="Operating income against equity plus debt at year end"),
+            about="Yearly operating profit as a share of all the money put in, by owners and lenders"),
     )
     return Table(_columns(frame), rows, [])
 
@@ -278,7 +278,7 @@ def ratio_table(frame):
 def share_table(periods):
     frame = pick(periods, YEAR)
     rows = _rows(
-        Row("Shares, millions", frame["shares"], SHARES, strong=True, about="Diluted average for the year, adjusted for splits"),
+        Row("Shares, millions", frame["shares"], SHARES, strong=True, about="How many shares the company is divided into, averaged over the year"),
         Row("Change %", frame["shares"].pct_change(fill_method=None), PERCENT),
         Row("Spent on buybacks", frame["buybacks"]),
         Row("Paid as dividends", frame["dividends"]),

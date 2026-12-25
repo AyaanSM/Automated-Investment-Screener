@@ -135,13 +135,16 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 
 [data-testid="stMarkdownContainer"] a {{color: {c["accent"]};}}
 
-/* Buttons. type="primary" is the main one, at most one in each block. type="tertiary" reads as a link. */
+/* Buttons. type="primary" is the main one, at most one in each block. type="tertiary" and page links read as links. */
+[data-testid^="stBaseButton-"]:not(.st-key-top_bar *) p, [data-testid="stPopoverButton"]:not(.st-key-top_bar *) p,
+[data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) p {{font-size: 1rem;}}
+[data-testid="stMain"] :is(input, textarea):not(.st-key-top_bar *) {{font-size: 1rem;}}
 [data-testid="stMain"] :is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-secondary"]) p {{font-weight: 600;}}
-[data-testid="stMain"] [data-testid="stBaseButton-secondary"] {{border-color: {c["edge"]};}}
+[data-testid="stMain"] [data-testid="stBaseButton-secondary"], [data-testid="stPopoverButton"]:not(.st-key-top_bar *) {{border-color: {c["edge"]};}}
 [data-testid="stMain"] [data-testid="stBaseButton-secondary"]:hover {{border-color: {c["accent"]}; background: {c["tint"]};}}
-[data-testid="stMain"] [data-testid="stBaseButton-tertiary"] {{color: {c["accent"]};}}
-[data-testid="stMain"] [data-testid="stBaseButton-tertiary"] p {{font-weight: 600;}}
-[data-testid="stMain"] [data-testid="stBaseButton-tertiary"]:hover p {{text-decoration: underline;}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"], [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) :is(a, p) {{color: {c["accent"]};}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"] p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) p {{font-weight: 600;}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"]:hover p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *):hover p {{text-decoration: underline;}}
 
 /* White on the bright green of dark mode is hard to read */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{color: {c["on_accent"]};}}
@@ -152,7 +155,7 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 
 [data-testid="stMetricLabel"] {{color: {c["muted"]};}}
 [data-testid="stMetricValue"] {{font-size: 1.9rem; font-weight: 600; letter-spacing: -.02em;}}
-[data-testid="stCaptionContainer"] {{color: {c["muted"]}; font-size: .92rem; line-height: 1.5;}}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{color: {c["muted"]}; font-size: .94rem; line-height: 1.5; opacity: 1;}}
 [data-testid="stVerticalBlock"].st-key-kpis {{padding: 1.1rem 1.5rem;}}
 
 /* Tabs as plain words with a line under the open one */

@@ -46,7 +46,7 @@ def watch_button(ticker, key="watch"):
     watching = ticker in current
     st.button(
         "On your watchlist" if watching else "Add to watchlist", key=f"{key}_{ticker}", on_click=_toggle, args=(ticker, current),
-        icon=":material/bookmark_added:" if watching else ":material/bookmark_add:", help="Kept in this browser. No account needed.",
+        icon=":material/bookmark_added:" if watching else ":material/bookmark_add:", type="secondary" if watching else "primary", help="Kept in this browser. No account needed.",
     )
 
 
