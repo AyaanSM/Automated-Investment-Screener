@@ -10,7 +10,7 @@ Live Demo: https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamli
 
 Key Features
 
-Preset Quantitative Strategies: Instantly toggle between Balanced GARP, Deep Value, Quality Compounder, and Defensive / Low Beta frameworks.
+Preset Quantitative Strategies: Instantly toggle between Quality Leaders (the one tested strategy of twelve that beat the S&P 500 in every check), Balanced GARP, Deep Value, Quality Compounder, and Defensive / Low Beta frameworks.
 
 Interactive Hard Filters: Dynamically screen out weak candidates using rules you open and change in place: Forward P/E, Debt-to-Equity, Return on Equity (ROE), Revenue Growth, and Free Cash Flow (FCF).
 
@@ -108,7 +108,7 @@ The live application reads strictly from data/stock_data.csv and data/prices.csv
 
 Today's Market
 
-The Market page opens on the latest trading day: index moves, top gainers and losers, most-traded stocks, unusual volume, sectors, headlines, and the results and economic releases coming up. Visitors never cause a Yahoo request.
+The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds, other countries, currencies, raw materials and interest rates, with a chart that compares the ones a visitor clicks. Its other views hold the top gainers and losers, unusual volume, headlines, and the results and economic releases coming up. Visitors never cause a Yahoo request.
 
 - .github/workflows/market-live.yml: while the market is open, takes a snapshot about every minute and attaches it to the "market-data" release, where the app reads it. GitHub can start scheduled jobs late, so a job starts early and waits for the open, and another stands in line to take over.
 - .github/workflows/market-today.yml: after the close, takes a last snapshot, refreshes the daily closes behind every other page and commits them
@@ -116,19 +116,24 @@ The Market page opens on the latest trading day: index moves, top gainers and lo
 - market_feed.py: reads the newest snapshot (no UI, no Yahoo)
 - market_live.py: the shared copy inside the running app, which looks for a new snapshot every 20 seconds (no UI, no Yahoo)
 - market_today.py: rankings, returns, wording and how old the prices are (no UI, no network)
-- today_view.py: the page
+- market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here and in chart_symbols.py
+- market_board.py: draws one group of markets, for any page
+- dashboard_view.py: the dashboard, Big movers, and News and dates
+- today_view.py: the shared snapshot, and live prices for other pages
+- flags/: country flags from circle-flags (MIT license)
 
 Backtest
 
-The Backtest page compares each preset with SPY and with an equal-weight S&P 500 from the end of 2021, using only numbers already filed with the SEC on each date. It reports yearly return, volatility, Sharpe ratio, maximum drawdown and whether the gap could be luck. The page also lists the known limits, including survivorship bias.
+The Backtest page compares twelve strategies with SPY and with an equal-weight S&P 500 from March 2017, using only numbers already filed with the SEC on each date. The rules and the four checks a strategy must pass were fixed first, in docs/strategy-test-rules.md. The page reports yearly return, maximum drawdown and whether the gap could be luck, for the strategies that failed too. The page also lists the known limits, including survivorship bias.
 
 - backtest_engine.py: trading simulation and performance metrics (no UI, no network)
 - point_in_time.py: rebuilds past fundamentals from SEC filings (no UI, no network)
-- fetch_backtest_data.py: downloads SEC filings, S&P 500 membership history and prices
+- strategy_test.py: the two periods and the four checks (no UI, no network)
+- fetch_backtest_data.py: downloads SEC filings, S&P 500 membership history and prices, runs the tests and saves the results (about 15 minutes)
 - backtest_view.py: draws the page
-- tests/test_backtest.py: run with pytest
+- tests/test_backtest.py and tests/test_strategies.py: run with pytest
 
-To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
+To update the data, set SEC_USER_AGENT to your name and email, as the SEC asks, then run python fetch_backtest_data.py. Once a quarter is enough, and after any change to a strategy in settings.py. Past membership comes from github.com/fja05680/sp500 (MIT license) and past company details from github.com/datasets/s-and-p-500-companies.
 
 Red Flags
 

@@ -7,7 +7,7 @@ Usage:  python fetch_market.py            today's snapshot, in about a minute
 Writes  data/market_today.json.gz   quotes for every stock, index moves, headlines and what comes next
         data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
-Yahoo answers 400 stocks in one request, so a snapshot takes about 25 requests, most of them for
+Yahoo answers 300 symbols in one request, so a snapshot takes about 25 requests, most of them for
 headlines. Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200, nearly
 all listed on the New York Stock Exchange, about 15 minutes late. The "time" column has the time of each price.
 """
@@ -24,6 +24,7 @@ from yfinance.data import YfData
 
 import fetch_data as source
 import market_feed as feed
+import market_groups as groups
 import market_today as market
 
 QUOTES_URL = "https://query1.finance.yahoo.com/v7/finance/quote"
@@ -128,6 +129,21 @@ def stock_row(ticker, company, sector, quote, now):
     }
 
 
+def board_row(quote):
+    """A market on the dashboard. points is the change in the price itself."""
+    points = source.to_number(quote.get("regularMarketChange"))
+    return {
+        "price": source.to_number(quote.get("regularMarketPrice")), "change": change_of(quote),
+        "points": None if points is None else round(points, 6), "time": source.to_number(quote.get("regularMarketTime")),
+        "open": source.to_number(quote.get("regularMarketOpen")), "dayHigh": source.to_number(quote.get("regularMarketDayHigh")),
+        "dayLow": source.to_number(quote.get("regularMarketDayLow")), "volume": source.to_number(quote.get("regularMarketVolume")) or 0,
+    }
+
+
+def usable(quote):
+    return bool(quote) and source.to_number(quote.get("regularMarketPrice")) is not None and change_of(quote) is not None
+
+
 def fetch_day_lines(symbols):
     """Five-minute prices of the latest session, for the small charts. Empty lists on failure."""
     try:
@@ -218,7 +234,8 @@ def read_market(waits=WAITS, timeout=30):
     """The prices of a snapshot, without charts, headlines and calendar. None if too few stocks answered."""
     now = pd.Timestamp.now(tz="UTC")
     known = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company", "sector"])
-    quotes = fetch_quotes([*INDEXES, *OTHERS, *SECTORS, *known["ticker"]], waits, timeout)
+    funds = pd.read_csv(source.DATA_DIR / "funds.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
+    quotes = fetch_quotes(list(dict.fromkeys([*INDEXES, *OTHERS, *SECTORS, *groups.MARKETS, *funds, *known["ticker"]])), waits, timeout)
     stocks = [
         stock_row(row.ticker, row.company, row.sector, quotes[row.ticker], now)
         for row in known.itertuples(index=False) if row.ticker in quotes
@@ -242,6 +259,8 @@ def read_market(waits=WAITS, timeout=30):
             for symbol, (name, kind) in OTHERS.items() if symbol in quotes and change_of(quotes[symbol]) is not None
         ],
         "sectors": [{"name": name, "change": change_of(quotes[symbol])} for symbol, name in SECTORS.items() if symbol in quotes],
+        "board": {symbol: board_row(quotes[symbol]) for symbol in groups.MARKETS if usable(quotes.get(symbol))},
+        "funds": [{"ticker": ticker, **board_row(quotes[ticker])} for ticker in funds if usable(quotes.get(ticker))],
         "stocks": stocks,
     }
 

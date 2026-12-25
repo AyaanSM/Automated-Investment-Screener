@@ -6,14 +6,21 @@ Units: returnOnEquity and revenueGrowth are decimals (0.15 = 15%), debtToEquity 
 import numpy as np
 import pandas as pd
 
-PILLARS = ("valueScore", "qualityScore", "growthScore", "riskScore")
+PILLARS = ("valueScore", "qualityScore", "growthScore", "riskScore", "trendScore")
 MIN_RETURN_DAYS = 60  # fewest shared trading days needed to report a correlation
+TREND_DAYS, SKIPPED_DAYS = 252, 21  # the past year without its latest month
+SHORTEST_TREND = 240  # days of history below which a trend is left blank
 
 
-FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf")
+FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf", "sp500_only")
 
 
-def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+def in_sp500(df):
+    """True for each member of the S&P 500. indexes lists what a stock belongs to, such as "S&P 500; Dow 30"."""
+    return df["indexes"].fillna("").map(lambda text: "S&P 500" in text.split("; "))
+
+
+def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False):
     """One True/False column per rule that is switched on, named as in FILTERS.
 
     Pass None for any limit to switch that rule off. min_roe and min_rev_growth are decimals.
@@ -40,12 +47,14 @@ def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_posi
         checks["require_positive_fcf"] = df["freeCashflow"].gt(0) | (
             is_financial & df["freeCashflow"].isna()
         )
+    if sp500_only:
+        checks["sp500_only"] = in_sp500(df)
     return checks
 
 
-def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False):
     """Keep only the stocks that pass every rule. See check_hard_filters for the rules."""
-    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf)
+    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only)
     return df[checks.all(axis=1)].copy()
 
 
@@ -61,13 +70,25 @@ def _multiple_percentile(series):
     return _percentile(values.mask(values <= 0, np.inf), higher_is_better=False)
 
 
-def normalize_weights(w_val, w_qual, w_growth, w_risk):
-    """Scale the four weights to sum to 1. All zeros means equal weights."""
-    weights = np.array([w_val, w_qual, w_growth, w_risk], dtype=float)
+def price_trend(prices):
+    """Each stock's return over the past twelve months, leaving out the latest one, as a decimal.
+
+    prices holds daily closes with dividends included. The latest month is left out because short-term
+    moves tend to reverse, which is how studies of momentum measure it.
+    """
+    prices = prices.ffill(limit=5)
+    if len(prices) <= SHORTEST_TREND:
+        return pd.Series(np.nan, index=prices.columns)
+    return prices.iloc[-1 - SKIPPED_DAYS] / prices.iloc[max(-1 - TREND_DAYS, -len(prices))] - 1
+
+
+def normalize_weights(w_val, w_qual, w_growth, w_risk, w_trend=0):
+    """Scale the five weights to sum to 1. All zeros means equal weights."""
+    weights = np.array([w_val, w_qual, w_growth, w_risk, w_trend], dtype=float)
     if not np.isfinite(weights).all() or (weights < 0).any():
         raise ValueError("Weights must be zero or positive numbers.")
     if weights.sum() == 0:
-        return np.full(4, 0.25)
+        return np.full(len(weights), 1 / len(weights))
     return weights / weights.sum()
 
 
@@ -78,6 +99,7 @@ PILLAR_METRICS = {
     "growthScore": {"revenueGrowth": 1},
     # Beta counts double: it measures how much the stock itself moves.
     "riskScore": {"beta": 2, "debtToEquity": 1},
+    "trendScore": {"trend": 1},
 }
 
 
@@ -98,11 +120,12 @@ def metric_percentiles(df):
         "revenueGrowth": _percentile(df["revenueGrowth"]),
         "beta": _percentile(df["beta"], higher_is_better=False),
         "debtToEquity": _percentile(debt, higher_is_better=False),
+        "trend": _percentile(df["trend"] if "trend" in df else pd.Series(np.nan, index=df.index)),
     })
 
 
-def compute_composite_score(df, w_val, w_qual, w_growth, w_risk):
-    """Add four pillar scores and a 0-100 compositeScore, sorted best first.
+def compute_composite_score(df, w_val, w_qual, w_growth, w_risk, w_trend=0):
+    """Add five pillar scores and a 0-100 compositeScore, sorted best first.
 
     Score the full universe first and filter afterwards. Ranks are relative to the rows passed in,
     so this keeps a stock's score steady while the filters change.
@@ -112,7 +135,7 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk):
     for pillar, metrics in PILLAR_METRICS.items():
         out[pillar] = sum(ranks[name] * count for name, count in metrics.items()) / sum(metrics.values())
 
-    weights = normalize_weights(w_val, w_qual, w_growth, w_risk)
+    weights = normalize_weights(w_val, w_qual, w_growth, w_risk, w_trend)
     out["compositeScore"] = sum(out[pillar] * w for pillar, w in zip(PILLARS, weights))
     out[[*PILLARS, "compositeScore"]] = out[[*PILLARS, "compositeScore"]].round(1)
     return out.sort_values(

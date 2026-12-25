@@ -9,9 +9,10 @@ Sources, all free and without an API key
 
 Reads   data/sp500_companies.csv        sector and SEC number of past and present members
                                         (past members from github.com/datasets/s-and-p-500-companies)
-Writes  data/backtest_snapshots.csv.gz  metrics per rebalance date and stock, as known that day
-        data/backtest_prices.csv.gz     daily total-return closes, plus SPY and a "cash" column
-        data/backtest_coverage.csv      how many index members had usable data on each date
+Writes  data/strategy_values.csv.gz  daily value of every tested strategy, SPY and the equal-weight index
+        data/strategy_results.csv    returns, risk and the four checks for each, with the rules that were run
+        data/strategy_holdings.csv   what each strategy held after every quarter
+        data/backtest_coverage.csv   how many index members had usable data on each date
 
 Downloads are kept in .cache/ (not committed) so an interrupted run can continue.
 The SEC asks automated tools to identify themselves: set SEC_USER_AGENT to your own
@@ -31,20 +32,37 @@ import pandas as pd
 import requests
 
 import point_in_time as pit
+import screener_engine as screener
+import strategy_test
+from settings import CANDIDATES, PRESETS, preset_rules
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 CACHE_DIR = BASE_DIR / ".cache"
 COMPANIES_FILE = DATA_DIR / "sp500_companies.csv"
 
-START = "2021-12-31"  # first rebalance date
+START = "2011-12-31"  # first rebalance date
 BENCHMARK = "SPY"
 TBILL = "^IRX"  # 13-week Treasury bill yield, in percent
+PRICE_START = 1230768000  # January 2009, in seconds: two years before the first beta and a year before the first trend
 BETA_DAYS = 504  # two years
 MIN_PRICE_DAYS = 200  # history needed to measure beta
 MIN_MARKET_CAP = 5e8  # no S&P 500 member is smaller; below this the share count is wrong
-# Yahoo files WestRock's old ticker under Smurfit Kappa's prices, a different company until 2024.
-WRONG_PRICES = {"WRK"}
+# Tickers whose prices on Yahoo belong to a different company before the date given.
+WRONG_PRICES = {
+    "WRK": "2100-01-01",  # filed under Smurfit Kappa, a different company until 2024
+    "EP": "2100-01-01",  # El Paso, then Empire Petroleum
+    "SUN": "2100-01-01",  # Sunoco, then the partnership that kept its name
+    "CPWR": "2100-01-01",  # Compuware
+    "IR": "2020-03-03",  # the older Ingersoll-Rand, now Trane Technologies
+}
+# Companies that moved to a new SEC number, such as Google to Alphabet, with the numbers they filed under before.
+FORMER_CIKS = {
+    1841666: (6769,), 1701605: (808362,), 2012383: (1364742,), 1739940: (701221,), 1744489: (1001039,),
+    1652044: (1288776,), 1571949: (1174746,), 1613103: (64670,), 1730168: (1441634, 1649338), 2058873: (1478242,),
+    2115436: (34088,), 1681459: (1135152,), 1585364: (820096,), 1996862: (1144519,), 1792044: (69499, 1623613),
+    2041610: (813828,), 1751788: (29915,),
+}
 
 SEC_HEADERS = {"User-Agent": os.environ.get("SEC_USER_AGENT", "fundamental-screener-research")}
 YAHOO_HEADERS = {"User-Agent": "Mozilla/5.0"}
@@ -119,7 +137,7 @@ def load_prices(ticker):
     symbol = ticker.replace(".", "-")
     text = download(
         f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(symbol)}"
-        "?range=7y&interval=1d&events=div,split",
+        f"?period1={PRICE_START}&period2={int(time.time()) // 86400 * 86400 + 86400}&interval=1d&events=div,split",
         YAHOO_HEADERS, f"prices/{symbol}.json",
     )
     result = (json.loads(text)["chart"]["result"] or [None])[0] if text else None
@@ -155,7 +173,14 @@ def beta(returns, market):
 
 
 def load_facts(cik):
-    """Tidy facts for one company, or None if the SEC has no XBRL data for it."""
+    """Tidy facts for one company, with what it filed under earlier numbers, or None if there are none."""
+    parts = [facts for number in (*FORMER_CIKS.get(cik, ()), cik) if (facts := _facts_of(number)) is not None]
+    # A former number often lives on as a subsidiary, so its filings count only until the next number's first.
+    ends = [part["filed"].min() for part in parts[1:]] + [pd.Timestamp.max]
+    return pd.concat([part[part["filed"] < end] for part, end in zip(parts, ends)]) if parts else None
+
+
+def _facts_of(cik):
     path = CACHE_DIR / "facts" / f"{cik}.csv.gz"
     if not path.exists():
         raw_name = f"sec/facts-{cik}.json"
@@ -208,18 +233,42 @@ def snapshots_for(job):
     return {date: pit.snapshot(facts, date, close, splits) for date, close in closes}
 
 
+def save_results(snapshots, closes, coverage):
+    """Run every strategy and save what the app shows. The prices and past figures behind it stay in .cache/."""
+    strategies = preset_rules({**CANDIDATES, **PRESETS})
+    values, holdings, results = strategy_test.run_tests(snapshots, closes, coverage, strategies)
+    DATA_DIR.mkdir(exist_ok=True)
+    gzip = {"method": "gzip", "mtime": 0}  # identical data gives an identical file
+    values.index.name = "date"
+    values.map("{:.5f}".format).to_csv(DATA_DIR / "strategy_values.csv.gz", compression=gzip)
+    results.index.name = "name"
+    # The rules are saved too, so that a test can tell when they were changed and not run again.
+    results["rules"] = [json.dumps(strategies.get(name)) for name in results.index]
+    results.round(5).to_csv(DATA_DIR / "strategy_results.csv")
+    pd.DataFrame([
+        {"name": name, "date": f"{date:%Y-%m-%d}", "tickers": " ".join(picks)}
+        for name, by_date in holdings.items() for date, picks in by_date.items()
+    ]).to_csv(DATA_DIR / "strategy_holdings.csv", index=False)
+    tested = pd.to_datetime(coverage["date"])
+    quarters = tested.dt.month.isin([3, 6, 9, 12]) & (tested >= strategy_test.first_date(coverage))
+    coverage[quarters].to_csv(DATA_DIR / "backtest_coverage.csv", index=False)
+    print(results[["cagr", "firstReturn", "secondReturn", "passed"]].to_string())
+
+
 def main():
     intervals, renames, current = load_members()
     spy = load_prices(BENCHMARK)
     bill = load_prices(TBILL)
-    if spy is None or bill is None:
-        print("NOT SAVED: no SPY or Treasury bill prices.")
+    equal = load_prices(strategy_test.EQUAL_FUND)
+    if spy is None or bill is None or equal is None:
+        print("NOT SAVED: no SPY, equal-weight fund or Treasury bill prices.")
         return 1
     days = spy[1].index
-    month_ends = pd.Series(days, index=days).groupby(days.to_period("Q")).last()
-    dates = [d for d in month_ends if d >= pd.Timestamp(START) and d < days[-1]]
-    if dates and dates[-1].to_period("Q") == days[-1].to_period("Q"):
-        dates = dates[:-1]  # the current quarter has not ended
+    # Every month end, not only quarters, so that the tests can also trade a month or two later.
+    month_ends = pd.Series(days, index=days).groupby(days.to_period("M")).last()
+    dates = [d for d in month_ends if d >= pd.Timestamp(START) - pd.Timedelta(days=3) and d < days[-1]]
+    if dates and dates[-1].to_period("M") == days[-1].to_period("M"):
+        dates = dates[:-1]  # the current month has not ended
 
     members = {
         date: [
@@ -248,6 +297,7 @@ def main():
 
     market = spy[1].pct_change()
     returns = {t: p[1].pct_change() for t, p in prices.items() if p}
+    adjusted = pd.DataFrame({t: p[1] for t, p in prices.items() if p}).reindex(days)
 
     # Rebuilding the statements is the slow part, so it runs once per company, on every core.
     wanted = {}
@@ -264,9 +314,13 @@ def main():
     rows, coverage = [], []
     for date in dates:
         seen, counts, missing = set(), {"noPrice": 0, "noFilings": 0, "badShares": 0}, []
+        trend = screener.price_trend(adjusted.loc[:date].iloc[-screener.TREND_DAYS - 1:])
         for ticker, latest, company in members[date]:
             history = prices.get(latest)
-            if history is None or ticker in WRONG_PRICES or date not in history[0].index:
+            if (
+                history is None or date not in history[0].index
+                or f"{date:%Y-%m-%d}" < WRONG_PRICES.get(ticker, "")
+            ):
                 counts["noPrice"] += 1
                 missing.append(company)
                 continue
@@ -288,6 +342,7 @@ def main():
             rows.append({
                 "date": f"{date:%Y-%m-%d}", "ticker": latest, "company": company,
                 "sector": profile["sector"], **row, "beta": beta(returns[latest], market.loc[:date].iloc[-BETA_DAYS:]),
+                "trend": trend[latest],
             })
         coverage.append({
             "date": f"{date:%Y-%m-%d}", "members": len(members[date]), "used": len(seen),
@@ -296,13 +351,14 @@ def main():
         print(coverage[-1]["date"], len(seen), "of", len(members[date]), counts, flush=True)
 
     snapshots, coverage = pd.DataFrame(rows), pd.DataFrame(coverage)
-    if snapshots.empty or (coverage["used"] / coverage["members"]).min() < 0.7:
+    if snapshots.empty or (coverage["used"] / coverage["members"]).max() < strategy_test.FEWEST_COVERED:
         print("NOT SAVED: too few companies had data. Existing files were left untouched.")
         return 1
 
     held = sorted(snapshots["ticker"].unique())
     closes = pd.DataFrame({t: prices[t][1] for t in held})
     closes[BENCHMARK] = spy[1]
+    closes[strategy_test.EQUAL_FUND] = equal[1]
     closes = closes.reindex(days[days >= dates[0]])
     # The bill yield is annual and in percent; the previous day's yield is earned today.
     daily = (1 + bill[1] / 100) ** (1 / 252) - 1
@@ -311,20 +367,9 @@ def main():
     if closes.index[-1].date() == now.date() and now.hour < 17:
         closes = closes.iloc[:-1]  # today's session has not closed
     closes.index.name = "date"
-    prices_out = closes.drop(columns="cash").apply(lambda c: c.map("{:.6g}".format)).where(
-        closes.drop(columns="cash").notna(), ""
-    )
-    prices_out["cash"] = closes["cash"]
-
-    DATA_DIR.mkdir(exist_ok=True)
-    metrics = snapshots.select_dtypes("number").columns
-    snapshots[metrics] = snapshots[metrics].map(lambda v: float(f"{v:.6g}"))
-    gzip = {"method": "gzip", "mtime": 0}  # identical data gives an identical file
-    snapshots.to_csv(DATA_DIR / "backtest_snapshots.csv.gz", index=False, compression=gzip)
-    prices_out.to_csv(DATA_DIR / "backtest_prices.csv.gz", compression=gzip)
     companies.to_csv(COMPANIES_FILE)
-    coverage.to_csv(DATA_DIR / "backtest_coverage.csv", index=False)
-    print(f"Saved {len(snapshots)} rows and {len(closes)} days of prices to {DATA_DIR}")
+    print(f"Testing the strategies on {len(snapshots)} rows and {len(closes)} days of prices")
+    save_results(snapshots, closes, coverage)
     return 0
 
 

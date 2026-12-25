@@ -31,7 +31,8 @@ UNIVERSE = "Equal-weight S&P 500"
 def pick_stocks(snapshot, filters, weights, top_n):
     """Tickers a strategy would have chosen from one date's snapshot, best first."""
     # Past analyst forecasts are not free, so trailing P/E stands in for forward P/E.
-    data = snapshot.assign(forwardPE=snapshot["trailingPE"], pegRatio=np.nan)
+    # Every row is a company that was in the S&P 500 on the date.
+    data = snapshot.assign(forwardPE=snapshot["trailingPE"], pegRatio=np.nan, indexes="S&P 500")
     ranked = screener.compute_composite_score(data, *weights)
     passing = screener.apply_hard_filters(ranked, **filters)
     return passing["ticker"].head(top_n).tolist()
@@ -110,9 +111,9 @@ def active_t_stat(values, benchmark):
 def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10):
     """Test every strategy against SPY and against the equal-weight universe.
 
-    snapshots   one row per rebalance date and stock (data/backtest_snapshots.csv.gz)
+    snapshots   one row per rebalance date and stock, from fetch_backtest_data.py
     prices      daily total-return closes with SPY and a "cash" column of daily T-bill returns
-    strategies  {name: {"filters": {...}, "weights": (value, quality, growth, risk)}}
+    strategies  {name: {"filters": {...}, "weights": (value, quality, growth, risk, trend)}}
 
     Returns a dictionary: values (daily, one column each), metrics (one row each), holdings.
     """

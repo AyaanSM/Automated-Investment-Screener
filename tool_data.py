@@ -258,17 +258,26 @@ def metric_columns(table, names):
     return values, config
 
 
-def stock_table(table, names, key, height=None, extra=None):
-    """A clickable table of stocks with the chosen metrics. extra maps a title to (values, format)."""
-    values, config = metric_columns(table, names)
-    for title, (column, pattern) in (extra or {}).items():
+def _own_columns(table, columns):
+    """Columns that aren't metrics, from a title to (values, format). The format may be a whole column config."""
+    values, config = {}, {}
+    for title, (column, pattern) in (columns or {}).items():
         values[title] = column.reindex(table.index).to_numpy()
-        config[title] = st.column_config.NumberColumn(format=pattern)
+        config[title] = st.column_config.NumberColumn(format=pattern) if isinstance(pattern, str) else pattern
+    return values, config
+
+
+def stock_table(table, names, key, height=None, extra=None, lead=None):
+    """A clickable table of stocks with the chosen metrics. extra adds columns at the end and lead right after the
+    company's name. Both map a title to (values, format)."""
+    values, config = metric_columns(table, names)
+    first, first_config = _own_columns(table, lead)
+    last, last_config = _own_columns(table, extra)
     shown = pd.DataFrame({
-        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(),
-        "Sector": table["sector"].to_numpy(), **values,
+        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), **first,
+        "Sector": table["sector"].to_numpy(), **values, **last,
     })
-    config |= {"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
+    config |= {**first_config, **last_config, "Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
                "Sector": st.column_config.TextColumn(width=150)}
     stock_view.draw_clickable(
         shown, key, column_config=config, row_height=36, placeholder="n/a",
@@ -277,15 +286,16 @@ def stock_table(table, names, key, height=None, extra=None):
     return shown
 
 
-def chart_table(table, names, key, prices):
+def chart_table(table, names, key, prices, lead=None):
     """Like stock_table, with a small chart of the past year for each stock. Returns the rows without the charts."""
     values, config = metric_columns(table, names)
+    first, first_config = _own_columns(table, lead)
     weekly = prices.ffill(limit=5).iloc[::-5].iloc[::-1]  # about 50 points draw the same line as 250
     charts = [weekly[t].dropna().tolist() if t in weekly else [] for t in table.index]
     shown = pd.DataFrame({
-        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), **values,
+        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), **first, **values,
     })
-    config |= {"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
+    config |= {**first_config, "Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
                "Past year": st.column_config.LineChartColumn(width="large", help="Weekly closes, dividends included. Each line has its own scale.")}
     stock_view.draw_clickable(
         shown.assign(**{"Past year": charts}), key, column_config=config, row_height=52, placeholder="n/a",

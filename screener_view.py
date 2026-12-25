@@ -1,4 +1,4 @@
-"""The Strategies page: pick a strategy, adjust its rules, and look through what is left.
+"""The Strategies page: pick a strategy, see how it would have done, adjust its rules, and look through what is left.
 
 Only drawing happens here; the filters, scores and correlations are in screener_engine.py.
 """
@@ -11,9 +11,13 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+import backtest_engine as backtest
+import backtest_view
 import blocks
+import scans_view
 import screener_engine as engine
-import stock_view
+import site_chart
+import strategy_test
 import tool_data
 from forensic_view import draw_red_flags, flag_labels
 from look import svg_image
@@ -25,11 +29,9 @@ from usage import count_event
 FLAG_STOCKS = 20  # how many of the top stocks the Red flags view opens with
 CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key != "about"]
 WEIGHTS = {"w_val": "Value", "w_qual": "Quality", "w_growth": "Growth", "w_risk": "Low risk"}
-VIEWS = ["Shortlist", "Valuation", "Diversification", "Red flags"]
-
-
-def short_name(preset):
-    return preset.removesuffix(" (Default)")
+VIEWS = ["Valuation", "Diversification", "Red flags"]
+COLUMNS = ("Forward P/E", "Return on equity", "Operating margin", "Revenue growth")
+LISTED_TWINS = 3  # look-alikes named for each stock in the list
 
 
 # ---------------------------------------------------------------- the visitor's choices
@@ -42,7 +44,7 @@ def apply_preset():
 
 def choose_preset():
     apply_preset()
-    name = short_name(st.session_state["preset"]).replace(" / ", " ").replace(" ", "-").lower()
+    name = st.session_state["preset"].replace(" / ", " ").replace(" ", "-").lower()
     count_event(f"preset-{name}")
 
 
@@ -80,6 +82,7 @@ def run_screen(stocks):
         "min_roe": None if state["min_roe"] == ROE_OFF else state["min_roe"] / 100,
         "min_rev_growth": None if state["min_growth"] == GROWTH_OFF else state["min_growth"] / 100,
         "require_positive_fcf": state["fcf"],
+        "sp500_only": state["sp500"],
     }
     weights = [state[key] for key in WEIGHTS]
     ranked = universe = engine.compute_composite_score(stocks, *weights)
@@ -88,7 +91,7 @@ def run_screen(stocks):
     if state["tickers"]:
         ranked = ranked[ranked["ticker"].isin(state["tickers"])]
     return Screen(
-        short_name(state["preset"]), filters, weights, universe, ranked, engine.apply_hard_filters(ranked, **filters)
+        state["preset"], filters, weights, universe, ranked, engine.apply_hard_filters(ranked, **filters)
     )
 
 
@@ -111,6 +114,29 @@ def draw_style(c):
 .st-key-preset [data-testid="stRadioCaption"] {{padding: 0; margin: .15rem 0 0;}}
 .st-key-preset [data-testid="stRadioCaption"] p {{font-size: 1rem; line-height: 1.45;}}
 
+/* The strategy that beat the market comes first and takes the whole row */
+.st-key-preset [role="radiogroup"] > div:first-child {{grid-column: 1 / -1; padding: 1.1rem 1.25rem; border-width: 2px;}}
+.st-key-preset [role="radiogroup"] > div:first-child [data-testid="stRadioOption"] p {{font-size: 1.25rem;}}
+
+/* The record: dark panel, then a row of years */
+.record {{display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.6rem 2.5rem; align-items: center; background: {c["hero"]};
+  color: {c["hero_text"]}; border-radius: 18px; padding: 1.8rem 2rem;}}
+.record h2 {{font-family: "Bricolage Grotesque", sans-serif; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight: 700; line-height: 1.1;
+  letter-spacing: -.03em; margin: 0 0 .7rem; padding: 0; color: {c["hero_text"]}; text-wrap: balance;}}
+.record p {{color: {c["hero_muted"]}; line-height: 1.55; margin: 0; font-size: 1.05rem;}}
+.record p b {{color: {c["hero_text"]}; font-weight: 600;}}
+.race {{display: grid; gap: 1rem;}}
+.race div {{display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; font-size: 1.05rem;}}
+.race b {{font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums;}}
+.race i {{grid-column: 1 / -1; height: 10px; border-radius: 5px; background: {c["herd"]};}}
+.race .own i {{background: {c["glow"]};}}
+.years {{display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: .5rem;}}
+.years div {{border: 1px solid {c["line"]}; border-radius: 12px; padding: .6rem .5rem; text-align: center; line-height: 1.4;}}
+.years .ahead {{background: {c["tint"]}; border-color: {c["accent"]};}}
+.years span {{display: block; color: {c["muted"]}; font-size: .94rem;}}
+.years b {{font-weight: 600; font-variant-numeric: tabular-nums;}}
+.years .ahead b {{color: {c["accent"]};}}
+
 /* Each rule shows its limit and opens to change it */
 .st-key-rules {{gap: .5rem;}}
 .st-key-rules button {{border-radius: 999px; min-height: 2.25rem; padding: .2rem .9rem;}}
@@ -121,10 +147,11 @@ def draw_style(c):
 .outcome p b {{color: {c["ink"]}; font-weight: 600;}}
 
 @media (max-width: 1000px) {{
+  .record {{grid-template-columns: 1fr; padding: 1.5rem 1.3rem;}}
   .st-key-preset [role="radiogroup"] {{grid-template-columns: repeat(2, 1fr);}}
 }}
 @media (max-width: 640px) {{
-  .st-key-preset [data-testid="stRadioCaption"] {{display: none;}}
+  .st-key-preset [role="radiogroup"] > div:not(:first-child) [data-testid="stRadioCaption"] {{display: none;}}
   .st-key-preset [role="radiogroup"] {{gap: .5rem;}}
   .st-key-preset [role="radiogroup"] > div {{padding: .7rem .75rem;}}
 }}
@@ -132,12 +159,91 @@ def draw_style(c):
 """)
 
 
-def draw_strategies():
+def load_record():
+    """The tests of every strategy, or None if they haven't been run."""
+    try:
+        return backtest_view.load_results()
+    except FileNotFoundError:
+        return None
+
+
+def draw_strategies(record):
+    captions = []
+    for name, rules in PRESETS.items():
+        text = rules["about"]
+        if record and name in record["metrics"].index:
+            row, market = record["metrics"].loc[name], record["metrics"].loc[backtest.BENCHMARK, "cagr"]
+            if row["passed"]:
+                text += f" **Beat the S&P 500 in our test: {row['cagr']:.1%} a year against {market:.1%}.**"
+            else:
+                text += f" **{row['cagr']:.1%} a year in our test.**"
+        captions.append(text)
     st.radio(
-        "Strategy", list(PRESETS), key="preset", on_change=choose_preset, horizontal=True, format_func=short_name,
-        captions=[rules["about"] for rules in PRESETS.values()], label_visibility="collapsed",
+        "Strategy", list(PRESETS), key="preset", on_change=choose_preset, horizontal=True,
+        captions=captions, label_visibility="collapsed",
     )
 
+
+# ---------------------------------------------------------------- how it would have done
+
+def rules_changed():
+    preset = PRESETS[st.session_state["preset"]]
+    return any(st.session_state[key] != preset[key] for key in CONTROL_KEYS)
+
+
+def draw_record(record, c):
+    """What the chosen strategy would have earned next to the S&P 500, good or bad."""
+    preset = st.session_state["preset"]
+    if not record or preset not in record["metrics"].index:
+        return
+    values, name = record["values"], preset
+    row, market = record["metrics"].loc[preset], record["metrics"].loc[backtest.BENCHMARK]
+    start = backtest_view.STARTING_AMOUNT
+    own, other = values[preset].iloc[-1] * start, values[backtest.BENCHMARK].iloc[-1] * start
+    gap = (row["cagr"] - market["cagr"]) * 100
+    if row["passed"]:
+        finding = f"{name} beat the S&P 500"
+    elif gap > 0:
+        finding = f"{name} was ahead, but failed a check"
+    else:
+        finding = f"{name} fell behind the S&P 500"
+    luck = (
+        " The lead is small enough that luck could explain it." if gap > 0 and row["tStatVsSPY"] < backtest_view.LUCK_LIMIT
+        else " The gap is small enough that luck could explain it." if gap <= 0 and row["tStatVsSPY"] > -backtest_view.LUCK_LIMIT else ""
+    )
+    first, last = values.index[0], values.index[-1]
+    largest = max(own, other)
+    race = "".join(
+        f'<div class="{style}"><span>{html.escape(label)}</span><b>${amount:,.0f}</b><i style="width:{amount / largest:.1%}"></i></div>'
+        for label, amount, style in ((name, own, "own"), (backtest_view.MARKET, other, ""))
+    )
+    years = backtest_view.years_ahead(values, preset)
+    ahead = int((years[preset] > years[backtest.BENCHMARK]).sum())
+    with blocks.block("record", "How it would have done", "Buying its top 20 stocks in the S&P 500 in equal amounts, and choosing again every quarter."):
+        st.html(
+            f'<section class="record"><div><h2>{html.escape(finding)}</h2><p><b>{row["cagr"]:.1%} a year</b> against '
+            f'<b>{market["cagr"]:.1%}</b>, after trading costs and with dividends, from {first:%B %Y} to {last:%B %Y}. '
+            f'Its worst fall was {-row["maxDrawdown"]:.0%}, against {-market["maxDrawdown"]:.0%}.{luck}</p></div>'
+            f'<div class="race"><p>What ${start:,} became</p>{race}</div></section>'
+        )
+        growth = (values[[preset, backtest.BENCHMARK]] * start).set_axis([name, backtest_view.MARKET], axis=1)
+        site_chart.lines(growth, c, "strategy_growth", height=360, digits=0)
+        st.markdown(f"**Ahead of the S&P 500 in {ahead} of {len(years)} calendar years.** Points ahead or behind in each:")
+        st.html('<div class="years">' + "".join(
+            f'<div class="{"ahead" if points > 0 else ""}"><span>{year}</span><b>{points:+.1f}</b></div>'
+            for year, points in ((year, (pair[preset] - pair[backtest.BENCHMARK]) * 100) for year, pair in years.iterrows())
+        ) + "</div>")
+        note = (
+            f"{first.year} starts in {first:%B} and {last.year} runs to {last:%B} {last.day}. This is a test on past data, not a record of real trades, "
+            "and past results don't predict future returns. Taxes are left out."
+        )
+        if rules_changed():
+            note = "You changed the rules below. This record is for the strategy as it came. " + note
+        st.caption(note)
+        tool_data.link_to("Backtest", f"See all {len(record['holdings'])} strategies we tested", ":material/arrow_forward:")
+
+
+# ---------------------------------------------------------------- the rules
 
 def universe_label():
     sectors, tickers = st.session_state["sectors"], st.session_state["tickers"]
@@ -145,6 +251,8 @@ def universe_label():
         label = "All sectors"
     else:
         label = sectors[0] if len(sectors) == 1 else f"{len(sectors)} sectors"
+    if st.session_state["sp500"]:
+        label = "S&P 500 only" if not sectors else f"S&P 500, {label}"
     if tickers:
         label += f", {len(tickers)} {'ticker' if len(tickers) == 1 else 'tickers'}"
     return label
@@ -173,6 +281,7 @@ def draw_rules(stocks):
             st.toggle("Positive free cash flow only", key="fcf")
             st.caption("Cash left after running the business and paying for equipment.")
         with st.popover(universe_label(), key="rule_universe"):
+            st.toggle("S&P 500 companies only", key="sp500")
             st.multiselect("Sectors", sorted(stocks["sector"].unique()), key="sectors", placeholder="All sectors")
             names = stocks.set_index("ticker")["company"].to_dict()
             st.multiselect(
@@ -184,8 +293,7 @@ def draw_rules(stocks):
             for (key, name), share in zip(WEIGHTS.items(), shares):
                 st.slider(f"{name}: {share:.0%} of the score", 0, 100, key=key)
             st.caption("How much each strength counts. The shares always add up to 100%.")
-        preset = PRESETS[state["preset"]]
-        if any(state[key] != preset[key] for key in CONTROL_KEYS) or state["sectors"] or state["tickers"]:
+        if rules_changed() or state["sectors"] or state["tickers"]:
             st.button("Undo my changes", on_click=undo_changes, type="tertiary")
 
 
@@ -302,14 +410,20 @@ def herd_picture(scanned, passing, pairs, c):
 
 
 
-def find_twins(tickers, prices):
-    """For each ticker, name the others in the list that it is highly correlated with."""
+def find_twins(tickers, prices, most=None):
+    """For each ticker, name the others in the list that it is highly correlated with, the closest first.
+
+    most limits how many are named. The rest are counted.
+    """
     matrix = engine.compute_correlation_matrix(prices, tickers)
     twins = {ticker: [] for ticker in tickers}
     for pair in engine.flag_concentration_risk(matrix, CORRELATION_LIMIT).itertuples():
         twins[pair.ticker_a].append(pair.ticker_b)
         twins[pair.ticker_b].append(pair.ticker_a)
-    return [", ".join(twins[ticker]) for ticker in tickers]
+    def named(others):
+        return ", ".join(others[:most]) + (f" and {len(others) - most} more" if most and len(others) > most else "")
+
+    return [named(twins[ticker]) for ticker in tickers]
 
 
 def notice(title, body):
@@ -398,7 +512,8 @@ def draw_scatter(ranked, passing, filters, c):
 
     # Fit the axes to the bulk of the passing stocks so a few extreme ones can't flatten the chart.
     shown = data[data["passes"]]
-    x_end = max(shown["forwardPE"].max(), filters["max_pe"] or 0) * 1.35
+    usual = min(shown["forwardPE"].max(), shown["forwardPE"].quantile(0.95) * 1.5)
+    x_end = max(usual, filters["max_pe"] or 0) * (1.35 if filters["max_pe"] else 1.1)
     y_start = min(shown["growth"].min(), 0) - 8
     y_end = max(min(shown["growth"].max(), shown["growth"].quantile(0.9) * 2), 20) * 1.18
     inside = data["forwardPE"].le(x_end) & data["growth"].between(y_start, y_end)
@@ -514,65 +629,43 @@ def draw_correlation(passing, matrix, pairs, c):
     st.caption(note)
 
 
-KEY_FIGURES = ("Rank", "Ticker", "Company", "Score", "Forward P/E", "ROE (%)", "Rev. growth (%)", "Red flags", "Moves with")
-
-
-def draw_shortlist(passing, prices):
-    state = st.session_state
-    rows = state.get("shown_rows", 20)
-    with st.container(horizontal=True, vertical_alignment="center", key="shortlist_tools"):
-        st.markdown(f"**Top {min(rows, len(passing))}, best score first.** Click a row to open that stock.", width="stretch")
-        with st.popover("View", icon=":material/table_rows:"):
-            rows = st.segmented_control(
-                "Stocks to show", (15, 20, 25), default=20, key="shown_rows", required=True,
-                format_func=lambda n: f"Top {n}",
-            )
-            everything = st.toggle("Show every figure", key="all_figures")
-        shortlist = build_shortlist(passing.head(rows), prices)
-        with st.popover("Audit with AI", width="content"):
-            st.markdown("Export the shortlist, attach it in Claude, Gemini or ChatGPT, then paste this prompt.")
-            st.code(AUDIT_PROMPT, language=None, wrap_lines=True)
-        st.download_button(
-            "Export CSV", shortlist.to_csv(index=False).encode("utf-8"),
-            file_name="shortlist.csv", mime="text/csv", icon=":material/download:",
-            type="primary", on_click=count_event, args=("export-csv",),
-            help="Every metric for the stocks shown, ready for a spreadsheet or an AI assistant.",
-        )
-
-    number, text = st.column_config.NumberColumn, st.column_config.TextColumn
-    config = {
-        "Rank": number(" ", width=35),
-        "Ticker": text(width=70),
-        "Company": text(width=210),
-        "Sector": text(width=165),
-        "Score": st.column_config.ProgressColumn(
-            min_value=0, max_value=100, format="%.0f", width=140, color="primary"
-        ),
-        "Forward P/E": number("Forward P/E", format="%.1f", width=95),
-        "ROE (%)": number("Return on equity", format="%.0f%%", width=125),
-        "Rev. growth (%)": number(
-            "Sales growth", format="%.0f%%", width=105,
-            help="Revenue growth, latest quarter compared with a year earlier",
-        ),
-        "Red flags": text(
-            width=110, help="Accounting warning signs in the company's SEC filings. See the Red flags view.",
-        ),
-        "Moves with": text(
-            width=150, help=f"Stocks in this list whose daily returns correlate above {CORRELATION_LIMIT}. "
-                            "Holding several of them is closer to one large position than to a diversified portfolio.",
-        ),
+def draw_list(passing, prices):
+    """The passing stocks with the Screener's filters and columns, best score first."""
+    table = tool_data.scan_table()
+    ranked = passing[passing["ticker"].isin(table.index)].set_index("ticker")
+    place = pd.Series(range(1, len(ranked) + 1), index=ranked.index)
+    text, number = st.column_config.TextColumn, st.column_config.NumberColumn
+    lead = {
+        "Rank": (place, number(width=60, help="Place by score. The test held the top 20")),
+        "Score": (ranked["compositeScore"], st.column_config.ProgressColumn(
+            min_value=0, max_value=100, format="%.0f", width=120, color="primary", help="From 0 to 100. Higher is better",
+        )),
     }
-    chosen = list(shortlist) if everything else KEY_FIGURES
-    stock_view.draw_clickable(
-        shortlist, "shortlist", column_config=config, column_order=[name for name in chosen if name in shortlist],
-        row_height=38, placeholder="n/a", height=38 * (len(shortlist) + 1) + 3,
+    twins = pd.Series(find_twins(ranked.index.tolist(), prices, LISTED_TWINS), index=ranked.index)
+    extra = {"Moves with": (twins, text(
+        width=190, help=f"Stocks in this list whose daily returns correlate above {CORRELATION_LIMIT}. "
+                        "Holding several of them is closer to one large position than to a diversified portfolio.",
+    ))}
+    flags = flag_labels(ranked.index.to_series())
+    if flags is not None:
+        extra = {"Red flags": (pd.Series(list(flags), index=ranked.index), text(
+            width=150, help="Accounting warning signs in the company's SEC filings. See Red flags below.",
+        )), **extra}
+    scans_view.draw_found(
+        table, table.loc[ranked.index], COLUMNS, "Score", False, "strategy", order=ranked["compositeScore"], lead=lead, extra=extra,
+        words=[
+            ("Score", "How the stock ranks on value, quality, growth and low risk together, from 0 to 100. Higher is better"),
+            ("Red flags", "Warning signs in the company's own reports to the SEC"),
+            ("Moves with", "Stocks in this list that rise and fall on the same days, so owning both is close to one bet"),
+        ],
     )
-    blocks.words([
-        ("Score", "How the stock ranks on value, quality, growth and low risk together, from 0 to 100. Higher is better"),
-        ("Forward P/E", blocks.explain("Forward P/E")), ("Return on equity", blocks.explain("Return on equity")),
-        ("Sales growth", blocks.explain("Revenue growth")), ("Red flags", "Warning signs in the company's own reports to the SEC"),
-        ("Moves with", "Stocks in this list that rise and fall on the same days, so owning both is close to one bet"),
-    ])
+    with st.popover("Check the top 25 with AI", icon=":material/smart_toy:"):
+        st.markdown("Download the top 25 with every figure, attach the file in Claude, Gemini or ChatGPT, then paste this prompt.")
+        st.download_button(
+            "Download the top 25", build_shortlist(passing.head(25), prices).to_csv(index=False).encode("utf-8"),
+            file_name="shortlist.csv", mime="text/csv", icon=":material/download:", on_click=count_event, args=("export-csv",),
+        )
+        st.code(AUDIT_PROMPT, language=None, wrap_lines=True)
 
 
 def draw_empty_state():
@@ -584,46 +677,60 @@ def draw_empty_state():
     st.button("Reset everything", on_click=reset_everything, type="primary")
 
 
+def draw_closer(screen, prices, matrix, pairs, c):
+    """The list seen three other ways."""
+    passing = screen.passing
+    with blocks.block("closer", "Look closer at this list", "Is the price fair, are the stocks really different, and does anything in the accounts look odd?"):
+        # Bound to the address, so that a link can open a view.
+        valuation, diversification, flags = st.tabs(VIEWS, key="tab", bind="query-params")
+        with valuation:
+            draw_scatter(screen.ranked, passing, screen.filters, c)
+        with diversification:
+            compared = min(CORRELATION_STOCKS, len(passing))
+            if len(matrix) > 1:
+                finding, detail = describe_overlap(compared, pairs)
+                lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
+                st.html(
+                    f'<section class="hero"><div class="hero-text"><h2 class="finding">{lines}</h2><p>{detail}</p></div>'
+                    f"{herd_picture(screen.ranked, passing, pairs, c)}</section>"
+                )
+            draw_correlation(passing, matrix, pairs, c)
+        with flags:
+            draw_red_flags(passing, FLAG_STOCKS)
+
+
 def draw_screener(stocks, prices, c):
     draw_style(c)
+    scans_view.draw_style(c)
     with st.container(key="screener"):
-        screen = run_screen(stocks)
+        screen, record = run_screen(stocks), load_record()
+        # A link that names a view of the list came for that view, so it is shown before the rest.
+        if "view_first" not in st.session_state:
+            st.session_state["view_first"] = st.query_params.get("tab") in VIEWS
         with blocks.block("intro"):
             tool_data.page_title(
                 "Strategies", f"A strategy checks all {len(stocks):,} stocks against a few rules and puts the best scores first. "
-                "Pick one, then change any rule.",
+                "Pick one, see how it would have done, then look through its stocks.",
             )
-            draw_strategies()
-            st.markdown("**Rules a stock must meet.** Click one to change it.")
-            draw_rules(stocks)
+            draw_strategies(record)
         passing = screen.passing
-        if passing.empty:
-            with blocks.block("empty"):
-                draw_empty_state()
-            return
-        matrix = engine.compute_correlation_matrix(prices, passing["ticker"].head(CORRELATION_STOCKS).tolist())
+        top = passing["ticker"].head(CORRELATION_STOCKS).tolist()
+        matrix = engine.compute_correlation_matrix(prices, top)
         pairs = engine.flag_concentration_risk(matrix, CORRELATION_LIMIT)
-        with blocks.block("outcome"):
+        first = st.session_state["view_first"] and not passing.empty
+        if first:
+            draw_closer(screen, prices, matrix, pairs, c)
+        draw_record(record, c)
+        with blocks.block("rules", "Rules a stock must meet", "Click a rule to change it. The list below follows."):
+            draw_rules(stocks)
+            if passing.empty:
+                draw_empty_state()
+                return
             draw_outcome(screen, pairs)
-
-            # Bound to the address, so that a link can open a view.
-            shortlist, valuation, diversification, flags = st.tabs(VIEWS, key="tab", bind="query-params")
-            with shortlist:
-                draw_shortlist(passing, prices)
-            with valuation:
-                draw_scatter(screen.ranked, passing, screen.filters, c)
-            with diversification:
-                compared = min(CORRELATION_STOCKS, len(passing))
-                if len(matrix) > 1:
-                    finding, detail = describe_overlap(compared, pairs)
-                    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
-                    st.html(
-                        f'<section class="hero"><div class="hero-text"><h2 class="finding">{lines}</h2><p>{detail}</p></div>'
-                        f"{herd_picture(screen.ranked, passing, pairs, c)}</section>"
-                    )
-                draw_correlation(passing, matrix, pairs, c)
-            with flags:
-                draw_red_flags(passing, FLAG_STOCKS)
+        with blocks.block("stocks", "The stocks", "Click a row to open that stock's page."):
+            draw_list(passing, prices)
+        if not first:
+            draw_closer(screen, prices, matrix, pairs, c)
         st.caption(
             f"Prices through {prices.index.max():%B %d, %Y}. Scores compare each stock with all {len(stocks):,} covered here."
         )
