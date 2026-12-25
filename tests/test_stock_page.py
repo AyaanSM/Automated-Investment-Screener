@@ -225,6 +225,24 @@ def test_stock_research_sites_are_left_out():
     assert news.unpack(news.pack(saved))["news"] == {"NKE": [kept]}
 
 
+def test_newspapers_count_only_with_business_news():
+    finder = news.Finder({"CMI": "Cummins Inc."})
+    out = news.add({}, [
+        article("Pat Cummins and Alex Carey dig in for the first Test draw", "bbc.com"),
+        article("Cummins shares rise as data centers order more engines", "straitstimes.com"),
+        article("Cummins India shares rise after strong results", "thehindubusinessline.com"),  # another listed company
+    ], finder, NOW)
+    assert [item["publisher"] for item in out["CMI"]] == ["The Straits Times"]
+
+
+def test_leading_publishers_get_a_head_start():
+    item = lambda title, publisher, hours: {"title": title, "publisher": publisher, "link": "", "time": NOW - hours * 3600}
+    others = [item(f"Nike {word}", name, 1) for word, name in zip(["sneakers", "running", "profit", "outlook", "factory"], ["Kiplinger", "WWD", "Retail Dive", "Adweek", "Law360"])]
+    assert "BNN Bloomberg" in {shown["publisher"] for shown in news.top([*others, item("Nike lawyers", "BNN Bloomberg", 40)])}
+    assert "BNN Bloomberg" not in {shown["publisher"] for shown in news.top([*others, item("Nike lawyers", "BNN Bloomberg", 60)])}
+    assert news.LEADING <= set(news.OUTLETS.values())
+
+
 def test_news_about_many_stocks():
     item = lambda title, publisher, hours: {"title": title, "publisher": publisher, "link": "", "time": NOW - hours * 3600}
     listed = {
