@@ -30,18 +30,18 @@ GROUPS = {
         Market("^RUT", "Small companies", "About 2,000 smaller US companies", "storefront", "number"),
         Market("^VIX", "Fear gauge (VIX)", "Goes up when people are nervous", "speed", "number"),
     )),
-    "sectors": Group("Kinds of companies", "Which kinds of US companies went up or down.", (
+    "sectors": Group("Sectors", "The kinds of companies that went up or down.", (
         Market("XLK", "Technology", "Computers, chips and software", "computer"),
-        Market("XLF", "Banks and money", "Banks, cards and insurance", "account_balance"),
-        Market("XLV", "Health", "Medicine, hospitals and health plans", "medical_services"),
+        Market("XLF", "Financials", "Banks, cards and insurance", "account_balance"),
+        Market("XLV", "Health care", "Medicine, hospitals and health plans", "medical_services"),
         Market("XLE", "Energy", "Oil and gas", "local_gas_station"),
-        Market("XLI", "Industry", "Planes, trains and machines", "factory"),
-        Market("XLY", "Shopping and fun", "Things people like to have", "shopping_bag"),
-        Market("XLP", "Everyday goods", "Food, soap and other basics", "shopping_cart"),
-        Market("XLU", "Power and water", "Electricity, gas and water", "bolt"),
-        Market("XLC", "Media and phones", "Search, social media and phone service", "smartphone"),
+        Market("XLI", "Industrials", "Planes, trains and machines", "factory"),
+        Market("XLY", "Consumer discretionary", "Things people like to have", "shopping_bag"),
+        Market("XLP", "Consumer staples", "Food, soap and other basics", "shopping_cart"),
+        Market("XLU", "Utilities", "Electricity, gas and water", "bolt"),
+        Market("XLC", "Communication", "Search, social media and phone service", "smartphone"),
         Market("XLB", "Materials", "Metals, chemicals and packaging", "layers"),
-        Market("XLRE", "Buildings and land", "Owners of buildings, towers and warehouses", "apartment"),
+        Market("XLRE", "Real estate", "Owners of buildings, towers and warehouses", "apartment"),
     ), True),
     "bonds": Group("Bonds", "A bond is a loan that pays interest.", (
         Market("GOVT", "US government", "Loans to the US government", "account_balance"),
@@ -61,13 +61,13 @@ GROUPS = {
         Market("EWZ", "Brazil", "", "flag:br"), Market("EWW", "Mexico", "", "flag:mx"),
         Market("EZA", "South Africa", "", "flag:za"),
     ), True),
-    "currencies": Group("Money of the world", "What other money is worth.", (
+    "currencies": Group("Currencies", "What the money of other countries is worth.", (
         Market("EURUSD=X", "Euro", "Dollars for 1 euro", "euro", "rate"),
         Market("GBPUSD=X", "British pound", "Dollars for 1 pound", "currency_pound", "rate"),
         Market("JPY=X", "Japanese yen", "Yen for 1 dollar. Up means a weaker yen", "currency_yen", "rate"),
         Market("BTC-USD", "Bitcoin", "Dollars for 1 bitcoin, day and night", "currency_bitcoin"),
     )),
-    "commodities": Group("Things from the ground", "What metals and fuels cost.", (
+    "commodities": Group("Gold, oil and gas", "What metals and fuels cost.", (
         Market("GC=F", "Gold", "Dollars for one ounce", "diamond"),
         Market("CL=F", "US oil", "Dollars for one barrel", "oil_barrel"),
         Market("BZ=F", "World oil (Brent)", "Dollars for one barrel", "oil_barrel"),
@@ -79,7 +79,7 @@ GROUPS = {
         Market("^TNX", "For 10 years", "", "calendar_month", "yield"),
         Market("^TYX", "For 30 years", "", "calendar_month", "yield"),
     )),
-    "styles": Group("Big or small, cheap or fast-growing", "How each type of US company did.", (
+    "styles": Group("Size and style", "Did big or small companies do better? Value means cheaper stocks, growth means faster-growing ones.", (
         Market("IVE", "Large, value", "", ""), Market("IVV", "Large, all", "", ""), Market("IVW", "Large, growth", "", ""),
         Market("IJJ", "Medium, value", "", ""), Market("IJH", "Medium, all", "", ""), Market("IJK", "Medium, growth", "", ""),
         Market("IJS", "Small, value", "", ""), Market("IJR", "Small, all", "", ""), Market("IJT", "Small, growth", "", ""),

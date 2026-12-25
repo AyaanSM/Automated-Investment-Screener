@@ -1,4 +1,4 @@
-"""The Market page: today's market first, then its health, its groups and other markets."""
+"""The Market Dashboard and its views. The first ones are in dashboard_view.py; market health, sectors and past returns are here."""
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -7,7 +7,7 @@ import streamlit as st
 import blocks
 import price_signals as signals
 import tool_data as data
-from today_view import draw_today
+from dashboard_view import draw_dashboard, draw_movers_view, draw_news_view
 
 INDEX_FUNDS = {
     "SPY": "Large companies (S&P 500)", "RSP": "S&P 500, every company equal", "QQQ": "Nasdaq-100",
@@ -179,25 +179,47 @@ def draw_other_markets(funds, commodities):
             st.caption("Nearest futures contract. Moving to the next contract can cause a jump that nobody earned or lost.")
 
 
-VIEWS = ("Today", "Market health", "Sectors and industries", "Other markets")
+VIEWS = {
+    "Dashboard": "dashboard", "Big movers": "swap_vert", "News and dates": "newspaper", "Market health": "favorite",
+    "Sectors and industries": "category", "Past returns": "calendar_month",
+}
+OLD_VIEWS = {"Today": "Dashboard", "Other markets": "Past returns"}
+
+
+def follow_old_link():
+    """Addresses from before the page became the Market Dashboard still open the right view."""
+    asked = st.query_params.get("view")
+    if asked in OLD_VIEWS:
+        st.query_params["view"] = OLD_VIEWS[asked]
+    elif not asked and "movers" in st.query_params and "view" not in st.session_state:
+        st.query_params["view"] = "Big movers"
 
 
 def draw_markets(colors):
     # The choice is kept in the address, so a link or the Back button returns to the same view.
-    intro = blocks.block("intro")
-    with intro:
+    follow_old_link()
+    with st.container(key="mk_views"):
         view = st.segmented_control(
-            "View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="view", bind="query-params",
+            "View", list(VIEWS), default="Dashboard", required=True, label_visibility="collapsed", key="view", bind="query-params",
+            format_func=lambda name: f":material/{VIEWS[name]}: {name}",
         )
+    if view == "Dashboard":
+        draw_dashboard(colors)
+        return
+    if view == "Big movers":
+        draw_movers_view(colors)
+        return
+    if view == "News and dates":
+        draw_news_view(colors)
+        return
+    intro = blocks.block("intro")
     if view == "Market health":
         draw_health(data.load("breadth"), colors, intro)
     elif view == "Sectors and industries":
         with intro:
             data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
         draw_groups(data.scan_table())
-    elif view == "Other markets":
-        with intro:
-            data.page_title("Other markets", "Indexes, bonds, gold and raw materials, best quarter first.")
-        draw_other_markets(data.load("funds"), data.load("commodities"))
     else:
-        draw_today(colors, intro)
+        with intro:
+            data.page_title("Past returns", "What indexes, bonds, gold and raw materials did over a week, a month and a year.")
+        draw_other_markets(data.load("funds"), data.load("commodities"))

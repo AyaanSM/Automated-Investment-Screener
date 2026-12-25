@@ -164,7 +164,7 @@ def draw_group(key, colors, explain=False):
         st.html(f"<style>{styles(colors)}</style>{content}")
 
 
-_picker = st.components.v2.component("offherd_market_rows", js="""
+_picker = st.components.v2.component("offherd_market_rows", isolate_styles=False, js="""
 export default function ({ data, parentElement, setTriggerValue }) {
     let box = parentElement.querySelector(".mb-box");
     if (!box) {
@@ -199,4 +199,4 @@ def draw_picker(key, colors, lines, on_pick):
         if symbol in market_groups.MARKETS:  # it comes from the browser
             on_pick(symbol)
 
-    _picker(key=name, data={"html": content}, on_pick_change=picked, isolate_styles=False)
+    _picker(key=name, data={"html": content}, on_pick_change=picked)

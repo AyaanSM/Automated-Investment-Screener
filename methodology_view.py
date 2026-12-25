@@ -89,7 +89,7 @@ Click any row in a table, or use the search at the top of every page. The page h
         )
     draw_scans_method()
     draw_portfolio_method()
-    with st.expander("How the Market page is measured"):
+    with st.expander("How the Market Dashboard is measured"):
         draw_market_method()
     with st.expander("Charts, returns, new listings, funds and watchlists"):
         st.markdown("""
