@@ -21,6 +21,7 @@ import portfolio_view
 import price_bars
 import price_signals as signals
 import returns_view as returns
+import tool_data
 import watchlist_view as watchlist
 
 
@@ -149,14 +150,30 @@ def test_bars_within_the_day_keep_their_time(tmp_path):
     assert list(back.index) == list(times) and f"{back.index[0]:%H:%M}" == "09:30"
 
 
-def test_the_file_that_goes_back_further_wins(tmp_path, monkeypatch):
+def test_the_file_that_goes_back_further_wins(tmp_path):
     local, remote = tmp_path / "local.parquet", tmp_path / "remote.parquet"
     price_bars.save(bars(300).reset_index().assign(ticker="A"), local)
     price_bars.save(bars(300).iloc[-50:].reset_index().assign(ticker="A"), remote)
-    monkeypatch.setattr(price_bars, "download", lambda url: remote)
-    assert price_bars.newest(local) == local
+    assert price_bars.newest(local, remote) == local
     price_bars.save(bars(301).iloc[-50:].reset_index().assign(ticker="A"), remote)
-    assert price_bars.newest(local) == remote
+    assert price_bars.newest(local, remote) == remote
+
+
+def test_a_failed_download_is_tried_again_soon(tmp_path, monkeypatch):
+    local, remote = tmp_path / "local.parquet", tmp_path / "remote.parquet"
+    price_bars.save(bars(300).reset_index().assign(ticker="A"), local)
+    price_bars.save(bars(301).reset_index().assign(ticker="A"), remote)
+    answers = [None, remote]
+    monkeypatch.setattr(price_bars, "download", lambda url: answers.pop(0))
+    tool_data._downloaded_bars.clear()
+    tool_data._bars_file.clear()
+    assert tool_data._bars_file(local) == local
+    tool_data._bars_file.clear()  # what happens after five minutes
+    assert tool_data._bars_file(local) == remote
+    tool_data._bars_file.clear()
+    assert tool_data._bars_file(local) == remote  # the good copy is kept, not downloaded again
+    tool_data._downloaded_bars.clear()
+    tool_data._bars_file.clear()
 
 
 def test_a_broken_download_is_ignored(tmp_path):
