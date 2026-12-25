@@ -39,9 +39,6 @@ jobs:
       - name: Refresh the calendars
         run: python fetch_calendar.py
         continue-on-error: true
-      - name: Refresh the companies that just reported
-        run: python fetch_calls.py --recent
-        continue-on-error: true
       - name: Commit the daily closes
         run: |
           git config user.name "github-actions[bot]"
