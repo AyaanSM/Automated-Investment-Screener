@@ -72,9 +72,9 @@
 .narrow .style-bar {top: auto; bottom: 2.2rem;}
 .narrow .bar > .group:nth-child(2) button {min-width: 1.9rem; padding: 0 .4rem;}
 .narrow .active .fields input {width: 3.4rem; font-size: 1rem;}
-.narrow .middle {flex-direction: column;}
-.narrow .rail {flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: .35rem 0; border-right: 0; border-bottom: 1px solid var(--line);}
-.narrow .rail hr {width: 1px; height: auto; margin: .3rem .2rem;}
+.flat .middle {flex-direction: column;}
+.flat .rail {flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: .35rem 0; border-right: 0; border-bottom: 1px solid var(--line);}
+.flat .rail hr {width: 1px; height: auto; margin: .3rem .2rem;}
 .narrow .canvas {height: calc(min(var(--height, 460px), 460px) + var(--extra, 0px));}
-.narrow.full .stage {flex: 1; min-height: 0;}
+.flat.full .stage {flex: 1; min-height: 0;}
 .narrow.full .canvas {height: 100%;}

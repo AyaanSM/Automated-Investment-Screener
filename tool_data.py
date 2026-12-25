@@ -154,7 +154,7 @@ def _bars_file(local):
         downloaded = _downloaded_bars(local.name)
     except ConnectionError:
         downloaded = None
-    return price_bars.newest(local, downloaded)
+    return price_bars.newest(local, downloaded, price_bars.STARTER if local == price_bars.LOCAL_FILE else None)
 
 
 @st.cache_data(show_spinner=False, max_entries=200)

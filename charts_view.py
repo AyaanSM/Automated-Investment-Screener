@@ -11,7 +11,7 @@ START = "AAPL"
 TOOL = "chart_tool"
 
 
-def facts_line(facts, name):
+def facts_line(facts, name, sign="\\$"):
     """One sentence on where the price stands."""
     parts = []
     if facts["fullYear"]:
@@ -21,7 +21,7 @@ def facts_line(facts, name):
         if over is not None:
             parts.append(f"level with its {count}-day average" if abs(over) < 0.005 else f"{abs(over):.0%} {'above' if over > 0 else 'below'} its {count}-day average")
     text = ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] if parts else "too newly listed for averages"
-    return f"**{name}** closed at **\\${facts['last']:,.2f}**, {text}."
+    return f"**{name}** closed at **{sign}{facts['last']:,.2f}**, {text}."
 
 
 def _change_stock(ticker):
@@ -56,7 +56,7 @@ def draw_charts(colors):
     with blocks.block("chart"):
         # One line of text above the chart, so that the chart itself fills the screen
         st.html('<h1 class="page-title">Charts</h1>')
-        st.markdown(facts_line(charts.describe(daily["close"]), names[ticker]))
+        st.markdown(facts_line(charts.describe(daily["close"]), names[ticker], "" if ticker in site_chart.NOT_DOLLARS else "\\$"))
         site_chart.stock(ticker, colors, TOOL, change=_change_stock)
     with blocks.block("about", "Good to know"):
         st.markdown(

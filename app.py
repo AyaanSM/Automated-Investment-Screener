@@ -190,7 +190,7 @@ def portfolio_page():
 
 
 def backtest_page():
-    draw_backtest(preset_rules(), COLORS["accent"], COLORS["ink"], COLORS["muted"])
+    draw_backtest(preset_rules(), COLORS)
 
 
 def methodology_page():

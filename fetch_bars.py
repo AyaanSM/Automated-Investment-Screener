@@ -63,6 +63,16 @@ def fetch_all(tickers, span):
     return bars
 
 
+def drop_unrecorded_payouts(bars):
+    """Leaves out a mutual fund's last days while Yahoo hasn't recorded a payout. See fetch_data.hide_unrecorded_payouts."""
+    recent = bars[bars["date"] >= bars["date"].max() - pd.Timedelta(days=60)]
+    closes = recent.pivot_table(index="date", columns="ticker", values="close")
+    hidden = source.hide_unrecorded_payouts(closes).isna() & closes.notna()
+    gone = hidden.stack()
+    gone = gone[gone].index
+    return bars[~pd.MultiIndex.from_frame(bars[["date", "ticker"]]).isin(gone)] if len(gone) else bars
+
+
 def save(bars, path):
     price_bars.save(bars[["ticker", "date", *FIELDS]].sort_values(["ticker", "date"], ignore_index=True), path)
     print(f"Saved {len(bars):,} bars for {bars['ticker'].nunique()} stocks, {path.stat().st_size / 1e6:.0f} MB")
@@ -75,6 +85,7 @@ def main():
     daily = fetch_all(tickers, DAILY)
     if daily is not None:
         daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
+        daily = drop_unrecorded_payouts(daily)
         save(source.drop_unfinished_day(daily.set_index("date").sort_index()).reset_index(), price_bars.LOCAL_FILE)
     intraday = fetch_all(tickers, INTRADAY)
     if intraday is not None:
