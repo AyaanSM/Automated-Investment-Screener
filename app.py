@@ -105,7 +105,7 @@ def warn_if_stale(prices):
 
 # Streamlit forgets a control once the visitor is on a page without it, so the app keeps a copy.
 KEPT_KEYS = (
-    "preset", "sectors", "tickers", "xray_text", "xray_unit",
+    "preset", "sectors", "tickers",
     *screener_view.CONTROL_KEYS,
 )
 
@@ -194,7 +194,7 @@ def stock_page():
 def portfolio_page():
     stocks, prices = load_data()
     screen = screener_view.run_screen(stocks)
-    draw_portfolio(stocks, prices, screen.passing, CORRELATION_LIMIT, COLORS, lambda: count_event("xray"))
+    draw_portfolio(stocks, prices, screen.passing, CORRELATION_LIMIT, COLORS, lambda: count_event("portfolio"))
 
 
 def backtest_page():
@@ -287,6 +287,10 @@ def go_to_stock(page):
     ticker = ticker or stock_view.requested_stock()
     if not ticker:
         return
+    funds = tool_data.load("fund_list")
+    if len(funds) and ticker in set(funds["ticker"]):  # a fund has no filings to fill a stock page, so its chart opens
+        st.session_state["chart_stock"] = st.session_state["chart_address"] = ticker
+        st.switch_page(PAGES["Charts"])
     # Remembered so that the page's own Back button returns to the same page, view and scan.
     params = {key: value for key, value in st.query_params.items() if key != stock_view.PARAM}
     name = next(name for name, other in PAGES.items() if other is page)
