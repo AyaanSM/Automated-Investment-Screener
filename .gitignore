@@ -6,3 +6,7 @@ data/price_history.parquet
 data/intraday_bars.parquet
 data/*_more*.parquet
 data/*_history_in.parquet
+
+# Option data that may not be shown yet, and the copy of what the release already has
+data/option_held.json.gz
+data/option_activity.json.gz

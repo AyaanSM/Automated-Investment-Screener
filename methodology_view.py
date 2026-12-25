@@ -5,6 +5,7 @@ import streamlit as st
 import countries
 import country_choice
 import indian_market_view
+import option_activity_view
 import smart_money_view
 import tool_data
 from forensic_view import draw_flag_methodology
@@ -225,6 +226,8 @@ Click any row in a table, or use the search at the top of every page. The page h
   doesn't look like a loss.
 - **Your watchlist and your holdings** stay in your own browser. Offherd never receives a copy to keep.
 """)
+    with st.expander("Unusual options"):
+        st.markdown(option_activity_view.METHOD.replace("$", "\\$"))
     with st.expander("Smart Investors and option strategies"):
         st.markdown(smart_money_view.METHOD)
     with st.expander("Limits to know about"):
