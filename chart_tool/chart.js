@@ -7,7 +7,8 @@
 // data.options says how a page uses it: store (a name when the page keeps its own settings, otherwise they are shared),
 // start (settings to begin with), search and choose (whether the visitor may pick the stock and the lines to compare),
 // only ("lines" for values that aren't stock prices), rebase (whether compared lines start where the first one does),
-// unit, digits and height.
+// unit, digits and height. choices fills the list under the title, as {group: {key: name}}, and chosen is the key on show.
+// A key is a symbol, or any other text that only the page understands, such as "all sectors".
 
 const STORE = 'offherd:chart';
 const MOST_CHOSEN = 4; // lines a visitor can add. A page may send more.
@@ -41,7 +42,7 @@ const START = {
 const icon = path => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.8"/>`;
 const ICONS = {
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', down: '<path d="m7 10 5 5 5-5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', down: '<path d="m7 10 5 5 5-5"/>', tools: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
   candles: '<path d="M7 4v3m0 9v4M17 3v4m0 7v5"/><rect x="4.5" y="7" width="5" height="9"/><rect x="14.5" y="7" width="5" height="7"/>',
   indicators: '<path d="M3 17c3 0 3-10 6-10s3 8 6 8 3-9 6-9"/><path d="M3 21h18" opacity=".45"/>',
   compare: '<path d="m3 17 6-6 4 3 8-9"/><path d="m3 9 6 2 5 6 7-1" opacity=".5"/>', scale: '<path d="M8 4v16m0-16L5 7m3-3 3 3m5 13V4m0 16-3-3m3 3 3-3"/>',
@@ -389,7 +390,7 @@ class ChartTool {
     }
     this.root.classList.remove('waiting');
     this.symbol = data.symbol;
-    this.symbolButton.lastChild.textContent = this.title();
+    this.symbolButton.querySelector('.words').textContent = this.heading();
     const began = this.daily && this.daily[0].timestamp;
     this.daily = unpack(data.daily);
     if (this.options.only && began && began !== this.daily[0].timestamp) [this.layout.range, this.moved] = ['All', false];
@@ -610,10 +611,18 @@ class ChartTool {
     const narrow = this.root.clientWidth < 700;
     this.root.classList.toggle('narrow', narrow);
     this.root.classList.toggle('flat', narrow || (this.options.height && this.options.height < 590 && !this.root.classList.contains('full')));
+    this.toolsButton.querySelector('.words').textContent = narrow ? 'Tools' : 'Draw';
   }
 
   title() {
     return this.options.title || this.symbol;
+  }
+
+  // What the whole chart shows, where title() is only its main line
+  heading() {
+    const { choices, chosen, given, only } = this.options, rest = given && !only ? Object.keys(this.data.compare).length : 0;
+    const group = Object.values(choices || {}).find(items => Object.hasOwn(items, chosen));
+    return group ? group[chosen] : `${this.title()}${rest ? ` and ${rest} more` : ''}`;
   }
 
   short(ticker) {
@@ -849,15 +858,26 @@ class ChartTool {
       node.setAttribute('aria-haspopup', 'true');
       return node;
     };
-    this.symbolButton = this.options.search ? menu('search', 'Change stock', () => this.searchMenu('Find a stock', this.data.names, ticker => this.changeSymbol(ticker)), this.title()) : el('b', {}, el('span', {}, this.title()));
+    const { search, choices } = this.options;
+    if (choices) this.symbolButton = menu(null, 'Change the chart', () => this.choicesMenu(), this.heading());
+    else if (search) this.symbolButton = menu('search', 'Change stock', () => this.searchMenu('Find a stock', this.data.names, ticker => this.changeSymbol(ticker)), this.heading());
+    else this.symbolButton = el('b', {}, el('span', { class: 'words' }, this.heading()));
     this.symbolButton.classList.add('symbol');
+    if (choices || search) this.symbolButton.append(el('span', { class: 'icon', svg: 'down' }));
     this.periods = el('div', { class: 'group', role: 'group', 'aria-label': 'Length of each bar' });
     this.typeButton = menu('candles', 'Chart type', () => this.typeMenu(), null);
     this.scaleButton = menu('scale', 'Price scale', () => this.choiceMenu('Price scale', SCALES, this.layout.scale, key => { this.layout.scale = key; this.drawScale(); this.save(); }), null);
     this.undoButton = this.button('undo', 'Undo', () => this.step(this.steps, this.undone));
     this.redoButton = this.button('redo', 'Redo', () => this.step(this.undone, this.steps));
     this.expandButton = this.button('expand', 'Fill the window', () => this.expand());
-    this.bar = el('div', { class: 'bar' }, this.symbolButton, this.periods, el('div', { class: 'group' }, this.typeButton,
+    // Where there is little room, the tools wait behind this one button
+    this.toolsButton = this.button('tools', 'Show or hide the tools', () => {
+      this.toolsButton.setAttribute('aria-expanded', this.root.classList.toggle('open'));
+      this.closeMenu();
+    }, 'Tools');
+    this.toolsButton.classList.add('tools');
+    this.toolsButton.setAttribute('aria-expanded', false);
+    this.bar = el('div', { class: 'bar' }, this.symbolButton, this.toolsButton, this.periods, el('div', { class: 'group' }, this.typeButton,
       menu('indicators', 'Indicators', () => this.indicatorMenu()), this.options.choose ? menu('compare', 'Compare', () => this.compareMenu()) : null, this.options.rebase ? this.scaleButton : null),
       el('div', { class: 'group end' }, this.undoButton, this.redoButton, this.button('picture', 'Save as a picture', () => this.savePicture()), this.expandButton));
 
@@ -948,7 +968,7 @@ class ChartTool {
     this.menu.style.top = `${at.bottom - root.top + 6}px`;
     this.menu.style.left = `${Math.max(Math.min(at.left - root.left, root.width - this.menu.offsetWidth - 8), 8)}px`;
     const input = this.menu.querySelector('input[type=search]');
-    if (input) input.focus();
+    if (input && !(this.options.choices && window.matchMedia('(pointer: coarse)').matches)) input.focus(); // on a phone the keyboard would cover the list
   }
 
   closeMenu() {
@@ -991,7 +1011,7 @@ class ChartTool {
       found = Object.entries(names).filter(([ticker, name]) => `${ticker} ${name}`.toLowerCase().includes(typed));
       if (typed) found.sort((a, b) => rank(a) - rank(b));
       found = found.slice(0, 40);
-      list.replaceChildren(...(found.length ? found.map(([ticker, name]) => el('button', { type: 'button', class: 'choice row', onclick: () => { this.closeMenu(); pick(ticker); } }, el('b', {}, ticker), el('small', {}, name)))
+      list.replaceChildren(...(found.length ? found.map(([ticker, name]) => el('button', { type: 'button', class: 'choice row', onclick: () => { this.closeMenu(); pick(ticker); } }, el('b', {}, isTicker(ticker) ? ticker : name), isTicker(ticker) ? el('small', {}, name) : null))
         : [el('p', {}, 'Nothing found. This chart covers about 1,200 US stocks, and the main indexes, funds, currencies and commodities.')]));
     };
     input.addEventListener('input', show);
@@ -1014,9 +1034,35 @@ class ChartTool {
     return [el('h3', {}, title), input, list];
   }
 
+  // The page's own list, one group at a time, with a search through all of it
+  choicesMenu() {
+    const { choices, chosen, search } = this.options, everything = Object.assign({}, ...Object.values(choices));
+    const pick = key => { if (key !== chosen) this.changeSymbol(key); };
+    const [title, input, found] = this.searchMenu('Show on the chart', { ...everything, ...(search ? this.data.names : {}) }, pick);
+    const tabs = el('div', { class: 'tabs', role: 'group', 'aria-label': 'Kinds of markets' }), list = el('div', {});
+    const open = name => {
+      tabs.replaceChildren(...Object.keys(choices).map(other => {
+        const tab = this.button(null, other, () => open(other), other);
+        tab.setAttribute('aria-label', other);
+        tab.setAttribute('aria-pressed', other === name);
+        tab.classList.toggle('on', other === name);
+        return tab;
+      }));
+      const items = Object.entries(choices[name] || {}).map(([key, label]) => [key, { name: label }]);
+      list.replaceChildren(...this.choices(Object.fromEntries(items), chosen, pick));
+    };
+    const show = () => { found.hidden = !input.value.trim(); tabs.hidden = list.hidden = !found.hidden; };
+    input.placeholder = search ? 'Search any stock or market' : 'Search';
+    input.addEventListener('input', show);
+    show();
+    open(Object.keys(choices).find(name => Object.hasOwn(choices[name], chosen)) || Object.keys(choices)[0]);
+    return [title, input, tabs, list, found];
+  }
+
   changeSymbol(ticker) {
-    if (ticker === this.symbol) return;
+    if (ticker === this.symbol && !this.options.choices) return;
     this.root.classList.add('waiting');
+    setTimeout(() => this.root.classList.remove('waiting'), 15000); // the page may have had nothing to change
     this.ask('symbol', ticker);
   }
 
@@ -1086,7 +1132,7 @@ class ChartTool {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = c.ink;
     ctx.font = `600 16px ${FONT}`;
-    ctx.fillText(`${this.title()}  ${this.data.names[this.symbol] || ''}`, 12, top / 2 + 2, picture.width / scale - 220);
+    ctx.fillText(this.heading() === this.symbol ? `${this.symbol}  ${this.data.names[this.symbol] || ''}` : this.heading(), 12, top / 2 + 2, picture.width / scale - 220);
     ctx.fillStyle = c.muted;
     ctx.font = `500 13px ${FONT}`;
     ctx.textAlign = 'right';
@@ -1120,16 +1166,22 @@ function bigNumber(value) {
 
 export default function ({ data, parentElement, setTriggerValue }) {
   let tool = parentElement.chartTool;
+  // The toolbar is built once, so a page that goes from one market to several lines gets a new chart
+  const { store, search, choose, given, only, rebase, choices } = data.options, kind = JSON.stringify([store, search, choose, given, only, rebase, Boolean(choices)]);
+  if (tool && tool.kind !== kind) {
+    tool.destroy();
+    tool = null;
+  }
   if (!tool) {
     tool = parentElement.chartTool = new ChartTool(parentElement, data, (name, value) => tool ? tool.send(name, value) : setTimeout(() => setTriggerValue(name, value)));
-    tool.stamp = data.stamp;
+    [tool.stamp, tool.kind] = [data.stamp, kind];
   } else if (tool.stamp !== data.stamp) {
     tool.stamp = data.stamp;
     tool.takeData(data);
   }
   tool.send = setTriggerValue;
   return () => {
-    tool.destroy();
+    parentElement.chartTool.destroy();
     delete parentElement.chartTool;
   };
 }

@@ -13,10 +13,14 @@ import streamlit as st
 
 import chart_symbols
 import chart_tool
+import market_groups
 import tool_data as data
 from today_view import REDRAW_EVERY, bar_today, price_now
 
 MOST_CHOSEN = 4
+MENU_TITLES = {  # short ones, as they stand side by side
+    "us": "Indexes", "sectors": "Sectors", "bonds": "Bonds", "world": "World", "currencies": "Currencies", "commodities": "Gold and oil", "yields": "Interest rates",
+}
 NOT_DOLLARS = {*chart_symbols.INDEXES, "DX-Y.NYB", "JPY=X"}
 SHORT_NAMES = {
     "^GSPC": "S&P 500", "^DJI": "Dow Jones", "^IXIC": "Nasdaq", "^NDX": "Nasdaq 100", "^RUT": "Russell 2000", "^VIX": "VIX", "^TNX": "10-year yield",
@@ -71,10 +75,11 @@ def _draw(symbol, colors, key, compared, options, change=None, pick=None):
     if daily.empty:
         return False
     known = names()
+    offered = {*known, *(choice for group in (options.get("choices") or {}).values() for choice in group)}
 
     def changed():
         wanted = _asked(key, "symbol")
-        if wanted in known:
+        if isinstance(wanted, str) and wanted in offered:
             change(wanted)
 
     def picked():
@@ -100,26 +105,42 @@ def line_colors(count, colors):
     return [colors["accent"], *chart_tool.MANY[_dark()]][:count]
 
 
-def stock(symbol, colors, key, change=None, height=None, store=None, start=None):
+def market_choices(*groups):
+    """The markets in market_groups.GROUPS as choices for a chart's list, for all groups or the ones named."""
+    return {
+        MENU_TITLES.get(key, market_groups.GROUPS[key].title): {market.symbol: market.name for market in market_groups.GROUPS[key].markets}
+        for key in groups or MENU_TITLES
+    }
+
+
+def stock(symbol, colors, key, change=None, height=None, store=None, start=None, choices=None, search=None):
     """The full chart for one symbol. Returns False, and draws nothing, if there are no prices for it.
 
     change(symbol) is called when the visitor picks another stock in the chart. Without it, they can't.
     height is in pixels, without the toolbars. start may set type, scale, range, period and indicators for a first visit.
+
+    choices turns the title into a list to pick from, as {"Sectors": {"XLK": "Technology"}}. market_choices() makes one.
+    change is then called with the key that was picked. A key that isn't a symbol, such as "sectors", is fine if the page
+    knows what to draw for it. With choices, search=True also lets visitors look up every stock.
     """
-    options = {"height": height, "store": store, "start": start or {}}
+    options = {"height": height, "store": store, "start": start or {}, "choices": choices, "chosen": symbol, "search": change is not None and (not choices if search is None else search)}
     return _draw(symbol, colors, key, st.session_state.get(f"{key}_compared", []), options, change)
 
 
-def compare(symbols, colors, key, change=None, labels=None, height=None, span="1Y"):
+def compare(symbols, colors, key, change=None, labels=None, height=None, span="1Y", choices=None, chosen=None, pick=None, search=False):
     """Several symbols as lines that start together, in percent. The page decides which, and the first is the main one.
 
     labels maps symbols to the names to show. At most 13 symbols, but five is about as many as people can tell apart.
     change(symbols) is called when the visitor adds or removes a line in the chart. Without it, they can't.
+
+    choices and search are those of stock(), and pick(key) is called when the visitor picks from that list. chosen is the
+    key whose name stands as the title, such as "sectors" for all sectors together.
     """
     first, *rest = dict.fromkeys(symbols)
     start = {"type": "line", "scale": "percentage", "range": span, "indicators": []}
-    options = {"height": height, "store": key, "start": start, "given": True, "choose": change is not None, "labels": {**SHORT_NAMES, **(labels or {})}, "title": {**SHORT_NAMES, **(labels or {})}.get(first)}
-    return _draw(first, colors, key, rest, options, pick=(lambda others: change([first, *others])) if change else None)
+    options = {"height": height, "store": key, "start": start, "given": True, "choose": change is not None, "labels": {**SHORT_NAMES, **(labels or {})}, "title": {**SHORT_NAMES, **(labels or {})}.get(first),
+               "choices": choices, "chosen": chosen, "search": bool(choices and search)}
+    return _draw(first, colors, key, rest, options, change=pick, pick=(lambda others: change([first, *others])) if change else None)
 
 
 def lines(table, colors, key, unit="$", together=True, height=None, digits=2):
