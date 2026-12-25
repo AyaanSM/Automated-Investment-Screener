@@ -103,7 +103,7 @@ def draw_search(table, owners):
 def draw_owners():
     with blocks.block("intro"):
         data.page_title("Owners", "What insiders are buying, and what the big investors hold.")
-        data.link_to("Smart Money", "See everything that Buffett, Ackman and others own", ":material/account_balance:")
+        data.link_to("Screener", "See everything that Buffett, Ackman and others own", ":material/account_balance:", kind="smart-investors")
     table, trades, owners = data.scan_table(), data.load("trades"), data.load("owners")
     if trades.empty and owners.empty:
         data.missing("fetch_ownership.py")

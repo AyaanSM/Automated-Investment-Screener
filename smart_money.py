@@ -21,7 +21,7 @@ SAME_COMPANY = {"GOOG": "GOOGL"}  # two kinds of share with nearly the same pric
 SAME = 0.005  # a change in shares smaller than this is none
 PICKY = 150  # an investor with more stocks than this isn't choosing single companies, so the shared lists leave them out
 BIG_BET = 0.05
-NEW, ADDED, HELD, TRIMMED, SOLD = "New", "Added", "Unchanged", "Trimmed", "Sold out"
+NEW, ADDED, HELD, TRIMMED, SOLD = "New", "Increased", "Unchanged", "Reduced", "Sold out"
 COUNTS = {"new": NEW, "added": ADDED, "trimmed": TRIMMED, "out": SOLD}  # columns with the number of stocks each happened to
 QUARTER_COLUMNS = ["investor", "quarter", "filed", "value", "positions", *COUNTS]
 

@@ -3,7 +3,7 @@
     search_box.draw(labels, on_found)
 
 A search with a misspelled name shows the closest ones instead of nothing: search.js counts the letters that differ.
-Another page can have a search of its own by passing its own key and place, as the Smart Money page does.
+Another page can have a search of its own by passing its own key and place, as Smart Investors on the Screener does.
 
 On a first visit the box is empty and nothing opens under it. After that it opens on what this visitor picked
 before, newest first. That list stays in the visitor's own browser: no account, and nothing is kept on the
