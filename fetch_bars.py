@@ -1,11 +1,12 @@
-"""Downloads daily price bars for the Charts page: open, high, low, close and volume. Takes about four minutes.
+"""Downloads price bars for the Charts page: open, high, low, close and volume. Takes about fifteen minutes.
 
 Usage:  python fetch_bars.py
 
-Writes  data/price_bars.parquet   two years, one row per stock and day, sorted by stock
+Writes  data/price_bars.parquet      ten years of daily bars, one row per stock and day, sorted by stock
+        data/intraday_bars.parquet   60 days of 15-minute bars, which is as far back as Yahoo goes
 
-Prices are adjusted for splits and dividends, so an old bar is lower than the price people paid that day.
-GitHub runs this after every close and publishes the file outside the repository. See price_bars.py.
+Prices are adjusted for splits, and daily ones for dividends too, so an old bar is lower than the price people paid
+that day. GitHub runs this after every close and publishes the files outside the repository. See price_bars.py.
 """
 
 import sys
@@ -18,11 +19,14 @@ import fetch_data as source
 import price_bars
 
 FIELDS = price_bars.COLUMNS
-YEARS = "2y"  # the first year only feeds the 200-day average
+FUNDS = ["SPY", "QQQ", "DIA", "IWM"]  # to compare a stock with the market
+DAILY = {"period": "10y", "interval": "1d"}
+INTRADAY = {"period": "60d", "interval": "15m"}
 
 
 def tidy(raw):
-    """Yahoo's wide answer as one row per stock and day. Bars that can't be right are dropped."""
+    """Yahoo's wide answer as one row per stock and bar. Bars that can't be right are dropped."""
+    raw = raw.rename_axis(index="date")
     table = raw.stack(level="Ticker", future_stack=True).rename(columns=str.lower).reset_index()
     table.columns = [str(name).lower() for name in table.columns]
     table = table[["ticker", "date", *FIELDS]].dropna(subset=["open", "high", "low", "close"])
@@ -31,37 +35,51 @@ def tidy(raw):
     return table[possible]
 
 
-def fetch_batch(tickers):
+def fetch_batch(tickers, span):
     try:
-        raw = yf.download(tickers, period=YEARS, auto_adjust=True, progress=False, threads=False, group_by="column")
+        raw = yf.download(tickers, **span, auto_adjust=True, progress=False, threads=False, group_by="column")
         return tidy(raw) if raw is not None and not raw.empty else pd.DataFrame()
     except Exception as exc:
         print(f"    failed: {type(exc).__name__}: {exc}")
         return pd.DataFrame()
 
 
-def main():
-    tickers = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
+def fetch_all(tickers, span):
+    """Every stock's bars in one table, or None if too many are missing."""
     frames = []
     for start in range(0, len(tickers), source.PRICE_BATCH_SIZE):
-        print(f"Bars {start + 1}-{start + source.PRICE_BATCH_SIZE} of {len(tickers)}", flush=True)
-        frames.append(fetch_batch(tickers[start:start + source.PRICE_BATCH_SIZE]))
+        print(f"{span['interval']} bars {start + 1}-{start + source.PRICE_BATCH_SIZE} of {len(tickers)}", flush=True)
+        frames.append(fetch_batch(tickers[start:start + source.PRICE_BATCH_SIZE], span))
         time.sleep(source.REQUEST_DELAY)
     got = set().union(*(frame["ticker"] for frame in frames if len(frame)))
     for ticker in [t for t in tickers if t not in got]:
-        frames.append(fetch_batch([ticker]))
+        frames.append(fetch_batch([ticker], span))
     frames = [frame for frame in frames if len(frame)]
     bars = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["ticker"])
     if bars["ticker"].nunique() < source.MIN_COVERAGE * len(tickers):
         print(f"NOT SAVED: got {bars['ticker'].nunique()} of {len(tickers)} stocks. The old file was left alone.")
-        return 1
-
-    bars["date"] = pd.to_datetime(bars["date"]).dt.tz_localize(None)
-    bars = source.drop_unfinished_day(bars.set_index("date").sort_index()).reset_index()
+        return None
     bars["volume"] = bars["volume"].fillna(0)
-    price_bars.save(bars[["ticker", "date", *FIELDS]].sort_values(["ticker", "date"], ignore_index=True))
-    print(f"Saved {len(bars):,} bars for {bars['ticker'].nunique()} stocks")
-    return 0
+    return bars
+
+
+def save(bars, path):
+    price_bars.save(bars[["ticker", "date", *FIELDS]].sort_values(["ticker", "date"], ignore_index=True), path)
+    print(f"Saved {len(bars):,} bars for {bars['ticker'].nunique()} stocks, {path.stat().st_size / 1e6:.0f} MB")
+
+
+def main():
+    stocks = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"]
+    tickers = [*stocks, *FUNDS]
+    daily = fetch_all(tickers, DAILY)
+    if daily is not None:
+        daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
+        save(source.drop_unfinished_day(daily.set_index("date").sort_index()).reset_index(), price_bars.LOCAL_FILE)
+    intraday = fetch_all(tickers, INTRADAY)
+    if intraday is not None:
+        intraday["date"] = pd.to_datetime(intraday["date"], utc=True)
+        save(intraday, price_bars.LOCAL_INTRADAY)
+    return 1 if daily is None or intraday is None else 0
 
 
 if __name__ == "__main__":

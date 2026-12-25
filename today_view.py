@@ -335,6 +335,18 @@ def price_now(ticker):
     return row["price"], row["change"], detail
 
 
+def bar_today(ticker):
+    """The latest session's bar so far, as (date, bar), or None while a price it needs is missing."""
+    snapshot, row = latest(), quote(ticker)
+    parts = ("open", "dayHigh", "dayLow", "price", "volume")
+    if row is None or any(row.get(name) is None for name in parts):
+        return None
+    opened, high, low, close, volume = (row[name] for name in parts)
+    return pd.Timestamp(market.session_date(snapshot)), {
+        "open": opened, "high": max(high, opened, close), "low": min(low, opened, close), "close": close, "volume": volume,
+    }
+
+
 def with_live_prices(table):
     """The scan table with the newest price and one-day return, and a sentence on how new they are."""
     snapshot = latest()

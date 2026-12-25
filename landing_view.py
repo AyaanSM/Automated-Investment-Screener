@@ -59,7 +59,7 @@ TOOLS = {
         "Watchlist": "Your stocks, and what's new about them",
     },
     "Look closer": {
-        "Charts": "Price bars, averages and volume",
+        "Charts": "Indicators, drawing tools and ten years of prices",
         "Returns": "Your picks, or your own index, against the market",
         "Compare": "Up to ten stocks side by side",
         "Calculators": "The growth a price assumes, and your own return",

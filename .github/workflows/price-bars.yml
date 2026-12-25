@@ -11,7 +11,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -20,7 +20,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python fetch_bars.py
-      # A release file is replaced in place. A commit would add 5 MB to the repository every day.
+      # A release file is replaced in place. A commit would add 35 MB to the repository every day.
       - name: Publish the bars
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,3 +28,4 @@ jobs:
           gh release view market-data > /dev/null 2>&1 || gh release create market-data --prerelease \
             --title "Market data" --notes "The latest market data, replaced by scheduled jobs. The app reads it from here."
           gh release upload market-data data/price_bars.parquet --clobber
+          gh release upload market-data data/intraday_bars.parquet --clobber
