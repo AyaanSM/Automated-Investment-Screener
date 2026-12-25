@@ -42,7 +42,7 @@ MENU = {  # everything else
     "Find stocks": [
         Item("Build your own", "edit_note", "Screener", {"view": "build"}),
         Item("Scan match", "join_inner", "Screener", {"view": "match"}),
-        Item("Smart Money", "account_balance", "Smart Money"),
+        Item("Smart Investors", "account_balance", "Screener", {"kind": "smart-investors"}),
         Item("Option strategies", "call_split", "Strategies", {"kind": "options"}),
         Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),
@@ -98,7 +98,7 @@ def _go_to_found(pages):
     if kind == "screen":
         st.switch_page(pages["Screener"], query_params={"scan": name})
     if kind == "investor":
-        st.switch_page(pages["Smart Money"], query_params={"investor": name})
+        st.switch_page(pages["Screener"], query_params={"investor": name})
     if kind == "option":
         st.switch_page(pages["Strategies"], query_params={"kind": "options", "strategy": name})
     if kind == "tool":

@@ -4,6 +4,7 @@ The screens are listed in scan_library.py, their language is in scan_engine.py, 
 SPY is in relative_returns.py. The address holds what is open, so every view can be shared:
     ?kind=technical  one kind of screen     ?for=hedge-fund  screens for one type of investor
     ?scan=KEY  one screen     ?beat=1y  stocks ahead of SPY over a period
+    ?kind=smart-investors  well-known investors, drawn by smart_money_view.py
     ?q=RULES   own rules      ?view=match  stocks found by the most screens
 """
 
@@ -19,6 +20,7 @@ import country_choice
 import relative_returns as relative
 import scan_engine as scans
 import scan_library as library
+import smart_money_view as smart_investors
 import tables
 import tool_data as data
 from screener_engine import in_core
@@ -40,6 +42,7 @@ REPORTS = {  # metric, and the most days it may be
 CHARTS = "Charts"
 ALL = "All"
 SAVED = "Saved"
+SMART = smart_investors.TITLE  # people and firms instead of screens, right after Technical
 EVERYONE = "Every investor"
 CORE, EVERYTHING = "Most traded", "All"
 MOST_SAVED = 50
@@ -144,9 +147,11 @@ def _show_gallery():
     address = {}
     if kind == SAVED:
         address["kind"] = "saved"
+    elif kind == SMART:
+        address["kind"] = smart_investors.SLUG
     elif kind in library.KINDS:
         address["kind"] = library.KINDS[kind].slug
-    if investor in library.INVESTORS:
+    if investor in library.INVESTORS and kind != SMART:
         address["for"] = library.INVESTORS[investor].slug
     _go(**address)
 
@@ -237,23 +242,31 @@ def draw_style(colors):
 
 
 def draw_gallery(table, matches, saved):
+    people = st.query_params.get("kind") == smart_investors.SLUG
     with blocks.block("intro"):
         data.page_title(
-            "Screener", f"A screen is a ready-made list of stocks that share something, such as steady growth or a high dividend. "
+            "Screener", smart_investors.ABOUT if people else f"A screen is a ready-made list of stocks that share something, such as steady growth or a high dividend. "
             f"Pick one of {len(data.screens())} to see which of {len(table):,} {country_choice.current().people} stocks fit today.",
         )
         search, create = st.columns([3, 1.1], vertical_alignment="bottom")
-        wanted = search.text_input(
-            "Search screens", key="sc_search", placeholder="Search screens, such as dividend or low debt", icon=":material/search:",
-            label_visibility="collapsed",
-        ).strip()
+        wanted = ""
+        if people:
+            with search:
+                smart_investors.draw_tab_search()
+        else:
+            wanted = search.text_input(
+                "Search screens", key="sc_search", placeholder="Search screens, such as dividend or low debt", icon=":material/search:",
+                label_visibility="collapsed",
+            ).strip()
         create.button("Create your own", icon=":material/add:", width="stretch", on_click=_go, kwargs={"view": "build"}, key="sc_own")
         if not wanted:
             name, investor = _choose_gallery(saved)
-        _choose_scope()
-        data.link_to("Smart Money", "Or see what Buffett, Ackman and others own" if country_choice.current().filings else "Or see what Jhunjhunwala, Kedia and others own", ":material/account_balance:")
+        if not people:
+            _choose_scope()
     if wanted:
         _draw_search(wanted, matches)
+    elif name == SMART:
+        smart_investors.draw_tab()
     elif name == SAVED:
         _draw_saved(table, matches, saved)
     elif investor != EVERYONE:
@@ -273,9 +286,11 @@ def draw_gallery(table, matches, saved):
 def _choose_gallery(saved):
     """The kind of screen and the type of investor to show."""
     kinds = [ALL, *library.KINDS] + ([SAVED] if saved else [])
+    kinds.insert(kinds.index("Technical") + 1, SMART)
     # The address decides, so that the browser's Back button and shared links work. A click updates it first.
     showing_saved = bool(saved) and st.query_params.get("kind") == "saved"
-    st.session_state["sc_kind"] = SAVED if showing_saved else _chosen(library.KINDS, "kind") or ALL
+    people = st.query_params.get("kind") == smart_investors.SLUG
+    st.session_state["sc_kind"] = SAVED if showing_saved else SMART if people else _chosen(library.KINDS, "kind") or ALL
     st.session_state["sc_investor"] = _chosen(library.INVESTORS, "for") or EVERYONE
     st.session_state["sc_gallery"] = {name: st.query_params[name] for name in ("kind", "for") if name in st.query_params}
     left, right = st.columns([4.4, 1.3], vertical_alignment="bottom")
@@ -283,6 +298,8 @@ def _choose_gallery(saved):
         name = st.segmented_control(
             "Kind of screen", kinds, key="sc_kind", required=True, on_change=_show_gallery, label_visibility="collapsed",
         )
+    if people:
+        return name, EVERYONE
     investor = right.selectbox(
         "Screens for", [EVERYONE, *library.INVESTORS], key="sc_investor", on_change=_show_gallery, label_visibility="collapsed",
         format_func=lambda name: f"For: {name.lower()}",
@@ -844,6 +861,10 @@ def draw_stock_scans(ticker, matches):
 
 def draw_scans(colors):
     draw_style(colors)
+    smart_investors.draw_style(colors)
+    if smart_investors.is_open():
+        smart_investors.draw_inside()
+        return
     table, matches = data.scan_table(), data.scan_matches()
     if _scope() == CORE:
         table = table[in_core(table)]

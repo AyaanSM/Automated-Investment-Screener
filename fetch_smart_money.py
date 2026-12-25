@@ -2,10 +2,11 @@
 
 Usage:  SEC_USER_AGENT="..." python fetch_smart_money.py
 Output: data/smart_money.parquet          each investor's latest holdings beside those of the quarter before
+        data/smart_money_moves.parquet    what each investor bought and sold in each quarter of the past year
         data/smart_money_quarters.csv     how much each investor reported in the past quarters, and when
 
 www.sec.gov answers only programs that give a real contact, so this runs where SEC_USER_AGENT is set (the repository's
-secret). The value is never printed. The math is in smart_money.py. It takes about four minutes.
+secret). The value is never printed. The math is in smart_money.py. It takes about five minutes.
 """
 
 import re
@@ -22,10 +23,10 @@ import smart_money
 from investor_list import INVESTORS
 
 DATA_DIR = sec_filings.BASE_DIR / "data"
-HOLDINGS_FILE, QUARTERS_FILE = DATA_DIR / "smart_money.parquet", DATA_DIR / "smart_money_quarters.csv"
+HOLDINGS_FILE, MOVES_FILE, QUARTERS_FILE = (DATA_DIR / name for name in ("smart_money.parquet", "smart_money_moves.parquet", "smart_money_quarters.csv"))
 FILINGS_URL = "https://data.sec.gov/submissions/CIK{:010d}.json"
 REPORT_URL = institutions.SITE + "/Archives/edgar/data/{}/{}/{}.txt"  # everything that was sent, in one file
-QUARTERS = 4
+QUARTERS = 5  # one more than a year of changes needs
 AT_ONCE = 3  # investors. The SEC allows 10 requests a second
 FAILS_FILES = 24  # a year of lists, two a month, which name nearly every security
 
@@ -84,6 +85,12 @@ def once(lines):
     return lines.loc[kept].drop(columns="added")
 
 
+def together(companies):
+    """The lines of an investor who reports through more than one company. The same number of shares in two of them is one stake."""
+    lines = pd.concat(companies, ignore_index=True).drop_duplicates(["cusip", "kind", "shares"])
+    return lines.groupby(["cusip", "kind"], as_index=False).agg({"name": "first", "shares": "sum", "value": "sum"})
+
+
 def collect(investor):
     """{quarter: (date filed, lines)} for one investor, across the companies it reported under."""
     sent = pd.concat([reports(cik) for cik in investor.ciks], ignore_index=True)
@@ -91,10 +98,9 @@ def collect(investor):
     sent = sent.assign(added=sent["accession"].map(history.reports_that_count(sent))).dropna(subset=["added"])
     out = {}
     for period, group in sent.groupby("period"):
-        # A new company counts instead of the old one, not on top of it
-        group = group[group["cik"].eq(next(cik for cik in investor.ciks if cik in set(group["cik"])))]
-        lines = pd.concat([holdings(row.cik, row.accession).assign(added=bool(row.added)) for row in group.itertuples()], ignore_index=True)
-        out[period] = (group["filed"].max(), once(lines))
+        companies = [once(pd.concat([holdings(row.cik, row.accession).assign(added=bool(row.added)) for row in own.itertuples()], ignore_index=True))
+                     for _, own in group.groupby("cik")]
+        out[period] = (group["filed"].max(), together(companies))
     return out
 
 
@@ -131,24 +137,29 @@ def main():
     lines = pd.concat([lines.assign(investor=key, period=period) for key, reports_of in found.items() if reports_of for period, (_, lines) in reports_of.items()], ignore_index=True)
     lines = smart_money.settle(label(lines, ours, symbols), {period: closes[:period].iloc[-1].dropna().to_dict() for period in lines["period"].unique()})
 
-    tables, quarters = [], []
+    tables, moves, quarters = [], [], []
     for key, own in lines.groupby("investor", sort=False):
         ready = dict(list(own.groupby("period")))
+        before = {period: ready.get(f"{pd.Timestamp(period) - pd.offsets.QuarterEnd():%Y-%m-%d}") for period in ready}
         for period, part in ready.items():
-            stock = part[part["kind"].eq(smart_money.STOCK)]
-            quarters.append((key, period, filed[key, period], stock["value"].sum(), stock["cusip"].nunique()))
+            stock, counts = part[part["kind"].eq(smart_money.STOCK)], {}
+            if before[period] is not None:
+                moved, counts = smart_money.moves(part, before[period])
+                moves.append(moved.assign(investor=key, quarter=period))
+            quarters.append((key, period, filed[key, period], round(stock["value"].sum()), stock["cusip"].nunique(), *(counts.get(name) for name in smart_money.COUNTS)))
         last = max(ready)
-        tables.append(smart_money.compare(ready[last], ready.get(f"{pd.Timestamp(last) - pd.offsets.QuarterEnd():%Y-%m-%d}")).assign(investor=key))
+        tables.append(smart_money.compare(ready[last], before[last]).assign(investor=key))
         print(f"{INVESTORS[key].name}: {last}, ${quarters[-1][3] / 1e9:,.2f}B in {quarters[-1][4]:,} stocks", flush=True)
     table = pd.concat(tables, ignore_index=True)[smart_money.HOLDING_COLUMNS]
-    totals = pd.DataFrame(quarters, columns=smart_money.QUARTER_COLUMNS)
-    if failed and HOLDINGS_FILE.exists():  # they keep what was collected last time
-        old, old_totals = pd.read_parquet(HOLDINGS_FILE), pd.read_csv(QUARTERS_FILE)
-        table = pd.concat([table, old[old["investor"].isin(failed)]], ignore_index=True)
-        totals = pd.concat([totals, old_totals[old_totals["investor"].isin(failed)]], ignore_index=True)
+    moved = pd.concat(moves, ignore_index=True)[smart_money.MOVE_COLUMNS]
+    totals = pd.DataFrame(quarters, columns=smart_money.QUARTER_COLUMNS).astype(dict.fromkeys(smart_money.COUNTS, "Int64"))
+    if failed and MOVES_FILE.exists():  # they keep what was collected last time
+        table, moved, totals = (pd.concat([new, old[old["investor"].isin(failed)]], ignore_index=True) for new, old in (
+            (table, pd.read_parquet(HOLDINGS_FILE)), (moved, pd.read_parquet(MOVES_FILE)), (totals, pd.read_csv(QUARTERS_FILE))))
     table.to_parquet(HOLDINGS_FILE, index=False)
-    totals.assign(value=totals["value"].round()).to_csv(QUARTERS_FILE, index=False)
-    print(f"Saved {len(table):,} holdings of {table['investor'].nunique()} investors. Failed: {failed}", flush=True)
+    moved.to_parquet(MOVES_FILE, index=False)
+    totals.to_csv(QUARTERS_FILE, index=False)
+    print(f"Saved {len(table):,} holdings and {len(moved):,} changes of {table['investor'].nunique()} investors. Failed: {failed}", flush=True)
 
 
 if __name__ == "__main__":

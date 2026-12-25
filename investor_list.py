@@ -1,4 +1,4 @@
-"""The well-known investors on the Smart Money page. Those of the USA have the numbers they report to the SEC under.
+"""The well-known investors under Smart Investors. Those of the USA have the numbers they report to the SEC under.
 
 Each number was looked up at the SEC on December 25, 2026. An investor who moved to a new company has both numbers, the
 newest first. To add one, look up its CIK at sec.gov, add a line here and run fetch_smart_money.py.
