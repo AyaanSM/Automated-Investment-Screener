@@ -15,6 +15,9 @@ import fresh_code
 if fresh_code.forget_changed_modules():
     st.cache_data.clear()
     st.cache_resource.clear()
+    # This very file may be the old one, kept in memory while another visitor has the app open.
+    fresh_code.forget_app()
+    st.rerun()
 
 import blocks
 import look
