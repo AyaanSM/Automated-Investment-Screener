@@ -17,7 +17,7 @@ NAMES = {
 
 def read(text, unit="shares"):
     rows, problems = pf.parse_holdings(text, NAMES, unit)
-    return [tuple(row) for row in rows.itertuples(index=False)], problems
+    return [tuple(row) for row in rows[["ticker", "amount", "unit"]].itertuples(index=False)], problems
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -60,6 +60,46 @@ def test_nothing_unreadable_disappears(text, reason):
     assert rows == [] and len(problems) == 1
     if reason:
         assert problems[0][1] == reason
+
+
+QUOTES = pd.DataFrame({"price": [200.0, 400.0, 50.0], "change": [0.25, -0.2, np.nan]}, index=["AAPL", "MSFT", "VOO"])
+
+
+def value(text, unit="shares"):
+    return pf.measure_value(pf.parse_holdings(text, NAMES, unit)[0], QUOTES)
+
+
+def test_value_and_gain():
+    holdings, totals = value("AAPL 10 @ 150\nMSFT 5\nVOO $1,000")
+    assert totals["value"] == pytest.approx(2000 + 2000 + 1000)
+    # AAPL was worth 1,600 yesterday and MSFT 2,500. VOO has no change today, so it stays out of the gain.
+    assert totals["gain"] == pytest.approx(400 - 500) and totals["change"] == pytest.approx(-100 / 4100)
+    assert (totals["paid_gain"], totals["paid_count"]) == (pytest.approx(500), 1)
+    assert totals["paid_change"] == pytest.approx(1 / 3)
+    gainers, losers = pf.rank_moves(holdings)
+    assert (list(gainers.index), list(losers.index)) == (["AAPL"], ["MSFT"])
+
+
+def test_value_adds_lots_of_one_stock():
+    holdings, totals = value("AAPL 10 at $100\nAAPL 10 @ 300")
+    assert holdings.loc["AAPL", "value"] == pytest.approx(4000)
+    assert totals["paid_gain"] == pytest.approx(0) and totals["paid_count"] == 1
+
+
+def test_percentages_have_no_dollar_value():
+    holdings, totals = value("AAPL 50%\nMSFT 50%")
+    assert totals["value"] is None and totals["gain"] is None and holdings["gain"].isna().all()
+    assert totals["change"] == pytest.approx(100 / (50 / 1.25 + 50 / 0.8) - 1)
+    assert value("AAPL\nMSFT")[1]["value"] is None
+    assert value("LLY 5") == (None, None)
+
+
+@pytest.mark.parametrize("text, cost", [
+    ("AAPL 10 @ 150.25", 150.25), ("AAPL 10 at $1,150", 1150), ("AAPL 10", None), ("AAPL $500 @ 20", None),
+])
+def test_reads_the_price_paid(text, cost):
+    rows, problems = pf.parse_holdings(text, NAMES)
+    assert problems == [] and (rows.loc[0, "cost"] == cost if cost else np.isnan(rows.loc[0, "cost"]))
 
 
 def weigh(text, unit="shares"):
