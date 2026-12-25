@@ -90,7 +90,7 @@ def _draw_save(place, saved, item, key):
                      help="Click to remove it from your saved screens")
     else:
         place.button("Save", icon=":material/bookmark:", type="tertiary", on_click=_save, args=(saved, item), key=key,
-                     help="Kept in this browser only, with no account")
+                     help="Kept in this browser only")
 
 
 def _back():

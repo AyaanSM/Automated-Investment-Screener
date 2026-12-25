@@ -47,7 +47,7 @@ def watch_button(ticker, key="watch"):
     watching = ticker in current
     st.button(
         "On your watchlist" if watching else "Add to watchlist", key=f"{key}_{ticker}", on_click=_toggle, args=(ticker, current),
-        icon=":material/bookmark_added:" if watching else ":material/bookmark_add:", type="secondary" if watching else "primary", help="Kept in this browser. No account needed.",
+        icon=":material/bookmark_added:" if watching else ":material/bookmark_add:", type="secondary" if watching else "primary", help="Kept in this browser.",
     )
 
 
@@ -126,7 +126,7 @@ def draw_watchlist():
         placeholder="Add a ticker or company", on_change=_save_choice, label_visibility="collapsed",
     )
     if not tickers:
-        intro.markdown("Add a few stocks above, or use the button on any stock's page. The list stays in this browser, so there's nothing to sign up for.")
+        intro.markdown("Add a few stocks above, or use the button on any stock's page. The list stays in this browser.")
         return
     draw_list(table, tickers)
     draw_news(table, tickers)

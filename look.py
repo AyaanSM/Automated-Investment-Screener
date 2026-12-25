@@ -154,6 +154,9 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 /* White on the bright green of dark mode is hard to read */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{color: {c["on_accent"]};}}
 
+/* The line under every page */
+.st-key-footer {{align-items: center; padding-top: 1.5rem;}}
+
 /* Neutral notice, so that warnings don't bring in a second color */
 .notice {{background: {c["tint"]}; border-radius: 14px; padding: 1rem 1.2rem; line-height: 1.5;}}
 .pixel {{position: absolute; width: 1px; height: 1px; opacity: 0;}}
