@@ -24,7 +24,7 @@ import pyarrow.parquet as parquet
 
 LOCAL_FILE = Path(__file__).resolve().parent / "data" / "price_history.parquet"
 STARTER = LOCAL_FILE.with_name("price_start.parquet")
-LOCAL_INTRADAY = LOCAL_FILE.with_name("intraday_bars.parquet")
+LOCAL_INTRADAY = LOCAL_FILE.with_name("intraday_history.parquet")
 RELEASE = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/"
 NEW_YORK = "America/New_York"
 TIMEOUT = 15
