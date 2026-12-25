@@ -193,7 +193,7 @@ def main():
     tickers = history.symbols_of(read_fails(links(FAILS_PAGE)[:FAILS_FILES]), stocks.index)
     print(f"{len(set(tickers.values())):,} of {len(stocks):,} stocks have a CUSIP number", flush=True)
     more = DATA_DIR / "statements_more.parquet"  # the smaller companies, published with the market data
-    statements = pd.concat(pd.read_parquet(path, columns=["ticker", "kind", "periodEnd", "shares"]) for path in (DATA_DIR / "statements.parquet", more) if path.exists())
+    statements = pd.concat(pd.read_parquet(path, columns=["ticker", "kind", "periodEnd", "shares"]) for path in (DATA_DIR / "statements.parquet", more) if path.exists()).reset_index(drop=True)
     counts = [*shares_outstanding(quarters), average_shares(statements, quarters)]
     sets = [found for url in links(HOLDINGS_PAGE)[:QUARTERS + 1] if (found := read_holdings(url, quarters, tickers))]
     sent, lines = (pd.concat(parts, ignore_index=True) for parts in zip(*sets))

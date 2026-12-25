@@ -35,6 +35,7 @@ NOT_FOR_SUMMARY = "book value"  # the price has a box of its own there
 FARTHEST = 10  # a change or a margin over 1,000% only says that the figure behind it was close to zero
 CORPORATION = "Institution- Corporation"  # Yahoo's word for an owner that isn't a person
 ONE_HOLDING = 0.05
+SAME_OWNERS = 0.15  # further apart, Yahoo and the SEC's reports count something else, such as a parent company
 SMALLEST = 0.00005  # a holding that would show as 0.00%
 STEADY = 0.01  # a holding that changed by less than this stayed the same
 
@@ -204,6 +205,7 @@ def owner_groups(row, ownership_rows, owners, holders, india=False, past=None, n
     filing of each owner, which can be a year old, so they carry their month.
     past (quarter, institutions, institutionCount) and named (holder, then a column per quarter) come from the SEC's 13F
     reports. They reach further back but say nothing about insiders, so the other two groups are unknown for those quarters.
+    Where they are far from Yahoo's figure for the last quarter, only that figure is shown.
     """
     quarters = ownership_rows.sort_values("quarter")
     held = {r.quarter: (r.insiders, r.institutions) for r in quarters.itertuples() if pd.notna(r.institutions)}
@@ -211,16 +213,15 @@ def owner_groups(row, ownership_rows, owners, holders, india=False, past=None, n
         held = {"": (row["insiderShare"], row["institutionShare"])}
     if not held:
         return []
-    inside = {quarter: 0.0 if pd.isna(own) else min(own, 1.0) for quarter, (own, _) in held.items()}
+    last, filed = max(held), {} if past is None else {r.quarter: (r.institutions, r.institutionCount) for r in past.itertuples()}
+    if last in filed and abs(filed[last][0] - held[last][1]) <= SAME_OWNERS:  # one source for the whole row, so that no change is made up
+        held |= {quarter: (held.get(quarter, (np.nan, 0))[0], share) for quarter, (share, _) in filed.items() if quarter <= last}
+    known = {quarter for quarter in held if quarter == last or pd.notna(held[quarter][0])}
+    inside = {quarter: np.nan if quarter not in known else 0.0 if pd.isna(own) else min(own, 1.0) for quarter, (own, _) in held.items()}
     funds = {quarter: min(both, 1.0) for quarter, (_, both) in held.items()}
-    public = {quarter: max(1 - inside[quarter] - funds[quarter], 0.0) for quarter in held}
-    counts = dict(zip(quarters["quarter"], quarters["institutionCount"]))
-    first = min(held)
-    for r in past.itertuples() if past is not None and first else ():
-        counts[r.quarter] = r.institutionCount
-        if r.quarter < first:
-            funds[r.quarter], inside[r.quarter], public[r.quarter] = min(r.institutions, 1.0), np.nan, np.nan
-    count = counts.get(max(held), np.nan)
+    public = {quarter: max(1 - inside[quarter] - funds[quarter], 0.0) if quarter in known else np.nan for quarter in held}
+    counts = {**dict(zip(quarters["quarter"], quarters["institutionCount"])), **{quarter: count for quarter, (_, count) in filed.items()}}
+    count = counts.get(last, np.nan)
 
     issued, several = facts.number(row, "sharesOutstanding"), "-" in str(row.name).split(".")[0]
     people, corporate, seen = [], [], set()
@@ -233,12 +234,12 @@ def owner_groups(row, ownership_rows, owners, holders, india=False, past=None, n
         firm = role == CORPORATION
         note = ", ".join(part for part in ("" if firm else role, f"{pd.Timestamp(r.reported):%b %Y}" if india and pd.notna(r.reported) else "") if part)
         (corporate if firm and india else people).append({"name": r.holder, "note": note, "share": share, "change": np.nan})
-    if named is not None and len(named) and max(held) in named:
+    if named is not None and len(named) and last in named and len(funds) > 1:
         dates = [quarter for quarter in sorted(funds) if quarter in named]
         table = named.set_index("holder")[dates].astype(float)
         changes = table[dates[-1]] / table[dates[-2]] - 1 if len(dates) > 1 else table[dates[-1]] * np.nan
         owners = owners.iloc[:0]
-        large = [{"name": holder, "note": "", "share": line[dates[-1]], "change": changes.iloc[i], "shares": line.to_dict()} for i, (holder, line) in enumerate(table.iterrows())]
+        large = [{"name": holder, "note": "" if line[dates[-1]] > 0 else "Sold, or no longer reported", "share": line[dates[-1]], "change": changes.iloc[i], "shares": line.to_dict()} for i, (holder, line) in enumerate(table.iterrows())]
     else:
         large = []
     large += [{"name": r.holder, "note": "", "share": r.share, "change": r.change} for r in owners.itertuples() if r.share >= SMALLEST]
