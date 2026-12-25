@@ -12,7 +12,7 @@ import search_box
 import stock_view
 from settings import BRAND
 
-MAIN_PAGES = ("Market", "Screener", "Strategies", "Portfolio")
+MAIN_PAGES = {"Market": "Market Dashboard", "Screener": "Screener", "Strategies": "Strategies", "Portfolio": "Portfolio"}  # and their labels
 
 
 class Item(NamedTuple):
@@ -33,7 +33,7 @@ MENU = {
         Item("Owners", "groups", "Owners"),
     ],
     "Tools": [
-        Item("Market", "monitoring", "Market"),
+        Item("Market Dashboard", "monitoring", "Market"),
         Item("Portfolio", "pie_chart", "Portfolio"),
         Item("Watchlist", "bookmark", "Watchlist"),
         Item("Charts", "candlestick_chart", "Charts"),
@@ -84,9 +84,9 @@ def draw_top_bar(stocks, pages, current):
         with st.container(key="search"):
             search_box.draw(labels, on_found=lambda: _open_found(labels))
         with st.container(key="main_pages", horizontal=True):
-            for name in MAIN_PAGES:
+            for name, label in MAIN_PAGES.items():
                 with st.container(key="open_page" if pages[name] is current else f"page_{name}", width="content"):
-                    st.page_link(pages[name], label=name)
+                    st.page_link(pages[name], label=label)
         # The key changes with the page, so the menu closes once a page has been picked.
         with st.container(key="all_pages"), st.popover("All tools", type="tertiary", key=f"menu_on_{current.url_path}"):
             with st.container(key="menu", horizontal=True):

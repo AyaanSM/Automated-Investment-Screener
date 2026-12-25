@@ -1,13 +1,13 @@
-"""The Market page: today's market first, then its health, its groups and other markets."""
+"""The Market Dashboard and its views. The first ones are in dashboard_view.py; market health, sectors and past returns are here."""
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
 import price_signals as signals
+import site_chart
 import tool_data as data
-from today_view import draw_today
+from dashboard_view import draw_dashboard, draw_movers_view, draw_news_view
 
 INDEX_FUNDS = {
     "SPY": "Large companies (S&P 500)", "RSP": "S&P 500, every company equal", "QQQ": "Nasdaq-100",
@@ -34,35 +34,6 @@ def describe(last, before):
     )
 
 
-def line_chart(series, colors, percent):
-    figure = go.Figure(go.Scatter(
-        x=series.index, y=series, mode="lines", line={"width": 2, "color": colors["accent"]},
-        hovertemplate="%{y:.0%}<extra></extra>" if percent else "%{y}<extra></extra>",
-    ))
-    data.plain_layout(figure, colors, 300)
-    if percent:
-        figure.update_yaxes(tickformat=".0%", range=[0, 1])
-        figure.add_hline(y=0.5, line={"width": 1, "color": colors["muted"], "dash": "dot"})
-    return figure
-
-
-def two_way_bars(up, down, names, colors):
-    """Counts above and below the line, so both sides share one scale."""
-    figure = go.Figure()
-    for values, sign, name, color in ((up, 1, names[0], colors["accent"]), (down, -1, names[1], colors["faded"])):
-        figure.add_bar(
-            x=values.index, y=values * sign, customdata=values, name=name, marker={"color": color},
-            hovertemplate="%{customdata:.0f}",
-        )
-    data.plain_layout(figure, colors, 300, top=36)
-    largest = max(up.max(), down.max(), 1)
-    step = next(s for s in (5, 10, 25, 50, 100, 200, 500) if largest / s <= 3.5 or s == 500)
-    ticks = [n * step for n in range(-int(down.max() // step) - 1, int(up.max() // step) + 2)]
-    figure.update_yaxes(tickvals=ticks, ticktext=[f"{abs(tick)}" for tick in ticks])
-    figure.update_layout(barmode="relative", bargap=0.15)
-    return figure
-
-
 def draw_breadth(breadth, colors, intro):
     last, before = breadth.iloc[-1], breadth.iloc[-min(22, len(breadth))]
     mood, detail = describe(last, before)
@@ -84,14 +55,16 @@ def draw_breadth(breadth, colors, intro):
     left, right = st.columns(2)
     with left, blocks.block("breadth", "Share of stocks above their average", "A higher line means that more of the market is rising.", fill=True):
         name = st.segmented_control("Average", list(AVERAGES), default="200-day average", required=True, label_visibility="collapsed", key="breadth_average")
-        st.plotly_chart(line_chart(breadth[AVERAGES[name]], colors, True), key="breadth_line")
+        share = (breadth[[AVERAGES[name]]] * 100).set_axis([f"Above {name}"], axis=1)
+        site_chart.lines(share, colors, "breadth_line", unit="%", together=False, height=320, digits=0)
     with right, blocks.block("extremes", "Stocks making extreme moves", "How many moved up and how many moved down each day.", fill=True):
         kind = st.segmented_control(
             "Moves", ["Yearly highs and lows", "Days of 4% or more"], default="Yearly highs and lows", required=True,
             label_visibility="collapsed", key="breadth_moves",
         )
         pair = (("highs", "lows"), ("New highs", "New lows")) if kind.startswith("Yearly") else (("up4", "down4"), ("Up 4% or more", "Down 4% or more"))
-        st.plotly_chart(two_way_bars(breadth[pair[0][0]], breadth[pair[0][1]], pair[1], colors), key="breadth_bars")
+        counts = breadth[list(pair[0])].set_axis(pair[1], axis=1)
+        site_chart.lines(counts, colors, "breadth_moves_chart", unit="", together=False, height=320, digits=0)
 
 
 def percent_columns(names):
@@ -179,25 +152,54 @@ def draw_other_markets(funds, commodities):
             st.caption("Nearest futures contract. Moving to the next contract can cause a jump that nobody earned or lost.")
 
 
-VIEWS = ("Today", "Market health", "Sectors and industries", "Other markets")
+VIEWS = {
+    "Dashboard": "dashboard", "Big movers": "swap_vert", "News and dates": "newspaper", "Market health": "favorite",
+    "Sectors and industries": "category", "Past returns": "calendar_month",
+}
+OLD_VIEWS = {"Today": "Dashboard", "Other markets": "Past returns"}
+
+
+def follow_old_link():
+    """Addresses from before the page became the Market Dashboard still open the right view."""
+    asked = st.query_params.get("view")
+    if asked in OLD_VIEWS:
+        st.session_state["view"] = OLD_VIEWS[asked]
+    elif not asked and "movers" in st.query_params and "view" not in st.session_state:
+        st.session_state["view"] = "Big movers"
 
 
 def draw_markets(colors):
     # The choice is kept in the address, so a link or the Back button returns to the same view.
-    intro = blocks.block("intro")
-    with intro:
-        view = st.segmented_control(
-            "View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="view", bind="query-params",
+    follow_old_link()
+    with st.container(key="mk_views"):
+        # The icons are added here, because an icon in a label would end up in the address too.
+        icons = "".join(
+            f'.st-key-mk_views button:nth-of-type({n}) p::before {{content: "{icon}";}}' for n, icon in enumerate(VIEWS.values(), 1)
         )
+        st.html(f"""<style>{icons}
+        .st-key-mk_views button p {{display: flex; align-items: center; gap: .45rem; font-size: 1.05rem; font-weight: 600;}}
+        .st-key-mk_views button p::before {{font-family: "Material Symbols Rounded"; font-size: 1.3rem; font-weight: 400; line-height: 1; font-feature-settings: "liga";}}
+        </style>""")
+        view = st.segmented_control(
+            "View", list(VIEWS), default="Dashboard", required=True, label_visibility="collapsed", key="view", bind="query-params",
+        )
+    if view == "Dashboard":
+        draw_dashboard(colors)
+        return
+    if view == "Big movers":
+        draw_movers_view(colors)
+        return
+    if view == "News and dates":
+        draw_news_view(colors)
+        return
+    intro = blocks.block("intro")
     if view == "Market health":
         draw_health(data.load("breadth"), colors, intro)
     elif view == "Sectors and industries":
         with intro:
             data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
         draw_groups(data.scan_table())
-    elif view == "Other markets":
-        with intro:
-            data.page_title("Other markets", "Indexes, bonds, gold and raw materials, best quarter first.")
-        draw_other_markets(data.load("funds"), data.load("commodities"))
     else:
-        draw_today(colors, intro)
+        with intro:
+            data.page_title("Past returns", "What indexes, bonds, gold and raw materials did over a week, a month and a year.")
+        draw_other_markets(data.load("funds"), data.load("commodities"))

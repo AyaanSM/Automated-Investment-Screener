@@ -220,6 +220,30 @@ def summarize(snapshot, table, now):
     return title + ".", detail
 
 
+def day_words(snapshot, now):
+    """How to call the day of the prices: "today" or "on Thursday"."""
+    day = session_date(snapshot)
+    return "today" if day == as_new_york(now).date() else f"on {pd.Timestamp(day):%A}"
+
+
+def plain_title(snapshot, table, now):
+    """What the market did, in words a child knows."""
+    index = next((item for item in snapshot["indexes"] if item["symbol"] == "^GSPC"), None)
+    move, when = index["change"] if index else breadth(table)["median"], day_words(snapshot, now)
+    if is_open(snapshot, now):
+        return "The market is almost flat today" if abs(move) < LITTLE_CHANGED else f"The market is {'up' if move > 0 else 'down'} today"
+    return f"The market barely moved {when}" if abs(move) < LITTLE_CHANGED else f"The market went {'up' if move > 0 else 'down'} {when}"
+
+
+def out_of_ten(table):
+    """If the market were ten stocks, how many went up, stayed flat and went down."""
+    counts = breadth(table)
+    total = max(counts["total"], 1)
+    up = round(10 * counts["up"] / total)
+    down = min(round(10 * counts["down"] / total), 10 - up)
+    return up, 10 - up - down, down
+
+
 # ---------------------------------------------------------------- what comes next
 
 def coming_results(table, now, days=7):

@@ -249,7 +249,7 @@ OLD_SCREENER = "Old screener"
 PAGES = {
     "Home": st.Page(landing_page, title="Home", default=True),
     "Stock": st.Page(stock_page, title="Stock", url_path="stock"),
-    "Market": st.Page(markets_page, title="Market", url_path="markets"),
+    "Market": st.Page(markets_page, title="Market Dashboard", url_path="markets"),
     "Screener": st.Page(scans_page, title="Screener", url_path="screener"),
     "Strategies": st.Page(strategies_page, title="Strategies", url_path="strategies"),
     "Portfolio": st.Page(portfolio_page, title="Portfolio", url_path="portfolio"),

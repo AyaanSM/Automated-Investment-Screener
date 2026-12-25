@@ -108,7 +108,7 @@ The live application reads strictly from data/stock_data.csv and data/prices.csv
 
 Today's Market
 
-The Market page opens on the latest trading day: index moves, top gainers and losers, most-traded stocks, unusual volume, sectors, headlines, and the results and economic releases coming up. Visitors never cause a Yahoo request.
+The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds, other countries, currencies, raw materials and interest rates, with a chart that compares the ones a visitor clicks. Its other views hold the top gainers and losers, unusual volume, headlines, and the results and economic releases coming up. Visitors never cause a Yahoo request.
 
 - .github/workflows/market-live.yml: while the market is open, takes a snapshot about every minute and attaches it to the "market-data" release, where the app reads it. GitHub can start scheduled jobs late, so a job starts early and waits for the open, and another stands in line to take over.
 - .github/workflows/market-today.yml: after the close, takes a last snapshot, refreshes the daily closes behind every other page and commits them
@@ -116,7 +116,11 @@ The Market page opens on the latest trading day: index moves, top gainers and lo
 - market_feed.py: reads the newest snapshot (no UI, no Yahoo)
 - market_live.py: the shared copy inside the running app, which looks for a new snapshot every 20 seconds (no UI, no Yahoo)
 - market_today.py: rankings, returns, wording and how old the prices are (no UI, no network)
-- today_view.py: the page
+- market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here and in chart_symbols.py
+- market_board.py: draws one group of markets, for any page
+- dashboard_view.py: the dashboard, Big movers, and News and dates
+- today_view.py: the shared snapshot, and live prices for other pages
+- flags/: country flags from circle-flags (MIT license)
 
 Backtest
 
