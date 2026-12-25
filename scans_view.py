@@ -118,7 +118,7 @@ def _show_gallery():
     _go(**address)
 
 
-def _style(colors):
+def draw_style(colors):
     accent, muted, line, surface, ink = (colors[name] for name in ("accent", "muted", "line", "surface", "ink"))
     edge, stripe, pale = (colors[name] for name in ("edge", "stripe", "tint"))
     on_accent = colors["on_accent"]
@@ -572,30 +572,37 @@ def draw_results(table, found, columns, sort, ascending, unknown, name, ratio=No
         _say("No stocks match right now.", "Loosen a rule to see some.")
         return
     with blocks.block("stocks", "The stocks", "Click a row to open that stock's page."):
-        _draw_found(table, found, columns, sort, ascending, unknown, name, ratio)
+        order = None if ratio is None or sort in scans.FIELDS else ratio
+        draw_found(table, found, columns, sort, ascending, name, order, unknown,
+                   extra={} if ratio is None else {"Your ratio": (ratio, "%,.3f")})
 
 
-def _draw_found(table, found, columns, sort, ascending, unknown, name, ratio):
+def draw_found(table, found, columns, sort, ascending, name, order=None, unknown=0, extra=None, lead=None, words=()):
+    """Filters, sets of columns, the stocks and a download. Strategies uses it too, so both pages work the same.
+
+    order holds a value for each stock to sort by when sort isn't a metric. lead and extra add columns of their own, as
+    in tool_data.stock_table, with extra only in the overview. words explains them.
+    """
     with st.container(horizontal=True, gap="small"):
         found = _narrow(found, name)
     chosen, columns = _choose_columns(columns, sort)
     if found.empty:
         _say("No stocks are left after the filters.", "Clear one to see some.")
         return
-    found = found.assign(_order=scans.in_units(found, sort) if ratio is None or sort in scans.FIELDS else ratio.reindex(found.index))
+    found = found.assign(_order=scans.in_units(found, sort) if order is None else order.reindex(found.index))
     found = found.sort_values(["_order", "marketCap"], ascending=[ascending, False], na_position="last")
-    extra = {} if ratio is None else {"Your ratio": (ratio, "%,.3f")}
     count, action = st.columns([5, 1], vertical_alignment="center")
     prices = data.load("prices")
     count.markdown(f"**{len(found):,} of {len(table):,} stocks**, with prices through {_day(prices.index.max())}")
     if chosen == CHARTS:
-        shown = data.chart_table(found, columns, f"scan_table_{name}_charts", prices)
+        shown = data.chart_table(found, columns, f"scan_table_{name}_charts", prices, lead)
     else:
-        shown = data.stock_table(found, columns, f"scan_table_{name}_{chosen}", extra=extra)
+        shown = data.stock_table(found, columns, f"scan_table_{name}_{chosen}", lead=lead,
+                                  extra=extra if chosen == library.OVERVIEW or lead is None else None)
     _download(shown, name, action)
     if unknown:
         st.caption(f"{unknown:,} {'stock' if unknown == 1 else 'stocks'} couldn't be fully checked because a number is missing, and that can keep a stock off the list.")
-    blocks.words([(column, blocks.explain(column)) for column in columns], "What the columns mean")
+    blocks.words([*words, *((column, blocks.explain(column)) for column in columns)], "What the columns mean")
 
 
 # ---------------------------------------------------------------- writing your own
@@ -730,7 +737,7 @@ def draw_stock_scans(ticker, matches):
 
 
 def draw_scans(colors):
-    _style(colors)
+    draw_style(colors)
     table, matches = data.scan_table(), data.scan_matches()
     address, saved = st.query_params, _saved()
     if address.get("scan") in scans.SCANS:

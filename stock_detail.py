@@ -26,6 +26,8 @@ def explain_score(stocks, ticker, weights):
 
     pillars, metrics = [], []
     for (pillar, parts), weight in zip(engine.PILLAR_METRICS.items(), engine.normalize_weights(*weights)):
+        if not set(parts) <= set(values):
+            continue  # the trend is only measured in the tests of strategies
         score = 0.0
         for name, count in parts.items():
             rank = float(ranks.loc[chosen, name].iloc[0])

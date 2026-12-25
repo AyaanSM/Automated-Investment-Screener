@@ -36,7 +36,7 @@ from owners_view import draw_owners
 from portfolio_view import draw_portfolio
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
-from settings import BRAND, CORRELATION_LIMIT, TAGLINE, preset_rules
+from settings import BRAND, CORRELATION_LIMIT, TAGLINE
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
@@ -44,6 +44,7 @@ from watchlist_view import draw_watchlist, watch_button
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
 PRICES_FILE = DATA_DIR / "prices.csv"
+UNIVERSE_FILE = DATA_DIR.parent / "tickers.csv"
 STALE_AFTER_DAYS = 14
 
 # The logo from look.py in white and light green on a dark green tile, so that it shows on light and dark browser tabs.
@@ -61,7 +62,9 @@ st.html(look.style(COLORS))
 # The file's modified time is part of the cache key, so refreshed data is picked up at once.
 @st.cache_data(show_spinner=False)
 def load_stocks(modified):
-    return pd.read_csv(STOCKS_FILE, keep_default_na=False, na_values=[""])
+    stocks = pd.read_csv(STOCKS_FILE, keep_default_na=False, na_values=[""])
+    listed = tool_data.load("universe").drop_duplicates("ticker").set_index("ticker")["source"]
+    return stocks.assign(indexes=stocks["ticker"].map(listed))
 
 
 @st.cache_data(show_spinner=False)
@@ -71,7 +74,7 @@ def load_prices(modified):
 
 def load_data():
     try:
-        stocks = load_stocks(STOCKS_FILE.stat().st_mtime_ns)
+        stocks = load_stocks((STOCKS_FILE.stat().st_mtime_ns, UNIVERSE_FILE.stat().st_mtime_ns))
         prices = load_prices(PRICES_FILE.stat().st_mtime_ns)
     except FileNotFoundError:
         st.info(
@@ -99,7 +102,7 @@ def warn_if_stale(prices):
 
 # Streamlit forgets a control once the visitor is on a page without it, so the app keeps a copy.
 KEPT_KEYS = (
-    "preset", "sectors", "tickers", "shown_rows", "all_figures", "xray_text", "xray_unit",
+    "preset", "sectors", "tickers", "xray_text", "xray_unit",
     *screener_view.CONTROL_KEYS,
 )
 
@@ -128,9 +131,11 @@ def open_view(name=None, preset=None):
         keep_choices()
     if name in PAGES:
         st.switch_page(PAGES[name])
+    if name not in screener_view.VIEWS:
+        st.switch_page(PAGES["Strategies"])
     # Streamlit remembers the last open view, which would otherwise win over the one asked for.
-    st.session_state["tab"] = name if name in screener_view.VIEWS else screener_view.VIEWS[0]
-    st.switch_page(PAGES["Strategies"], query_params={"tab": st.session_state["tab"]})
+    st.session_state["tab"] = name
+    st.switch_page(PAGES["Strategies"], query_params={"tab": name})
 
 
 def landing_page():
@@ -143,7 +148,7 @@ def scans_page():
     tab = st.query_params.get("tab")
     if tab in MOVED_TABS:
         st.switch_page(PAGES[MOVED_TABS[tab]])
-    if tab in screener_view.VIEWS:
+    if tab in screener_view.VIEWS or tab == "Shortlist":
         open_view(tab)
     draw_scans(CHART_COLORS)
 
@@ -190,7 +195,7 @@ def portfolio_page():
 
 
 def backtest_page():
-    draw_backtest(preset_rules(), COLORS)
+    draw_backtest(COLORS)
 
 
 def methodology_page():
@@ -295,5 +300,7 @@ send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
 go_to_stock(page)
 draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page is PAGES[OLD_SCREENER] else page)
+if page is not PAGES["Strategies"]:
+    st.session_state.pop("view_first", None)  # so that the next link there decides again
 page.run()
 keep_choices()

@@ -119,8 +119,8 @@ Click any row in a table, or use the search at the top of every page. The page h
 - **Heavy investment can fail the cash flow filter.** Utilities and companies building data centers
   can show negative free cash flow while still being profitable. Turn the toggle off to include them.
 - **The data comes from Yahoo Finance** and can be late or wrong. Confirm key figures in SEC filings.
-- **The weights are judgment calls.** The Backtest page shows how the presets would have done, and why
-  that is weak evidence.
+- **The weights are judgment calls.** The Backtest page shows how each strategy would have done, which one beat
+  the S&P 500, and why that is weak evidence.
 - **Survivorship bias:** the list holds companies that are large today, so past failures are missing.
 - **Correlation is backward-looking.** It covers one year, and stocks often move together more in a crash.
 - **Heavy trading isn't quality.** Some of the most-traded stocks are speculative or unprofitable. The
