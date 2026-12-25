@@ -991,7 +991,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
                 draw_table(sheets["Ratios"])
         with blocks.block("returns", "Historical returns"):
             draw_returns(ticker, row, periods, today)
-        with blocks.block("investors", "Shareholding pattern", "Who owns the company. Press + to see the names."):
+        with blocks.block("investors", "Shareholding pattern", "Who owns the company. Press + to see the names." + (" On a phone, swipe the table to the right for earlier quarters." if country.filings else "")):
             shares = tables.share_table(periods) if has else none
             panels.draw_owners(ticker, row, table_html(_in_crores(shares) if country is countries.INDIA else shares) if shares.rows else "")
         if country.filings:

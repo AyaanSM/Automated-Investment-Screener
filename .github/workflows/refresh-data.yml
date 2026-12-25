@@ -47,6 +47,10 @@ jobs:
         continue-on-error: true
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - run: python fetch_institutions.py # large owners by quarter; only works when a new quarter is out
+        continue-on-error: true
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - run: python fetch_ownership.py # insider trades and large owners
         continue-on-error: true
       - run: python fetch_funds.py

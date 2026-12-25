@@ -424,7 +424,7 @@ def _pattern(row, groups):
     for i, group in enumerate(groups):
         name, note = names[group["key"]]
         values = [group["shares"][quarter] for quarter in quarters]
-        points = (values[-1] - values[-2]) * 100 if len(values) > 1 else float("nan")
+        points = (values[-1] - values[-2]) * 100 if len(values) > 1 and brief.next_to(*quarters[-2:]) else float("nan")
         change = "<td></td>" if pd.isna(points) else f'<td class="{_tone(points) if abs(points) >= 0.005 else ""}">{points:+.2f} points</td>'
         if group["count"] > 0:
             note = f"{group['count']:,.0f} funds, banks, insurers and pensions"
@@ -476,5 +476,5 @@ def draw_owners(ticker, row, share_count):
     pick = "".join(f'<label><input type="radio" name="co-own" class="o{i}"{" checked" if i == 0 else ""}>{name}</label>' for i, (name, _) in enumerate(parts))
     st.html(f'<div class="co-own"><div class="co-groups" role="radiogroup" aria-label="What to show">{pick}</div>' + "".join(f'<div class="p{i}">{inside}</div>' for i, (_, inside) in enumerate(parts)) + "</div>")
     st.html('<p class="co-note">' + (
-        "Institutions report 45 days after a quarter ends. Insider trades are open-market buys and sales of the past six months. Shares lent to short sellers count twice, so the groups are rounded to fit 100%."
+        "Institutions come from their reports to the SEC, due 45 days after a quarter ends. Earlier quarters aren't known for insiders, funds and the public. Insider trades are open-market buys and sales of the past six months. Shares lent to short sellers count twice, so the groups are rounded to fit 100%."
         if filed else "Names come from each owner's last filing, so some are missing and some are a year old. The split into foreign, Indian and government institutions isn't in our source.") + "</p>")

@@ -28,6 +28,7 @@ SAME_HOLDING = 0.02
 AGREE, FAR_OFF = 0.05, 0.25  # two sources of a share count, and one that can't be right
 FEWEST_OF_USUAL = 0.3  # a quarter with fewer institutions than this part of the usual number has reports missing
 MOST_OWNED = 1.6  # shares lent to short sellers count twice, but more than this is a mistake
+SUDDEN = 1.5
 NAMED = 10  # the largest holders to keep per stock
 ONCE_LARGE, MOST_GONE = 0.03, 3  # holders who sold out are kept if they owned this much, up to this many
 SMALLEST = 0.00005  # shown as 0.00%
@@ -126,6 +127,17 @@ def shares_then(counted, split, now, newest, newest_split=1.0):
     return today(counted, split)
 
 
+def possible(total):
+    """Which rows of the history can be right. total has ticker, institutions and institutionCount, a row per quarter.
+
+    A quarter in which institutions seem to own half as much again as usual, and more than the whole company, has a wrong
+    number of shares behind it."""
+    by_stock = total.groupby("ticker")
+    usual, count = by_stock["institutions"].transform("median"), by_stock["institutionCount"].transform("median")
+    sudden = (total["institutions"] > 1) & (total["institutions"] > SUDDEN * usual)
+    return (total["institutions"] <= MOST_OWNED) & ~sudden & (total["institutionCount"] >= FEWEST_OF_USUAL * count)
+
+
 def best_count(sheet, cover, statement):
     """One number of shares out of up to three sources, each in today's shares: the balance sheet, the cover of the report
     and the average behind earnings per share. The average is never exact, so it only decides which of the others is off."""
@@ -148,6 +160,10 @@ def one_family(name):
 def tidy(name):
     """VANGUARD GROUP INC as Vanguard Group Inc."""
     name = re.sub(r"\s*/[A-Z]{2,3}/?$", "", str(name).strip(), flags=re.IGNORECASE)  # the state, as in BANK OF AMERICA CORP /DE/
+    if name.upper().startswith("UBS AM, A DISTINCT"):
+        return "UBS Asset Management"
+    if name.upper() == "FMR LLC":
+        return "Fidelity (FMR LLC)"
     if name.upper().startswith("PRICE T ROWE"):
         return "T. Rowe Price"
     small, keep = {"Of", "And", "The", "For", "De"}, {"LLC", "LP", "LLP", "NA", "N.A.", "AG", "PLC", "SA", "S.A.", "AB", "ASA", "UBS", "JPMORGAN", "BNP", "FMR", "TIAA", "AQR", "PNC", "HSBC", "RBC", "USA", "US", "UK", "II", "III", "SE", "L.P.", "L.L.C.", "BMO", "TD", "CIBC", "ING", "D.E.", "DZ", "NV", "KKR", "TCW", "GQG", "IFM", "LSV", "PGIM", "GIC"}

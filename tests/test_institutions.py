@@ -37,7 +37,7 @@ def test_the_number_of_shares_at_the_time():
 
 
 def test_names_are_readable():
-    assert history.tidy("VANGUARD GROUP INC") == "Vanguard Group Inc" and history.tidy("FMR LLC") == "FMR LLC"
+    assert history.tidy("VANGUARD GROUP INC") == "Vanguard Group Inc" and history.tidy("GQG LLC") == "GQG LLC"
     assert history.tidy("BlackRock, Inc.") == "BlackRock, Inc." and history.tidy("BANK OF AMERICA CORP") == "Bank of America Corp"
 
 
@@ -72,3 +72,13 @@ def test_an_addition_that_repeats_the_report_counts_once():
 def test_a_wrong_share_count_is_outvoted():
     assert history.best_count(100, 102, 99) == 100 and history.best_count(200, 101, 99) == 101
     assert history.best_count(200, np.nan, 99) == 99 and history.best_count(100, np.nan, np.nan) == 100
+
+
+def test_a_quarter_with_the_wrong_number_of_shares_is_left_out():
+    total = pd.DataFrame({"ticker": "T", "institutions": [0.8, 1.55, 0.8, 0.78, 0.8], "institutionCount": [90, 90, 91, 92, 9]})
+    assert history.possible(total).tolist() == [True, False, True, True, False]
+
+
+def test_the_quarters_follow_from_the_newest_file():
+    quarters = source.past_quarters("/files/01sep2026-30nov2026_form13f.zip")
+    assert f"{quarters[-1]:%Y-%m-%d}" == "2026-09-30" and f"{quarters[0]:%Y-%m-%d}" == "2024-12-31"
