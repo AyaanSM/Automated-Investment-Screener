@@ -28,7 +28,7 @@ def test_every_link_leads_to_a_page():
 
 def test_every_page_is_in_the_menu():
     in_menu = {item.page for group in top_bar.MENU.values() for item in group}
-    assert page_names() - in_menu == {"Home", "Stock", "OLD_SCREENER"}  # the logo, the tables and old links lead to these
+    assert page_names() - in_menu == {"Home", "Stock", "OLD_SCREENER", "Account", "Privacy"}  # the logo, the tables, old links, Sign in and the footer lead to these
 
 
 def test_search_covers_tools_screens_and_stocks():

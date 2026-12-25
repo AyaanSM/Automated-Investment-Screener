@@ -62,7 +62,7 @@ def draw_charts(colors):
         st.markdown(
             "- **Move around:** drag the chart sideways and scroll to zoom. Drag the price scale to stretch it, and double-click it to reset.\n"
             "- **Draw:** pick a drawing tool beside the chart, then click on the chart. Click a drawing to change its color or remove it.\n"
-            "- **What is kept:** your drawings, indicators and settings stay in this browser. There's no account.\n"
+            "- **What is kept:** your drawings, indicators and settings stay in this browser.\n"
             "- **How fresh:** day, week and month bars go back as far as the free data does, 20 years or more for most companies, and add today's price while the market is open, with a delay. "
             "Bars of an hour or less go back 60 days and are updated after each close.\n"
             "- A pattern in a chart isn't evidence of what comes next."

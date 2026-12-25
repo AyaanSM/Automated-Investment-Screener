@@ -3,6 +3,12 @@
 BRAND = "Offherd"
 TAGLINE = "Find the stocks that stand apart"
 
+# The pages, by their names in app.py, that stay open to visitors without an account once lock_pages is switched on in the
+# app's secret settings (see account.py): all market information, and what explains the site. Everything else asks for one.
+OPEN_PAGES = {
+    "Home", "Market", "Results and filings", "New listings", "Owners", "How it works", "Privacy", "Account",
+}
+
 CORRELATION_LIMIT = 0.75
 CORRELATION_STOCKS = 10
 

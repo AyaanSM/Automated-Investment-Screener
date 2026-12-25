@@ -64,3 +64,19 @@ def write(name, value):
     if len(text) > MOST_BYTES:
         raise ValueError(f"{name} is too large to keep in the browser")
     _slot(name).update(known=True, value=value, write=text)
+
+
+_forget = st.components.v2.component("offherd_browser_forget", js="""
+export default function ({ data }) {
+    try {
+        for (const place of Object.keys(window.localStorage)) if (place.startsWith(data.prefix)) window.localStorage.removeItem(place);
+    } catch (error) { /* storage is refused, so there is nothing to remove */ }
+}
+""")
+
+
+def forget_all():
+    """Remove everything the app keeps in this browser, under any name, and this visit's copies of it."""
+    for key in [key for key in st.session_state if key.startswith("browser_") and isinstance(st.session_state[key], dict) and "known" in st.session_state[key]]:
+        st.session_state[key] = {"known": True, "value": None, "write": None}
+    _forget(key="browser_forget_all", data={"prefix": PREFIX})

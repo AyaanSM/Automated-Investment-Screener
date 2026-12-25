@@ -1,3 +1,4 @@
+.streamlit/secrets.toml
 .cache/
 __pycache__/
 data/intraday_history.parquet

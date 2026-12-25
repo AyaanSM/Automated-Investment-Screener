@@ -190,7 +190,8 @@ Pages beside the screener, reached from the bar at the top.
 - Returns: stocks and funds against a benchmark you pick, and your own index with your own weights. The address holds the list.
 - New listings: companies that began trading in the past year, how they have done since, and ones expected soon.
 - Funds: what about a hundred ETFs and mutual funds cost, return and hold, with ready-made searches.
-- Watchlist: your stocks and what is new about them, kept in your browser by browser_store.py. No account.
+- Watchlist: your stocks and what is new about them, kept in your browser by browser_store.py.
+- Accounts: account.py draws the Sign in button, the Account page and the invitation to sign up. Off until the app's secret settings have the keys, see docs/accounts-setup.md. settings.OPEN_PAGES lists the pages that never need an account.
 - Owners: open-market trades by insiders, and a search by investor name.
 - Results and filings: who reports next, the latest results, and SEC filings by topic.
 - Calculators: the growth a price assumes, value from earnings or margins, and a money-weighted yearly return.

@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 import streamlit as st
 
+import account
 import scan_engine as scans
 import search_box
 import stock_view
@@ -89,6 +90,7 @@ def draw_top_bar(stocks, pages, current):
                     st.page_link(pages[name], label=label)
         # The key changes with the page, so the menu closes once a page has been picked.
         with st.container(key="all_pages"), st.popover("All tools", type="tertiary", key=f"menu_on_{current.url_path}"):
+            account.draw_in_menu(pages)
             with st.container(key="menu", horizontal=True):
                 for title, items in MENU.items():
                     with st.container(key=f"menu_{title}"):
@@ -98,3 +100,4 @@ def draw_top_bar(stocks, pages, current):
                                 pages[item.page], label=item.name, icon=f":material/{item.icon}:",
                                 query_params=item.params or None,
                             )
+        account.draw_in_bar(pages)

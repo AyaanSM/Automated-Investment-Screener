@@ -420,7 +420,7 @@ def draw_backtest(open_view):
 
 def draw_tools(pages):
     with st.container(key="block_tools"):
-        heading("Everything else you can do", "Every tool is free and needs no account.")
+        heading("Everything else you can do", "Every tool is free.")
         for column, (group, tools) in zip(st.columns(len(TOOLS), gap="large"), TOOLS.items()):
             with column:
                 st.html(f"<h3>{group}</h3>")
