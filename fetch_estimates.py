@@ -76,7 +76,7 @@ def main():
         if found:
             rows.append(parse(ticker, found[0]))
         time.sleep(source.REQUEST_DELAY)
-    if len(rows) < source.MIN_COVERAGE * len(tickers):
+    if not source.enough([row["ticker"] for row in rows], tickers):
         print(f"NOT SAVED: only {len(rows)} stocks answered. The existing file was left untouched.")
         return 1
     table = pd.DataFrame(rows, columns=COLUMNS)

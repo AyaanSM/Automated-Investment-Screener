@@ -2,14 +2,14 @@
 
 Usage:  python fetch_market.py            today's snapshot, in about a minute
         python fetch_market.py --watch    a new snapshot every minute until the market closes, each one published
-        python fetch_market.py --closes   the daily closes every other page uses, in about ten minutes
+        python fetch_market.py --closes   the daily closes every other page uses, in about twenty minutes
 
 Writes  data/market_today.json.gz   quotes for every stock, index moves, headlines and what comes next
         data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
-Yahoo answers 300 symbols in one request, so a snapshot takes about 25 requests, most of them for
-headlines. Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200, nearly
-all listed on the New York Stock Exchange, about 15 minutes late. The "time" column has the time of each price.
+Yahoo answers 300 symbols in one request, so a snapshot takes about 40 requests, half of them for
+headlines. While watching, the 1,200 core stocks are renewed every minute and the 4,000 smaller ones every 5 minutes.
+Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200 in the core, nearly all listed on the New York Stock Exchange, about 15 minutes late. The "time" column has the time of each price.
 """
 
 import argparse
@@ -33,7 +33,7 @@ QUOTES_PER_REQUEST = 300
 WAITS = (5, 20, 60)
 WATCH_WAITS = (2, 5)  # shorter while watching, since the next round comes within a minute anyway
 WATCH_EVERY = 60  # seconds between snapshots
-LINES_EVERY, NEWS_EVERY = 5 * 60, 15 * 60
+LINES_EVERY, NEWS_EVERY, MORE_EVERY = 5 * 60, 15 * 60, 5 * 60
 WATCH_LIMIT = 5.6 * 3600  # GitHub stops a job after six hours, and the next one in line takes over
 MOST_FAILURES = 20  # in a row. After that the job ends with an error, which GitHub reports by email
 
@@ -234,6 +234,7 @@ def read_market(waits=WAITS, timeout=30):
     """The prices of a snapshot, without charts, headlines and calendar. None if too few stocks answered."""
     now = pd.Timestamp.now(tz="UTC")
     known = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company", "sector"])
+    known = known[known["ticker"].isin(source.core_of(known["ticker"]))]
     funds = pd.read_csv(source.DATA_DIR / "funds.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
     quotes = fetch_quotes(list(dict.fromkeys([*INDEXES, *OTHERS, *SECTORS, *groups.MARKETS, *funds, *known["ticker"]])), waits, timeout)
     stocks = [
@@ -265,6 +266,18 @@ def read_market(waits=WAITS, timeout=30):
     }
 
 
+def read_more(waits=WAITS, timeout=30):
+    """The prices of the companies outside the core, or None if too few answered. No list ranks them, so they need less."""
+    known = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
+    core = set(source.core_of(known))
+    wanted = [ticker for ticker in known if ticker not in core]
+    quotes = fetch_quotes(wanted, waits, timeout)
+    rows = [{"ticker": ticker, **board_row(quotes[ticker])} for ticker in wanted if usable(quotes.get(ticker))]
+    for row in rows:
+        del row["points"]  # nothing shows it, and the file is read by the app every minute
+    return rows if len(rows) >= source.MIN_COVERAGE * len(wanted) else None
+
+
 def fetch_news(prices):
     """The slow part of a snapshot: headlines and the calendar."""
     now = pd.Timestamp(prices["taken"])
@@ -285,13 +298,17 @@ def with_lines(prices, lines):
     ]}
 
 
+def old_more():
+    return (feed.read_local() or {}).get("more", [])
+
+
 def take_snapshot():
     """Everything the Today page shows, or None if Yahoo didn't answer for enough stocks."""
     prices = read_market()
     if prices is None:
         print("NOT SAVED: the last snapshot was left alone.")
         return None
-    return with_lines(prices, fetch_day_lines(INDEXES)) | fetch_news(prices)
+    return with_lines(prices, fetch_day_lines(INDEXES)) | {"more": read_more() or old_more()} | fetch_news(prices)
 
 
 def save_snapshot(snapshot):
@@ -326,7 +343,7 @@ class Watch:
     """Takes and publishes snapshots, and remembers the parts that aren't renewed every time."""
 
     def __init__(self):
-        self.lines, self.news, self.lines_due, self.news_due = {}, None, 0, 0
+        self.lines, self.news, self.more, self.lines_due, self.news_due, self.more_due = {}, None, None, 0, 0, 0
 
     def round(self):
         """One snapshot. Returns its prices, or raises an error."""
@@ -339,7 +356,12 @@ class Watch:
         if self.news is None:  # the headlines take a while, so show the first prices without waiting for them
             old = feed.read_local() or {}
             self.news = {key: old.get(key) or empty for key, empty in NO_NEWS.items()}
-        save_snapshot(with_lines(prices, self.lines) | self.news)
+        if started >= self.more_due:
+            more = read_more(WATCH_WAITS, timeout=15)
+            # After a refusal the old prices stay, each with its own time, and the next round tries again.
+            self.more = more or self.more or old_more()
+            self.more_due = started + MORE_EVERY if more is not None else 0
+        save_snapshot(with_lines(prices, self.lines) | {"more": self.more} | self.news)
         publish()
         if started >= self.news_due:
             self.news, self.news_due = fetch_news(prices), started + NEWS_EVERY  # goes out with the next round
@@ -377,7 +399,7 @@ def refresh_closes():
     funds = pd.read_csv(source.DATA_DIR / "funds.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
     prices, fund_prices = source.fetch_prices(tickers, "2y"), source.fetch_prices(funds)
     # Stocks and SPY are compared with each other, so they have to be replaced together.
-    if prices.shape[1] < source.MIN_COVERAGE * len(tickers) or fund_prices.shape[1] < source.MIN_COVERAGE * len(funds) or "SPY" not in fund_prices:
+    if not source.enough(prices.columns, tickers) or fund_prices.shape[1] < source.MIN_COVERAGE * len(funds) or "SPY" not in fund_prices:
         print(f"Closes NOT SAVED: got {prices.shape[1]} of {len(tickers)} stocks and {fund_prices.shape[1]} of {len(funds)} funds.")
         return False
     source.save_daily_prices(prices)

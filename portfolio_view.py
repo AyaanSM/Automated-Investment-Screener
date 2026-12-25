@@ -473,7 +473,7 @@ def draw_portfolio_method():
 - **Picking the best of many candidates flatters them.** Expect a smaller effect in the future.
 - **Funds are only partly visible.** Yahoo lists their ten largest holdings, so company totals are a
   minimum, and its fund sectors can differ slightly from the official ones used for stocks.
-- **Coverage is limited** to about 1,200 US stocks and 105 popular funds. Custom holdings count in the total
+- **Coverage is limited** to about 5,100 companies listed in the US and 105 popular funds. Custom holdings count in the total
   value but not in the risk check. Options and short positions aren't supported.
 - **Holdings with under {xray.MIN_HISTORY} days of returns** are left out of the risk figures.
 

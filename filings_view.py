@@ -72,7 +72,7 @@ def draw_filings(table, listed):
     span = span_box.selectbox("When", list(SPANS), index=1, key="filing_span", label_visibility="collapsed")
     ticker = stock_box.selectbox(
         "Stock", sorted(table.index), index=None, key="filing_ticker", placeholder="Any stock", label_visibility="collapsed",
-        format_func=data.name_of(table),
+        format_func=data.name_of(),
     )
     since = pd.Timestamp.now().normalize() - pd.Timedelta(days=SPANS[span])
     chosen = listed[(listed["filed"] >= f"{since:%Y-%m-%d}") & listed["ticker"].isin(table.index)]

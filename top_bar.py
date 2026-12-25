@@ -14,6 +14,7 @@ import account
 import scan_engine as scans
 import search_box
 import stock_view
+import tool_data
 from settings import BRAND
 
 
@@ -62,6 +63,12 @@ def search_options(companies):
     return {**tools, **screens, **stocks}
 
 
+# One copy for everyone: Streamlit keeps what the search was drawn with for as long as a visit lasts.
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _shared_options(modified, _stocks):
+    return search_options(_stocks.set_index("ticker")["company"].to_dict())
+
+
 def _open_found(labels):
     found = search_box.picked(labels)
     if not found:
@@ -94,7 +101,7 @@ def _draw_links(groups, pages):
 
 def draw_top_bar(stocks, pages, current):
     _go_to_found(pages)
-    labels = search_options(stocks.set_index("ticker")["company"].to_dict())
+    labels = _shared_options(tool_data._modified("stocks"), stocks)
     with st.container(key="top_bar", horizontal=True, vertical_alignment="center"):
         with st.container(key="logo"):
             st.page_link(pages["Home"], label=BRAND)

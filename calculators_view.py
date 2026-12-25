@@ -24,7 +24,7 @@ def pick_stock(table, key):
     """A stock to start from. Its numbers fill the boxes, which can then be changed."""
     ticker = st.selectbox(
         "Start from a stock", sorted(table.index), index=sorted(table.index).index(DEFAULT_STOCK) if DEFAULT_STOCK in table.index else 0,
-        key=key, format_func=data.name_of(table),
+        key=key, format_func=data.name_of(),
     )
     return ticker, table.loc[ticker]
 

@@ -141,7 +141,7 @@ def draw_health(breadth, colors, intro):
         return
     draw_breadth(breadth, colors, intro)
     st.caption(
-        f"Counts cover the {int(breadth['stocks'].iloc[-1]):,} stocks in Offherd, not the whole exchange, "
+        f"Counts cover the {int(breadth['stocks'].iloc[-1]):,} largest and most-traded stocks, not the whole exchange, "
         f"through {breadth.index.max():%B %d, %Y}. Today's list is used for past dates, so companies that failed "
         "or were bought are missing."
     )
@@ -169,7 +169,7 @@ def draw_health_view(colors):
 def draw_industries_view(colors):
     with blocks.block("intro"):
         data.page_title("Industries", "Which parts of the market lead, measured by their typical stock.")
-    draw_groups(data.scan_table())
+    draw_groups(data.core_table())
 
 
 def draw_returns_view(colors):
