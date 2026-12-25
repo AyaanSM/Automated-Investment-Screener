@@ -13,13 +13,14 @@ import time
 import pandas as pd
 import yfinance as yf
 
+import countries
 from fetch_data import DATA_DIR, MIN_COVERAGE, PRICE_BATCH_SIZE, REQUEST_DELAY, drop_unfinished_day, save_csv, wait_for_yahoo
 from volume_signals import measure_all
 
 FIELDS = ["Open", "Close", "Volume"]
 
 
-def download_days(tickers):
+def download_days(tickers, country=countries.US):
     """{ticker: five years of daily opens, closes and volume}, adjusted for splits but not dividends."""
     try:
         raw = yf.download(tickers, period="5y", auto_adjust=False, progress=False, threads=False, group_by="ticker")
@@ -29,7 +30,7 @@ def download_days(tickers):
     if raw is None or raw.empty:
         return {}
     raw.index = pd.to_datetime(raw.index).tz_localize(None).strftime("%Y-%m-%d")
-    raw = drop_unfinished_day(raw)
+    raw = drop_unfinished_day(raw, country)
     raw.index = pd.to_datetime(raw.index)
     found = set(raw.columns.get_level_values(0))
     days = {ticker: raw[ticker][FIELDS].dropna(subset=["Close"]) for ticker in tickers if ticker in found}

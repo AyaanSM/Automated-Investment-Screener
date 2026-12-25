@@ -31,10 +31,10 @@ def open_known(shown, key, known):
 
 def draw_new(known):
     raw, funds = data.load("new_listings"), data.load("funds")
-    if raw.empty or data.BENCHMARK not in funds:
+    if raw.empty or data.benchmark() not in funds:
         data.missing("fetch_listings.py")
         return
-    table = listings.measure(raw, funds[data.BENCHMARK])
+    table = listings.measure(raw, funds[data.benchmark()])
     facts = listings.summary(table)
     if facts:
         st.markdown(verdict(facts))

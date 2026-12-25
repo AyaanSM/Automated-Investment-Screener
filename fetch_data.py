@@ -29,6 +29,7 @@ import pandas as pd
 import yfinance as yf
 from yfinance.exceptions import YFRateLimitError
 
+import countries
 from price_signals import YEAR, breadth
 from relative_returns import price_only
 
@@ -170,12 +171,12 @@ def dividend_yield(info):
     return first_number(info, "trailingAnnualDividendYield") or 0.0
 
 
-def to_date(seconds):
-    """A Unix time as the calendar date in New York, or None."""
+def to_date(seconds, zone=countries.US.zone):
+    """A Unix time as the calendar date where the stock trades, or None."""
     seconds = to_number(seconds)
     if seconds is None:
         return None
-    return pd.Timestamp(seconds, unit="s", tz="UTC").tz_convert("America/New_York").strftime("%Y-%m-%d")
+    return pd.Timestamp(seconds, unit="s", tz="UTC").tz_convert(zone).strftime("%Y-%m-%d")
 
 
 def parse_info(ticker, info, company="", sector=""):
@@ -184,7 +185,8 @@ def parse_info(ticker, info, company="", sector=""):
     debt_to_equity = first_number(info, "debtToEquity")
     # A few foreign companies, such as ASML, report in another currency than their US share price.
     # Dividing one by the other gives nonsense, so these two metrics are left blank for them.
-    in_dollars = info.get("financialCurrency") in (None, "USD")
+    country = countries.of(ticker)
+    same_currency = info.get("financialCurrency") in (None, country.currency)
     return {
         "ticker": ticker,
         "company": company or info.get("longName") or info.get("shortName") or ticker,
@@ -193,21 +195,21 @@ def parse_info(ticker, info, company="", sector=""):
         "forwardPE": first_number(info, "forwardPE"),
         "trailingPE": first_number(info, "trailingPE"),
         "pegRatio": first_number(info, "pegRatio", "trailingPegRatio"),
-        "priceToBook": first_number(info, "priceToBook") if in_dollars else None,
+        "priceToBook": first_number(info, "priceToBook") if same_currency else None,
         # Yahoo reports debt/equity as a percentage: 150 means 1.5x.
         "debtToEquity": None if debt_to_equity is None else debt_to_equity / 100,
         "returnOnEquity": first_number(info, "returnOnEquity"),
         "operatingMargins": first_number(info, "operatingMargins"),
         "revenueGrowth": first_number(info, "revenueGrowth"),
-        "freeCashflow": first_number(info, "freeCashflow") if in_dollars else None,
+        "freeCashflow": first_number(info, "freeCashflow") if same_currency else None,
         "beta": first_number(info, "beta"),
         "dividendYield": dividend_yield(info),
         "industry": info.get("industry") or None,
         **{name: first_number(info, field) for name, field in EXTRA_FIELDS.items()},
-        **{name: first_number(info, field) if in_dollars else None for name, field in DOLLAR_FIELDS.items()},
-        **{name: to_date(info.get(field)) for name, field in DATE_FIELDS.items()},
+        **{name: first_number(info, field) if same_currency else None for name, field in DOLLAR_FIELDS.items()},
+        **{name: to_date(info.get(field), country.zone) for name, field in DATE_FIELDS.items()},
         "nextEarningsIsEstimate": bool(info.get("isEarningsDateEstimate")),
-        "listedSince": to_date((to_number(info.get("firstTradeDateMilliseconds")) or math.nan) / 1000),
+        "listedSince": to_date((to_number(info.get("firstTradeDateMilliseconds")) or math.nan) / 1000, country.zone),
         **{name: str(info.get(field) or "").strip() or None for name, field in TEXT_FIELDS.items()},
     }
 
@@ -220,8 +222,8 @@ def fetch_info(ticker):
             if to_number(info.get("marketCap")) is None:
                 print("    skipped: Yahoo returned no fundamentals")
                 return None
-            if info.get("currency") not in (None, "USD"):
-                print(f"    skipped: trades in {info['currency']}, not USD")
+            if info.get("currency") not in (None, countries.of(ticker).currency):
+                print(f"    skipped: trades in {info['currency']}, not {countries.of(ticker).currency}")
                 return None
             return info
         except YFRateLimitError:
@@ -303,10 +305,10 @@ def download_closes(tickers, interval="1d", dividends=True, **span):
         return pd.DataFrame()
 
 
-def drop_unfinished_day(prices):
-    """Remove today's row while the US market may still be open, since it is not a close yet."""
-    now = pd.Timestamp.now(tz="America/New_York")
-    closed = now.time() >= pd.Timestamp("16:15").time()
+def drop_unfinished_day(prices, country=countries.US):
+    """Remove today's row while the market may still be open, since it is not a close yet."""
+    now = pd.Timestamp.now(tz=country.zone)
+    closed = now >= pd.Timestamp.combine(now.date(), country.closes).tz_localize(country.zone) + pd.Timedelta(minutes=15)
     return prices if closed else prices[prices.index < now.strftime("%Y-%m-%d")]
 
 
@@ -329,7 +331,7 @@ def hide_unrecorded_payouts(prices):
     return prices
 
 
-def fetch_prices(tickers, period="1y"):
+def fetch_prices(tickers, period="1y", country=countries.US):
     """Daily closes, one column per ticker."""
     frames = []
     for start in range(0, len(tickers), PRICE_BATCH_SIZE):
@@ -356,13 +358,13 @@ def fetch_prices(tickers, period="1y"):
     prices.index = pd.to_datetime(prices.index).strftime("%Y-%m-%d")
     prices.index.name = "date"
     prices.columns.name = None
-    prices = hide_unrecorded_payouts(drop_unfinished_day(prices))
+    prices = hide_unrecorded_payouts(drop_unfinished_day(prices, country))
     return prices[[t for t in tickers if t in prices.columns]].round(4)
 
 
-def fetch_monthly(tickers, dividends=True):
-    """Ten years of month-end closes, with SPY. Stocks that fail are left out."""
-    wanted = [*tickers, "SPY"]
+def fetch_monthly(tickers, dividends=True, country=countries.US):
+    """Ten years of month-end closes, with the fund that stands for the market. Stocks that fail are left out."""
+    wanted = [*tickers, country.benchmark]
     start_date = f"{pd.Timestamp.now() - pd.DateOffset(years=10, months=3):%Y-%m-%d}"  # ten full years, with room
     frames = []
     for start in range(0, len(wanted), PRICE_BATCH_SIZE):
@@ -391,22 +393,22 @@ def fetch_commodities():
     return closes[[name for name in COMMODITIES.values() if name in closes]].round(4)
 
 
-def save_daily_prices(prices):
+def save_daily_prices(prices, folder=DATA_DIR):
     """The daily closes and what is counted from them. prices holds two years."""
     counts = breadth(prices.set_axis(pd.to_datetime(prices.index)))
     counts.index = prices.index
-    save_csv(prices.iloc[-YEAR:], DATA_DIR / "prices.csv", index=True)
-    save_csv(counts.iloc[-YEAR:].round(4), DATA_DIR / "breadth.csv", index=True)
+    save_csv(prices.iloc[-YEAR:], folder / "prices.csv", index=True)
+    save_csv(counts.iloc[-YEAR:].round(4), folder / "breadth.csv", index=True)
 
 
-def save_price_returns(prices):
+def save_price_returns(prices, folder=DATA_DIR, country=countries.US):
     """The change in price without dividends, over the same days as the returns that price_signals.py measures.
 
-    Those start where SPY's saved closes start, so call this after fund_prices.csv is saved.
+    Those start where the market fund's saved closes start, so call this after fund_prices.csv is saved.
     """
     days, tickers, frames = prices.index[-YEAR:], list(prices.columns), []
-    if (DATA_DIR / "fund_prices.csv").exists():
-        market = pd.read_csv(DATA_DIR / "fund_prices.csv", index_col="date")["SPY"].dropna()
+    if (folder / "fund_prices.csv").exists():
+        market = pd.read_csv(folder / "fund_prices.csv", index_col="date")[country.benchmark].dropna()
         days = days[days >= market.index[0]]
     for start in range(0, len(tickers), PRICE_BATCH_SIZE):
         frames.append(download_closes(tickers[start:start + PRICE_BATCH_SIZE], dividends=False, start=days[0]))
@@ -422,7 +424,7 @@ def save_price_returns(prices):
     closes = closes.where(prices.loc[days, closes.columns].notna())
     returns = price_only(closes.set_axis(pd.to_datetime(days))).reindex([ticker for ticker in tickers if ticker in closes])
     returns.index.name = "ticker"
-    save_csv(returns.round(6), DATA_DIR / "price_returns.csv", index=True)
+    save_csv(returns.round(6), folder / "price_returns.csv", index=True)
 
 
 def save_commodities():
@@ -433,17 +435,21 @@ def save_commodities():
         print("Kept the old commodity prices: too few answered")
 
 
+def save_monthly(tickers, folder=DATA_DIR, country=countries.US):
+    for name, dividends in (("monthly_prices", True), ("monthly_closes", False)):
+        monthly = fetch_monthly(tickers, dividends, country)
+        if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
+            # mtime=0 makes identical data give an identical file.
+            monthly.to_csv(folder / f"{name}.csv.gz", compression={"method": "gzip", "mtime": 0})
+        else:
+            print(f"Kept the old {name}: too few stocks answered")
+
+
 def save_market_files(prices, tickers):
     """Everything that is worked out from prices. prices holds two years."""
     save_daily_prices(prices)
     save_price_returns(prices)
-    for name, dividends in (("monthly_prices", True), ("monthly_closes", False)):
-        monthly = fetch_monthly(tickers, dividends)
-        if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
-            # mtime=0 makes identical data give an identical file.
-            monthly.to_csv(DATA_DIR / f"{name}.csv.gz", compression={"method": "gzip", "mtime": 0})
-        else:
-            print(f"Kept the old {name}: too few stocks answered")
+    save_monthly(tickers)
     save_commodities()
 
 

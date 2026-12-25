@@ -181,9 +181,9 @@ def draw_returns():
         gain = today - put_in
         monthly = data.load("monthly")
         market = None
-        if data.BENCHMARK in monthly:
-            latest = data.load("funds")[data.BENCHMARK].dropna().iloc[-1:]
-            prices = pd.concat([monthly[data.BENCHMARK].dropna(), latest]).sort_index()
+        if data.benchmark() in monthly:
+            latest = data.load("funds")[data.benchmark()].dropna().iloc[-1:]
+            prices = pd.concat([monthly[data.benchmark()].dropna(), latest]).sort_index()
             market = valuation.grown_like(final, prices)
         body = f"You put in ${put_in:,.0f} after withdrawals and {'gained' if gain >= 0 else 'lost'} ${abs(gain):,.0f}."
         if market is not None:

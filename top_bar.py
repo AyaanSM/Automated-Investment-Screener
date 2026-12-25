@@ -11,6 +11,7 @@ from typing import NamedTuple
 import streamlit as st
 
 import account
+import country_choice
 import scan_engine as scans
 import search_box
 import stock_view
@@ -104,6 +105,8 @@ def draw_top_bar(stocks, pages, current):
             for item in MAIN:
                 with st.container(key="open_page" if pages[item.page] is current else f"page_{item.page}", width="content"):
                     st.page_link(pages[item.page], label=item.name)
+        with st.container(key="country"):
+            country_choice.draw()
         # The keys change with the page, so a menu closes once a page has been picked.
         with st.container(key="more"), st.popover("More", type="tertiary", key=f"more_on_{current.url_path}"):
             with st.container(key="menu", horizontal=True):

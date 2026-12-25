@@ -725,7 +725,7 @@ def draw_returns(ticker, row, periods, today):
         lines = [(name, [_cell("" if pd.isna(rate) else f"{rate * 100:,.0f}%") if name == tables.EQUITY_RETURN else _moved(rate) for _, rate in rates], False) for name, rates in growth.items()]
         out += f"<div><h3>The business</h3>{_numbers(head, lines)}</div>"
 
-    years = facts.calendar_years(data.load("monthly"), ticker, data.BENCHMARK)
+    years = facts.calendar_years(data.load("monthly"), ticker, data.benchmark())
     if len(years):
         now = pd.DataFrame({"stock": [found["YTD"][1]], "market": [found["YTD"][2]]}, index=[today.year])
         years = pd.concat([years[years.index < today.year], now])

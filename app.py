@@ -23,6 +23,8 @@ if fresh_code.forget_changed_modules():
 
 import account
 import blocks
+import countries
+import country_choice
 import look
 import screener_engine
 import screener_view
@@ -50,10 +52,6 @@ from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-STOCKS_FILE = DATA_DIR / "stock_data.csv"
-PRICES_FILE = DATA_DIR / "prices.csv"
-UNIVERSE_FILE = DATA_DIR.parent / "tickers.csv"
 STALE_AFTER_DAYS = 14
 
 # The logo from look.py in white and light green on a dark green tile, so that it shows on light and dark browser tabs.
@@ -68,27 +66,25 @@ st.html(look.style(COLORS))
 
 # ---------------------------------------------------------------- data
 
-# The file's modified time is part of the cache key, so refreshed data is picked up at once.
+# The files' modified times are part of the cache key, so refreshed data is picked up at once.
 @st.cache_data(show_spinner=False)
-def load_stocks(modified):
-    stocks = pd.read_csv(STOCKS_FILE, keep_default_na=False, na_values=[""])
-    listed = tool_data.load("universe").drop_duplicates("ticker").set_index("ticker")["source"]
+def load_stocks(modified, code):
+    country = countries.named(code)
+    stocks = tool_data.load("stocks", country)
+    listed = tool_data.load("universe", country).drop_duplicates("ticker").set_index("ticker")["source"]
     # The technical strategies rank by these. A day on which few stocks have a price is a half-loaded one.
-    prices = load_prices(modified[-1])
+    prices = tool_data.load("prices", country)
     measured = technical_engine.measure(prices.dropna(thresh=prices.shape[1] // 2))
     figures = measured[[name for name in measured if name in screener_engine.FIGURES]].rename_axis("ticker").reset_index()
     return stocks.assign(indexes=stocks["ticker"].map(listed)).merge(figures, on="ticker", how="left")
 
 
-@st.cache_data(show_spinner=False)
-def load_prices(modified):
-    return pd.read_csv(PRICES_FILE, index_col="date", parse_dates=["date"]).sort_index()
-
-
 def load_data():
+    modified = tuple(tool_data.modified(name) for name in ("stocks", "universe", "prices"))
     try:
-        stocks = load_stocks(tuple(path.stat().st_mtime_ns for path in (STOCKS_FILE, UNIVERSE_FILE, PRICES_FILE)))
-        prices = load_prices(PRICES_FILE.stat().st_mtime_ns)
+        if not (modified[0] and modified[2]):
+            raise FileNotFoundError
+        stocks, prices = load_stocks(modified, country_choice.current().code), tool_data.load("prices")
     except FileNotFoundError:
         st.info(
             "**No data yet.** Run `python fetch_data.py` once to create the `data/` folder, "
@@ -340,6 +336,7 @@ def go_to_stock(page):
 
 
 restore_choices()
+country_choice.resolve()
 tool_data.keep_pages(PAGES)
 send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu

@@ -4,6 +4,7 @@ Everything is cached until a file changes. A file that hasn't been created yet g
 each page can say what is missing instead of failing.
 """
 
+import functools
 import html
 from pathlib import Path
 
@@ -11,6 +12,9 @@ import pandas as pd
 import streamlit as st
 
 import company_news
+import countries
+import country_choice
+import indian_markets
 import ownership_engine as ownership
 import price_bars
 import price_signals as signals
@@ -21,7 +25,6 @@ from forensic_view import FLAGS_FILE, SUMMARY_FILE
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATEMENTS_FILE = DATA_DIR / "statements.parquet"
-BENCHMARK = "SPY"
 INSIDER_DAYS = 90
 SOURCES = {
     "stocks": DATA_DIR / "stock_data.csv",
@@ -49,42 +52,65 @@ SOURCES = {
     "price_returns": DATA_DIR / "price_returns.csv",
     "universe": DATA_DIR.parent / "tickers.csv",
 }
+COMMON = ("commodities",)  # the same for every country
 DATED = ("prices", "funds", "monthly", "monthly_closes", "breadth", "commodities", "fund_monthly")
 EMPTY = {"trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS}
 
 
-def _modified(name):
+def _place(name, country):
+    """Where a country keeps a file. Every country has the same names inside its own folder."""
     path = SOURCES[name]
+    return path if country is countries.US or name in COMMON else DATA_DIR / country.folder / path.name
+
+
+def modified(name, country=None):
+    path = _place(name, country or country_choice.current())
     return path.stat().st_mtime_ns if path.exists() else 0
+
+
+def benchmark():
+    """The fund that stands for the whole market in the visitor's country."""
+    return country_choice.current().benchmark
 
 
 # The file's modified time is part of the cache key, so refreshed data is picked up at once.
 @st.cache_data(show_spinner=False)
-def _read(name, modified):
+def _read(name, modified, code):
     if not modified:
         return pd.DataFrame(columns=EMPTY.get(name, []))
+    path = _place(name, countries.named(code))
     if name in DATED:
-        return pd.read_csv(SOURCES[name], index_col="date", parse_dates=["date"]).sort_index()
-    return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""],
+        return pd.read_csv(path, index_col="date", parse_dates=["date"]).sort_index()
+    return pd.read_csv(path, keep_default_na=False, na_values=[""],
                        comment="#" if name == "universe" else None)
 
 
-def load(name):
-    return _read(name, _modified(name))
+def load(name, country=None):
+    """A saved table of the visitor's country, or of the given one."""
+    country = country or country_choice.current()
+    return _read(name, modified(name, country), country.code)
+
+
+def _with_market_name(monthly, country):
+    """relative_returns.py finds the market's column by one name, whichever fund it is."""
+    return monthly.rename(columns={country.benchmark: relative.BENCHMARK})
 
 
 @st.cache_data(show_spinner="Measuring every stock")
-def _table(modified, today):
-    stocks, prices, long_term = load("stocks"), load("prices"), load("long_term")
-    funds, monthly, flags = load("funds"), load("monthly"), load("flags")
+def _table(modified, today, code):
+    country = countries.named(code)
+    read = functools.partial(load, country=country)
+    stocks, prices, long_term = read("stocks"), read("prices"), read("long_term")
+    funds, monthly, flags = read("funds"), read("monthly"), read("flags")
+    monthly = _with_market_name(monthly, country)
     sectors = stocks.set_index("ticker")["sector"]
-    market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
+    market = funds[country.benchmark] if country.benchmark in funds else pd.Series(dtype=float)
     measured = signals.add_sector_gap(signals.measure(prices, market), sectors)
     against, _ = relative.against_market(prices, monthly, market)
     # Returns up to a year are the same numbers in both tables, so only the new columns are added.
     measured = measured.join(against[[column for column in against if column not in measured]])
     measured = measured.join(relative.steadiness(prices, monthly, market))
-    volume, universe = load("volume"), load("universe")
+    volume, universe = read("volume"), read("universe")
     if len(volume):
         measured = measured.join(volume.set_index("ticker").drop(columns=["date", "daysMeasured"], errors="ignore"))
     if "source" in universe:  # which indexes a stock belongs to, such as "S&P 500; Dow 30"
@@ -93,7 +119,7 @@ def _table(modified, today):
         measured = measured.join(signals.over_old_high(monthly, prices.ffill().iloc[-1]))
     if "lastEarnings" in stocks:
         measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
-    trades, owners = load("trades"), load("owners")
+    trades, owners = read("trades"), read("owners")
     return scans.build_table(
         stocks, measured,
         long_term.set_index("ticker") if len(long_term) else pd.DataFrame(),
@@ -105,11 +131,12 @@ def _table(modified, today):
 
 
 @st.cache_data(show_spinner=False)
-def _race(modified):
-    """The dates and SPY's return for each period, the fall SPY went through, and how often leaders led again."""
-    funds, monthly = load("funds"), load("monthly")
-    market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
-    _, spans = relative.against_market(load("prices"), monthly, market)
+def _race(modified, code):
+    """The dates and the market fund's return for each period, the fall it went through, and how often leaders led again."""
+    country = countries.named(code)
+    funds, monthly = load("funds", country), _with_market_name(load("monthly", country), country)
+    market = funds[country.benchmark] if country.benchmark in funds else pd.Series(dtype=float)
+    _, spans = relative.against_market(load("prices", country), monthly, market)
     repeats = {key: relative.repeat_rate(monthly, period.months) for key, period in relative.PERIODS.items()}
     # Plain tuples, because saved classes stop matching when the code is reloaded after a deploy.
     fall = relative.market_fall(market)
@@ -118,7 +145,7 @@ def _race(modified):
 
 
 def market_race():
-    spans, fall, repeats = _race(tuple(_modified(name) for name in ("prices", "funds", "monthly")))
+    spans, fall, repeats = _race(tuple(modified(name) for name in ("prices", "funds", "monthly")), country_choice.current().code)
     return (
         {key: relative.Span(*span) for key, span in spans.items()}, relative.Span(*fall) if fall else None,
         {key: relative.Repeat(*rate) for key, rate in repeats.items()},
@@ -126,21 +153,21 @@ def market_race():
 
 
 def _today():
-    return pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
+    return pd.Timestamp.now(tz=country_choice.current().zone).tz_localize(None).normalize()
 
 
 def scan_table():
     """One row per stock with every metric the scans can use."""
-    return _table(tuple(_modified(name) for name in SOURCES), _today())
+    return _table(tuple(modified(name) for name in SOURCES), _today(), country_choice.current().code)
 
 
 @st.cache_data(show_spinner=False)
-def _matches(modified, today):
-    return scans.match_all(_table(modified, today))
+def _matches(modified, today, code):
+    return scans.match_all(_table(modified, today, code))
 
 
 def scan_matches():
-    return _matches(tuple(_modified(name) for name in SOURCES), _today())
+    return _matches(tuple(modified(name) for name in SOURCES), _today(), country_choice.current().code)
 
 
 # Looks for newer bars every few hours. One copy serves every visitor.
@@ -163,13 +190,17 @@ def _bars_file(local):
 
 
 @st.cache_data(show_spinner=False, max_entries=200)
-def _bars(ticker, path):
-    return price_bars.read(path, ticker)
+def _bars(ticker, path, modified=0, zone=price_bars.NEW_YORK):
+    return price_bars.read(path, ticker, zone)
 
 
 def load_bars(ticker, within_day=False):
     """Every daily bar on file for one symbol, or 60 days of 15-minute ones. Empty if there are none."""
     local = price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE
+    country = countries.INDIA if ticker in indian_markets.NAMES else countries.of(ticker)
+    if country is not countries.US:  # only in files of its own, which aren't published
+        path = local.parent / country.folder / local.name
+        return _bars(ticker, str(path), path.stat().st_mtime_ns, country.zone) if path.exists() else pd.DataFrame()
     path = _bars_file(local)
     if path and not Path(path).exists():  # another copy of the app, or the system, has cleaned up the download
         _downloaded_bars.clear()
@@ -179,13 +210,14 @@ def load_bars(ticker, within_day=False):
 
 
 @st.cache_data(show_spinner=False, max_entries=300)
-def _periods(ticker, modified):
-    return pd.read_parquet(STATEMENTS_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
+def _periods(ticker, path, modified):
+    return pd.read_parquet(path, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
 
 
 def load_periods(ticker):
     """One company's filed statements, a row per year and quarter. Empty for a fund, an index and about 20 stocks."""
-    return _periods(ticker, STATEMENTS_FILE.stat().st_mtime_ns) if STATEMENTS_FILE.exists() else pd.DataFrame()
+    path = STATEMENTS_FILE.parent / countries.of(ticker).folder / STATEMENTS_FILE.name
+    return _periods(ticker, str(path), path.stat().st_mtime_ns) if path.exists() else pd.DataFrame()
 
 
 def _row_of(name, ticker):

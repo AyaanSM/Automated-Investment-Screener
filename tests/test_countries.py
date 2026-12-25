@@ -1,0 +1,66 @@
+"""Checks money, tickers and market hours for each country. No network needed."""
+
+import datetime
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import countries
+from countries import INDIA, US
+
+
+@pytest.mark.parametrize("value, shown", [
+    (16628784824320, "₹16.6 lakh crore"), (182105718784, "₹18,211 crore"), (45e7, "₹45.0 crore"), (250000, "₹2.5 lakh"),
+    (99_999, "₹1.0 lakh"), (94_000, "₹94,000"), (-107911249920, "-₹10,791 crore"), (0, "₹0"), (float("nan"), "n/a"), (None, "n/a"),
+    (9_999_999, "₹1.0 crore"), (999_999_999_999, "₹1.0 lakh crore"),
+])
+def test_rupees(value, shown):
+    assert countries.money(value, INDIA) == shown
+
+
+@pytest.mark.parametrize("value, shown", [(4.94e10, "$49.4B"), (1.2e12, "$1.2T"), (-3.4e8, "-$340.0M"), (950, "$950"), (999_990_000, "$1.0B")])
+def test_dollars(value, shown):
+    assert countries.money(value, US) == shown
+
+
+def test_prices_have_each_countrys_commas():
+    assert countries.exact(143250.5, INDIA) == "₹1,43,250.50"
+    assert countries.exact(12345678, INDIA, 0) == "₹1,23,45,678"
+    assert countries.exact(143250.5, US) == "$143,250.50"
+    assert countries.exact(999, INDIA, 0) == "₹999"
+    assert countries.exact(-1500, INDIA) == "-₹1,500.00"
+    assert countries.exact(-0.001, INDIA) == "₹0.00"
+
+
+def test_a_ticker_names_its_country():
+    assert countries.of("TITAN.NS") is INDIA and countries.short("TITAN.NS") == "TITAN"
+    assert countries.of("BRK-B") is US and countries.short("BRK-B") == "BRK-B"
+    assert countries.short("M&M.NS") == "M&M"
+
+
+def test_unknown_countries_are_the_usa():
+    assert countries.named("IN ") is INDIA
+    assert all(countries.named(code) is US for code in ("us", "fr", "", None, ["in"]))
+
+
+def at(text, zone="Asia/Kolkata"):
+    return pd.Timestamp(text, tz=zone)
+
+
+def test_indian_hours_and_holidays():
+    assert countries.in_hours(at("2026-12-24 09:15"), INDIA) and not countries.in_hours(at("2026-12-24 15:30"), INDIA)
+    assert not countries.in_hours(at("2026-12-25 11:00"), INDIA)  # Christmas
+    assert not countries.in_hours(at("2026-12-26 11:00"), INDIA)  # a Saturday
+    assert countries.in_hours(at("2026-12-28 04:00", "UTC"), INDIA)  # 9:30 in India
+    assert all(day.weekday() < 5 for day in INDIA.holidays)
+
+
+def test_last_finished_day_skips_holidays_and_weekends():
+    day = lambda text: countries.last_finished_day(at(text), INDIA)
+    assert day("2026-12-24 15:50") == datetime.date(2026, 12, 24)
+    assert day("2026-12-24 15:40") == datetime.date(2026, 12, 23)
+    assert day("2026-12-28 09:00") == datetime.date(2026, 12, 24)

@@ -4,3 +4,6 @@ __pycache__/
 data/intraday_history.parquet
 data/price_history.parquet
 data/intraday_bars.parquet
+
+# Indian data stays out of the public repository until there is permission to show it
+data/in/
