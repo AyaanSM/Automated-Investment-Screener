@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 import chart_tool
 import countries
+import fetch_bars
 import charts_view
 import price_bars
 import price_signals as signals
@@ -347,3 +348,12 @@ console.log(JSON.stringify(types));
     assert done.returncode == 0, done.stderr
     # Candles, unless the page compares lines or the visitor picked a type. A type saved without a pick doesn't count.
     assert json.loads(done.stdout) == ["candles", "line", "candles", "line", "area"]
+
+
+def test_a_broken_day_is_left_out():
+    days = pd.bdate_range("2025-07-21", periods=5)
+    broken, crash, split = [98.0, 99, 0.99, 100, 101], [98.0, 99, 0.9, 0.8, 0.9], [0.05, 0.05, 0.05, 3, 3]
+    bars = pd.concat([pd.DataFrame({"ticker": name, "date": days, "close": closes}) for name, closes in (("A", broken), ("B", crash), ("C", split))])
+    left = fetch_bars.drop_broken_days(bars.sort_values("date", ignore_index=True))
+    assert left["ticker"].value_counts().to_dict() == {"A": 4, "B": 5, "C": 5}
+    assert days[2] not in set(left.loc[left["ticker"] == "A", "date"])

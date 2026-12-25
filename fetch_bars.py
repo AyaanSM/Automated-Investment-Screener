@@ -73,6 +73,15 @@ def drop_unrecorded_payouts(bars):
     return bars[~pd.MultiIndex.from_frame(bars[["date", "ticker"]]).isin(gone)] if len(gone) else bars
 
 
+def drop_broken_days(bars):
+    """Leaves out a day whose close is ten times off the days before and after it, while those two agree. Yahoo has a
+    few, such as South Africa's index (^J203.JO) on July 23, 2025. The bars must be sorted by date."""
+    closes = bars.groupby("ticker")["close"]
+    before, after, close = closes.shift(), closes.shift(-1), bars["close"]
+    low, high = close * 10 < pd.concat([before, after], axis=1).min(axis=1), close > 10 * pd.concat([before, after], axis=1).max(axis=1)
+    return bars[~((low | high) & (before / after).between(0.5, 2))]
+
+
 def save(bars, path):
     price_bars.save(bars[["ticker", "date", *FIELDS]].sort_values(["ticker", "date"], ignore_index=True), path)
     print(f"Saved {len(bars):,} bars for {bars['ticker'].nunique()} stocks, {path.stat().st_size / 1e6:.0f} MB")
@@ -86,7 +95,8 @@ def main():
     if daily is not None:
         daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
         daily = drop_unrecorded_payouts(daily)
-        save(source.drop_unfinished_day(daily.set_index("date").sort_index()).reset_index(), price_bars.LOCAL_FILE)
+        daily = source.drop_unfinished_day(daily.set_index("date").sort_index()).reset_index()
+        save(drop_broken_days(daily), price_bars.LOCAL_FILE)
     intraday = fetch_all(tickers, INTRADAY)
     if intraday is not None:
         intraday["date"] = pd.to_datetime(intraday["date"], utc=True)

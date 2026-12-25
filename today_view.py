@@ -45,19 +45,19 @@ def now():
 
 def draw_styles(colors):
     st.html(f"""<style>
-    .mk-fresh {{display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; color: {colors['muted']}; font-size: 1rem;}}
+    .mk-fresh {{display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; color: {colors['muted']}; font-size: var(--text);}}
     .mk-fresh b {{color: {colors['ink']}; font-weight: 600;}}
     .mk-dot {{width: .55rem; height: .55rem; border-radius: 50%; background: {colors['faded']};}}
     .mk-dot.mk-on {{background: {colors['accent']};}}
-    .mk-others {{display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; font-size: 1rem; font-variant-numeric: tabular-nums;}}
+    .mk-others {{display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; font-size: var(--text); font-variant-numeric: tabular-nums;}}
     .mk-others span {{color: {colors['muted']};}}
     .mk-others b {{font-weight: 600; margin: 0 .3rem;}}
     ul.mk-list {{list-style: none; margin: 0 !important; padding: 0 !important;}}
-    .mk-list li {{padding: .6rem 0 !important; margin: 0 !important; border-bottom: 1px solid {colors['line']}; line-height: 1.4; font-size: 1rem;}}
+    .mk-list li {{padding: .6rem 0 !important; margin: 0 !important; border-bottom: 1px solid {colors['line']}; line-height: 1.4; font-size: var(--text);}}
     .mk-list li:last-child {{border-bottom: 0;}}
     .mk-list a {{color: {colors['ink']}; text-decoration: none; font-weight: 500;}}
     .mk-list a:is(:hover, :focus-visible) {{color: {colors['accent']}; text-decoration: underline;}}
-    .mk-list small {{display: block; color: {colors['muted']}; font-size: .9rem;}}
+    .mk-list small {{display: block; color: {colors['muted']}; font-size: var(--small);}}
     .mk-list small b {{color: {colors['accent']}; font-weight: 600;}}
     @media (max-width: 640px) {{
       [class*="st-key-mk-tiles"] [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
@@ -166,43 +166,6 @@ def draw_movers(snapshot, table):
 
 def day_text(moment):
     return f"{moment:%a, %b} {moment.day}"
-
-
-def draw_results(table):
-    days = 7
-    coming = market.coming_results(table, now(), days)
-    if coming.empty:
-        days = 14
-        coming = market.coming_results(table, now(), days)
-    if coming.empty:
-        st.caption("No company in Offherd is due to report in the next two weeks.")
-        return
-    # The best-known names matter most, so take the largest and then put them in order of date.
-    shown = coming.nlargest(SHORT, "marketCap").sort_values(["day", "marketCap"], ascending=[True, False])
-    stock_view.draw_clickable(
-        pd.DataFrame({
-            "Ticker": shown["ticker"], "Company": shown["company"],
-            "Day": [day_text(day) + (" (expected)" if guess else "") for day, guess in zip(shown["day"], shown["nextEarningsIsEstimate"])],
-            "Time": shown["session"],
-        }),
-        "mk_results", row_height=40, placeholder="", height=40 * len(shown) + 37,
-        column_config={"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=170)},
-    )
-    more = f"The {len(shown)} largest of {len(coming)} companies" if len(coming) > len(shown) else "Companies"
-    st.caption(f"{more} due in the next {days} days. Dates marked as expected aren't confirmed yet.")
-
-
-def draw_events(snapshot):
-    events = market.coming_events(snapshot, now())[:7]
-    if not events:
-        st.caption("No major US release is on the calendar for the next two weeks.")
-        return
-    rows = []
-    for event in events:
-        when = market.as_new_york(event["time"])
-        period = f" for {html.escape(event['period'])}" if event["period"] else ""
-        rows.append(f"<li>{html.escape(event['name'])}{period}<small>{day_text(when)}, {market.clock(when)} New York time</small></li>")
-    st.html(f'<ul class="mk-list">{"".join(rows)}</ul>')
 
 
 def draw_last_check():
