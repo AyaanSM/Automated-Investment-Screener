@@ -1,0 +1,170 @@
+"""The Unusual options page: contracts that traded far more than usual, for the last ten finished trading days.
+
+A day appears once the next trading day opens, because showing it earlier costs a license (see fetch_options.py). The rules
+are in option_activity.py.
+"""
+
+import pandas as pd
+import streamlit as st
+
+import blocks
+import market_feed as feed
+import market_live
+import option_activity as activity
+import stock_view
+import tables
+import tool_data as data
+
+TOP, FIRST = 10, 50  # stocks in the summary, and contracts before all of them are asked for
+SHARES, FUNDS = "Stocks", "Funds"
+ANY, SOON, LATER = "Any end date", "Ends within a week", "Ends later"
+WEEK = 7
+
+METHOD = f"""
+- **What counts as unusual:** on one day, more of a contract traded than were open before that day. At least {activity.MIN_VOLUME} contracts have to
+  trade, worth ${activity.MIN_MONEY:,} or more.
+- **Left out:** contracts that end the same day, contracts more than {activity.DEEP:.0%} in the money, and options on indexes. Those trades are
+  rarely a view on where a share goes.
+- **Money** is the number of contracts times {activity.SHARES} shares times the last price. The real amount differs, because prices change during the day.
+- **How late:** each day appears once the next trading day opens. Showing it sooner needs a license from the exchanges. The number of open
+  contracts is counted once a day, overnight.
+- **The next morning** compares the open contracts with those of the morning before. If they grew by at least half of the day's trades, most of the
+  bets were kept. If they grew by a tenth or less, most were closed again or closed older bets.
+- **Not tested:** we haven't measured whether shares rise or fall after unusual activity.
+"""
+
+
+@st.cache_resource(show_spinner=False)
+def _live():
+    """One copy for everyone. It looks for a new file in the background."""
+    return market_live.LiveMarket(lambda: feed.read_local(feed.LOCAL_OPTIONS, activity.unpack), lambda: feed.read_remote(feed.REMOTE_OPTIONS, activity.unpack))
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def _measure(taken, day, _session):
+    return activity.measure(_session)
+
+
+def _day_name(day):
+    day = pd.Timestamp(day)
+    return f"{day:%a, %b} {day.day}"
+
+
+def _pick(table, kind, side, ends):
+    table = table[table["type"].eq(activity.STOCK if kind == SHARES else activity.FUND)]
+    if side != "Both":
+        table = table[table["kind"].eq(side[:-1])]
+    if ends != ANY:
+        table = table[table["days"].le(WEEK) == (ends == SOON)]
+    return table
+
+
+def _draw_table(shown, key, config, rows):
+    """A table where a click opens the stock's page, for the ones that have one."""
+    known = set(data.scan_table()["ticker"]) | set(data.load("fund_list")["ticker"])
+
+    def follow():
+        cells = st.session_state[key].selection.cells
+        if cells and (ticker := shown["Ticker"].iloc[cells[0][0]]) in known:
+            stock_view.open_stock(ticker)
+
+    tables.draw(shown, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", row_height=36, placeholder="",
+                height=36 * (min(len(shown), rows) + 1) + 3, column_config=config)
+
+
+MONEY = st.column_config.NumberColumn(format="compact", help="About how much was paid for the contracts, in dollars")
+COMPANY = st.column_config.TextColumn(width=190)
+CHANGE = st.column_config.NumberColumn(format="%+.1f%%", help="How far the share itself moved that day")
+
+
+def _draw_stocks(table, kind):
+    found = activity.by_ticker(table)
+    calls = table.loc[table["kind"].eq(activity.CALL), "money"].sum() / table["money"].sum()
+    with blocks.block("option_stocks", f"{kind} with the most unusual activity", "By money paid. Click a row to open its page."):
+        st.markdown(f"**{calls:.0%} of the money went into calls and {1 - calls:.0%} into puts,** across {len(found):,} {kind.lower()}.")
+        top = found.head(TOP)
+        _draw_table(pd.DataFrame({
+            "Ticker": top.index, "Company" if kind == SHARES else "Fund": top["company"].to_numpy(), "Money ($)": top["money"].to_numpy(),
+            "In calls": (top[activity.CALL] / top["money"]).to_numpy() * 100, "Contracts": top["volume"].to_numpy(), "Share price": top["share"].to_numpy(), "Day's move": top["change"].to_numpy() * 100,
+        }), "oa_stocks", {
+            "Company": COMPANY, "Money ($)": MONEY, "In calls": st.column_config.ProgressColumn(format="%.0f%%", min_value=0, max_value=100, help="Part of the money that went into calls. The rest went into puts"),
+            "Contracts": st.column_config.NumberColumn(format="localized", help="Traded that day. Each covers 100 shares"),
+            "Share price": st.column_config.NumberColumn(format="$%,.2f"), "Day's move": CHANGE}, TOP)
+
+
+def _draw_contracts(table, kind):
+    with blocks.block("option_contracts", "Every unusual contract", "More of these traded in one day than were open before it. Click a row to open the stock's page."):
+        names = table.drop_duplicates("ticker").set_index("ticker")["company"]
+        ticker = st.selectbox(
+            "Stock", names.index, index=None, format_func=lambda ticker: f"{ticker}, {names.get(ticker, '')}", key=f"oa_ticker_{kind}",
+            placeholder="Show one stock" if kind == SHARES else "Show one fund", label_visibility="collapsed")
+        if ticker:
+            table = table[table["ticker"].eq(ticker)]
+        everything = st.session_state.get("oa_all", False)
+        listed = table if everything else table.head(FIRST)
+        shown = pd.DataFrame({
+            "Ticker": listed["ticker"].to_numpy(), "Type": listed["kind"].to_numpy(), "Strike": listed["strike"].to_numpy(), "Ends": pd.to_datetime(listed["ends"]).to_numpy(),
+            "Money ($)": listed["money"].to_numpy(), "Traded": listed["volume"].to_numpy(), "Open before": listed["open"].to_numpy(), "Times": listed["times"].to_numpy(),
+            "Strike vs. share": listed["away"].to_numpy() * 100, "Option price": listed["price"].to_numpy(),
+        })
+        if listed["after"].any():
+            shown.insert(5, "Next morning", listed["after"].to_numpy())
+        _draw_table(shown, f"oa_contracts_{len(listed)}", {
+            "Type": st.column_config.TextColumn(help="A call gains if the share rises, a put if it falls"), "Strike": st.column_config.NumberColumn(format="$%,.2f", help="The price at which the option lets its owner buy or sell the share"),
+            "Ends": st.column_config.DateColumn(format="MMM D, YYYY"), "Money ($)": MONEY, "Traded": st.column_config.NumberColumn(format="localized", help="Contracts traded that day"),
+            "Open before": st.column_config.NumberColumn(format="localized", help="Contracts open before the day began"), "Times": st.column_config.NumberColumn(format="%.1f×", help="Traded divided by open before. Empty if none were open"),
+            "Strike vs. share": st.column_config.NumberColumn(format="%+.1f%%", help="How far the strike is above or below the share's price"), "Option price": st.column_config.NumberColumn(format="$%,.2f", help="Last price, for one share"),
+            "Next morning": st.column_config.TextColumn(help="Whether the contracts were still open the morning after"),
+        }, 20)
+        if len(table) > FIRST:
+            if everything:
+                st.button(f"Show the largest {FIRST}", on_click=_show_all, args=(False,), key="oa_less")
+            else:
+                st.button(f"Show all {len(table):,}", type="primary", on_click=_show_all, args=(True,), key="oa_more")
+
+
+def _show_all(everything):
+    st.session_state["oa_all"] = everything
+
+
+def _draw_limits():
+    blocks.words([
+        ("Call", "An option that gains if the share rises"),
+        ("Put", "An option that gains if the share falls"),
+        ("Who bet on what", "Every trade has a buyer and a seller, and the data doesn't say who started it. Many calls can mean that people expect a rise, or that owners sell calls to earn money"),
+        ("Half of a trade", "A large trade is often one part of a bigger plan, such as insurance for shares someone owns. The other part doesn't show"),
+        ("Contracts that end soon", "They are new every week, so more of them trade than were open almost every time. The ones that end later are the rarer sight"),
+        ("It is not advice", "Unusual activity is a reason to look closer, not to buy. Whoever buys an option can lose everything they paid"),
+    ], "What this can and can't tell you")
+
+
+def draw_option_activity():
+    book = _live().current()
+    lead = "Option contracts that traded more in one day than usual, and which stocks they are about."
+    if not book:
+        with blocks.block("intro"):
+            data.page_title("Unusual options", lead)
+            st.info("The first day appears here once the next trading day opens, at 9:30 AM New York time.")
+        return
+    sessions = {session["day"]: session for session in book["sessions"]}
+    with blocks.block("intro"):
+        data.page_title("Unusual options", lead)
+        if st.session_state.get("oa_day") not in sessions:
+            st.session_state.pop("oa_day", None)
+        day = next(iter(sessions))
+        if len(sessions) > 1:
+            day = st.segmented_control("Day", list(sessions), format_func=_day_name, default=day, required=True, key="oa_day", label_visibility="collapsed")
+        session = sessions[day]
+        st.html(f'<p class="block-note">All of {_day_name(day)}. Each day appears here once the next trading day opens.</p>')
+        with st.container(horizontal=True, vertical_alignment="center"):
+            kind = st.segmented_control("Kind", [SHARES, FUNDS], default=SHARES, required=True, key="oa_kind", label_visibility="collapsed")
+            side = st.segmented_control("Calls or puts", ["Both", "Calls", "Puts"], default="Both", required=True, key="oa_side", label_visibility="collapsed")
+            ends = st.selectbox("End date", [ANY, SOON, LATER], key="oa_ends", label_visibility="collapsed", width=200, filter_mode=None)
+        _draw_limits()
+    table = _pick(_measure(book["taken"], day, session), kind, side, ends)
+    if table.empty:
+        with blocks.block("option_none"):
+            st.info("Nothing unusual with these choices.")
+    else:
+        _draw_stocks(table, kind)
+        _draw_contracts(table, kind)

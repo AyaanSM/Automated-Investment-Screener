@@ -43,6 +43,7 @@ MENU = {  # everything else
         Item("Build your own", "edit_note", "Screener", {"view": "build"}),
         Item("Scan match", "join_inner", "Screener", {"view": "match"}),
         Item("Smart Money", "account_balance", "Smart Money"),
+        Item("Unusual options", "bolt", "Unusual options"),
         Item("Option strategies", "call_split", "Strategies", {"kind": "options"}),
         Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),

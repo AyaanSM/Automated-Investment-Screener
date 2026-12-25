@@ -45,6 +45,7 @@ from landing_view import draw_landing
 from listings_view import draw_listings
 from markets_view import draw_markets
 from methodology_view import draw_methodology
+from option_activity_view import draw_option_activity
 from owners_view import draw_owners
 from portfolio_view import draw_portfolio
 from privacy_view import draw_privacy
@@ -255,6 +256,10 @@ def smart_money_page():
     draw_smart_money(COLORS)
 
 
+def option_activity_page():
+    draw_option_activity()
+
+
 def filings_page():
     draw_filings_page()
 
@@ -293,6 +298,7 @@ PAGES = {
     "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
     "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
     "Smart Money": st.Page(smart_money_page, title="Smart Money", url_path="smart-money"),
+    "Unusual options": st.Page(option_activity_page, title="Unusual options", url_path="unusual-options"),
     "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
     "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),
