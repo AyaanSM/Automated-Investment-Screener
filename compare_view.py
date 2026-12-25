@@ -99,7 +99,7 @@ def draw_compare(colors):
     with blocks.block("table", "Side by side", "The best value in each row is in green."):
         section = st.segmented_control("Metrics", list(SECTIONS), default="Valuation", required=True, key="compare_section", label_visibility="collapsed")
         shown, best = side_by_side(table, tickers, section)
-        bold = f"color: {colors['accent']}; font-weight: 700"
+        bold = f"color: {colors['accent']}; font-weight: 600"
         styled = shown.style.apply(lambda row: [bold if t == best[shown.index.get_loc(row.name)] else "" for t in shown.columns], axis=1)
         tables.draw(styled, row_height=36, height=36 * (len(shown) + 1) + 3, column_config={
             "Metric": st.column_config.TextColumn(width=190), **{t: st.column_config.TextColumn(help=table.at[t, "company"]) for t in tickers},
