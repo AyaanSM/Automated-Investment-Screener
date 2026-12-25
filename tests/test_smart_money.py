@@ -72,7 +72,7 @@ def test_a_slip_in_one_report_is_corrected():
 
 
 def test_a_symbol_that_moved_to_another_company_is_dropped():
-    old = lines(("9", "NVDA", "Old company", "", 10, 7.3))  # $0.73 a share against $100
+    old = lines(("9", "NVDA", "Old company", "", 10, 74.0))  # $7.40 a share against $100
     assert settled(*((who, "now", old) for who in "abc"))["ticker"].tolist() == ["", "", ""]
 
 
