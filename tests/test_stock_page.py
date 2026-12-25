@@ -1,0 +1,215 @@
+"""Checks the key numbers, descriptions and headlines on a stock's page. No network needed."""
+
+import io
+import sys
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import company_news as news
+import company_text
+import fetch_about
+import fetch_estimates
+import fetch_news
+import relative_returns as relative
+import stock_facts as facts
+
+TODAY = pd.Timestamp("2026-12-31")
+NOW = 1_800_000_000
+
+
+def expected(**changes):
+    return pd.Series({
+        "lastSales": 80.0, "lastEps": 4.0, "thisEnd": "2027-12-31", "thisSales": 100.0, "thisEps": 5.0,
+        "nextEnd": "2028-12-31", "nextSales": 120.0, "nextEps": 10.0, **changes,
+    })
+
+
+def stock(**changes):
+    return pd.Series({
+        "sector": "Energy", "price": 50.0, "marketCap": 1000.0, "totalDebt": 300.0, "totalCash": 100.0, "enterpriseValue": 1200.0,
+        "totalRevenue": 90.0, "ebitda": 60.0, "trailingPE": 12.0, "priceToBook": -2.0, **changes,
+    })
+
+
+# ---------------------------------------------------------------- key numbers
+
+
+def test_next_twelve_months_mixes_the_two_years():
+    assert facts.next_twelve_months(100, 120, "2027-12-31", TODAY) == pytest.approx(100, abs=0.1)
+    assert facts.next_twelve_months(100, 120, "2027-07-01", TODAY) == pytest.approx(110, abs=0.2)
+    assert facts.next_twelve_months(100, 120, "2026-12-01", TODAY) == 120  # that year is over, so only the next one counts
+    assert np.isnan(facts.next_twelve_months(100, np.nan, "2027-07-01", TODAY))
+
+
+def test_valuation():
+    out = facts.valuation(stock(), expected(), TODAY)
+    assert out["P/E"] == (12, pytest.approx(10, abs=0.1))
+    assert out["EV / Sales"] == (pytest.approx(1200 / 90), pytest.approx(12, abs=0.1))
+    assert out["EV / EBITDA"][0] == 20 and np.isnan(out["EV / EBITDA"][1])
+    assert np.isnan(out["Price / Book"][0])  # more debts than assets
+
+
+def test_multiples_that_would_mislead_are_left_out():
+    assert np.isnan(facts.valuation(stock(), expected(thisEps=-1.0, nextEps=-1.0), TODAY)["P/E"][1])
+    # Analysts count sales here that Yahoo doesn't.
+    assert np.isnan(facts.valuation(stock(), expected(lastSales=200.0), TODAY)["EV / Sales"][1])
+    assert np.isnan(facts.enterprise_value(stock(sector="Financials", ebitda=np.nan)))
+    assert facts.enterprise_value(stock(sector="Financials")) == 1200  # such as a card network
+    assert facts.valuation(stock(), None, TODAY)["P/E"][0] == 12
+
+
+def test_a_company_value_that_missed_a_kind_of_shares_is_worked_out_again():
+    assert facts.enterprise_value(stock(enterpriseValue=400.0)) == 1200
+    assert facts.enterprise_value(stock(enterpriseValue=1900.0)) == 1900  # minority owners can add a lot
+
+
+def test_estimates_and_their_growth():
+    last, this, following = facts.estimates(expected())
+    assert (last.name, this.name, following.name) == ("FY 2026", "FY 2027", "FY 2028")
+    assert not last.forecast and np.isnan(last.sales_growth)
+    assert this.sales_growth == pytest.approx(0.25) and following.eps_growth == pytest.approx(1.0)
+    assert np.isnan(facts.estimates(expected(lastEps=-1.0))[1].eps_growth)  # a percentage after a loss means nothing
+    assert facts.fiscal_year("2027-01-02") == "FY 2026"
+    assert facts.estimates(None) == [] and facts.estimates(expected(thisEnd=np.nan)) == []
+
+
+def test_new_company_without_a_past_year():
+    years = facts.estimates(expected(lastSales=np.nan, lastEps=np.nan))
+    assert [year.name for year in years] == ["FY 2027", "FY 2028"] and np.isnan(years[0].sales_growth)
+
+
+def test_price_only_uses_the_same_days_as_the_other_returns():
+    index = pd.bdate_range(end="2026-12-23", periods=270)
+    closes = pd.DataFrame({"A": np.linspace(100, 200, 270), "NEW": [np.nan] * 218 + [10.0] * 52}, index=index)
+    out = relative.price_only(closes)
+    whole, _ = relative.against_market(closes, pd.DataFrame(), closes["A"])
+    for own, total in (("price1m", "return1m"), ("price3m", "return3m"), ("priceYtd", "returnYtd"), ("price1y", "return1y")):
+        assert out.at["A", own] == pytest.approx(whole.at["A", total])
+    assert np.isnan(out.at["NEW", "price1y"]) and out.at["NEW", "price1m"] == 0
+
+
+def test_reading_estimates():
+    row = fetch_estimates.parse("X", {
+        "assetProfile": {"companyOfficers": [{"name": "Mr. Old  Boss", "title": "Former CEO"}, {"name": "Ms. Ann  Lee", "title": "President & CEO"}]},
+        "earningsTrend": {"trend": [
+            {"period": "0q", "endDate": "2026-12-31"},
+            {"period": "0y", "endDate": "2027-01-31", "revenueEstimate": {"avg": 5, "yearAgoRevenue": {"raw": 4}}, "earningsEstimate": {"avg": 1.5, "numberOfAnalysts": 7}},
+            {"period": "+1y", "endDate": "2028-01-31", "revenueEstimate": {"avg": 6, "revenueCurrency": "EUR"}, "earningsEstimate": {"avg": 2}},
+        ]},
+    })
+    assert row["chief"] == "Ann Lee" and row["lastSales"] == 4 and row["thisAnalysts"] == 7
+    assert "nextSales" not in row and row["nextEps"] == 2
+
+
+# ---------------------------------------------------------------- descriptions
+
+
+def test_wikipedia_article_has_to_be_about_the_company():
+    text = "Apple Inc. is an American technology company based in Cupertino."
+    assert company_text.fits("Apple Inc.", "Apple Inc.", text)
+    assert not company_text.fits("Apple Inc.", "Apple", "An apple is the round, edible fruit of an apple tree.")
+    assert not company_text.fits("United Rentals", "United Airlines", "United Airlines is an American airline.")
+    assert not company_text.fits("Linear Corp", "Linear Corp", "Linear Corp was an American company that made chips.")
+
+
+def test_description_leaves_out_what_goes_out_of_date():
+    text = company_text.shorten(
+        "Acme Inc. (NYSE: ACM) is an American company that makes tools for homes and factories in many countries. "
+        "In 2023, it had revenue of $5 billion. It sells saws, drills and ladders through hardware stores and on its own website."
+    )
+    assert text.startswith("Acme Inc. is an American company") and "2023" not in text and "NYSE" not in text
+
+
+def test_best_article_wins_and_a_missing_one_gives_nothing():
+    pages = {"Acme": ("Acme", "Acme is an American company that makes tools for homes and factories. " * 4)}
+    row = fetch_about.describe("Acme Inc.", {"Acme"}, set(), pages)
+    assert row["title"] == "Acme" and row["url"] == "https://en.wikipedia.org/wiki/Acme"
+    assert fetch_about.describe("Acme Inc.", {"Other"}, set(), pages) is None
+
+
+# ---------------------------------------------------------------- headlines
+
+COMPANIES = {
+    "NKE": "Nike, Inc.", "AAPL": "Apple Inc.", "TGT": "Target Corporation", "TSN": "Tyson Foods", "GOOGL": "Alphabet Inc. (Class A)",
+    "NWSA": "News Corp (Class A)", "LUV": "Southwest Airlines", "SYRE": "Spyre Therapeutics",
+}
+
+
+@pytest.mark.parametrize("title, found", [
+    ("Nike's comeback plan is starting to show results", {"NKE"}),
+    ("Apple stock climbs to a record after strong holiday sales", {"AAPL"}),
+    ("How to bake the best apple pie this winter", set()),
+    ("Apple picking season starts early in Vermont", set()),
+    ("Analysts lift their price target on Google and Nike", {"GOOGL", "NKE"}),
+    ("Target Stock Is Up About 66% in 2026", {"TGT"}),
+    ("Tyson Fury announces his next opponent", set()),
+    ("Good news for savers as rates stay high", set()),
+    ("The southwest is getting drier, a new study says", set()),
+    ("Why shares of this shoe maker (NKE) fell on Tuesday", {"NKE"}),
+])
+def test_which_companies_a_headline_names(title, found):
+    assert news.Finder(COMPANIES).find(title) == found
+
+
+def article(title, domain="cnbc.com", hours=1, link="https://www.cnbc.com/a"):
+    return {"title": title, "domain": domain, "link": link, "time": NOW - hours * 3600}
+
+
+def test_headlines_are_cleaned_and_kept_once():
+    out = news.add({}, [
+        article("Nike raises its outlook for the year | CNBC", hours=5),
+        article("Nike raises its outlook for the year", "aol.com", hours=1),  # the same story on another site
+        article("Nike investors have opportunity to lead class action lawsuit", "prnewswire.com"),
+        article("Nike opens a store in a place nobody expected", "unknown.example"),
+        article("Nike signs a new sponsorship deal with a league", hours=24 * 60),
+        article("Spyre Therapeutics Inc. (SYRE)", "insidermonkey.com"),
+    ], news.Finder(COMPANIES), NOW)
+    assert list(out) == ["NKE"]
+    assert [(item["title"], item["publisher"]) for item in out["NKE"]] == [("Nike raises its outlook for the year", "CNBC")]
+
+
+def test_top_prefers_business_news_and_several_publishers():
+    listed = [{"title": f"Nike story number {i}", "publisher": publisher, "link": "", "time": NOW - i} for i, publisher in
+              enumerate(["Fox News", "CNBC", "CNBC", "CNBC", "Forbes", "Fortune", "MarketWatch"])]
+    shown = news.top(listed)
+    assert len(shown) == 5 and "Fox News" not in {item["publisher"] for item in shown}
+    assert [item["publisher"] for item in shown].count("CNBC") == 2
+    assert shown == sorted(shown, key=lambda item: -item["time"])
+    assert len(news.top(listed[1:4])) == 3  # one publisher is better than an empty list
+
+
+def test_ago():
+    assert news.ago(NOW - 60, NOW) == "less than an hour ago"
+    assert news.ago(NOW - 3600, NOW) == "1 hour ago" and news.ago(NOW - 86400 * 3, NOW) == "3 days ago"
+    assert news.ago(NOW - 86400 * 10, NOW) == "January 5"
+
+
+def test_saved_news_survives_a_round_trip(tmp_path):
+    saved = {"until": NOW, "news": {"NKE": []}}
+    (tmp_path / "news.gz").write_bytes(news.pack(saved))
+    assert news.read_local(tmp_path / "news.gz") == saved
+    (tmp_path / "news.gz").write_bytes(b"broken")
+    assert news.read_local(tmp_path / "news.gz") is None
+    assert news.newest(None, {"until": 1}, {"until": 2}) == {"until": 2} and news.newest(None) is None
+
+
+def test_reading_a_gdelt_file():
+    def line(domain, link, title):
+        cells = [""] * 27
+        cells[1], cells[3], cells[4], cells[26] = "20261224103000", domain, link, f"<PAGE_TITLE>{title}</PAGE_TITLE>"
+        return "\t".join(cells)
+
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w") as folder:
+        folder.writestr("a.csv", "\n".join([
+            line("cnbc.com", "https://www.cnbc.com/a", "Levi&amp;#x2019;s profit rises"), line("other.example", "https://other.example", "x"),
+            line("cnbc.com", "javascript:alert(1)", "Bad link"), "short line",
+        ]))
+    [item] = fetch_news.parse(raw.getvalue())
+    assert item["title"] == "Levi’s profit rises" and pd.Timestamp(item["time"], unit="s") == pd.Timestamp("2026-12-24 10:30")

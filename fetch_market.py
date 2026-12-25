@@ -363,6 +363,7 @@ def refresh_closes():
         return False
     source.save_daily_prices(prices)
     source.save_csv(fund_prices, source.DATA_DIR / "fund_prices.csv", index=True)
+    source.save_price_returns(prices)
     source.save_commodities()
     print(f"Saved closes through {prices.index[-1]}")
     return True

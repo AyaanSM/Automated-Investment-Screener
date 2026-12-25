@@ -69,6 +69,16 @@ the same test to every stock shown in the shortlist.
             f"""
 Click any row in a table, or use the search at the top of every page. The page has its own address, so you can share it.
 
+- **About** is shortened from the company's article on Wikipedia, which volunteers write. Sentences with yearly figures or
+  rankings are left out, because they go out of date. A company without a matching article gets a few plain facts instead.
+- **Latest news** comes from the [GDELT Project](https://www.gdeltproject.org/), a public list of news articles, and is
+  updated every hour. A headline is picked when a known publisher names the company in it. Some large publishers, such as
+  Reuters and Bloomberg, aren't in that list. When there is little news, the company's own announcements to the SEC fill the list.
+- **Next 12 months** mixes what analysts expect for this fiscal year and the next, by how much of this year is left. Forecasts
+  come from Yahoo Finance, reach two years ahead and are often too hopeful. Analysts leave out one-off costs, so the
+  two P/E columns aren't measured in quite the same way. EV / EBITDA has no free forecast.
+- **Enterprise value** isn't shown for banks and insurers, because debt and cash are what they trade in.
+- **Performance returns** use the same days for both rows, so the gap between them is what dividends added.
 - **Quarterly results, Profit & Loss, Balance Sheet and Cash Flows** come from SEC filings, restated where the company
   restated them. Years after a merger or spin-off may not compare with the years before. A figure filed under an
   unusual label is left blank, not guessed. Annual reports leave out the fourth quarter, so it is the year less the
