@@ -1,151 +1,34 @@
 """The Portfolio page. Only drawing happens here; the math is in portfolio_engine.py."""
 
 import html
-from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
-import browser_store
+import market_board
+import portfolio_book as book
+import portfolio_editor as editor
 import portfolio_engine as xray
-import today_view
+import portfolio_store as store
+import site_chart
+import stock_view
 import tool_data as data
-from funds_engine import FACTS as FUND_FACTS
-from market_today import session_date
 from screener_engine import flag_concentration_risk
+from today_view import REDRAW_EVERY
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-FUNDS_FILE = DATA_DIR / "funds.csv"
-FUND_HOLDINGS_FILE = DATA_DIR / "fund_holdings.csv"
-FUND_PRICES_FILE = DATA_DIR / "fund_prices.csv"
-
-UNITS = {"Shares": "shares", "Dollars": "dollars", "Percent": "percent"}
-EXAMPLE = "VOO 30%\nNVDA 15%\nAAPL 12%\nMSFT 10%\nAVGO 8%\nJPM 8%\nBAC 7%\nCOST 5%\nXOM 5%"
 MAX_BARS = 12
 CLOSEST_PAIRS = 8
 DOMINANT_RISK = 0.5  # one holding causing this share of the risk is worth a sentence
-FULL_TOTAL = 0.02  # percentages within two points of 100% need no comment
-
-
-# The files' modified times are part of the cache key, so refreshed data is picked up at once.
-@st.cache_data(show_spinner=False)
-def load_funds(modified):
-    read = {"keep_default_na": False, "na_values": [""]}
-    # What is left is the name, the share in stocks and one column per sector, as portfolio_engine.py expects.
-    funds = pd.read_csv(FUNDS_FILE, **read).set_index("ticker").drop(columns=list(FUND_FACTS), errors="ignore")
-    holdings = pd.read_csv(FUND_HOLDINGS_FILE, **read)
-    prices = pd.read_csv(FUND_PRICES_FILE, index_col="date", parse_dates=["date"])
-    return funds, holdings, prices
+CHART_HEIGHT = 380
+GROWTH, RISK = "Against the market", "Risk check"
+MARKET_NAME = "S&P 500 fund (SPY)"
 
 
 def name_list(names):
     names = [f"<b>{html.escape(name)}</b>" for name in names]
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-
-
-SAVED = "portfolio"  # its name in the visitor's browser
-MOST_TEXT = 20_000
-
-
-def restore():
-    """Bring back the portfolio this browser kept, unless the visitor already typed something. Call it before the form."""
-    saved = browser_store.read(SAVED, {})
-    if st.session_state.get("portfolio_restored") or not browser_store.is_ready(SAVED):
-        return
-    st.session_state["portfolio_restored"] = True
-    if (st.session_state.get("xray_text") or "").strip() or not isinstance(saved, dict):
-        return
-    if isinstance(saved.get("text"), str) and saved.get("unit") in UNITS:
-        st.session_state["xray_text"], st.session_state["xray_unit"] = saved["text"][:MOST_TEXT], saved["unit"]
-
-
-def remember():
-    """Keep what was typed in the visitor's browser. The example isn't theirs, so it isn't kept."""
-    text = (st.session_state.get("xray_text") or "").strip()
-    if text != EXAMPLE:
-        browser_store.write(SAVED, {"text": text, "unit": st.session_state.get("xray_unit") or "Shares"})
-
-
-def fund_table():
-    """load_funds with the files as they are now."""
-    return load_funds(tuple(file.stat().st_mtime_ns for file in (FUNDS_FILE, FUND_HOLDINGS_FILE, FUND_PRICES_FILE)))
-
-
-def quotes(fund_prices):
-    """The newest price and today's change of every stock and fund. A fund whose newest price is older than the
-    stocks' has no change, because yesterday's would be passed off as today's."""
-    snapshot = today_view.latest()
-    table = pd.DataFrame({"price": fund_prices.ffill().iloc[-1], "change": fund_prices.iloc[-1] / fund_prices.iloc[-2] - 1})
-    if snapshot is None:
-        return table
-    if fund_prices.index[-1].date() != pd.Timestamp(session_date(snapshot)).date():
-        table["change"] = float("nan")
-    live = pd.DataFrame([*snapshot["stocks"], *snapshot.get("funds", [])]).set_index("ticker")[["price", "change"]]
-    live = live.dropna(subset="price").astype(float)
-    return pd.concat([live, table[~table.index.isin(live.index)]])
-
-
-def use_example():
-    st.session_state["xray_text"] = EXAMPLE
-    st.session_state["xray_unit"] = "Percent"
-
-
-def clear_example():
-    """Start with an empty form if it still holds the example."""
-    if (st.session_state.get("xray_text") or "").strip() == EXAMPLE:
-        st.session_state["xray_text"], st.session_state["xray_unit"] = "", "Shares"
-
-
-def draw_input(on_run):
-    """The form. Returns the pasted text and what its plain numbers mean."""
-    # Once there is something to show, the results lead and the form folds away.
-    filled = bool((st.session_state.get("xray_text") or "").strip())
-    if filled:
-        with st.expander("Change your holdings", icon=":material/edit:"):
-            return _draw_form(on_run)
-    return _draw_form(on_run)
-
-
-def _draw_form(on_run):
-    with st.form("xray", border=False):
-        text = st.text_area(
-            "Your holdings, one per line", key="xray_text", height=190, max_chars=MOST_TEXT,
-            placeholder="AAPL 10 @ 150\nMSFT 5\nVOO 12.5\nEli Lilly 3",
-            help="Add @ and the price you paid for each share to see your total gain or loss on the home page.",
-        )
-        unit = st.segmented_control(
-            "The numbers are", list(UNITS), default="Shares", key="xray_unit", required=True,
-            help="A $ or % sign on a line wins over this. Leave the numbers out to weigh everything equally.",
-        )
-        run, example, _ = st.columns([1.3, 1.3, 4])
-        run.form_submit_button("X-ray my portfolio", type="primary", width="stretch", on_click=lambda: (remember(), on_run()))
-        example.form_submit_button("Try an example", width="stretch", on_click=use_example)
-    st.caption("Your holdings stay in this browser, so they're here on your next visit. Offherd doesn't keep a copy or send them to anyone.")
-    return text or "", UNITS[unit]
-
-
-def draw_problems(problems, stated_total, unused):
-    """Say what was left out, so that a partial result is never mistaken for the whole portfolio."""
-    if problems:
-        listed = "; ".join(f"**{_plain(entry)}** ({reason})" for entry, reason in problems)
-        st.warning(
-            f"Left out: {listed}. The results below cover the rest. The X-ray knows about 1,200 US stocks "
-            "and 65 popular funds.", icon=":material/info:",
-        )
-    if stated_total is not None and abs(stated_total - 1) > FULL_TOTAL:
-        st.caption(f"Your percentages add up to {stated_total:.0%}, so they were scaled to 100%.")
-    if unused:
-        st.caption(
-            f"Too little price history to measure risk: {', '.join(unused)}. "
-            "They still count in the sector and company shares."
-        )
-
-
-def _plain(text):
-    """Keep pasted text from being read as Markdown."""
-    return "".join(f"\\{c}" if c in r"\`*_{}[]()#+-.!|~$:<>&" else c for c in text[:60])
 
 
 def describe(weights, risk, market_volatility, groups, crowded, sectors, market, companies):
@@ -266,13 +149,13 @@ def draw_ideas(risk, prices, candidates, crowded, held):
             "Loosen a filter or pick another strategy to test more."
         )
         return
-    st.dataframe(
+    stock_view.draw_clickable(
         pd.DataFrame({
             "Ticker": ideas["ticker"], "Company": ideas["company"], "Sector": ideas["sector"],
             "Score": ideas["compositeScore"], "Moves with yours": ideas["correlation"],
             "Swings after": (ideas["volatility"] / risk["volatility"] - 1) * 100,
         }),
-        hide_index=True,
+        "portfolio_ideas", row_height=40,
         column_config={
             "Score": st.column_config.NumberColumn(format="%.0f", help="Score under your chosen strategy"),
             "Moves with yours": st.column_config.NumberColumn(
@@ -292,39 +175,18 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     )
 
 
-def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
-    """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
-    restore()
-    with blocks.block("intro"):
-        data.page_title("Portfolio", "Enter what you own to see which holdings are the same bet, and what could balance them.")
-        text, unit = draw_input(on_run)
-    try:
-        funds, fund_holdings, fund_prices = load_funds(
-            tuple(file.stat().st_mtime_ns for file in (FUNDS_FILE, FUND_HOLDINGS_FILE, FUND_PRICES_FILE))
-        )
-    except FileNotFoundError:
-        st.info("**No fund data yet.** Run `python fetch_funds.py` to create it.")
-        return
-    if not text.strip():
-        return
-
+def draw_risk_check(lots, stocks, prices, passing, limit, colors):
+    """What the holdings have in common. Custom holdings have no past prices, so they aren't part of it."""
+    funds, fund_holdings, fund_prices = store.fund_table()
     names = {**stocks.set_index("ticker")["company"].to_dict(), **funds["name"].to_dict()}
     # Only days in both files, in case one refresh ran later than the other.
     prices = prices.join(fund_prices, how="inner")
-    rows, problems = xray.parse_holdings(text, names, unit)
-    try:
-        weights, more, stated_total = xray.compute_weights(rows, prices.ffill().iloc[-1])
-    except ValueError as error:
-        st.warning(f"{error} Use one or the other.", icon=":material/info:")
-        return
-    problems += more
+    listed = [lot for lot in lots if not book.is_custom(lot) and lot["ticker"] in names]
+    weights, _, _ = xray.compute_weights(book.as_rows(listed), prices.ffill().iloc[-1])
     returns = xray.aligned_returns(prices, weights.index)
-    unused = [ticker for ticker in weights.index if ticker not in returns.columns]
-    draw_problems(problems, stated_total, unused if len(returns.columns) else [])
-    if weights.empty:
-        return
     if returns.empty:
-        st.info("None of these holdings has enough price history to measure yet.")
+        with blocks.block("summary", "Nothing to check yet"):
+            st.markdown("The risk check needs at least one stock or fund with six months of prices.")
         return
 
     risk = xray.measure_risk(weights, returns)
@@ -339,6 +201,10 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     title, points = describe(weights, risk, market_volatility, groups, crowded, sectors, market, companies)
     with blocks.block("summary", title):
         st.html(f"<style>.px-points {{margin: 0; padding-left: 1.2rem; line-height: 1.6;}} .px-points li {{margin: 0 0 .35rem;}}</style>{points}")
+        if unused := [ticker for ticker in weights.index if ticker not in returns.columns]:
+            st.caption(f"Too little price history to measure risk: {', '.join(unused)}. They still count in the sector and company shares.")
+        if any(book.is_custom(lot) for lot in lots):
+            st.caption("Custom holdings aren't part of this check, because we have no past prices for them.")
         blocks.words([
             ("Holding", "One stock or fund that you own"),
             ("They act like", "How many truly separate bets you have. Holdings that move together count as fewer"),
@@ -353,7 +219,7 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     if len(returns.columns) > 1:
         with blocks.block("pairs", "Your closest pairs", "Holdings that tend to rise and fall on the same days."):
             draw_pairs(returns, names, limit)
-    with blocks.block("ideas", "What could balance it", "Stocks that moved differently from yours over the past year."):
+    with blocks.block("ideas", "What could balance it", "Stocks that moved differently from yours over the past year. Click one to open its page."):
         draw_ideas(risk, prices, passing, crowded, weights.index)
     st.caption(
         f"Based on {len(returns)} trading days through {returns.index.max():%B %d, %Y}. "
@@ -361,9 +227,218 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     )
 
 
+# ---------------------------------------------------------------- the overview
+
+def draw_styles(colors):
+    down = market_board.FALLING["light" if colors["surface"] == "#ffffff" else "dark"]
+    st.html(f"""<style>
+[data-testid="stMain"] > * > [data-testid="stVerticalBlock"] > :has(> .st-key-browser-store-portfolio) {{position: absolute;}}
+.pf-tag {{display: inline-block; background: {colors['tint']}; color: {colors['accent']}; border-radius: 999px; font-family: Inter, sans-serif;
+  font-size: 1rem; font-weight: 600; letter-spacing: 0; padding: .3rem .9rem; margin-left: .7rem; vertical-align: middle;}}
+.pf-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1.2rem 1rem; margin-top: .4rem; font-variant-numeric: tabular-nums;}}
+.pf-facts span {{display: block; color: {colors['muted']}; font-size: 1rem;}}
+.pf-facts b {{display: block; font-size: 1.3rem; font-weight: 600; letter-spacing: -.015em; line-height: 1.5; white-space: nowrap;}}
+.pf-facts div:first-child b {{font-size: 2.1rem; line-height: 1.2; letter-spacing: -.03em;}}
+.pf-facts small {{display: block; color: {colors['muted']}; font-size: .94rem;}}
+.pf-up {{color: {colors['accent']};}}
+.pf-down {{color: {down};}}
+.pf-empty {{text-align: center; padding: 3.5rem 1rem .6rem;}}
+.pf-empty h1 {{font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; padding: 0; margin: 0 0 .3rem;}}
+.pf-empty p {{color: {colors['muted']}; font-size: 1.05rem; margin: 0;}}
+.st-key-portfolio_start {{max-width: 27rem; margin: 0 auto; padding-bottom: 3rem;}}
+</style>""")
+    return down
+
+
+def dollars(value, sign=False):
+    lead = ("+" if value >= 0 else "\u2212") if sign else ""
+    return f"{lead}${abs(value):,.{0 if abs(value) >= 100_000 else 2}f}"
+
+
+def percent(change):
+    return f"{'+' if change >= 0 else chr(0x2212)}{abs(change):.2%}"
+
+
+def _fact(label, value, move=None, note=""):
+    tone = "" if move is None or abs(move) < 0.00005 else ' class="pf-up"' if move > 0 else ' class="pf-down"'
+    return f"<div><span>{label}</span><b{tone}>{value}</b>{f'<small>{note}</small>' if note else ''}</div>"
+
+
+def _closes(lots):
+    """Every daily close on file for each holding, adjusted for splits and dividends."""
+    found = {lot["ticker"]: data.load_bars(lot["ticker"]) for lot in lots if not book.is_custom(lot)}
+    return {ticker: bars["close"] for ticker, bars in found.items() if len(bars)}
+
+
+def draw_facts(lots, table, totals, closes):
+    facts = [_fact("Total value", dollars(totals["value"]))]
+    if totals["change"] is not None:
+        facts.append(_fact("Today", f"{dollars(totals['gain'], sign=True)} ({percent(totals['change'])})", totals["change"]))
+    if totals["paid_gain"] is not None:
+        part = f"on {totals['paid_count']} of {len(table)} holdings" if totals["paid_count"] < len(table) else ""
+        facts.append(_fact("Total gain or loss", f"{dollars(totals['paid_gain'], sign=True)} ({percent(totals['paid_change'])})", totals["paid_change"], part))
+    market = data.load_bars(xray.BENCHMARK)
+    if len(market) and (against := book.against_market(lots, closes, market["close"])):
+        yours, theirs, counted = against
+        gap = (yours - theirs) * 100
+        part = f", on {counted} of {len(lots)} purchases" if counted < len(lots) else ""
+        facts.append(_fact(
+            "Against the S&amp;P 500", f"{'+' if gap >= 0 else chr(0x2212)}{abs(gap):.1f} points", gap / 100,
+            f"{yours:+.1%} against {theirs:+.1%}{part}".replace("-", "\u2212"),
+        ))
+    st.html(f'<div class="pf-facts">{"".join(facts)}</div>')
+
+
+def _open_holding(key, tickers, known):
+    cells = st.session_state[key].selection.cells
+    if cells and tickers[cells[0][0]] in known:
+        stock_view.open_stock(tickers[cells[0][0]])
+
+
+def draw_holdings(table, names, known, colors, down):
+    """Every holding in one table. known holds the tickers that have a page of their own."""
+    shown = pd.DataFrame({
+        "Ticker": table.index, "Name": [names.get(ticker, "") for ticker in table.index], "Shares": table["shares"].to_numpy(),
+        "Cost": table["cost"].to_numpy(), "Price": table["price"].to_numpy(), "Today": table["change"].to_numpy() * 100,
+        "Value": table["value"].to_numpy(), "Gain or loss": table["gain"].to_numpy(), "Gain %": table["gainShare"].to_numpy() * 100,
+        "Share of money": table["weight"].to_numpy() * 100,
+    })
+    if table["cost"].isna().all():
+        shown = shown.drop(columns=["Cost", "Gain or loss", "Gain %"])
+    if table["change"].isna().all():
+        shown = shown.drop(columns="Today")
+    tone = lambda value: f"color: {colors['accent']}" if value > 0 else f"color: {down}" if value < 0 else ""
+    signed = [name for name in ("Today", "Gain or loss", "Gain %") if name in shown]
+    # Written out here, because a column format can't put the sign before the dollar
+    styled = shown.style.map(tone, subset=signed).map(lambda _: f"color: {colors['accent']}; font-weight: 600", subset=["Ticker"])
+    styled = styled.format({"Gain or loss": lambda gain: "" if pd.isna(gain) else dollars(gain, sign=True)} if "Gain or loss" in shown else {})
+    number, text, key = st.column_config.NumberColumn, st.column_config.TextColumn, "portfolio_table"
+    st.dataframe(
+        styled, hide_index=True, key=key, on_select=lambda: _open_holding(key, list(table.index), known), selection_mode="single-cell",
+        row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="",
+        column_config={
+            "Ticker": text(width=80), "Name": text(width=190), "Shares": number(format="%,.6g"),
+            "Cost": number(format="$%,.2f", help="What you paid for one share, on average"), "Price": number(format="$%,.2f"),
+            "Today": number(format="%+.2f%%"), "Value": number(format="$%,.2f"), "Gain or loss": number(help="Since you bought, without dividends"),
+            "Gain %": number(format="%+.1f%%"),
+            "Share of money": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=float(max(shown["Share of money"].max(), 1)), color="primary"),
+        },
+    )
+
+
+@st.fragment(run_every=REDRAW_EVERY)
+def draw_worth(lots, stocks, example, colors, down):
+    """The top of the page and the table, which follow the market while it is open."""
+    if "open_stock" in st.session_state:  # a click only redraws this part, and only the whole page can go elsewhere
+        st.rerun()
+    names, quotes = store.market_data(stocks)
+    quotes, names = book.with_custom(lots, quotes, names)
+    table = book.positions(lots, quotes)
+    with blocks.block("worth"):
+        title, change, upload = st.columns([2.6, 1.1, 1.1], vertical_alignment="center")
+        tag = '<span class="pf-tag">Example</span>' if example else ""
+        title.html(f'<h1 class="page-title">My portfolio{tag}</h1>')
+        if change.button("Create my own" if example else "Edit holdings", icon=":material/edit:", type="primary" if example else "secondary", key="portfolio_edit", width="stretch"):
+            editor.start([] if example else None)
+            st.rerun()
+        if upload.button("Upload CSV", icon=":material/upload:", key="portfolio_upload_page", width="stretch"):
+            st.session_state["portfolio_open_upload"] = True
+            st.rerun()
+        if note := st.session_state.get(store.NOTE):
+            st.info(note.replace("$", "\\$"), icon=":material/info:")
+        if missing := sorted({lot["ticker"] for lot in lots} - set(table.index)):
+            st.caption(f"No price for {', '.join(missing)}, so that isn't counted. Edit your holdings to replace them with a custom holding.")
+        if table.empty:
+            return
+        _, totals = xray.measure_value(book.as_rows(lots), quotes)
+        draw_facts(lots, table, totals, _closes(lots))
+    with blocks.block("holdings", "Your holdings", "Click a holding to open its page."):
+        funds = store.fund_table()[0]
+        draw_holdings(table, names, {*stocks["ticker"], *funds.index}, colors, down)
+        if table["partlyPaid"].any():
+            st.caption("Where only some purchases have a cost, the gain covers only those.")
+        st.download_button(
+            "Download as CSV", book.write_csv(lots, names, quotes["price"].to_dict()), "my-portfolio.csv", "text/csv", icon=":material/download:",
+            type="tertiary", on_click="ignore", help="Upload this file on another device to open the same portfolio there.",
+        )
+
+
+def draw_history(lots, colors):
+    """The value of today's shares on every past day, next to the market."""
+    closes = _closes(lots)
+    worth, market = book.value_over_time(lots, closes), data.load_bars(xray.BENCHMARK)
+    if len(worth) < 20 or market.empty:
+        return
+    youngest = max(closes, key=lambda ticker: closes[ticker].index[0])
+    with blocks.block("history", "Your mix against the market", "How the shares you own today would have grown, next to the S&amp;P 500, with dividends."):
+        lines = pd.DataFrame({"Your holdings": worth, MARKET_NAME: market["close"]}).dropna()
+        site_chart.lines(lines, colors, "portfolio_history", height=CHART_HEIGHT)
+        note = f"Starts on {worth.index[0]:%B} {worth.index[0].day}, {worth.index[0].year}, when {youngest} has its first price. " if len(closes) > 1 else ""
+        custom = "Custom holdings aren't in it. " if any(book.is_custom(lot) for lot in lots) else ""
+        st.caption(
+            f"{note}{custom}This isn't your own record: it assumes you held today's shares all along. "
+            "People tend to own what has already done well, which makes the line look better than the choices were."
+        )
+
+
+def _options(stocks):
+    """What the ticker box offers, the largest companies first and then the largest funds."""
+    funds = data.load("fund_list").sort_values("assets", ascending=False)
+    return [
+        *((row.ticker, row.company, "stock") for row in stocks.sort_values("marketCap", ascending=False).itertuples()),
+        *((ticker, name, "fund" if kind == "Mutual fund" else "etf") for ticker, name, kind in zip(funds["ticker"], funds["name"], funds["kind"])),
+    ]
+
+
+def draw_start(names, quotes):
+    with blocks.block("start"):
+        st.html('<div class="pf-empty"><h1>Add positions to get started</h1><p>Add tickers one by one, or upload them all from a CSV file.</p></div>')
+        with st.container(key="portfolio_start"):
+            upload, add = st.columns(2)
+            with upload:
+                editor.upload_button(names, quotes, "start")
+            add.button("Add ticker", icon=":material/add:", type="primary", key="portfolio_first", on_click=editor.start, width="stretch")
+            with st.container(horizontal=True, horizontal_alignment="center"):
+                st.button("See an example first", type="tertiary", key="portfolio_see_example", on_click=lambda: st.session_state.update(portfolio_example=True))
+
+
+def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
+    """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
+    down = draw_styles(colors)
+    editor.draw_styles(colors)
+    store.restore(stocks)
+    if not store.is_ready():  # the browser answers within a moment, and the page runs again
+        with blocks.block("start"):
+            data.page_title("My portfolio", "Opening your portfolio.")
+        return
+    try:
+        names, quotes = store.market_data(stocks)
+    except FileNotFoundError:
+        data.missing("fetch_funds.py")
+        return
+    if st.session_state.pop("portfolio_open_upload", False):
+        editor.open_upload(names, quotes)
+    if editor.is_open():
+        editor.draw_editor(_options(stocks), names, quotes, on_save)
+        return
+    lots = store.lots()
+    example = not lots and st.session_state.get("portfolio_example", False)
+    if example:
+        lots = store.example()
+    if not lots:
+        draw_start(names, quotes)
+        return
+    draw_worth(lots, stocks, example, colors, down)
+    view = st.segmented_control("Show", [GROWTH, RISK], default=GROWTH, required=True, key="portfolio_view", label_visibility="collapsed")
+    if view == GROWTH:
+        draw_history(lots, colors)
+    else:
+        draw_risk_check(lots, stocks, prices, passing, limit, colors)
+
+
 def draw_portfolio_method():
-    """The X-ray's section of the How it works page."""
-    with st.expander("How the Portfolio X-ray works"):
+    """The Portfolio page's section of the How it works page."""
+    with st.expander("How the Portfolio risk check works"):
         st.markdown(
             f"""
 - **"They act like"** is the number of separate bets: the average volatility of your holdings divided by
@@ -386,8 +461,15 @@ def draw_portfolio_method():
 - **Picking the best of many candidates flatters them.** Expect a smaller effect in the future.
 - **Funds are only partly visible.** Yahoo lists their ten largest holdings, so company totals are a
   minimum, and its fund sectors can differ slightly from the official ones used for stocks.
-- **Coverage is limited** to about 1,200 US stocks and 65 popular funds. Cash, options, crypto coins and
-  short positions aren't included.
+- **Coverage is limited** to about 1,200 US stocks and 105 popular funds. Custom holdings count in the total
+  value but not in the risk check. Options and short positions aren't supported.
 - **Holdings with under {xray.MIN_HISTORY} days of returns** are left out of the risk figures.
+
+**Value and gains**
+
+- **Total gain or loss** is the price now against the cost you entered, without dividends.
+- **Against the S&P 500** covers purchases with both a cost and a date. It takes each stock's return since that day, dividends
+  included, and compares it with the SPY fund over the same days for the same money. It assumes the day's closing price.
+- **Your mix against the market** applies today's shares to past prices. It isn't what you earned.
             """
         )

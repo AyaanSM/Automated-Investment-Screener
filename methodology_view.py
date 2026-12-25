@@ -133,7 +133,7 @@ Click any row in a table, or use the search at the top of every page. The page h
     if counts_visits:
         with st.expander("What this app counts"):
             st.markdown(
-                "Visits, preset changes, exports and X-ray runs are counted with GoatCounter, without cookies. "
+                "Visits, preset changes, exports and saved portfolios are counted with GoatCounter, without cookies. "
                 "Your tickers, holdings and filter settings are never sent."
             )
     with st.expander("Stage 2 roadmap"):
