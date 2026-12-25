@@ -56,6 +56,8 @@ SOURCES = {
     "volume": DATA_DIR / "volume.csv",
     "estimates": DATA_DIR / "estimates.csv",
     "about": DATA_DIR / "about.csv",
+    "calls": DATA_DIR / "calls.csv",
+    "next_call": DATA_DIR / "next_call.csv",
     "price_returns": DATA_DIR / "price_returns.csv",
     "dividends": DATA_DIR / "dividends.csv",
     "splits": DATA_DIR / "splits.csv",
@@ -66,6 +68,7 @@ COMMON = ("commodities",)  # the same for every country
 DATED = ("prices", "funds", "monthly", "monthly_closes", "breadth", "commodities", "fund_monthly")
 EMPTY = {
     "trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS,
+    "calls": ["ticker", "periodEnd", "reported", "eps", "forecast", "currency", "revenue", "profit", "revenueCurrency"],
     "holders": ["ticker", "group", "holder", "role", "reported", "shares", "share", "change"], "ownership": ["ticker", "quarter", "insiders", "institutions", "institutionCount"],
 }
 
@@ -333,6 +336,10 @@ def _row_of(name, ticker):
 
 def estimates_of(ticker):
     return _row_of("estimates", ticker)
+
+
+def next_call_of(ticker):
+    return _row_of("next_call", ticker)
 
 
 def about_company(ticker):
