@@ -46,7 +46,7 @@ def settle(lines, closes):
     splits = pd.Series([history.split_since(then, now) or 1.0 for then, now in zip(usual.fillna(price), close)], index=lines.index)
     expected = usual.fillna(close * splits)
     # A price far from everybody else's comes from a wrong number of shares far more often than from a wrong value
-    wrong = np.abs(np.log(price / expected)) > np.log(history.SAME_PRICE)
+    wrong = np.abs(np.log(price / expected)) > np.log(np.where(usual.notna(), history.SAME_PRICE, 2 * history.SAME_PRICE))  # a spin-off moves the close
     shares = lines["shares"].where(~wrong, lines["value"] / expected)
     return lines.assign(shares=(shares * splits).round())
 
@@ -84,8 +84,9 @@ def action(table):
 
 
 def change(table):
-    """The change in the number of shares, as a fraction. Empty for new holdings."""
-    return (table["shares"] / table["sharesBefore"] - 1).where(table["sharesBefore"] > 0)
+    """The change in the number of shares, as a fraction. Empty for new holdings and for those that stayed the same."""
+    moved = (table["shares"] / table["sharesBefore"] - 1).where(table["sharesBefore"] > 0)
+    return moved.where(moved.abs() > SAME)
 
 
 def latest(quarters):

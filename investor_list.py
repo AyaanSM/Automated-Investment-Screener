@@ -27,12 +27,12 @@ VALUE, GROWTH, ACTIVIST, MACRO, HEALTH, TECH, QUANT, MULTI = (
 MIXED, QUALITY, OWN = "Buys some stocks and bets against others", "Holds a few high-quality companies for years", "A company's own stakes in others"
 
 _ROWS = [
-    ("buffett", "Warren Buffett", "Berkshire Hathaway", QUALITY, 1067983, "Greg Abel, Charlie Munger, Oracle of Omaha"),
+    ("buffett", "Warren Buffett", "Berkshire Hathaway", QUALITY + ". Greg Abel has run it since 2026", 1067983, "Greg Abel, Charlie Munger, Oracle of Omaha"),
     ("druckenmiller", "Stanley Druckenmiller", "Duquesne Family Office", MACRO, 1536411, "Stan"),
     ("ackman", "Bill Ackman", "Pershing Square", ACTIVIST, (2026053, 1336528), "William"),
     ("tepper", "David Tepper", "Appaloosa", MIXED, 1656456, ""),
     ("cohen", "Steve Cohen", "Point72", MULTI, 1603466, "Steven, SAC Capital"),
-    ("dalio", "Ray Dalio", "Bridgewater Associates", MACRO, 1350694, "Raymond"),
+    ("dalio", "Ray Dalio", "Bridgewater Associates", MACRO + ". Its founder no longer runs it", 1350694, "Raymond"),
     ("coleman", "Chase Coleman", "Tiger Global", TECH, 1167483, "Charles, Tiger cub"),
     ("mandel", "Stephen Mandel", "Lone Pine Capital", GROWTH, 1061165, "Steve"),
     ("klarman", "Seth Klarman", "Baupost Group", VALUE, 1061768, ""),
@@ -41,7 +41,7 @@ _ROWS = [
     ("loeb", "Dan Loeb", "Third Point", ACTIVIST, 1040273, "Daniel"),
     ("icahn", "Carl Icahn", "Icahn Enterprises", ACTIVIST, 921669, ""),
     ("soros", "George Soros", "Soros Fund Management", MACRO, 1029160, ""),
-    ("simons", "Jim Simons", "Renaissance Technologies", QUANT, 1037389, "James, RenTech, Medallion"),
+    ("simons", "Jim Simons", "Renaissance Technologies", QUANT + ". Its founder died in 2024", 1037389, "James, RenTech, Medallion"),
     ("griffin", "Ken Griffin", "Citadel Advisors", MULTI, 1423053, "Kenneth"),
     ("englander", "Izzy Englander", "Millennium Management", MULTI, 1273087, "Israel"),
     ("two-sigma", "", "Two Sigma", QUANT, 1179392, "David Siegel, John Overdeck"),

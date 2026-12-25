@@ -110,7 +110,8 @@ def draw_style(c):
 .sm-facts div {{background: {c["stripe"]}; border-radius: 12px; padding: .8rem 1rem;}}
 .sm-facts b {{display: block; font-size: var(--block-title); font-weight: 600; line-height: 1.35;}}
 .sm-facts span {{color: {c["muted"]}; font-size: var(--table);}}
-.sm-news {{margin: .3rem 0 0; padding: 0; list-style: none; line-height: 1.6;}}
+.sm-news {{margin: .3rem 0 0 !important; padding: 0 !important; list-style: none; line-height: 1.6;}}
+.sm-news li {{margin: 0 !important; padding: 0 !important; font-size: var(--text);}}
 .sm-news b {{font-weight: 600;}}
 @media (max-width: 640px) {{.sm-facts {{grid-template-columns: 1fr 1fr; gap: .5rem;}}}}
 </style>
@@ -143,7 +144,7 @@ def _investor_table(investors, table, config):
         if cells := st.session_state["sm_investors"].selection.cells:
             open_investor(table.index[cells[0][0]])
 
-    shown = pd.DataFrame({"Name": [investors[key].name for key in table.index], "Firm": [investors[key].firm for key in table.index],
+    shown = pd.DataFrame({"Name": [investors[key].name for key in table.index], "Firm": [investors[key].firm if investors[key].person else "" for key in table.index],
                           "Style": [investors[key].style for key in table.index]}, index=table.index).join(table)
     tables.draw(shown, hide_index=True, key="sm_investors", on_select=follow, selection_mode="single-cell", row_height=36,
                 height=_table_height(len(shown)), column_config={"Name": st.column_config.TextColumn(width=170), "Firm": st.column_config.TextColumn(width=190), **config})
@@ -257,7 +258,7 @@ def draw_investor(key, investors, holdings, quarters):
                 draw()
         if last["positions"] > len(held):
             st.caption(f"The {len(held):,} largest of {last['positions']:,} are listed.")
-    draw_limits()
+        draw_limits()
 
 
 def draw_limits():
@@ -284,7 +285,7 @@ def draw_shared(holdings, quarters, stocks):
         table = stocks.loc[found.index]
         shown = pd.DataFrame({
             "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), "Own it": found["owners"].to_numpy(), "Bought": found["bought"].to_numpy(),
-            "of them new": found["new"].to_numpy(), "Sold": found["sold"].to_numpy(), "Largest bet": found["weight"].to_numpy() * 100,
+            "New": found["new"].to_numpy(), "Sold": found["sold"].to_numpy(), "Largest bet": found["weight"].to_numpy() * 100,
             "3-month return": table["return3m"].to_numpy() * 100, "Sector": table["sector"].to_numpy(),
         })
         if key == "bets":
@@ -292,7 +293,7 @@ def draw_shared(holdings, quarters, stocks):
         stock_view.draw_clickable(shown, f"sm_shared_{key}", row_height=36, height=_table_height(len(shown)), placeholder="n/a", column_config={
             "Company": st.column_config.TextColumn(width=190), "Own it": st.column_config.NumberColumn(help="How many of these investors own it"),
             "Big bets": st.column_config.NumberColumn(help="How many of them have 5% or more of their portfolio in it"),
-            "Bought": st.column_config.NumberColumn(help="How many bought it last quarter, new or more"), "Sold": st.column_config.NumberColumn(help="How many sold some or all of it"),
+            "Bought": st.column_config.NumberColumn(help="How many bought it last quarter, for the first time or more of it"), "New": st.column_config.NumberColumn(help="How many of the buyers didn't own it before"), "Sold": st.column_config.NumberColumn(help="How many sold some or all of it"),
             "Largest bet": st.column_config.NumberColumn(format="%.1f%%", help="The largest part of a portfolio that one of them has in it"),
             "3-month return": st.column_config.NumberColumn(format="%.1f%%")})
 
@@ -342,8 +343,8 @@ def draw_american(investors):
     draw_who_owns(holdings, quarters, investors, stocks)
     with blocks.block("everyone", f"All {len(investors)} investors", "Click a row to see what that investor owns."):
         ordered = last.loc[list(investors)].sort_values("value", ascending=False)
-        _investor_table(investors, pd.DataFrame({"US stocks": ordered["value"], "Stocks": ordered["positions"], "Largest": names.reindex(ordered.index), "As of": pd.to_datetime(ordered["quarter"])}), {
-            "US stocks": _money_column("What they reported to the SEC"), "Style": st.column_config.TextColumn(width=250), "As of": st.column_config.DateColumn(format="MMM D, YYYY")})
+        _investor_table(investors, pd.DataFrame({"US stocks": ordered["value"] / 1e9, "Stocks": ordered["positions"], "Largest": names.reindex(ordered.index), "As of": pd.to_datetime(ordered["quarter"])}), {
+            "US stocks": st.column_config.NumberColumn(format="$%,.1fB", help="What they reported to the SEC, in billions"), "Stocks": st.column_config.NumberColumn(format="%,.0f"), "Style": st.column_config.TextColumn(width=250), "As of": st.column_config.DateColumn(format="MMM D, YYYY")})
         draw_limits()
 
 
