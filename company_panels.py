@@ -7,6 +7,7 @@ Every table keeps its first column in view, because on a phone the others are sw
 
 import html
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -21,6 +22,7 @@ import tool_data as data
 from statements import YEAR
 from stock_view import dollars
 
+BLANK = '<td class=""></td>'  # a cell that has nothing to say
 RECENT_TRADES = 90  # days of insider trades that count as this quarter's
 SPANS = (("10Y", "10 years"), ("5Y", "5 years"), ("3Y", "3 years"))
 OWNERS = {  # what a group of owners is called, and who is in it
@@ -84,40 +86,28 @@ def style(c):
     .co-brief .co-range {{margin-top: 10px;}}
 
     /* Key ratios in context, and the estimates */
-    .co-est td small {{font-size: var(--small); line-height: 18px; margin-left: 6px; color: {c["muted"]};}}
-    :is(.co-card, .co-est) td small.up {{color: {c["accent"]};}}
-    :is(.co-card, .co-est) td small.down {{color: {down};}}
+    .co-card td small.up {{color: {c["accent"]};}}
+    .co-card td small.down {{color: {down};}}
     .co-card.tall td:nth-child(2) {{font-weight: 500;}}
     .co-card td small {{display: inline-block; width: 64px; margin-left: 8px; text-align: left; font-size: var(--table); color: {c["muted"]};}}
     .co-card.tall :is(th, td.none):nth-child(n+3) {{padding-right: 72px;}}
-    .co-estimates {{display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px 48px; align-items: start;}}
-    .co-est {{overflow-x: auto; scrollbar-width: thin;}}
-    .co-est table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
-    .co-est :is(th, td) {{padding: 7px 0 7px 16px; border: 0; border-top: 1px solid {c["rule"]}; font-size: var(--text); line-height: 22px; text-align: right; vertical-align: top; font-weight: 400; white-space: nowrap; color: {c["ink"]};}}
-    .co-est :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 0; padding-right: 8px; font-weight: 500; background: {c["surface"]};}}
-    .co-est thead th {{border-top: 0; padding-top: 0; font-size: var(--table); line-height: 20px; font-weight: 500; vertical-align: bottom;}}
-    .co-est :is(thead, th) small {{display: block; font-size: var(--small); font-weight: 400; line-height: 18px; color: {c["muted"]};}}
-    .co-est tr.quiet > * {{font-size: var(--table); font-weight: 400; color: {c["muted"]}; border-top: 0; padding-top: 0;}}
-    .co-target h3 {{font-size: var(--table); font-weight: 500; line-height: 20px; margin: 0; padding: 0; color: {c["muted"]};}}
-    .co-target h3 + b {{font-size: var(--number); line-height: 1.3; font-weight: 600; color: {c["ink"]}; margin-right: 8px;}}
-    .co-target p {{font-size: var(--small); line-height: 20px; margin: 2px 0 0; color: {c["muted"]};}}
-    .co-span {{position: relative; height: 6px; border-radius: 3px; margin: 10px 0 6px; background: {c["rule"]};}}
-    .co-span i {{position: absolute; top: 50%; left: var(--at); width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); background: {c["accent"]}; border: 3px solid {c["surface"]};}}
-    .co-span i.now {{background: {c["ink"]};}}
-    .co-ends {{display: flex; justify-content: space-between; gap: 12px; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
+    .co-est td.up {{color: {c["accent"]};}}
+    .co-est td.down {{color: {down};}}
+    .co-est tbody tr + tr > * {{border-top: 1px solid {c["rule"]};}}
+    .co-est th[scope="row"] small {{margin-left: 8px; font-size: var(--small); font-weight: 400; color: {c["muted"]};}}
+    .co-views {{display: grid; grid-template-columns: 1fr 1fr; margin: 12px -24px 0;}}
+    .co-views .co-table {{margin: 0 0 8px;}}
     .co-split {{display: flex; gap: 2px; height: 10px; margin: 14px 0 8px;}}
     .co-split i {{flex: var(--part) 0 0; min-width: 2px; background: {c["accent"]};}}
     .co-split i:first-child {{border-radius: 5px 0 0 5px;}}
     .co-split i:last-child {{border-radius: 0 5px 5px 0;}}
     .co-split i.b {{background: {c["soft"]};}}
     .co-split i.c {{background: {c["rule"]};}}
-    .co-split.votes i.c {{background: {down};}}
     .co-legend {{display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
     .co-legend b {{font-weight: 500; color: {c["ink"]};}}
     .co-legend i {{display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: {c["accent"]};}}
     .co-legend .b i {{background: {c["soft"]};}}
     .co-legend .c i {{background: {c["rule"]};}}
-    .co-legend.votes .c i {{background: {down};}}
 
     /* This quarter, and the growth cards */
     .co-quarter {{display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px 28px;}}
@@ -141,26 +131,26 @@ def style(c):
     .co-own tbody.more tr.head th {{font-weight: 500; color: {c["ink"]}; padding-top: 12px;}}
     .co-own tbody.more :is(th, td) {{font-size: var(--table);}}
     .co-own .co-split {{max-width: 720px;}}
-    .co-own .co-swipe {{display: none;}}
+    .co-note.co-swipe {{display: none;}}
     @media (max-width: 1000px) {{
       .co-brief {{grid-template-columns: minmax(0, 1fr); gap: 10px;}}
       .co-grow {{grid-template-columns: 1fr 1fr;}}
-      .co-estimates {{grid-template-columns: minmax(0, 1fr);}}
+      .co-views {{grid-template-columns: minmax(0, 1fr);}}
     }}
     @media (max-width: 640px) {{
       .co-grow {{gap: 10px;}}
       .co-grow section {{padding: 12px 12px 8px;}}
       .co-grow h3 {{min-height: 44px;}}
       .co-quarter {{grid-template-columns: 1fr 1fr; gap: 14px 16px;}}
-      .co-own .co-swipe {{display: block;}}
+      .co-note.co-swipe {{display: block;}}
+      .co-views {{margin: 12px -16px 0;}}
+      .co-est th[scope="row"] small {{display: block; margin: 0; line-height: 18px;}}
       .co-own .co-table :is(th, td) {{padding-left: 6px; padding-right: 6px;}}
       .co-own .co-table :is(th, td):first-child {{min-width: 146px; max-width: 146px; padding-left: 16px;}}
       .co-own .co-table :is(th, td):last-child {{padding-right: 16px;}}
       .co-card.tall td {{padding-left: 6px;}}
       .co-card.tall th:first-child {{white-space: normal;}}
       .co-own .co-table tbody.more th:first-child {{padding-left: 26px;}}
-      .co-est :is(th, td) {{padding-left: 14px;}}
-      .co-est td small {{display: block; margin: 0;}}
       .co-card td small {{display: block; width: auto; margin: 0; text-align: right; font-size: var(--small); line-height: 16px;}}
       .co-card.tall :is(th, td.none):nth-child(n+3) {{padding-right: 0;}}
       .co-card.tall :is(th, td) {{padding-top: 5px; padding-bottom: 5px;}}
@@ -255,42 +245,69 @@ def draw_cards(row, expected, today, compared, past_years, rivals):
 # ---------------------------------------------------------------- analyst estimates
 
 
-def _growth_under(text, change):
-    small = f'<small class="{_tone(change)}">{change * 100:+,.1f}%</small>' if text and abs(change) <= brief.FARTHEST else ""
-    return f'{text or "n/a"}{small}'
+def _filled(value, form):
+    """A figure, or a pale n/a when there is none."""
+    return cell("n/a", "none") if pd.isna(value) else cell(written(value, form))
+
+
+def _changed(value, digits=1):
+    """A change in green or red, as a cell. One too large to mean anything is left out."""
+    if pd.isna(value) or abs(value) > brief.FARTHEST:
+        return cell("n/a", "none")
+    value = round(value * 100, digits)
+    return cell(f"{value:+,.{digits}f}%" if value else "0%", _tone(value))
+
+
+def _sales_unit(sales):
+    """The unit that suits every sales figure in the table: its name, its size and the form of the figures."""
+    if country_choice.current() is countries.INDIA:
+        return "₹ crore", countries.CRORE, "{:,.0f}"
+    largest = max((value for value in sales if pd.notna(value)), default=0)
+    return ("$ billion", 1e9, "{:,.2f}") if largest >= 1e9 else ("$ million", 1e6, "{:,.1f}")
 
 
 def _estimate_table(years, quarters):
-    """One row per measure and one column per period, with the growth under each forecast."""
+    """One row per period, with the figures for sales and for profit per share in two groups of columns."""
     periods = [*years, *quarters]
+    unit, size, form = _sales_unit([p.sales for p in periods])
+    sign = "₹" if country_choice.current() is countries.INDIA else "$"
+    groups = {
+        "Sales": [
+            (unit, "Average", [p.sales / size for p in periods], form), ("", "Change", [p.sales_growth for p in periods], None),
+            (unit, "Lowest", [p.sales_range[0] / size for p in periods], form), (unit, "Highest", [p.sales_range[1] / size for p in periods], form),
+        ],
+        "Profit per share": [
+            (sign, "Average", [p.eps for p in periods], "{:,.2f}"), ("", "Change", [p.eps_growth for p in periods], None),
+            (sign, "Lowest", [p.eps_range[0] for p in periods], "{:,.2f}"), (sign, "Highest", [p.eps_range[1] for p in periods], "{:,.2f}"),
+        ],
+        "": [("", "Analysts", [p.analysts if p.analysts > 0 else np.nan for p in periods], "{:,.0f}")],
+    }
+    if not any(p.sales > 0 for p in periods):  # such as a drug company that has nothing to sell yet
+        del groups["Sales"]
+    # A column without a single figure is left out.
+    groups = {name: kept for name, inside in groups.items() if (kept := [column for column in inside if any(pd.notna(value) for value in column[2])])}
+    columns = [(*column, not i) for inside in groups.values() for i, column in enumerate(inside)]
 
-    india = country_choice.current() is countries.INDIA
+    def line(i, period):
+        kind = "quarter" if i >= len(years) else "forecast" if period.forecast else "reported"
+        out = ""
+        for _, _, values, form, first in columns:
+            # A year already reported has no range and no analysts, so its cells stay empty.
+            text = BLANK if not period.forecast and pd.isna(values[i]) else _changed(values[i]) if form is None else _filled(values[i], form)
+            out += text.replace('class="', 'class="first ', 1) if first else text
+        return f'<tr><th scope="row">{period.name}<small>{kind}</small></th>{out}</tr>'
 
-    def amount(value):  # in one unit across the row, because lakh crore next to crore is hard to compare
-        return "" if pd.isna(value) else written(value / countries.CRORE, "{:,.0f}") if india else _money(value)
+    over = "".join(f'<th scope="colgroup" colspan="{len(inside)}" class="first">{name}</th>' for name, inside in groups.items())
+    head = "".join(f'<th scope="col" class="{"first" if first else ""}"><small>{above}</small>{name}</th>' for above, name, _, _, first in columns)
+    body = "".join(line(i, period) for i, period in enumerate(periods))
+    return f'<div class="co-table co-peers co-est" tabindex="0"><table><thead><tr class="over"><th></th>{over}</tr><tr><th>Period</th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
-    def line(name, cells, kind=""):
-        body = "".join(f"<td>{text}</td>" for text in cells)
-        return f'<tr class="{kind}"><th scope="row">{name}</th>{body}</tr>'
 
-    def eps(value):
-        return "" if pd.isna(value) else exact(value)
-
-    def spread(ranges, form):
-        if all(pd.isna(low) for low, _ in ranges):
-            return ""
-        return line("Lowest to highest", [f"{form(low)} – {form(high)}" if pd.notna(low) and pd.notna(high) else "" for low, high in ranges], "quiet")
-
-    head = "".join(
-        f'<th scope="col">{period.name}<small>{"quarter" if i >= len(years) else "forecast" if period.forecast else "reported"}</small></th>' for i, period in enumerate(periods)
-    )
-    body = line("Sales<small>₹ crore</small>" if india else "Sales", [_growth_under(amount(p.sales), p.sales_growth) for p in periods])
-    body += spread([p.sales_range for p in periods], amount if india else dollars)
-    body += line("Profit per share", [_growth_under(eps(p.eps), p.eps_growth) for p in periods])
-    body += spread([p.eps_range for p in periods], eps)
-    if any(p.analysts > 0 for p in periods):
-        body += line("Analysts", [f"{p.analysts:.0f}" if p.analysts > 0 else "" for p in periods], "quiet")
-    return f'<div class="co-est" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+def _small_table(headings, lines):
+    """A table of a few rows. Each line is a name, its cells and whether it is the one that counts."""
+    head = "".join(f'<th scope="col">{name}</th>' for name in headings[1:])
+    body = "".join(f'<tr class="{"own" if main else ""}"><th scope="row">{name}</th>{"".join(cells)}</tr>' for name, cells, main in lines)
+    return f'<div class="co-table co-peers co-est"><table><thead><tr><th>{headings[0]}</th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
 def _targets(row, expected):
@@ -298,20 +315,14 @@ def _targets(row, expected):
     low, mean, high, asked = (facts.number(expected, f"target{name}") for name in ("Low", "Mean", "High", "Analysts"))
     price, out = row["price"], ""
     if mean > 0 and high >= low > 0 and price > 0:
-        change = mean / price - 1
-        out += f'<h3>Average price target</h3><b>{exact(mean)}</b><span class="{_tone(change)}">{change:+.1%} from today</span>'
-        start, end = min(low, price), max(high, price)
-        if end > start:
-            def at(value):
-                return f"{(value - start) / (end - start):.1%}"
-            out += f'<div class="co-span"><i class="now" style="--at: {at(price)}"></i><i style="--at: {at(mean)}"></i></div>'
-        out += f'<div class="co-ends"><span>Lowest {exact(low)}</span><span>Highest {exact(high)}</span></div><p>The green dot is the average, the other is today\'s price. {f"From {asked:.0f} analysts." if asked > 1 else ""}</p>'
-    votes = [facts.number(expected, name) for name in ("buys", "holds", "sells")]
-    if sum(vote for vote in votes if vote > 0) > 0:
-        kinds = list(zip("abc", ("Buy", "Hold", "Sell"), votes))
-        out += '<div class="co-split votes">' + "".join(f'<i class="{kind}" style="--part: {vote:.0f}"></i>' for kind, _, vote in kinds if vote > 0) + "</div>"
-        out += '<div class="co-legend votes">' + "".join(f'<span class="{kind}"><i></i>{name} <b>{vote:.0f}</b></span>' for kind, name, vote in kinds) + "</div>"
-    return f'<div class="co-target">{out}</div>' if out else ""
+        lines = [(name, [cell(exact(value)), _changed(value / price - 1)], name == "Average") for name, value in (("Highest", high), ("Average", mean), ("Lowest", low))]
+        title = f"Price target<small>{asked:.0f} analysts</small>" if asked > 1 else "Price target"
+        out += _small_table([title, "Price", "From today"], [*lines, ("Price today", [cell(exact(price)), BLANK], False)])
+    votes = [max(0, facts.number(expected, name)) for name in ("buys", "holds", "sells")]  # a missing count is 0
+    if total := sum(votes):
+        lines = [(name, [cell(f"{vote:.0f}"), cell(f"{vote / total:.0%}")], False) for name, vote in zip(("Buy", "Hold", "Sell"), votes)]
+        out += _small_table([f"Ratings<small>{total:.0f} analysts</small>", "Analysts", "Share"], lines)
+    return f'<div class="co-views">{out}</div>' if out else ""
 
 
 def draw_estimates(row, expected, today):
@@ -319,16 +330,20 @@ def draw_estimates(row, expected, today):
     if not years and not quarters:
         st.html('<p class="co-note">No analyst forecasts on record. Few or no analysts follow this company.</p>')
         return
-    st.html(f'<div class="co-estimates">{_estimate_table(years, quarters)}{_targets(row, expected)}</div>')
+    st.html(_estimate_table(years, quarters))
+    if any(period.sales > 0 for period in [*years, *quarters]) and any(pd.notna(period.eps) for period in [*years, *quarters]):
+        st.html('<p class="co-note co-swipe">Swipe the table to the left for profit per share.</p>')  # on a phone only
     change = facts.revised(expected)
     if pd.notna(change) and years:
         year = next((period.name for period in years if period.forecast), "this year")
         text = f"Analysts have {'raised' if change > 0 else 'cut'} their profit forecast for {year} by {abs(change):.1%} in the past 90 days." if abs(change) >= 0.005 else f"Analysts have kept their profit forecast for {year} about the same over the past 90 days."
         st.html(f'<p class="co-note">{text}</p>')
+    if views := _targets(row, expected):
+        st.html(views)
     blocks.words([
-        ("Forecast", "The average of what analysts expect. They are often too hopeful"), ("Growth", "Shown under each forecast. For a year it is against the year before, and for a quarter against the same quarter a year before"),
+        ("Average", "The average of what analysts expect, and the reported figure for a year that is over. Forecasts are often too hopeful"), ("Change", "For a year it is against the year before, and for a quarter against the same quarter a year before"),
         ("Profit per share", "The profit that belongs to one share, also called EPS. Analysts leave out one-off costs, so it can differ from the reported figure"),
-        ("Lowest to highest", "The most careful and the most hopeful analyst. Far apart means that they disagree"),
+        ("Lowest and highest", "The most careful and the most hopeful analyst. Far apart means that they disagree"),
         ("Price target", "Where analysts think the price will be in about a year"),
     ])
 
