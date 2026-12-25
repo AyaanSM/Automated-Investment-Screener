@@ -2,7 +2,7 @@
 
 The screens are listed in scan_library.py, their language is in scan_engine.py, and the comparison with
 SPY is in relative_returns.py. The address holds what is open, so every view can be shared:
-    ?kind=technical  one kind of screen     ?for=hedge-fund  screens for one type of investor
+    ?kind=technical  one kind of screen
     ?scan=KEY  one screen     ?beat=1y  stocks ahead of SPY over a period
     ?kind=smart-investors  well-known investors, drawn by smart_money_view.py
     ?kind=unusual-options  option trades far above the usual, drawn by option_activity_view.py
@@ -46,7 +46,6 @@ ALL = "All"
 SAVED = "Saved"
 SMART = smart_investors.TITLE  # people and firms instead of screens, right after Technical
 OPTIONS = unusual_options.TITLE  # after Smart Investors, for the USA only
-EVERYONE = "Every investor"
 CORE, EVERYTHING = "Most traded", "All"
 MOST_SAVED = 50
 LONGEST_NAME = 60
@@ -85,7 +84,7 @@ def _choose_scope(place=st):
 
 
 def _edit(key):
-    scan = data.screens()[key]
+    scan = data.every_screen()[key]
     st.session_state.update(
         scan_query=scan.query, scan_columns=list(scan.columns), scan_sort=scan.sort,
         scan_ascending=scan.ascending, scan_ratio="",
@@ -103,7 +102,7 @@ def _saved():
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not all(isinstance(value, str) for value in item.values()):
             continue
-        if item.get("scan") in data.screens():
+        if item.get("scan") in data.every_screen():
             good.append({"scan": item["scan"]})
         elif item.get("q") and item.get("name"):
             good.append({"name": item["name"][:LONGEST_NAME], "q": item["q"][:scans.MAX_LENGTH]})
@@ -138,15 +137,21 @@ def _back():
               kwargs=st.session_state.get("sc_gallery", {}), key="sc_back")
 
 
-def _chosen(options, name):
+def _tab():
+    """The tab in the address. One that is gone leads to the tab that took its place."""
+    wanted = st.query_params.get("kind")
+    return library.OLD_TABS.get(wanted, wanted)
+
+
+def _chosen(options):
     """The option whose short name is in the address, as in ?kind=technical, or None."""
-    wanted = st.query_params.get(name)
+    wanted = _tab()
     return next((option for option, entry in options.items() if entry.slug == wanted), None)
 
 
 def _show_gallery():
-    """Put the visitor's choice of kind and investor in the address."""
-    kind, investor = st.session_state["sc_kind"], st.session_state["sc_investor"]
+    """Put the visitor's choice of kind in the address."""
+    kind = st.session_state["sc_kind"]
     address = {}
     if kind == SAVED:
         address["kind"] = "saved"
@@ -156,8 +161,6 @@ def _show_gallery():
         address["kind"] = unusual_options.SLUG
     elif kind in library.KINDS:
         address["kind"] = library.KINDS[kind].slug
-    if investor in library.INVESTORS and kind not in (SMART, OPTIONS):
-        address["for"] = library.INVESTORS[investor].slug
     _go(**address)
 
 
@@ -247,7 +250,7 @@ def draw_style(colors):
 
 
 def draw_gallery(table, matches, saved):
-    people = st.query_params.get("kind") == smart_investors.SLUG
+    people = _tab() == smart_investors.SLUG
     options = _shows_options()
     with blocks.block("intro"):
         data.page_title(
@@ -264,82 +267,76 @@ def draw_gallery(table, matches, saved):
                 unusual_options.draw_tab_day()
         else:
             wanted = search.text_input(
-                "Search screens", key="sc_search", placeholder="Search screens, such as dividend or low debt", icon=":material/search:",
+                "Search screens", key="sc_search", placeholder="Search screens, such as dividend or growth", icon=":material/search:",
                 label_visibility="collapsed",
             ).strip()
         create.button("Create your own", icon=":material/add:", width="stretch", on_click=_go, kwargs={"view": "build"}, key="sc_own")
         if not wanted:
-            name, investor = _choose_gallery(saved)
+            name = _choose_gallery(saved)
         if not people and not options:
             _choose_scope()
     if wanted:
         _draw_search(wanted, matches)
     elif name == SMART:
         smart_investors.draw_tab()
+        keys = [key for key in library.INVESTOR_SCREENS if key in data.screens()]
+        if keys:
+            with blocks.block("insiders", library.INSIDERS, html.escape(library.COLLECTIONS[library.INSIDERS].question)):
+                _draw_cards([_ready_card(key, matches) for key in keys], "insiders")
+                _keep_in_mind(library.COLLECTIONS[library.INSIDERS].caution)
+                _explain_metrics(keys)
     elif name == OPTIONS:
         unusual_options.draw_tab()
     elif name == SAVED:
         _draw_saved(table, matches, saved)
-    elif investor != EVERYONE:
-        _draw_for_investor(name, investor, matches)
     elif name == ALL:
-        for kind, entry in library.KINDS.items():
-            keys = [key for c in entry.collections for key in library.by_collection(data.screens())[c]]
-            if keys:
-                first = [key for key in entry.featured if key in keys]
-                _draw_part(kind, data.words(entry.about), (first + [key for key in keys if key not in first])[:len(entry.featured)], matches, len(keys))
-        with blocks.block("most", "Stocks on the most lists", "Some stocks fit many screens at once. See which ones, and which screens found them."):
+        for kind in ("Fundamental", "Technical"):
+            _draw_part(kind, matches)
+        with blocks.block("most", "Stocks on the most lists", "Some stocks fit several screens at once. See which ones, and which screens found them."):
             st.button("See stocks on the most lists", on_click=_go, kwargs={"view": "match"}, key="sc_most")
     else:
         _draw_kind(name, table, matches)
 
 
 def _shows_options():
-    return st.query_params.get("kind") == unusual_options.SLUG and country_choice.has(OPTIONS)
+    return _tab() == unusual_options.SLUG and country_choice.has(OPTIONS)
 
 
 def _choose_gallery(saved):
-    """The kind of screen and the type of investor to show."""
+    """The kind of screen to show."""
     kinds = [ALL, *library.KINDS] + ([SAVED] if saved else [])
     kinds.insert(kinds.index("Technical") + 1, SMART)
     if country_choice.has(OPTIONS):
         kinds.insert(kinds.index(SMART) + 1, OPTIONS)
     # The address decides, so that the browser's Back button and shared links work. A click updates it first.
-    showing_saved = bool(saved) and st.query_params.get("kind") == "saved"
-    people = st.query_params.get("kind") == smart_investors.SLUG
-    st.session_state["sc_kind"] = SAVED if showing_saved else SMART if people else OPTIONS if _shows_options() else _chosen(library.KINDS, "kind") or ALL
-    st.session_state["sc_investor"] = _chosen(library.INVESTORS, "for") or EVERYONE
-    st.session_state["sc_gallery"] = {name: st.query_params[name] for name in ("kind", "for") if name in st.query_params}
-    left, right = st.columns([4.4, 1.3], vertical_alignment="bottom")
-    with left:
-        name = st.segmented_control(
-            "Kind of screen", kinds, key="sc_kind", required=True, on_change=_show_gallery, label_visibility="collapsed",
-        )
-    if people or _shows_options():
-        return name, EVERYONE
-    investor = right.selectbox(
-        "Screens for", [EVERYONE, *library.INVESTORS], key="sc_investor", on_change=_show_gallery, label_visibility="collapsed",
-        format_func=lambda name: f"For: {name.lower()}",
+    showing_saved = bool(saved) and _tab() == "saved"
+    people = _tab() == smart_investors.SLUG
+    st.session_state["sc_kind"] = SAVED if showing_saved else SMART if people else OPTIONS if _shows_options() else _chosen(library.KINDS) or ALL
+    st.session_state["sc_gallery"] = {"kind": _tab()} if _tab() else {}
+    return st.segmented_control(
+        "Kind of screen", kinds, key="sc_kind", required=True, on_change=_show_gallery, label_visibility="collapsed",
     )
-    return name, investor
 
 
 def _open_kind(kind):
-    address = {"kind": library.KINDS[kind].slug}
-    if "for" in st.query_params:
-        address["for"] = st.query_params["for"]
-    _go(**address)
+    _go(kind=library.KINDS[kind].slug)
 
 
-def _draw_part(kind, about, keys, matches, total=0):
-    """One block of the opening page. total adds a way to see the rest of its screens."""
-    slug = library.KINDS[kind].slug
+def _keep_in_mind(caution):
+    st.html(f'<p class="sc-note"><b>Keep in mind:</b> {html.escape(caution)}</p>')
+
+
+def _draw_part(kind, matches):
+    """The first screens of one kind, as a block of the opening page, with a way to see the rest."""
+    slug, about = library.KINDS[kind].slug, data.words(library.KINDS[kind].about)
+    every = [key for key in library.KINDS[kind].screens if key in data.screens()]
+    keys = every[:library.FIRST_SHOWN]
     with st.container(border=True, key=f"block_{slug}"):
         with st.container(horizontal=True, vertical_alignment="center", key=f"sc-head-{slug}"):
             with st.container(width="stretch"):
                 blocks.heading(slug, kind, html.escape(about))
-            if total > len(keys):
-                st.button(f"See all {total} screens", type="primary", on_click=_open_kind, args=(kind,), key=f"sc_all_{slug}",
+            if len(every) > len(keys):
+                st.button(f"See all {len(every)} screens", type="primary", on_click=_open_kind, args=(kind,), key=f"sc_all_{slug}",
                           help=f"Every screen under {kind}")
         _draw_cards([_ready_card(key, matches) for key in keys], slug)
         _explain_metrics(keys)
@@ -352,44 +349,28 @@ def _explain_metrics(keys):
 
 
 def _draw_kind(name, table, matches):
-    """Every screen of one kind, with a block for each collection."""
+    """Every screen of one kind."""
     kind = library.KINDS[name]
-    if library.AHEAD in kind.collections:
+    keys = [key for key in kind.screens if key in data.screens()]
+    with blocks.block(f"part_{kind.slug}", name, html.escape(data.words(kind.about))):
+        _draw_cards([_ready_card(key, matches) for key in keys], name)
+        _keep_in_mind(kind.caution)
+        _explain_metrics(keys)
+    if name == "Technical":
         _draw_race_panel(table)
-    for collection in kind.collections:
-        entry, keys = library.COLLECTIONS[collection], library.by_collection(data.screens())[collection]
-        if not keys:
-            continue
-        with blocks.block(f"part_{list(library.COLLECTIONS).index(collection)}", collection, html.escape(entry.question)):
-            _draw_cards([_ready_card(key, matches) for key in keys], collection)
-            st.html(f'<p class="sc-note"><b>Keep in mind:</b> {html.escape(entry.caution)}</p>')
-            _explain_metrics(keys)
     if name == "Fundamental":
         with blocks.block("strategies", "Rank every company instead", "A strategy scores each one on value, quality, growth and "
                           "risk, and you decide how much each counts."):
             data.link_to("Strategies", "Open Strategies", ":material/arrow_forward:")
 
 
-def _draw_for_investor(name, investor, matches):
-    """The starting set for one type of investor, under the kind each screen belongs to."""
-    entry = library.INVESTORS[investor]
-    with blocks.block("investor", investor, html.escape(entry.about)):
-        st.html('<p class="sc-note">These lists are our starting points, not advice. Every other screen is under Every investor.</p>')
-    shown = 0
-    for kind in library.KINDS if name == ALL else [name]:
-        keys = [key for key in entry.screens if key in data.screens() and library.kind_of(library.SCANS[key].group) == kind]
-        if keys:
-            _draw_part(kind, library.KINDS[kind].about, keys, matches)
-        shown += len(keys)
-    if not shown:
-        _say("Nothing here for this type of investor.", "Choose another kind of screen, or every investor.")
-
-
 def _draw_saved(table, matches, saved):
     cards = []
     for number, item in enumerate(saved):
         if "scan" in item:
-            cards.append(_ready_card(item["scan"], matches))
+            key, scan = item["scan"], data.every_screen()[item["scan"]]
+            count = matches[key].sum() if key in matches else len(scans.run_query(table, scan.query)[0])  # a retired one isn't counted ahead
+            cards.append(_card(key, scan, count))
             continue
         try:
             count = len(scans.run_query(table, item["q"])[0])
@@ -434,8 +415,11 @@ def _draw_search(wanted, matches):
 
 
 def _ready_card(key, matches):
-    scan = data.screens()[key]
-    return key, scan.name, scan.about, [data.words(name) for name in scans.metrics_in(scan.query)], int(matches[key].sum()), {"scan": key}
+    return _card(key, data.screens()[key], matches[key].sum())
+
+
+def _card(key, scan, count):
+    return key, scan.name, scan.about, [data.words(name) for name in scans.metrics_in(scan.query)], int(count), {"scan": key}
 
 
 def _draw_cards(cards, name):
@@ -597,9 +581,9 @@ def narrow(found, name):
 
 
 def draw_screen(table, key, saved):
-    scan = data.screens()[key]
+    scan = data.every_screen()[key]
     if "sc_gallery" not in st.session_state:  # the visitor came by a link, so "All screens" leads to its kind
-        st.session_state["sc_gallery"] = {"kind": library.KINDS[library.kind_of(scan.group)].slug}
+        st.session_state["sc_gallery"] = {"kind": library.tab_of(key)}
     _back()
     found, used, unknown = scans.run_query(table, scan.query)
     with blocks.block("intro"):
@@ -618,9 +602,6 @@ def draw_screen(table, key, saved):
     else:
         draw_results(table, found, scan.columns, scan.sort, scan.ascending, unknown, key)
     notes = [library.COLLECTIONS[scan.group].caution]
-    investors = [name.lower() for name, entry in library.INVESTORS.items() if key in entry.screens]
-    if investors:
-        notes.append(f"Part of the starting set for: {', '.join(investors)}.")
     _, fall, _ = data.market_race()
     if fall and any(scans.FIELDS[name].column == "returnInFall" for name in used):
         notes.append(data.words(f"SPY fell {-fall.market:.1%} from {_day(fall.start)} to {_day(fall.end)}."))
@@ -887,7 +868,7 @@ def draw_scans(colors):
         table = table[in_core(table)]
         matches = matches.loc[table.index]
     address, saved = st.query_params, _saved()
-    if address.get("scan") in data.screens():
+    if address.get("scan") in data.every_screen():
         draw_screen(table, address["scan"], saved)
     elif "beat" in address:
         draw_beat(table)
@@ -906,11 +887,7 @@ def draw_scans_method():
     with st.expander("How the ready-made screens work"):
         st.markdown(data.words(
             f"""
-- **The sets for each type of investor** are our own picks of what an individual, a fund manager, a hedge fund or a
-  large investor tends to look for. They aren't advice, and the rules are the same whoever opens them.
-{owners}- **Trading $500 million a day** is a simple test of whether a large order can be filled without moving the price much.
-  It says nothing about the spread or how trading dries up in a crisis.
-- **Every screen is a list of rules** you can read and change. Nothing is hidden or adjusted by hand.
+{owners}- **Every screen is a list of rules** you can read and change. Nothing is hidden or adjusted by hand.
 - **A missing number fails a rule,** because it can't be checked. That is why some large companies are absent
   from some screens.
 - **Beating the market** means a higher return than SPY between the same two closing prices, dividends included
@@ -934,7 +911,9 @@ def draw_scans_method():
 - **The magic formula rank** adds each company's rank on operating income against company value to its rank on
   operating income against working capital plus plants and equipment.
 - **ROCE** is operating income divided by equity plus debt.
-- **None of the screens has been backtested here.** Chart patterns such as a golden cross have a weak record in
-  academic studies, and screens run on today's survivors look better in hindsight than they were.
+- **How the screens were chosen.** There used to be 90, and most found the same stocks. These are the ones that differ most from
+  each other. We also checked how the price screens did since 2013 (India: 2014). Stocks that had risen most stayed somewhat ahead of the
+  average over the next year, and calm ones fell less. The check used today's companies and left out costs, so it looks better
+  than real life. The screens on company figures showed no clear lead over the average stock.
             """
         ))

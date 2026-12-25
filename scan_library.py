@@ -1,9 +1,9 @@
 """The ready-made screens: what each one looks for, in words and in the query language of scan_engine.py.
 
-Pure data: no Streamlit, no network and no file access. To add a screen, add an entry to SCANS. Its
+Pure data: no Streamlit, no network and no file access. To add a screen, add an entry to SCANS and its key to KINDS. Its
 query, columns and sort order must use metric names from scan_engine.FIELDS, which the tests check.
 
-Every limit here is a judgment, not a tested rule. None of these screens has been backtested.
+Every limit here is a judgment. docs/screen-tests.md shows how the screens did on past prices, with what that test can't tell.
 """
 
 import functools
@@ -32,14 +32,9 @@ class Collection(NamedTuple):
 class Kind(NamedTuple):
     slug: str  # how the address names it, as in ?kind=technical
     about: str
-    collections: tuple  # keys of COLLECTIONS
-    featured: tuple  # the four screens the opening page shows
-
-
-class Investor(NamedTuple):
-    slug: str  # as in ?for=hedge-fund
-    about: str
-    screens: tuple  # keys of SCANS
+    caution: str  # what its screens can't tell
+    screens: tuple  # keys of SCANS, best first. The opening page shows the first FIRST_SHOWN
+    collections: tuple  # where a retired screen of these collections leads back to
 
 
 AHEAD, MOMENTUM, VOLUME, TURNS, FAST, QUALITY, CHEAP, INCOME, STEADY, SPREAD, INSIDERS, FUNDS, CLEAN, WARNINGS = (
@@ -107,62 +102,36 @@ COLLECTIONS = {
     ),
 }
 
-# What the Screener page is divided into. Every collection belongs to exactly one kind.
+FIRST_SHOWN = 4
+# What the Screener page is divided into, and every screen it lists. Samir cut the list from 90 to 17 on 2026-12-25, because the
+# screens found mostly the same stocks. docs/screen-tests.md says how they were chosen.
+# The other entries of SCANS are retired: no page lists them, but saved screens and old links still open them. To bring one
+# back, add its key here.
 KINDS = {
     "Fundamental": Kind(
-        "fundamental", "Judge the business: its growth, profits, debt and price.", (FAST, QUALITY, CHEAP, INCOME),
-        ("large-compounders", "fast-growers", "reasonable-growth", "covered-dividends"),
+        "fundamental", "Judge the business: its growth, profits, debt and price.",
+        "A good company can still be a poor investment at too high a price, and a cheap one is often cheap for a reason.",
+        ("fast-growers", "reasonable-growth", "high-returns", "covered-dividends", "steady-decade", "cash-machines", "classic-value",
+         "turned-profitable"),
+        (FAST, QUALITY, CHEAP, INCOME, CLEAN),
     ),
     "Technical": Kind(
-        "technical", "Judge the price: trends, breakouts, volume and turning points.", (MOMENTUM, VOLUME, TURNS),
-        ("multi-year-breakout", "strongest-stocks", "high-on-volume", "pullback"),
+        "technical", "Judge the price: what is rising, what is resting, and what stays calm.",
+        "Prices can turn without warning, and what a stock did in the past doesn't say what comes next.",
+        ("strongest-stocks", "volume-surge", "pullback", "smaller-falls"),
+        (MOMENTUM, VOLUME, TURNS, STEADY, SPREAD, AHEAD),
     ),
-    "Against the market": Kind(
-        "market", "Who is ahead of SPY, a fund that follows the S&P 500, and how they got there.", (AHEAD,),
-        ("every-period", "years-running", "earned-its-lead", "catching-up"),
-    ),
-    "Risk and balance": Kind(
-        "risk", "Stocks that fall less, or move on their own.", (STEADY, SPREAD),
-        ("smaller-falls", "own-path", "steady-climb", "easy-to-trade"),
-    ),
-    "Smart money": Kind(
-        "smart-money", "What insiders, large funds and short sellers are doing.", (INSIDERS, FUNDS),
-        ("insider-buying", "buying-the-dip", "large-owners-adding", "short-squeeze"),
-    ),
-    "Quality checks": Kind(
-        "quality", "Whose accounts are clean, and who needs a second look.", (CLEAN, WARNINGS),
-        ("cash-backed", "clean-growth", "share-printing", "expensive-and-flagged"),
+    "Warnings": Kind(
+        "warnings", "Companies that deserve a closer look before you buy.", COLLECTIONS[WARNINGS].caution,
+        ("share-printing", "cash-running-out", "heavily-shorted", "stretched-dividends"),
+        (WARNINGS,),
     ),
 }
-
-# A starting set for each type of investor. The choices are judgments about what each one tends to need.
-INVESTORS = {
-    "Individual investor": Investor(
-        "individual", "Simple, long-term lists: dependable businesses, covered dividends and smaller falls.",
-        ("steady-decade", "reasonable-growth", "giants-fair-price", "covered-dividends", "growing-payers", "calm-income",
-         "strongest-stocks", "pullback", "calm-winners", "years-running", "smaller-falls", "steady-climb", "own-path",
-         "insider-buying", "owner-run", "cash-backed", "stretched-dividends", "fallen-newcomers"),
-    ),
-    "Fund manager": Investor(
-        "fund-manager", "Lists for beating a benchmark: quality, relative strength and what other funds are adding.",
-        ("large-compounders", "high-returns", "growth-without-dilution", "quality-on-sale", "speeding-up",
-         "strongest-stocks", "long-wait", "multi-year-breakout", "beating-sector", "earned-its-lead", "every-period",
-         "low-beta-growth", "smaller-falls", "funds-back-leaders", "large-owners-adding", "clean-growth", "reliable-cash",
-         "losing-its-lead", "expensive-and-flagged"),
-    ),
-    "Hedge fund": Investor(
-        "hedge-fund", "Lists of things that are changing, on the way up and on the way down.",
-        ("profit-outpacing-sales", "cheap-and-improving", "profit-jump", "turned-profitable", "results-momentum", "reporting-soon",
-         "big-movers", "high-on-volume", "quiet-buying", "reclaimed-average", "catching-up", "leaders-in-a-slump", "own-path",
-         "short-squeeze", "buying-the-dip", "several-insiders", "heavily-shorted", "share-printing", "cash-running-out", "losing-its-lead"),
-    ),
-    "Large investor": Investor(
-        "large-investor", "Companies big enough to take a large position in, with room to get out again.",
-        ("large-compounders", "giants-fair-price", "paid-twice", "net-cash", "steady-uptrend", "big-movers",
-         "calm-winners", "easy-to-trade", "large-own-path", "sturdy", "large-owners-adding", "funds-back-leaders", "low-debt-high-return",
-         "reliable-cash", "stretched-dividends"),
-    ),
-}
+INVESTOR_TAB = "smart-investors"  # the tab with well-known investors, which smart_money_view.py draws
+INVESTOR_SCREENS = ("insider-buying",)  # listed there, below the investors
+LISTED = (*(key for kind in KINDS.values() for key in kind.screens), *INVESTOR_SCREENS)
+# Tabs that are gone, in links that people may have kept
+OLD_TABS = {"market": "technical", "risk": "technical", "smart-money": INVESTOR_TAB, "quality": "warnings"}
 
 SCANS = {
     "yearly-highs": Scan(
@@ -639,6 +608,17 @@ COLUMN_SETS = {
 # What a company worth $1 billion, or trading $1 billion a day, compares with in another country, in its own unit. By rank
 # rather than by exchange rate: India's companies are smaller, and its shares change hands less.
 SCALES = {"in": {"Market cap": 5000, "Dollar volume": 500}}  # crores of rupees
+# Screens that find too many companies in another country to be of use get stricter rules there.
+STRICTER = {"in": {
+    "fast-growers": {
+        "about": "Sales and profit both up at least 30% on the year, with at least 10% of sales left as profit.",
+        "query": "Revenue growth > 30 AND Profit growth > 30 AND Net margin > 10",
+    },
+    "classic-value": {
+        "about": "Benjamin Graham's limit: P/E times price to book under 22.5, with bills well covered. Worth over \u20b92,500 crore.",
+        "query": SCANS["classic-value"].query + " AND Market cap > 0.5",
+    },
+}}
 
 
 @functools.lru_cache(maxsize=None)
@@ -652,18 +632,15 @@ def for_country(country):
     def rescale(found):
         return f"{found[1]} {found[2]} {float(found[3]) * scales[found[1]]:g}"
 
+    stricter = STRICTER.get(country.code, {})
     return {
         key: scan._replace(**{name: countries.words(getattr(scan, name), country) for name in ("name", "about")},
                            query=countries.words(size.sub(rescale, scan.query), country))
-        for key, scan in SCANS.items()
+        for key, scan in ((key, scan._replace(**stricter.get(key, {}))) for key, scan in SCANS.items())
     }
 
 
-def by_collection(screens=SCANS):
-    """Screen keys grouped by collection, in the order of COLLECTIONS."""
-    return {name: [key for key, scan in screens.items() if scan.group == name] for name in COLLECTIONS}
-
-
-def kind_of(collection):
-    """The kind that a collection belongs to."""
-    return next(name for name, kind in KINDS.items() if collection in kind.collections)
+def tab_of(key):
+    """The tab that a screen is on, as in ?kind=technical. A retired one leads to the tab that comes closest."""
+    group = SCANS[key].group
+    return next((kind.slug for kind in KINDS.values() if group in kind.collections), INVESTOR_TAB)

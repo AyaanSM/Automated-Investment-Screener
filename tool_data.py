@@ -234,7 +234,8 @@ def core_table():
 
 @shared(max_entries=len(countries.COUNTRIES))
 def _matches(modified, today, code):
-    return scans.match_all(_table(modified, today, code), library.for_country(countries.named(code)))
+    ready = library.for_country(countries.named(code))
+    return scans.match_all(_table(modified, today, code), {key: ready[key] for key in library.LISTED})
 
 
 @st.cache_data(show_spinner=False)
@@ -243,6 +244,7 @@ def _measurable(modified, today, code):
 
 
 def scan_matches():
+    """True where a stock is on a screen, with a column for each screen that the pages list."""
     return _matches(tuple(modified(name) for name in SOURCES), _today(), country_choice.current().code)
 
 
@@ -462,7 +464,14 @@ def _needs(key):
 
 
 def screens():
-    """The ready-made screens for the visitor's country, without those that need a figure nobody has there."""
+    """The ready-made screens that the pages list, by key."""
+    known = every_screen()
+    return {key: known[key] for key in library.LISTED if key in known}
+
+
+def every_screen():
+    """All ready-made screens for the visitor's country, without those that need a figure nobody has there. Includes the
+    retired ones, which only saved screens and old links open."""
     country = country_choice.current()
     if country is countries.US:
         return scans.SCANS
