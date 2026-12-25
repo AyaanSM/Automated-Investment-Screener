@@ -119,7 +119,7 @@ def _flows(income, cash, rates, months):
 
 def _balances(sheet, rates):
     if sheet.empty:
-        return pd.DataFrame(columns=[*BALANCES, "leased", "paidIn", "debt", "longDebt"], dtype=float)
+        return pd.DataFrame(columns=[*BALANCES, "leased", "paidIn", "debt", "longDebt"], index=pd.DatetimeIndex([]), dtype=float)
     scale = pd.Series({end: _day_rate(rates, end) for end in sheet.columns}, dtype=float)
     out = pd.DataFrame({name: _line(sheet, names, scale) for name, names in BALANCES.items()}, index=sheet.columns)
     out["leased"] = np.nan  # Yahoo counts leased property in Net PPE

@@ -33,6 +33,7 @@ import price_bars
 import yahoo_statements
 
 INDIA = countries.INDIA
+MOST_APART = 5  # Yahoo's yearly sales against the last reported year's. Beyond this, it has mixed up thousands or units
 FOLDER = source.DATA_DIR / INDIA.folder
 LIST_URL = "https://en.wikipedia.org/wiki/NIFTY_500"
 INDEX = "Nifty 500"
@@ -125,6 +126,15 @@ def refigure(row, periods):
     }
 
 
+def is_far_off(sales, periods):
+    """Whether Yahoo's sales for the past year can't be right, as for Adani Enterprises, where they were a thirtieth."""
+    years = periods.loc[periods["kind"].eq("year"), "revenue"].dropna()
+    if not len(years) or not sales or years.iloc[-1] <= 0:
+        return False
+    ratio = years.iloc[-1] * yahoo_statements.MILLION / sales
+    return not 1 / MOST_APART <= ratio <= MOST_APART
+
+
 def describe(item, answer, rates):
     """(row of figures, statements, long-term measures, flags or None) for one company."""
     info = answer["info"]
@@ -138,6 +148,8 @@ def describe(item, answer, rates):
     if foreign:
         row = refigure(row, periods) if info["financialCurrency"] == "USD" else row
         periods = periods if info["financialCurrency"] == "USD" else periods.iloc[:0]
+    elif not financial and is_far_off(row["totalRevenue"], periods):
+        row = refigure(row, periods)
     return row, periods.assign(ticker=item.ticker), {"ticker": item.ticker, **yahoo_statements.measures(periods, financial)}, \
         yahoo_statements.red_flags(periods, row["sector"], rupees)
 

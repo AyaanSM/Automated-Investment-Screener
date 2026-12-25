@@ -110,6 +110,10 @@ def test_measures_and_flags():
     assert yahoo.red_flags(company(), "Financials")["cash_gap"].outcome == forensic.NOT_APPLICABLE
 
 
+def test_a_company_without_quarterly_balances():
+    assert rows(company(quarterly_sheet=pd.DataFrame()), "quarter")["assets"].isna().all()
+
+
 def test_nothing_from_an_empty_answer():
     empty = pd.DataFrame()
     assert yahoo.build(empty, empty, empty, empty, empty).empty
