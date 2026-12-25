@@ -13,12 +13,14 @@ LIGHT = {
     "panel": "#f1f4f2", "ink": "#1c211f", "muted": "#4c5652", "line": "#dbe2de", "faded": "#c3c8cc",
     "hero": "#0a2b21", "page": "#eaf0ec", "stripe": "#f6f9f7", "stripe2": "#edf3ef", "rule": "#d8e1dc", "edge": "#b4bfb9", "soft": "#5c6762",
     "bars": "#c5dfd6", "good": "#7de8ca", "bad": "#f3b4b4", "shadow": "rgba(29, 41, 63, .24)", "tint": "#e9f4ef", "on_accent": "#ffffff",
+    "link": "#1c211f",  # links in tables and text, underlined under the mouse. Green is for buttons and gains.
 }
 DARK = {
     "accent": "#4cc79b", "heat": "#1c7d5d", "zone": "rgba(76, 199, 155, 0.10)", "surface": "#16181a",
     "panel": "#212427", "ink": "#eceeee", "muted": "#b4bbb8", "line": "#34383b", "faded": "#5b6166",
     "hero": "#0f3529", "page": "#0b0f0d", "stripe": "#1c1f22", "stripe2": "#23272a", "rule": "#33383d", "edge": "#566059", "soft": "#a3aba7",
     "bars": "#25493c", "good": "#2f7d63", "bad": "#7f4747", "shadow": "transparent", "tint": "#1b2f28", "on_accent": "#0a2b21",
+    "link": "#eceeee",
 }
 ON_HERO = {"glow": "#5fe0ad", "hero_text": "#ffffff", "hero_muted": "#b9cfc6", "herd": "#46695c"}
 
@@ -50,6 +52,20 @@ def style(c):
     return f"""
 <style>
 :root {{--bar-full: 4.8rem; --bar: var(--bar-full);}} /* the height of the top bar, and what shows of it right now */
+/* Text sizes, the only ones to use. Nothing goes below --small. */
+:root {{
+  --page-title: 1.75rem;    /* 28px, bold: one per page */
+  --number: 1.625rem;       /* 26px, bold: the one main number of a block, such as a price */
+  --block-title: 1.125rem;  /* 18px, semi-bold (600) */
+  --bar-text: .9375rem;     /* 15px, medium (500): the top bar and its menus */
+  --text: .9375rem;         /* 15px: normal text, buttons and boxes to type in */
+  --table: .875rem;         /* 14px: tables, and labels beside numbers */
+  --small: .8125rem;        /* 13px: notes, dates and sources */
+}}
+@media (max-width: 640px) {{
+  /* 16px for text, because an iPhone zooms in on a box with smaller text */
+  :root {{--page-title: 1.625rem; --number: 1.5rem; --bar-text: 1rem; --text: 1rem;}}
+}}
 .block-container {{max-width: 1240px; padding: calc(var(--bar-full) + 1.4rem) 2.5rem 4rem;}}
 /* Parts that show nothing in the page itself must not leave a gap */
 [data-testid="stLayoutWrapper"]:is(:has(> .st-key-top_bar), :has(> [class*="st-key-browser-store"])) {{position: absolute;}}
