@@ -74,9 +74,41 @@ def test_after_the_close():
 
 
 def test_yahoo_says_closed_before_its_last_prices_arrive():
-    rows = [{"time": pd.Timestamp(f"2026-12-24 15:{minute}", tz="Asia/Kolkata").timestamp()} for minute in (18, 19, 31)]
-    assert fetch_india.state_of(rows, "CLOSED") == "REGULAR"
-    assert fetch_india.state_of(rows[2:], "CLOSED") == "CLOSED"
+    at = lambda clock: pd.Timestamp(f"2026-12-24 {clock}", tz="Asia/Kolkata")  # noqa: E731
+    assert fetch_india.state_of("CLOSED", at("15:40")) == "REGULAR"
+    assert fetch_india.state_of("CLOSED", at("15:46")) == "CLOSED"
+    assert fetch_india.state_of("PREPRE", at("08:00")) == "PREPRE"
+    assert fetch_india.state_of("CLOSED", pd.Timestamp("2026-12-25 12:00", tz="Asia/Kolkata")) == "CLOSED"  # Christmas
+
+
+def test_the_busiest_stocks_tell_when_prices_are_from():
+    busy = [{"price": 100.0, "volume": 1e6, "time": 2000}] * fetch_india.BUSIEST
+    assert fetch_india.time_of([{"price": 5.0, "volume": 10, "time": 1000}] * 500 + busy).timestamp() == 2000
+
+
+def test_an_impossible_change_for_the_day_is_left_blank():
+    assert [fetch_india.believable({"change": change})["change"] for change in (-0.669298, 0.15, None)] == [None, 0.15, None]
+
+
+def test_a_past_starts_after_an_impossible_jump():
+    days = pd.date_range("2026-04-15", periods=4)
+    bars = pd.concat([
+        pd.DataFrame({"ticker": "SPLIT.NS", "date": days, "close": [39.0, 40.0, 908.0, 900.0]}),
+        pd.DataFrame({"ticker": "CRASH.NS", "date": days, "close": [100.0, 45.0, 50.0, 60.0]}),  # as Yes Bank in March 2020
+    ])
+    kept = fetch_india.drop_other_levels(bars)
+    assert kept.groupby("ticker")["close"].apply(list).to_dict() == {"CRASH.NS": [100.0, 45.0, 50.0, 60.0], "SPLIT.NS": [908.0, 900.0]}
+
+
+def test_a_split_that_yahoo_carried_only_part_of_the_way_is_finished():
+    bars = pd.DataFrame({
+        "ticker": "TRENT.NS", "date": pd.to_datetime(["2025-12-30", "2025-12-31", "2026-01-01", "2026-06-04"]), "close": [4200.0, 4279.0, 2865.0, 2900.0],
+        "volume": [100.0, 100.0, 150.0, 150.0], "stock splits": [0.0, 0.0, 0.0, 1.5],
+    })
+    bars = bars.assign(**{name: bars["close"] for name in ("open", "high", "low", "adj close")})
+    mended = fetch_india.finish_splits(bars)
+    assert mended["close"].round(1).tolist() == [2800.0, 2852.7, 2865.0, 2900.0] and mended["volume"].tolist() == [150.0] * 4
+    assert fetch_india.finish_splits(bars.assign(**{"stock splits": 0.0}))["close"].tolist() == bars["close"].tolist()
 
 
 def test_only_companies_that_people_trade_are_picked():

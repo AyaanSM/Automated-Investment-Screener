@@ -44,6 +44,12 @@ import yahoo_statements
 INDIA = countries.INDIA
 MOST_APART = 5  # Yahoo's yearly sales against the last reported year's. Beyond this, it has mixed up thousands or units
 WRONG_DAY = 1.8  # a close this many times the usual one of its week, or that small a part of it, is a mistake
+NEW_LEVEL = (0.3, 1.8)  # a close outside these times the day before isn't trading: India's exchanges stop most stocks at 20% a day
+LEAST_SPLIT, SAME_STEP = 1.3, 1.08  # a smaller split looks like any bad day, and the price also moves on the day of the step
+PRICES = ["open", "high", "low", "close", "adj close"]
+BUSIEST = 100  # stocks whose latest trades tell when the prices are from
+DAY_MOVES = (-0.5, 0.8)  # a larger change for the day compares two sides of a split, as Yahoo did for Shivalik Bimetal on December 24, 2026
+BELIEVABLE = {"profitMargins": (-10, 10), "revenueGrowth": (-1, 20), "trailingPE": (1, np.inf)}  # beyond these, a company hardly sells anything or had a one-time gain
 EPS_APART = 2.5  # the same for profit per share, where a different way of counting can explain a smaller gap
 RUPEES_FROM = 10  # a statement this many times the sales in dollars is in rupees, which are about ninety to the dollar
 FOLDER = source.DATA_DIR / INDIA.folder
@@ -275,6 +281,7 @@ def describe(item, answer, rates):
     row = mend_per_share(row, periods)
     if not row["priceToSales"] and (row["totalRevenue"] or 0) > 0:
         row["priceToSales"] = row["marketCap"] / row["totalRevenue"]
+    row |= {name: None for name, (low, high) in BELIEVABLE.items() if row[name] is not None and not low <= row[name] <= high}
     return row, periods.assign(ticker=item.ticker), {"ticker": item.ticker, **yahoo_statements.measures(periods, financial)}, \
         yahoo_statements.red_flags(periods, row["sector"], rupees)
 
@@ -336,13 +343,16 @@ def tickers():
 
 
 def fetch_bars_of(ticker, **span):
-    """One symbol's bars from Yahoo, or None. Never raises."""
+    """One symbol's bars from Yahoo, or None. Never raises. A daily bar has its date and a shorter one its moment in UTC."""
     for attempt in range(ATTEMPTS):
         refused.wait()
         try:
-            bars = yf.Ticker(ticker).history(**span, auto_adjust=False, actions=False)
-            if len(bars) or attempt:
-                return bars.rename(columns=str.lower).rename_axis("date").assign(ticker=ticker).reset_index() if len(bars) else None
+            bars = yf.Ticker(ticker).history(**span, auto_adjust=False)
+            if len(bars):
+                bars.index = bars.index.tz_localize(None).normalize() if span["interval"] == "1d" else bars.index.tz_convert("UTC")
+                return bars.rename(columns=str.lower).drop(columns=["dividends", "capital gains"], errors="ignore").rename_axis("date").assign(ticker=ticker).reset_index()
+            if attempt:
+                return None
         except YFRateLimitError:
             refused.start()
         except Exception as error:
@@ -370,6 +380,38 @@ def drop_wrong_days(bars):
     return bars[(bars["close"] / usual).between(1 / WRONG_DAY, WRONG_DAY)]
 
 
+def finish_splits(bars):
+    """Carries a split through to a stock's first day, where Yahoo changed only its later prices for it.
+
+    Trent gave one share for every two in June 2026. Yahoo lowered its prices back to January 1 alone, which left a fall of a third there.
+    """
+    bars = bars.sort_values(["ticker", "date"], ignore_index=True)
+    splits, places = bars[bars["stock splits"] >= LEAST_SPLIT], bars.groupby("ticker").indices
+    days, closes = bars["date"].to_numpy(), bars["close"].to_numpy()
+    shares = np.ones(len(bars))  # today's for one of that day
+    for ticker, day, times in splits[["ticker", "date", "stock splits"]].itertuples(index=False):
+        rows = places[ticker]
+        rows = rows[days[rows] < np.datetime64(day)]
+        moves = closes[rows[1:]] / closes[rows[:-1]] * times
+        steps = np.flatnonzero((moves >= 1 / SAME_STEP) & (moves <= SAME_STEP) & (days[rows[1:]] >= np.datetime64(day - pd.DateOffset(years=1))))
+        if len(steps):
+            shares[rows[:steps[-1] + 1]] *= times
+    bars[PRICES] = bars[PRICES].div(shares, axis=0)
+    bars["volume"] = bars["volume"] * shares
+    return bars.drop(columns="stock splits")
+
+
+def drop_other_levels(bars):
+    """Starts a stock's past after its last impossible jump, such as Arihant's from 40 to 908 rupees over one weekend.
+
+    The prices before it miss a split, or belong to a company before it was reorganized, so no gain may be measured from them.
+    Yahoo's prices of dozens of large companies have such a jump on July 28, 2005.
+    """
+    bars = bars.sort_values(["ticker", "date"], ignore_index=True)
+    jumps = ~(bars["close"] / bars.groupby("ticker")["close"].shift()).fillna(1).between(*NEW_LEVEL)
+    return bars[jumps.groupby(bars["ticker"]).cumsum() == jumps.groupby(bars["ticker"]).transform("sum")]
+
+
 def add_last_day(bars, snapshot):
     """Yahoo's past prices can miss the latest day for hours, for two in five stocks on December 24, 2026. Its quotes have it."""
     if not snapshot or snapshot["state"] == "REGULAR":
@@ -378,7 +420,7 @@ def add_last_day(bars, snapshot):
     quotes = pd.DataFrame([*market.stock_table(snapshot).to_dict("records"), *snapshot["funds"]]).rename(columns={"price": "close", "dayHigh": "high", "dayLow": "low"})
     known = bars.groupby("ticker")["date"].max()
     late = quotes[quotes["ticker"].isin(known.index[known < day])]
-    rows = late.assign(date=day, **{"adj close": late["close"]})[[*bars.columns]].dropna()
+    rows = late.assign(date=day, **{"adj close": late["close"], "stock splits": 0.0})[[*bars.columns]].dropna()
     return pd.concat([bars, rows], ignore_index=True)
 
 
@@ -400,16 +442,16 @@ def save_prices():
     """Every daily price file, worked out from one download of each company's whole past."""
     wanted = tickers()
     bars = fetch_all_bars([*wanted, *indian_markets.NAMES], period="max", interval="1d")
-    if bars["ticker"].nunique() < source.MIN_COVERAGE * len(wanted) or INDIA.benchmark not in set(bars["ticker"]):
+    if bars["ticker"].nunique() < source.MIN_COVERAGE * len(wanted) or INDIA.benchmark not in bars["ticker"].unique():
         return f"got prices for {bars['ticker'].nunique()} of {len(wanted)} stocks"
-    bars["date"] = bars["date"].map(lambda moment: moment.tz_localize(None)).astype("datetime64[ns]").dt.normalize()
-    bars = bars.dropna(subset=["open", "high", "low", "close", "adj close"]).drop_duplicates(["ticker", "date"], keep="last")
+    bars = bars.dropna(subset=PRICES).drop_duplicates(["ticker", "date"], keep="last")
     bars = source.drop_unfinished_day(bars.set_index("date").sort_index(), INDIA).reset_index()
-    return write_prices(drop_wrong_days(add_last_day(bars, read_market())), wanted)
+    return write_prices(drop_other_levels(finish_splits(drop_wrong_days(add_last_day(bars, read_market())))), wanted)
 
 
 def write_prices(bars, wanted):
-    listed = [ticker for ticker in wanted if ticker in set(bars["ticker"])]
+    found = set(bars["ticker"].unique())
+    listed = [ticker for ticker in wanted if ticker in found]
     own = bars[bars["ticker"].isin([*listed, *indian_markets.FUNDS])]
     dated = lambda table: table.set_axis(table.index.strftime("%Y-%m-%d")).rename_axis("date")  # noqa: E731
     adjusted, plain = wide(own, "adj close"), wide(own, "close")
@@ -456,17 +498,30 @@ def save_bars():
     if bars["ticker"].nunique() < source.MIN_COVERAGE * len(wanted):
         return f"got bars of 15 minutes for {bars['ticker'].nunique()} of {len(wanted)} symbols"
     bars = bars.dropna(subset=["open", "high", "low", "close"])
-    fetch_bars.save(bars.assign(date=pd.to_datetime(bars["date"], utc=True), volume=bars["volume"].fillna(0)), FOLDER / price_bars.LOCAL_INTRADAY.name)
+    fetch_bars.save(drop_other_levels(bars).assign(volume=lambda rows: rows["volume"].fillna(0)), FOLDER / price_bars.LOCAL_INTRADAY.name)
     return None
 
 
 # ---------------------------------------------------------------- prices during the day
 
 
-def state_of(rows, state):
+def state_of(state, now):
     """Yahoo calls the market closed at 3:30 PM, when its late prices are still from before the close."""
-    traded = countries.local(pd.Timestamp(pd.Series([row["time"] for row in rows]).median(), unit="s", tz="UTC"), INDIA)
-    return "REGULAR" if state != "REGULAR" and traded.time() < INDIA.closes else state
+    now = countries.local(now, INDIA)
+    last = pd.Timestamp.combine(now.date(), INDIA.closes).tz_localize(INDIA.zone) + pd.Timedelta(minutes=INDIA.delay)
+    waiting = countries.trades_on(now.date(), INDIA) and now.time() >= INDIA.opens and now < last
+    return "REGULAR" if waiting else state
+
+
+def believable(row):
+    """The stock's row, without its change for the day where that can't be right."""
+    return row if row["change"] is None or DAY_MOVES[0] <= row["change"] <= DAY_MOVES[1] else row | {"change": None}
+
+
+def time_of(rows):
+    """When the prices are from, by the busiest stocks. A small one's last trade can be long before the close."""
+    busiest = sorted(rows, key=lambda row: (row["price"] or 0) * (row["volume"] or 0), reverse=True)[:BUSIEST]
+    return pd.Timestamp(pd.Series([row["time"] for row in busiest]).median(), unit="s", tz="UTC")
 
 
 def read_market(waits=WAITS, timeout=30):
@@ -475,7 +530,7 @@ def read_market(waits=WAITS, timeout=30):
     known = pd.read_csv(FOLDER / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company", "sector"])
     quotes = fetch_market.fetch_quotes([*indian_markets.NAMES, *known["ticker"]], waits, timeout)
     stocks = [
-        fetch_market.stock_row(row.ticker, row.company, row.sector, quotes[row.ticker], now)
+        believable(fetch_market.stock_row(row.ticker, row.company, row.sector, quotes[row.ticker], now))
         for row in known.itertuples(index=False) if fetch_market.usable(quotes.get(row.ticker))
     ]
     if len(stocks) < source.MIN_COVERAGE * len(known) or not fetch_market.usable(quotes.get(INDIA.index)):
@@ -484,8 +539,8 @@ def read_market(waits=WAITS, timeout=30):
     index = quotes[INDIA.index]
     return {
         "country": INDIA.code, "taken": now.isoformat(timespec="seconds"),
-        "marketTime": pd.Timestamp(pd.Series([row["time"] for row in stocks]).median(), unit="s", tz="UTC").isoformat(timespec="seconds"),
-        "state": state_of(stocks, pd.Series([quotes[row["ticker"]].get("marketState") for row in stocks]).mode().iloc[0]),
+        "marketTime": time_of(stocks).isoformat(timespec="seconds"),
+        "state": state_of(pd.Series([quotes[row["ticker"]].get("marketState") for row in stocks]).mode().iloc[0], now),
         "indexes": [{"symbol": INDIA.index, "name": INDIA.index_name, "price": index["regularMarketPrice"], "change": fetch_market.change_of(index), "line": []}],
         "board": {symbol: fetch_market.board_row(quotes[symbol]) for symbol in indian_markets.NAMES if fetch_market.usable(quotes.get(symbol))},
         "funds": [{"ticker": ticker, **fetch_market.board_row(quotes[ticker])} for ticker in indian_markets.FUNDS if fetch_market.usable(quotes.get(ticker))],
