@@ -29,6 +29,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 HOLDINGS_FILE, MOVES_FILE, QUARTERS_FILE = (DATA_DIR / name for name in ("smart_money.parquet", "smart_money_moves.parquet", "smart_money_quarters.csv"))
 INDIAN_FILE = DATA_DIR / "in" / "smart_money.csv"
 TITLE = "Smart Investors"
+ABOUT = "See what well-known investors own, what they bought for the first time, what they added to, what they sold, and when."
 SLUG = "smart-investors"  # ?kind= in the address
 PARAM, LIST = "investor", "list"
 TOP, EVERYONE = "top", "all"
@@ -247,7 +248,7 @@ def draw_moves(moves, past, stocks):
         return
     shown = pd.DataFrame({
         "Ticker": found["ticker"].to_numpy(), "Company": _company(found, stocks).to_numpy(), "What they did": found["action"].to_numpy(), "Shares changed": found["change"].to_numpy() * 100,
-        "About how much": [countries.money(value) for value in found["amount"]], "When": found["quarter"].map(_months).to_numpy(), "Part of portfolio": found["weight"].to_numpy() * 100,
+        "About how much": [countries.money(value) for value in found["amount"]], "When": found["quarter"].map(_months).to_numpy(), "Part of portfolio": found["weight"].where(found["shares"] > 0).to_numpy() * 100,
     })
     stock_view.draw_clickable(shown, f"sm_moves_{chosen}_{what}", row_height=36, height=_table_height(len(shown)), placeholder="", column_config={
         "Company": st.column_config.TextColumn(width=210), "Shares changed": MOVED, "About how much": st.column_config.TextColumn(help="The shares they bought or sold, at the price on the last day of the quarter"),
@@ -389,7 +390,11 @@ def draw_american_tab(investors):
         row = largest.loc[key] if key in largest.index else pd.Series(dtype=object)
         return [(what, row[what]) for what in (smart.NEW, smart.ADDED, smart.TRIMMED, smart.SOLD) if isinstance(row.get(what), str)]
 
-    _cards(investors, [key for key in investor_list.FAMOUS if key in investors], lambda key: f"{countries.money(last.at[key, 'value'])} in {last.at[key, 'positions']:,} stocks", did)
+    def worth(key):
+        old = "" if last.at[key, "quarter"] == quarters["quarter"].max() else f", {pd.Timestamp(last.at[key, 'quarter']):%b %Y}"
+        return f"{countries.money(last.at[key, 'value'])} in {last.at[key, 'positions']:,} stocks{old}"
+
+    _cards(investors, [key for key in investor_list.FAMOUS if key in investors], worth, did)
     st.caption(f"Each card names the largest change of each kind in the newest report, which for most is {_months(quarters['quarter'].max())}.")
 
 
@@ -413,12 +418,12 @@ def draw_american(investors):
         largest, rows = _largest_moves(moves, last, stocks).reindex(keys), last.loc[keys]
         _investor_table(investors, pd.DataFrame({
             "US stocks": rows["value"] / 1e9, "Largest purchase": largest["bought"], "Largest sale": largest["sold"],
-            **{what: rows[name] for name, what in smart.COUNTS.items()}, "Stocks": rows["positions"], "As of": pd.to_datetime(rows["quarter"]),
+            **{what: rows[name] for name, what in smart.COUNTS.items()}, "As of": pd.to_datetime(rows["quarter"]),
         }), {
-            "US stocks": st.column_config.NumberColumn(format="$%,.1fB", help="What they reported to the SEC, in billions"), "Largest purchase": st.column_config.TextColumn(width=160), "Largest sale": st.column_config.TextColumn(width=160),
+            "US stocks": st.column_config.NumberColumn(format="$%,.1fB", help="What they reported to the SEC, in billions"), "Largest purchase": st.column_config.TextColumn(width=175), "Largest sale": st.column_config.TextColumn(width=175),
             smart.NEW: st.column_config.NumberColumn(format="%,.0f", help="Stocks they didn't own before"), smart.ADDED: st.column_config.NumberColumn(format="%,.0f", help="Stocks they bought more of"),
             smart.TRIMMED: st.column_config.NumberColumn(format="%,.0f", help="Stocks they sold some of"), smart.SOLD: st.column_config.NumberColumn(format="%,.0f", help="Stocks they sold all of"),
-            "Stocks": st.column_config.NumberColumn(format="%,.0f", help="How many different ones they own"), "As of": st.column_config.DateColumn(format="MMM D, YYYY")})
+            "As of": st.column_config.DateColumn(format="MMM YYYY")})
         if everyone:
             st.button(f"Show only the top {SHORT_LIST}", on_click=open_list, key="sm_fewer")
         else:

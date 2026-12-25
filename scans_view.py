@@ -242,13 +242,14 @@ def draw_style(colors):
 
 
 def draw_gallery(table, matches, saved):
+    people = st.query_params.get("kind") == smart_investors.SLUG
     with blocks.block("intro"):
         data.page_title(
-            "Screener", f"A screen is a ready-made list of stocks that share something, such as steady growth or a high dividend. "
+            "Screener", smart_investors.ABOUT if people else f"A screen is a ready-made list of stocks that share something, such as steady growth or a high dividend. "
             f"Pick one of {len(data.screens())} to see which of {len(table):,} {country_choice.current().people} stocks fit today.",
         )
         search, create = st.columns([3, 1.1], vertical_alignment="bottom")
-        wanted, people = "", st.query_params.get("kind") == smart_investors.SLUG
+        wanted = ""
         if people:
             with search:
                 smart_investors.draw_tab_search()

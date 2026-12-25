@@ -19,6 +19,7 @@ KEPT, KEPT_SOLD = 400, 100  # holdings per investor in the file, the largest fir
 KEPT_MOVES = 150  # changes per investor and quarter in the file, the largest first
 SAME_COMPANY = {"GOOG": "GOOGL"}  # two kinds of share with nearly the same price, of which the app has one
 SAME = 0.005  # a change in shares smaller than this is none
+MOST_CHANGE = 10  # ten times as many shares more
 PICKY = 150  # an investor with more stocks than this isn't choosing single companies, so the shared lists leave them out
 BIG_BET = 0.05
 NEW, ADDED, HELD, TRIMMED, SOLD = "New", "Increased", "Unchanged", "Reduced", "Sold out"
@@ -107,9 +108,10 @@ def action(table):
 
 
 def change(table):
-    """The change in the number of shares, as a fraction. Empty for new holdings and for those that stayed the same."""
+    """The change in the number of shares, as a fraction. Empty for new holdings, for those that stayed the same, and
+    for a stake that was next to nothing before, where the percentage would say nothing."""
     moved = (table["shares"] / table["sharesBefore"] - 1).where(table["sharesBefore"] > 0)
-    return moved.where(moved.abs() > SAME)
+    return moved.where((moved.abs() > SAME) & (moved <= MOST_CHANGE))
 
 
 def latest(quarters):

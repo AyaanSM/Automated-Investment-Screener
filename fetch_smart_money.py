@@ -85,6 +85,12 @@ def once(lines):
     return lines.loc[kept].drop(columns="added")
 
 
+def together(companies):
+    """The lines of an investor who reports through more than one company. The same number of shares in two of them is one stake."""
+    lines = pd.concat(companies, ignore_index=True).drop_duplicates(["cusip", "kind", "shares"])
+    return lines.groupby(["cusip", "kind"], as_index=False).agg({"name": "first", "shares": "sum", "value": "sum"})
+
+
 def collect(investor):
     """{quarter: (date filed, lines)} for one investor, across the companies it reported under."""
     sent = pd.concat([reports(cik) for cik in investor.ciks], ignore_index=True)
@@ -92,10 +98,9 @@ def collect(investor):
     sent = sent.assign(added=sent["accession"].map(history.reports_that_count(sent))).dropna(subset=["added"])
     out = {}
     for period, group in sent.groupby("period"):
-        # A new company counts instead of the old one, not on top of it
-        group = group[group["cik"].eq(next(cik for cik in investor.ciks if cik in set(group["cik"])))]
-        lines = pd.concat([holdings(row.cik, row.accession).assign(added=bool(row.added)) for row in group.itertuples()], ignore_index=True)
-        out[period] = (group["filed"].max(), once(lines))
+        companies = [once(pd.concat([holdings(row.cik, row.accession).assign(added=bool(row.added)) for row in own.itertuples()], ignore_index=True))
+                     for _, own in group.groupby("cik")]
+        out[period] = (group["filed"].max(), together(companies))
     return out
 
 

@@ -48,6 +48,12 @@ def test_an_addition_that_repeats_the_list_counts_once():
     assert sorted(fetch.once(table)["shares"]) == [3, 5, 10]
 
 
+def test_two_companies_of_one_investor_add_up():
+    old, new = (pd.DataFrame(rows, columns=["cusip", "kind", "name", "shares", "value"]) for rows in (
+        [("1", "", "Uber", 30, 3.0), ("2", "", "Hughes", 19, 19.0)], [("1", "", "Uber", 30, 3.0), ("2", "", "Hughes", 9, 9.0)]))
+    assert fetch.together([old, new])["shares"].tolist() == [30, 28]
+
+
 def settled(*reports):
     """reports are (investor, period, lines)."""
     table = pd.concat([part.assign(investor=who, period=period) for who, period, part in reports], ignore_index=True)
