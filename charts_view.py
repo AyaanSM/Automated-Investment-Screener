@@ -4,10 +4,12 @@ import streamlit as st
 
 import blocks
 import chart_engine as charts
+import countries
+import country_choice
 import site_chart
 import tool_data as data
 
-START = "AAPL"
+STARTS = {"us": "AAPL", "in": "RELIANCE.NS"}
 TOOL = "chart_tool"
 BIGGEST = 15  # companies offered before the visitor searches
 
@@ -22,7 +24,7 @@ def facts_line(facts, name, sign="\\$"):
         if over is not None:
             parts.append(f"level with its {count}-day average" if abs(over) < 0.005 else f"{abs(over):.0%} {'above' if over > 0 else 'below'} its {count}-day average")
     text = ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] if parts else "too newly listed for averages"
-    return f"**{name}** closed at **{sign}{facts['last']:,.2f}**, {text}."
+    return f"**{name}** closed at **{sign}{countries.grouped(facts['last'], 2, country_choice.current())}**, {text}."
 
 
 def _change_stock(ticker):
@@ -32,17 +34,17 @@ def _change_stock(ticker):
 def draw_links(ticker):
     first, second, _ = st.columns([1, 1, 2])
     with first:
-        data.link_to("Stock", f"Open {ticker}'s page", ":material/description:", stock=ticker)
+        data.link_to("Stock", f"Open {countries.short(ticker)}'s page", ":material/description:", stock=ticker)
     with second:
         data.link_to("Returns", "Compare its returns", ":material/show_chart:", hold=ticker)
 
 
 def draw_charts(colors):
-    names = site_chart.names()
+    names, country = site_chart.names(), country_choice.current()
     asked = st.query_params.get("symbol", "").upper()
     ticker = st.session_state.get("chart_stock", asked)
     if ticker not in names:
-        ticker = asked if asked in names else START
+        ticker = asked if asked in names else STARTS[country.code]
     # A link to another stock's chart changes the address, and the chart itself changes chart_stock
     if asked in names and asked != st.session_state.get("chart_address"):
         ticker = asked
@@ -51,7 +53,7 @@ def draw_charts(colors):
     daily = data.load_bars(ticker)
     if daily.empty:
         with blocks.block("chart"):
-            data.page_title("Charts", f"There are no price bars for {ticker} yet.")
+            data.page_title("Charts", f"There are no price bars for {countries.short(ticker)} yet.")
             data.missing("fetch_bars.py")
         return
     with blocks.block("chart"):
@@ -60,14 +62,14 @@ def draw_charts(colors):
         choices = {"Big companies": {symbol: names[symbol] for symbol in largest}, **site_chart.market_choices()}
         site_chart.stock(ticker, colors, TOOL, change=_change_stock, choices=choices, search=True)
         # Below the chart, so that the chart is the first thing on a phone
-        st.markdown(facts_line(charts.describe(daily["close"]), names[ticker], "" if ticker in site_chart.NOT_DOLLARS else "\\$"))
+        st.markdown(facts_line(charts.describe(daily["close"]), names[ticker], "" if ticker in site_chart.NOT_DOLLARS else country.sign.replace("$", "\\$")))
     with blocks.block("about", "Good to know"):
         st.markdown(
             "- **Move around:** drag the chart sideways and scroll to zoom. Drag the price scale to stretch it, and double-click it to reset.\n"
             "- **Technical or Fundamental:** the first shows the price with indicators and drawing tools. The second shows sales, profit, P/E and the rest of the business below the price. Pick a ready-made set, or choose your own with Add figures.\n"
             "- **Draw:** pick a drawing tool beside the chart, then click on the chart. Click a drawing to change its color or remove it.\n"
             "- **What is kept:** your drawings, indicators and settings stay in this browser.\n"
-            "- **How fresh:** day, week and month bars go back as far as the free data does, 20 years or more for most companies, and add today's price while the market is open, with a delay. "
+            "- **How fresh:** day, week and month bars go back as far as the free data does, 20 years or more for most companies, " + ("and add today's price while the market is open, with a delay. " if country is countries.US else "up to the last saved close. ") +
             "Bars of an hour or less go back 60 days and are updated after each close.\n"
             "- A pattern in a chart isn't evidence of what comes next."
         )

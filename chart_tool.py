@@ -18,12 +18,11 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import countries
 import fundamentals
 from settings import BRAND
 
 FOLDER = Path(__file__).resolve().with_suffix("")
-NEW_YORK = "America/New_York"
-OPENING = pd.Timedelta(hours=9, minutes=30)
 UP, DOWN = {False: "#0a8f68", True: "#35b88c"}, {False: "#cf3f3a", True: "#ec6a63"}
 LINES = {  # indicators, told apart by lightness as well as by color
     False: ["#d9822b", "#3b6fd4", "#8a4fbf", "#0f8f9c", "#b0486f"], True: ["#f0a955", "#7fa8f5", "#bd93e8", "#4fc4cf", "#e58bab"],
@@ -56,20 +55,21 @@ export default function ({ data }) {
 """)
 
 
-def seconds(index):
+def seconds(index, country=countries.US):
     """When each bar starts, in seconds since 1970. A day starts at the opening bell, so that drawings line up
     between daily bars and bars within the day."""
     if index.tz is None:
-        index = (index.normalize() + OPENING).tz_localize(NEW_YORK)
+        opening = pd.Timedelta(hours=country.opens.hour, minutes=country.opens.minute)
+        index = (index.normalize() + opening).tz_localize(country.zone)
     return index.tz_convert("UTC").tz_localize(None).as_unit("s").astype("int64").tolist()
 
 
-def pack(bars, columns=("open", "high", "low", "close", "volume")):
+def pack(bars, columns=("open", "high", "low", "close", "volume"), country=countries.US):
     """Bars as short lists for the browser, with prices as whole numbers."""
     if bars.empty:
         return None
     packed = {name[0]: (bars[name] * (1 if name == "volume" else UNITS)).round().astype("int64").tolist() for name in columns}
-    return {"t": seconds(bars.index), **packed}
+    return {"t": seconds(bars.index, country), **packed}
 
 
 def palette(colors, dark, many=False):
@@ -83,18 +83,18 @@ def palette(colors, dark, many=False):
 
 OPTIONS = {
     "store": None, "start": {}, "search": True, "choose": True, "given": False, "only": None, "rebase": True, "unit": "$", "digits": 2,
-    "height": None, "title": None, "labels": {}, "choices": None, "chosen": None, "currency": "$",
+    "height": None, "title": None, "labels": {}, "choices": None, "chosen": None,
 }
 
 
-def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key, figures=None):
+def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key, figures=None, country=countries.US):
     """others maps the tickers to compare with to their daily and intraday bars. options are explained at the top of
     chart_tool/chart.js. What the visitor asks for is in session_state[key]."""
     columns = ["close"] if options.get("only") else ["open", "high", "low", "close", "volume"]
     data = {
-        "symbol": symbol, "daily": pack(daily, columns), "intraday": pack(intraday), "names": names, "funds": funds, "brand": BRAND, "colors": palette(colors, dark, options.get("given", False)),
-        "compare": {ticker: {"daily": pack(bars, ["close"]), "intraday": pack(small, ["close"])} for ticker, (bars, small) in others.items()},
-        "options": {**OPTIONS, **options},
+        "symbol": symbol, "daily": pack(daily, columns, country), "intraday": pack(intraday, country=country), "names": names, "funds": funds, "brand": BRAND, "colors": palette(colors, dark, options.get("given", False)),
+        "compare": {ticker: {"daily": pack(bars, ["close"], country), "intraday": pack(small, ["close"], country)} for ticker, (bars, small) in others.items()},
+        "options": {**OPTIONS, "currency": country.sign, "zone": country.zone, "pastHalf": country.opens.minute % 30, **options},
     }
     if figures and figures.get(symbol):  # {symbol: fundamentals.trends()}, which adds the Fundamental side
         data["figures"] = {**figures, "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()}}

@@ -94,7 +94,7 @@ def draw_stock_flags(ticker):
                 f"Often harmless: {forensic.CHECKS[flag.flag].innocent[0].lower()}"
                 f"{forensic.CHECKS[flag.flag].innocent[1:]}"
             )
-    note = f"From {_reports()} through {pd.Timestamp(row['periodEnd']):%B %d, %Y}."
+    note = f"From its {_reports().lower() if country_choice.current() is not countries.US else _reports()} through {pd.Timestamp(row['periodEnd']):%B %d, %Y}."
     if row["checksSkipped"]:
         note += f" Couldn't be checked: {_names(row['checksSkipped'])}."
     if row["notApplicable"]:

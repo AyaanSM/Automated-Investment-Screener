@@ -4,20 +4,23 @@ import pandas as pd
 import streamlit as st
 
 import blocks
+import countries
+import country_choice
+import indian_markets
 import price_signals as signals
 import site_chart
 import tables
 import tool_data as data
 
 MOST = 10
-START = {"AAPL": None, "MSFT": None, "GOOGL": None}
+STARTS = {"us": {"AAPL": None, "MSFT": None, "GOOGL": None}, "in": {"TCS.NS": None, "TITAN.NS": None, "RELIANCE.NS": None}}
 PERIODS = {"3 months": 3, "6 months": 6, "1 year": 12, "3 years": 36, "5 years": 60, "10 years": 120, "20 years": 240}
 INDEX_NAME = "Your index"
 EQUAL, SIZE, OWN = "Same amount in each", "By company size", "My own weights"
-BENCHMARKS = {
+BENCHMARKS = {"us": {
     "SPY": "S&P 500 (SPY)", "QQQ": "Nasdaq-100 (QQQ)", "DIA": "Dow 30 (DIA)", "IWM": "Small companies (IWM)",
     "VTI": "Whole US market (VTI)", "VT": "Whole world (VT)", "AGG": "US bonds (AGG)", "GLD": "Gold (GLD)",
-}
+}, "in": {"NIFTYBEES.NS": "Nifty 50 (NIFTYBEES)", "GOLDBEES.NS": "Gold (GOLDBEES)"}}
 
 
 def read_holdings(text, known):
@@ -48,7 +51,7 @@ def price_window(names, period, load=data.load_bars):
 def draw_lines(values, focus, benchmark, colors):
     """The main line first, then the benchmark, then the rest."""
     order = dict.fromkeys([focus, benchmark, *values])
-    site_chart.lines(values[list(order)], colors, "return_lines", height=440)
+    site_chart.lines(values[list(order)].rename(columns=countries.short), colors, "return_lines", height=440)
 
 
 def own_weights(tickers):
@@ -84,8 +87,8 @@ def draw_years(names, benchmark, focus, weights):
     current = monthly.index[-1]
     years.index = [f"{year} so far" if year == current.year and current.month < 12 else str(year) for year in years.index]
     tables.draw(
-        (years * 100).rename_axis("Year").reset_index(), hide_index=True, row_height=36, placeholder="n/a",
-        column_config={name: st.column_config.NumberColumn(format="%+.1f%%") for name in years},
+        (years * 100).rename(columns=countries.short).rename_axis("Year").reset_index(), hide_index=True, row_height=36, placeholder="n/a",
+        column_config={name: st.column_config.NumberColumn(format="%+.1f%%") for name in years.columns.map(countries.short)},
     )
     note = f"Through {current:%B %Y}, dividends included."
     if weights:
@@ -95,16 +98,21 @@ def draw_years(names, benchmark, focus, weights):
 
 def draw_returns_page(colors):
     table, funds = data.scan_table(), data.load("fund_list")
-    names = {**table["company"].to_dict(), **dict(zip(funds["ticker"], funds["name"]))}
+    names = {**table["company"].to_dict(), **(dict(zip(funds["ticker"], funds["name"])) if len(funds) else indian_markets.FUNDS)}
+    country, kept = country_choice.current(), country_choice.stored("kept_returns")
+    benchmarks = BENCHMARKS[country.code]
+    if st.session_state.get("return_benchmark", country.benchmark) not in benchmarks:  # picked in another country
+        for key in ("return_picks", "return_benchmark"):
+            st.session_state.pop(key, None)
     if "return_picks" not in st.session_state:
         asked = read_holdings(st.query_params.get("hold", ""), names)
-        chosen = asked or st.session_state.get("kept_returns", START)
+        chosen = asked or st.session_state.get(kept, STARTS[country.code])
         st.session_state["return_picks"] = [t for t in chosen if t in names]
         st.session_state["return_weights"] = {t: w for t, w in chosen.items() if w}
         if asked and any(asked.values()):
             st.session_state["return_method"] = OWN
-        wanted = st.query_params.get("against", "SPY").upper()
-        st.session_state["return_benchmark"] = wanted if wanted in BENCHMARKS else "SPY"
+        wanted = st.query_params.get("against", country.benchmark).upper()
+        st.session_state["return_benchmark"] = wanted if wanted in benchmarks else country.benchmark
     st.session_state.setdefault("return_method", EQUAL)
 
     with blocks.block("intro"):
@@ -112,9 +120,9 @@ def draw_returns_page(colors):
         pick_box, against_box = st.columns([3, 1.3])
         tickers = pick_box.multiselect(
             "Stocks and funds", sorted(names), select_all=False, key="return_picks", max_selections=MOST,
-            format_func=lambda t: f"{t}, {names[t]}", placeholder="Search ticker or name",
+            format_func=lambda t: f"{countries.short(t)}, {names[t]}", placeholder="Search ticker or name",
         )
-        benchmark = against_box.selectbox("Compare with", list(BENCHMARKS), key="return_benchmark", format_func=BENCHMARKS.get)
+        benchmark = against_box.selectbox("Compare with", list(benchmarks), key="return_benchmark", format_func=benchmarks.get)
         period = st.segmented_control("Period", list(PERIODS), default="1 year", required=True, key="return_period", label_visibility="collapsed")
     if not tickers:
         st.info("Pick at least one stock or fund to start.")
@@ -124,7 +132,7 @@ def draw_returns_page(colors):
     held = [t for t in tickers if t in long_enough]
     left_out = [t for t in tickers if t not in long_enough]
     if left_out:
-        st.caption(f"Not trading for the whole period, so left out: {', '.join(left_out)}.")
+        st.caption(f"Not trading for the whole period, so left out: {', '.join(map(countries.short, left_out))}.")
     if not held or benchmark not in long_enough:
         st.info("These don't have prices for the whole period. Pick a shorter one.")
         return
@@ -143,7 +151,7 @@ def draw_returns_page(colors):
                     st.caption("Funds have no company size, so they're left out of the index.")
             else:
                 weights = dict.fromkeys(tickers, 100 / len(tickers))
-    st.session_state["kept_returns"] = {t: (weights or {}).get(t) if method == OWN else None for t in tickers}
+    st.session_state[kept] = {t: (weights or {}).get(t) if method == OWN else None for t in tickers}
     own = weights if method == OWN and weights and set(weights) == set(tickers) else None
     st.query_params["hold"] = write_holdings(tickers, own)
     st.query_params["against"] = benchmark
@@ -157,20 +165,21 @@ def draw_returns_page(colors):
     gap = results["return"] - results.at[benchmark, "return"]
     result = blocks.block("result")
     if default != benchmark:
+        sign = country.sign.replace("$", "\\$")
         verb = "beat" if gap[default] > 0 else "trailed"
-        result.markdown(f"**{default} {verb} {benchmark} by {abs(gap[default]) * 100:,.1f} percentage points.** \\$100 became \\${values[default].iloc[-1]:,.0f}, against \\${values[benchmark].iloc[-1]:,.0f}.")
+        result.markdown(f"**{countries.short(default)} {verb} {countries.short(benchmark)} by {abs(gap[default]) * 100:,.1f} percentage points.** {sign}100 became {sign}{values[default].iloc[-1]:,.0f}, against {sign}{values[benchmark].iloc[-1]:,.0f}.")
     with result:
         draw_lines(values, default, benchmark, colors)
 
     with blocks.block("numbers", "The numbers", "What each one returned, and how rough the ride was."):
-        number = st.column_config.NumberColumn
+        number, against = st.column_config.NumberColumn, f"Against {countries.short(benchmark)}"
         shown = pd.DataFrame({
-            "Name": results.index, "Return": results["return"] * 100, f"Against {benchmark}": gap * 100,
+            "Name": results.index.map(countries.short), "Return": results["return"] * 100, against: gap * 100,
             "Yearly swings": results["volatility"] * 100, "Worst fall": results["worstFall"] * 100,
         }).sort_values("Return", ascending=False)
         tables.draw(shown, hide_index=True, row_height=36, column_config={
             "Return": number(format="%+.1f%%", help="Over the whole period, dividends included"),
-            f"Against {benchmark}": number(format="%+.1f%%", help="Percentage points ahead or behind"),
+            against: number(format="%+.1f%%", help="Percentage points ahead or behind"),
             "Yearly swings": number(format="%.1f%%", help="Volatility per year"),
             "Worst fall": number(format="%.1f%%", help="Largest drop from a peak within the period"),
         })

@@ -264,8 +264,20 @@ def quote(ticker):
     return None if not row or row["price"] is None or row["change"] is None else row
 
 
+def _last_close(ticker):
+    """price_now for a market without a snapshot: the last saved close and its change that day."""
+    prices = data.load("prices", countries.of(ticker))
+    closes = prices[ticker].dropna() if ticker in prices else []
+    if len(closes) < 2:
+        return None
+    day = closes.index[-1]
+    return float(closes.iloc[-1]), float(closes.iloc[-1] / closes.iloc[-2] - 1), f"Closing price on {day:%B} {day.day}, {day.year}."
+
+
 def price_now(ticker):
     """A stock's price, its change today and how fresh they are in words, or None. For its own page."""
+    if countries.of(ticker) is countries.INDIA:
+        return _last_close(ticker)
     snapshot, row = latest(), quote(ticker)
     if row is None:
         return None

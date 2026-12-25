@@ -163,11 +163,11 @@ def draw_neighbors(ticker, stocks, passing, prices, limit):
     closest = found.index[0]
     if above:
         sentence = (
-            f"{above} {'stock moves' if above == 1 else 'stocks move'} closely with {ticker}. "
-            f"Owning {closest} as well adds little diversification."
+            f"{above} {'stock moves' if above == 1 else 'stocks move'} closely with {countries.short(ticker)}. "
+            f"Owning {countries.short(closest)} as well adds little diversification."
         )
     else:
-        sentence = f"No stock here moves closely with {ticker}. The nearest is {closest}, at {found.iloc[0]:.2f}."
+        sentence = f"No stock here moves closely with {countries.short(ticker)}. The nearest is {countries.short(closest)}, at {found.iloc[0]:.2f}."
     st.markdown(f"**{sentence}**")
 
     def table(chosen):

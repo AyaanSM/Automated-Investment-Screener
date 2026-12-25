@@ -1,6 +1,7 @@
 """Checks money, tickers and market hours for each country. No network needed."""
 
 import datetime
+import re
 import sys
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from countries import INDIA, US
 @pytest.mark.parametrize("value, shown", [
     (16628784824320, "₹16.6 lakh crore"), (182105718784, "₹18,211 crore"), (45e7, "₹45.0 crore"), (250000, "₹2.5 lakh"),
     (99_999, "₹1.0 lakh"), (94_000, "₹94,000"), (-107911249920, "-₹10,791 crore"), (0, "₹0"), (float("nan"), "n/a"), (None, "n/a"),
-    (9_999_999, "₹1.0 crore"), (999_999_999_999, "₹1.0 lakh crore"),
+    (9_999_999, "₹1.0 crore"), (999_999_999_999, "₹1.00 lakh crore"), (1_042_000_000_000, "₹1.04 lakh crore"),
 ])
 def test_rupees(value, shown):
     assert countries.money(value, INDIA) == shown
@@ -64,3 +65,30 @@ def test_last_finished_day_skips_holidays_and_weekends():
     assert day("2026-12-24 15:50") == datetime.date(2026, 12, 24)
     assert day("2026-12-24 15:40") == datetime.date(2026, 12, 23)
     assert day("2026-12-28 09:00") == datetime.date(2026, 12, 24)
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("Compared with SPY", "Compared with the Nifty 50"),
+    ("SEC filings", "Yearly reports"),
+])
+def test_texts_read_for_india(text, shown):
+    assert countries.words(text, INDIA) == shown
+    assert countries.words(text, US) == text
+
+
+def test_no_screen_for_india_speaks_of_american_things():
+    import scan_library
+
+    for scan in scan_library.for_country(INDIA).values():
+        assert not [word for word in ("SPY", "S&P", "SEC ", "$") if word in f"{scan.name} {scan.about} {scan.query}"], scan.name
+
+
+def test_screens_for_india_have_their_own_size_limits():
+    import scan_library
+
+    ours, theirs = scan_library.for_country(US), scan_library.for_country(INDIA)
+    assert ours is scan_library.SCANS and set(ours) == set(theirs)
+    limit = re.compile(r"Market cap [<>]=? ([\d.]+)")
+    pairs = [(limit.search(ours[key].query), limit.search(theirs[key].query)) for key in ours]
+    pairs = [(float(a[1]), float(b[1])) for a, b in pairs if a]
+    assert pairs and all(b == pytest.approx(5000 * a) for a, b in pairs)  # $1 billion marks about the same place as 5,000 crore

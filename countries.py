@@ -102,13 +102,17 @@ def exact(value, country=US, digits=2, blank="n/a"):
 
 
 def money(value, country=US, digits=1, blank="n/a"):
-    """A large amount in the words people use: $1.2B, or ₹4,500 crore. Above 100 crore the decimals are left out."""
+    """A large amount in the words people use: $1.2B, or ₹4,500 crore. Above 100 crore the decimals are left out, and below 10 lakh crore there is one more."""
     if _missing(value):
         return blank
     for size, word in SIZES[country.code]:
         if round(abs(value) / size, digits) >= 1:
             amount = value / size
-            places = 0 if country.code == "in" and size == CRORE and abs(amount) >= 100 else digits
+            places = digits
+            if country.code == "in" and size == CRORE and abs(amount) >= 100:
+                places = 0
+            elif country.code == "in" and size > CRORE and abs(amount) < 10:  # one digit alone would hide a tenth of the size
+                places = digits + 1
             return _signed(grouped(amount, places, country), country) + word
     return _signed(grouped(value, 0, country), country)
 

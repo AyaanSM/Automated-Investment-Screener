@@ -25,6 +25,7 @@ import account
 import blocks
 import countries
 import country_choice
+import indian_markets
 import look
 import screener_engine
 import screener_view
@@ -330,7 +331,7 @@ def go_to_stock(page):
     if not ticker:
         return
     funds = tool_data.load("fund_list")
-    if len(funds) and ticker in set(funds["ticker"]):  # a fund has no filings to fill a stock page, so its chart opens
+    if len(funds) and ticker in set(funds["ticker"]) or ticker in indian_markets.NAMES:  # a fund has no filings to fill a stock page, so its chart opens
         st.session_state["chart_stock"] = st.session_state["chart_address"] = ticker
         st.switch_page(PAGES["Charts"])
     # Remembered so that the page's own Back button returns to the same page, view and scan.

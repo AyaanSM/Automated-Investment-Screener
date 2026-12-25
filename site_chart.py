@@ -13,7 +13,10 @@ import streamlit as st
 
 import chart_symbols
 import chart_tool
+import countries
+import country_choice
 import fundamentals
+import indian_markets
 import market_groups
 import tool_data as data
 from today_view import REDRAW_EVERY, bar_today, price_now
@@ -22,16 +25,19 @@ MOST_CHOSEN = 4
 MENU_TITLES = {  # short ones, as they stand side by side
     "us": "Indexes", "sectors": "Sectors", "bonds": "Bonds", "world": "World", "currencies": "Currencies", "commodities": "Gold and oil", "yields": "Interest rates",
 }
-NOT_DOLLARS = {*chart_symbols.INDEXES, "DX-Y.NYB", "JPY=X"}
+NOT_DOLLARS = {*chart_symbols.INDEXES, *indian_markets.INDEXES, *indian_markets.SECTORS, "DX-Y.NYB", "JPY=X"}
 SHORT_NAMES = {
     "^GSPC": "S&P 500", "^DJI": "Dow Jones", "^IXIC": "Nasdaq", "^NDX": "Nasdaq 100", "^RUT": "Russell 2000", "^VIX": "VIX", "^TNX": "10-year yield",
     "^FVX": "5-year yield", "DX-Y.NYB": "US dollar", "EURUSD=X": "Euro", "GBPUSD=X": "British pound", "JPY=X": "Japanese yen", "BTC-USD": "Bitcoin",
     "GC=F": "Gold", "SI=F": "Silver", "HG=F": "Copper", "CL=F": "Crude oil", "BZ=F": "Brent oil", "NG=F": "Natural gas",
+    "^NSEI": "Nifty 50", "^BSESN": "Sensex", "^CRSLDX": "Nifty 500", "NIFTYMIDCAP150.NS": "Midcap 150", "^INDIAVIX": "India VIX", "INR=X": "Rupees per dollar",
 }
 
 
 def names():
     """Everything a chart can show, as {symbol: name}, stocks first."""
+    if country_choice.current() is countries.INDIA:
+        return {**data.scan_table()["company"].to_dict(), **indian_markets.NAMES}
     funds = data.load("fund_list")
     known = dict(zip(funds["ticker"], funds["name"])) if len(funds) else {}
     return {**data.scan_table()["company"].to_dict(), **known, **chart_symbols.NAMES}
@@ -87,6 +93,11 @@ def _follow_prices(symbol, last_days, key):
     chart_tool.send_quote(symbol, bars[symbol], others, price[2] if price else "", key)
 
 
+def _labels(known):
+    """Short names for lines and lists. An Indian ticker is written without its ending."""
+    return {**SHORT_NAMES, **{symbol: countries.short(symbol) for symbol in known if countries.short(symbol) != symbol and symbol not in SHORT_NAMES}}
+
+
 def _draw(symbol, colors, key, compared, options, change=None, pick=None, company=False):
     """False if there are no prices for the symbol."""
     daily, within = _bars(symbol)
@@ -108,12 +119,12 @@ def _draw(symbol, colors, key, compared, options, change=None, pick=None, compan
     others = {other: _bars(other) for other in compared if other in known and other != symbol}
     others = {other: bars for other, bars in others.items() if len(bars[0])}
     options = {
-        "search": change is not None, "digits": chart_symbols.decimals(symbol), "title": SHORT_NAMES.get(symbol), "labels": SHORT_NAMES, **options,
+        "search": change is not None, "digits": chart_symbols.decimals(symbol), "title": SHORT_NAMES.get(symbol, countries.short(symbol) if symbol in known else None), "labels": _labels(known), **options,
     }
     chart_tool.draw(
-        symbol, daily, within, others, known, [*chart_symbols.FUNDS, *chart_symbols.INDEXES],
+        symbol, daily, within, others, known, [*indian_markets.INDEXES, *indian_markets.FUNDS] if country_choice.current() is countries.INDIA else [*chart_symbols.FUNDS, *chart_symbols.INDEXES],
         colors, _dark(), options, changed, picked if pick else lambda: _keep_compared(key), key,
-        {name: _figures(name, bars) for name, bars in {symbol: daily, **{other: bars[0] for other, bars in others.items()}}.items()} if company else None,
+        {name: _figures(name, bars) for name, bars in {symbol: daily, **{other: bars[0] for other, bars in others.items()}}.items()} if company else None, country_choice.current(),
     )
     _follow_prices(symbol, {symbol: daily.index[-1], **{other: bars[0].index[-1] for other, bars in others.items()}}, f"{key}_quote")
     return True
@@ -125,7 +136,9 @@ def line_colors(count, colors):
 
 
 def market_choices(*groups):
-    """The markets in market_groups.GROUPS as choices for a chart's list, for all groups or the ones named."""
+    """The markets in market_groups.GROUPS as choices for a chart's list, for all groups or the ones named. India has its own."""
+    if country_choice.current() is countries.INDIA:
+        return {"Indexes": indian_markets.INDEXES, "Sectors": indian_markets.SECTORS, "Gold and the dollar": {**indian_markets.FUNDS, **indian_markets.CURRENCIES}}
     return {
         MENU_TITLES.get(key, market_groups.GROUPS[key].title): {market.symbol: market.name for market in market_groups.GROUPS[key].markets}
         for key in groups or MENU_TITLES
@@ -156,8 +169,9 @@ def compare(symbols, colors, key, change=None, labels=None, height=None, span="1
     key whose name stands as the title, such as "sectors" for all sectors together.
     """
     first, *rest = dict.fromkeys(symbols)
+    labels = {**_labels(names()), **(labels or {})}
     start = {"type": "line", "scale": "percentage", "range": span, "indicators": []}
-    options = {"height": height, "store": key, "start": start, "given": True, "choose": change is not None, "labels": {**SHORT_NAMES, **(labels or {})}, "title": {**SHORT_NAMES, **(labels or {})}.get(first),
+    options = {"height": height, "store": key, "start": start, "given": True, "choose": change is not None, "labels": labels, "title": labels.get(first),
                "choices": choices, "chosen": chosen, "search": bool(choices and search)}
     return _draw(first, colors, key, rest, options, change=pick, pick=(lambda others: change([first, *others])) if change else None)
 
@@ -178,5 +192,5 @@ def lines(table, colors, key, unit="$", together=True, height=None, digits=2):
     column = lambda name: table[name].dropna().to_frame("close")
     chart_tool.draw(
         f"{key}: {first}", column(first), pd.DataFrame(), {str(name): (column(name), pd.DataFrame()) for name in rest}, {}, [], colors, _dark(), options,
-        lambda: None, lambda: None, key,
+        lambda: None, lambda: None, key, country=country_choice.current(),
     )
