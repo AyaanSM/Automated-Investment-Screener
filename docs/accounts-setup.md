@@ -7,10 +7,10 @@ secret settings on Streamlit Cloud (share.streamlit.io, the three dots beside th
 
 1. Create a tenant in the US region at auth0.com, on the Free plan.
 2. Applications > Applications > Create Application > Regular Web Applications. Name it Offherd, because visitors see the name.
-3. In its Settings, put both of these lines, separated by a comma, in **Allowed Callback URLs** and again in **Allowed Logout URLs**:
+3. In its URLs tab, put both of these lines, separated by a comma, in **Allowed Callback URLs** and again in **Allowed Logout URLs**:
    - `https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/~/+/oauth2callback`
    - `https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/oauth2callback`
-4. Copy the Domain, Client ID and Client Secret from the same page.
+4. Copy the Domain, Client ID and Client Secret from its Settings tab.
 5. So that visitors can delete their account, create a second application: Create Application > Machine to Machine Applications,
    named Delete accounts. Choose the Auth0 Management API, tick only `delete:users`, and press Authorize. Copy its Client ID and
    Client Secret too. Sign-in keys can't do this, and these can do nothing else.
