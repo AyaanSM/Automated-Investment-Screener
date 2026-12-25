@@ -53,6 +53,12 @@ def use_example():
     st.session_state["xray_unit"] = "Percent"
 
 
+def clear_example():
+    """Start with an empty form if it still holds the example."""
+    if (st.session_state.get("xray_text") or "").strip() == EXAMPLE:
+        st.session_state["xray_text"], st.session_state["xray_unit"] = "", "Shares"
+
+
 def draw_input(on_run):
     """The form. Returns the pasted text and what its plain numbers mean."""
     # Once there is something to show, the results lead and the form folds away.
