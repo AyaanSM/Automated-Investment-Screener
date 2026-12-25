@@ -1,0 +1,136 @@
+"""The one chart that every page uses, so that charts look and work the same everywhere.
+
+    site_chart.stock("AAPL", colors, key="stock_chart")                     one stock, index, fund, currency or commodity
+    site_chart.compare(["^GSPC", "^DJI", "^NDX"], colors, key="home")       several, as lines in percent
+    site_chart.lines(table, colors, key="growth", unit="$")                 any values over time, one line per column
+
+Which symbols have prices: the 1,200 stocks, everything in chart_symbols.py and the funds in data/funds.csv. A visitor's
+drawings are shared between pages. Their settings are too, except where a page passes store, which gives it its own.
+"""
+
+import pandas as pd
+import streamlit as st
+
+import chart_symbols
+import chart_tool
+import tool_data as data
+from today_view import REDRAW_EVERY, bar_today, price_now
+
+MOST_CHOSEN = 4
+SHORT_NAMES = {
+    "^GSPC": "S&P 500", "^DJI": "Dow Jones", "^IXIC": "Nasdaq", "^NDX": "Nasdaq 100", "^RUT": "Russell 2000", "^VIX": "VIX", "^TNX": "10-year yield",
+    "^FVX": "5-year yield", "DX-Y.NYB": "US dollar", "EURUSD=X": "Euro", "GBPUSD=X": "British pound", "JPY=X": "Japanese yen", "BTC-USD": "Bitcoin",
+    "GC=F": "Gold", "SI=F": "Silver", "HG=F": "Copper", "CL=F": "Crude oil", "BZ=F": "Brent oil", "NG=F": "Natural gas",
+}
+
+
+def names():
+    """Everything a chart can show, as {symbol: name}, stocks first."""
+    funds = data.load("fund_list")
+    known = dict(zip(funds["ticker"], funds["name"])) if len(funds) else {}
+    return {**data.scan_table()["company"].to_dict(), **known, **chart_symbols.NAMES}
+
+
+def _asked(key, name):
+    """What the visitor asked the chart for just now, or None."""
+    return getattr(st.session_state.get(key), name, None)
+
+
+def _keep_compared(key):
+    wanted = _asked(key, "compare")
+    if isinstance(wanted, list):
+        st.session_state[f"{key}_compared"] = [symbol for symbol in wanted if isinstance(symbol, str)][:MOST_CHOSEN]
+
+
+def _bars(symbol):
+    return data.load_bars(symbol), data.load_bars(symbol, within_day=True)
+
+
+def _dark():
+    return st.context.theme.type == "dark"
+
+
+@st.fragment(run_every=REDRAW_EVERY)
+def _follow_price(symbol, last_day, key):
+    """Adds today's bar to the chart while the market is open, without sending the rest again."""
+    today, price = bar_today(symbol), price_now(symbol)
+    bar = None
+    if today and today[0] > last_day:
+        bar = {"time": chart_tool.seconds(pd.DatetimeIndex([today[0]]))[0], **today[1]}
+    chart_tool.send_quote(symbol, bar, price[2] if price else "", key)
+
+
+def _draw(symbol, colors, key, compared, options, change=None, pick=None):
+    """False if there are no prices for the symbol."""
+    daily, within = _bars(symbol)
+    if daily.empty:
+        return False
+    known = names()
+
+    def changed():
+        wanted = _asked(key, "symbol")
+        if wanted in known:
+            change(wanted)
+
+    def picked():
+        wanted = _asked(key, "compare")
+        if isinstance(wanted, list):
+            pick([other for other in wanted if other in known])
+
+    others = {other: _bars(other) for other in compared if other in known and other != symbol}
+    options = {
+        "search": change is not None, "digits": chart_symbols.decimals(symbol), "title": SHORT_NAMES.get(symbol), "labels": SHORT_NAMES, **options,
+    }
+    chart_tool.draw(
+        symbol, daily, within, {other: bars for other, bars in others.items() if len(bars[0])}, known, [*chart_symbols.FUNDS, *chart_symbols.INDEXES],
+        colors, _dark(), options, changed, picked if pick else lambda: _keep_compared(key), key,
+    )
+    _follow_price(symbol, daily.index[-1], f"{key}_quote")
+    return True
+
+
+def line_colors(count, colors):
+    """The color of each line in compare() and lines(), in order, for a page that shows them beside the chart."""
+    return [colors["accent"], *chart_tool.MANY[_dark()]][:count]
+
+
+def stock(symbol, colors, key, change=None, height=None, store=None, start=None):
+    """The full chart for one symbol. Returns False, and draws nothing, if there are no prices for it.
+
+    change(symbol) is called when the visitor picks another stock in the chart. Without it, they can't.
+    height is in pixels, without the toolbars. start may set type, scale, range, period and indicators for a first visit.
+    """
+    options = {"height": height, "store": store, "start": start or {}}
+    return _draw(symbol, colors, key, st.session_state.get(f"{key}_compared", []), options, change)
+
+
+def compare(symbols, colors, key, change=None, labels=None, height=None, span="1Y"):
+    """Several symbols as lines that start together, in percent. The page decides which, and the first is the main one.
+
+    labels maps symbols to the names to show. At most 13 symbols, but five is about as many as people can tell apart.
+    change(symbols) is called when the visitor adds or removes a line in the chart. Without it, they can't.
+    """
+    first, *rest = dict.fromkeys(symbols)
+    start = {"type": "line", "scale": "percentage", "range": span, "indicators": []}
+    options = {"height": height, "store": key, "start": start, "given": True, "choose": change is not None, "labels": {**SHORT_NAMES, **(labels or {})}, "title": {**SHORT_NAMES, **(labels or {})}.get(first)}
+    return _draw(first, colors, key, rest, options, pick=(lambda others: change([first, *others])) if change else None)
+
+
+def lines(table, colors, key, unit="$", together=True, height=None, digits=2):
+    """Any values over time: a table with dates as its index and one line per column. The first column is the main line.
+
+    together starts every line at the same point, which suits growth. Turn it off for values that mean something by
+    themselves, such as a P/E or the share of rising stocks. Those are drawn as they are. unit is "$", "%" or "".
+    Percentages are given as 25 for 25%.
+    """
+    table = table.dropna(how="all")
+    first, *rest = table
+    options = {
+        "only": "lines", "store": key, "start": {"type": "line", "scale": "percentage" if together and rest else "normal", "range": "All", "indicators": []},
+        "given": True, "choose": False, "search": False, "rebase": together, "unit": unit, "digits": digits, "height": height, "title": str(first),
+    }
+    column = lambda name: table[name].dropna().to_frame("close")
+    chart_tool.draw(
+        f"{key}: {first}", column(first), pd.DataFrame(), {str(name): (column(name), pd.DataFrame()) for name in rest}, {}, [], colors, _dark(), options,
+        lambda: None, lambda: None, key,
+    )
