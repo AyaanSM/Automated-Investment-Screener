@@ -193,7 +193,7 @@ def article(title, domain="cnbc.com", hours=1, link="https://www.cnbc.com/a"):
 def test_headlines_are_cleaned_and_kept_once():
     out = news.add({}, [
         article("Nike raises its outlook for the year | CNBC", hours=5),
-        article("Nike raises its outlook for the year", "aol.com", hours=1),  # the same story on another site
+        article("Nike raises its outlook for the year", "bbc.com", hours=1),  # the same story on another site
         article("Nike investors have opportunity to lead class action lawsuit", "prnewswire.com"),
         article("Nike opens a store in a place nobody expected", "unknown.example"),
         article("Nike signs a new sponsorship deal with a league", hours=24 * 60),
@@ -218,7 +218,7 @@ def test_top_prefers_business_news_and_several_publishers():
 
 def test_stock_research_sites_are_left_out():
     """Samir's rule: visitors are never sent to a site that competes with this one."""
-    rivals = ("fool.com", "seekingalpha.com", "morningstar.com", "yahoo.com", "investors.com", "insidermonkey.com", "247wallst.com", "moneycontrol.com", "marketwatch.com", "thestreet.com")
+    rivals = ("fool.com", "seekingalpha.com", "morningstar.com", "yahoo.com", "investors.com", "insidermonkey.com", "247wallst.com", "moneycontrol.com", "marketwatch.com", "thestreet.com", "aol.com")
     assert not set(rivals) & set(news.OUTLETS)
     kept = {"title": "Nike", "publisher": "CNBC", "link": "", "time": NOW}
     saved = {"until": NOW, "news": {"NKE": [kept, {**kept, "publisher": "Motley Fool"}], "AAPL": [{**kept, "publisher": "Seeking Alpha"}]}}

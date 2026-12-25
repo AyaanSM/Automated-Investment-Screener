@@ -6,7 +6,7 @@ the headline, the publisher and a link are shown, never the article. fetch_news.
 
 A headline counts when it names the company and comes from a publisher in OUTLETS. Those are news sites only. Sites that
 sell stock research or stock picks, such as Motley Fool, Seeking Alpha, Morningstar and Yahoo Finance, compete with this
-one, so they stay out. Names that are also everyday
+one, so they stay out. So does AOL, which republishes their articles. Names that are also everyday
 words, such as Target or Gap, need a word about business right next to them.
 
 Limits: some large publishers (Reuters, Bloomberg, the Wall Street Journal) keep their articles out of GDELT.
@@ -49,7 +49,7 @@ BUSINESS = {  # publishers that mostly write about companies
 }
 GENERAL = {  # publishers that write about everything, or mostly about another country
     "business-standard.com": "Business Standard", "livemint.com": "Mint",
-    "aol.com": "AOL", "theguardian.com": "The Guardian", "bbc.com": "BBC", "bbc.co.uk": "BBC", "foxnews.com": "Fox News", "nbcnews.com": "NBC News",
+    "theguardian.com": "The Guardian", "bbc.com": "BBC", "bbc.co.uk": "BBC", "foxnews.com": "Fox News", "nbcnews.com": "NBC News",
     "cbsnews.com": "CBS News", "npr.org": "NPR", "latimes.com": "Los Angeles Times", "nypost.com": "New York Post", "chicagotribune.com": "Chicago Tribune",
     "bostonglobe.com": "Boston Globe", "mercurynews.com": "Mercury News", "theverge.com": "The Verge", "engadget.com": "Engadget",
     "arstechnica.com": "Ars Technica", "wired.com": "Wired", "zdnet.com": "ZDNET", "cnet.com": "CNET", "tomshardware.com": "Tom's Hardware",
