@@ -367,6 +367,11 @@ def news_of(ticker):
     return _news()["news"].get(ticker, [])
 
 
+def news_about(tickers, now, count):
+    """The newest headlines about any of these stocks, as (ticker, headline) pairs."""
+    return company_news.across(_news()["news"], tickers, int(now.timestamp()), count)
+
+
 # ---------------------------------------------------------------- moving between pages
 
 

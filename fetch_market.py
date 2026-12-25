@@ -4,11 +4,10 @@ Usage:  python fetch_market.py            today's snapshot, in about a minute
         python fetch_market.py --watch    a new snapshot every minute until the market closes, each one published
         python fetch_market.py --closes   the daily closes every other page uses, in about twenty minutes
 
-Writes  data/market_today.json.gz   quotes for every stock, index moves, headlines and what comes next
+Writes  data/market_today.json.gz   quotes for every stock, index moves and what comes next
         data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
-Yahoo answers 300 symbols in one request, so a snapshot takes about 40 requests, half of them for
-headlines. While watching, the 1,200 core stocks are renewed every minute and the 4,000 smaller ones every 5 minutes.
+Yahoo answers 300 symbols in one request, so a snapshot takes about 20 requests. While watching, the 1,200 core stocks are renewed every minute and the 4,000 smaller ones every 5 minutes.
 Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200 in the core, nearly all listed on the New York Stock Exchange, about 15 minutes late. The "time" column has the time of each price.
 """
 
@@ -33,7 +32,7 @@ QUOTES_PER_REQUEST = 300
 WAITS = (5, 20, 60)
 WATCH_WAITS = (2, 5)  # shorter while watching, since the next round comes within a minute anyway
 WATCH_EVERY = 60  # seconds between snapshots
-LINES_EVERY, NEWS_EVERY, MORE_EVERY = 5 * 60, 15 * 60, 5 * 60
+LINES_EVERY, EVENTS_EVERY, MORE_EVERY = 5 * 60, 15 * 60, 5 * 60
 WATCH_LIMIT = 5.6 * 3600  # GitHub stops a job after six hours, and the next one in line takes over
 MOST_FAILURES = 20  # in a row. After that the job ends with an error, which GitHub reports by email
 
@@ -62,11 +61,7 @@ EVENTS = {
     "adp national employment": "Private jobs added (ADP)", "consumer confidence": "Consumer confidence",
     "u mich sentiment": "Consumer sentiment", "durable goods": "Factory orders for long-lasting goods",
 }
-NO_NEWS = {"headlines": [], "events": [], "stockHeadlines": {}}
 EVENT_DAYS = 16
-HEADLINES_PER_LIST = 5  # stocks at the top of each list whose headlines are fetched
-HEADLINES_PER_STOCK = 2
-HEADLINE_AGE = pd.Timedelta(days=3)
 
 
 def forget_login():
@@ -153,40 +148,6 @@ def fetch_day_lines(symbols):
     except Exception as exc:
         print(f"    no day lines: {type(exc).__name__}")
         return {symbol: [] for symbol in symbols}
-
-
-def fetch_headlines(query, count):
-    try:
-        found = yf.Search(query, news_count=count, max_results=0).news
-    except Exception as exc:
-        print(f"    no headlines for {query}: {type(exc).__name__}")
-        return []
-    return [
-        {"title": item["title"], "publisher": item.get("publisher", ""), "link": item["link"],
-         "time": int(item["providerPublishTime"])}
-        for item in found
-        if item.get("title") and str(item.get("link", "")).startswith("https://") and item.get("providerPublishTime")
-    ]
-
-
-def recent(items, now):
-    oldest = (now - HEADLINE_AGE).timestamp()
-    return sorted((item for item in items if item["time"] >= oldest), key=lambda item: -item["time"])
-
-
-def fetch_stock_headlines(table, now):
-    """Recent headlines that name the stocks at the top of each list."""
-    wanted = {}
-    for name in market.LISTS:
-        for ticker in market.movers(table, name, HEADLINES_PER_LIST).index:
-            wanted[ticker] = table.at[ticker, "company"]
-    out = {}
-    for ticker, company in wanted.items():
-        items = [item for item in recent(fetch_headlines(ticker, 8), now) if market.mentions(item["title"], ticker, company)]
-        if items:
-            out[ticker] = items[:HEADLINES_PER_STOCK]
-        time.sleep(source.REQUEST_DELAY)
-    return out
 
 
 def plain_event(name):
@@ -278,18 +239,6 @@ def read_more(waits=WAITS, timeout=30):
     return rows if len(rows) >= source.MIN_COVERAGE * len(wanted) else None
 
 
-def fetch_news(prices):
-    """The slow part of a snapshot: headlines and the calendar."""
-    now = pd.Timestamp(prices["taken"])
-    return {
-        "headlines": [
-            item for item in recent(fetch_headlines("stock market today", 20), now) if market.about_us_market(item["title"])
-        ][:8],
-        "events": fetch_events(now),
-        "stockHeadlines": fetch_stock_headlines(market.stock_table(prices), now),
-    }
-
-
 def with_lines(prices, lines):
     """Adds the small charts. They are renewed less often than the prices, so each ends at the price shown."""
     return prices | {"indexes": [
@@ -308,7 +257,7 @@ def take_snapshot():
     if prices is None:
         print("NOT SAVED: the last snapshot was left alone.")
         return None
-    return with_lines(prices, fetch_day_lines(INDEXES)) | {"more": read_more() or old_more()} | fetch_news(prices)
+    return with_lines(prices, fetch_day_lines(INDEXES)) | {"more": read_more() or old_more()} | {"events": fetch_events(pd.Timestamp(prices["taken"]))}
 
 
 def save_snapshot(snapshot):
@@ -343,7 +292,7 @@ class Watch:
     """Takes and publishes snapshots, and remembers the parts that aren't renewed every time."""
 
     def __init__(self):
-        self.lines, self.news, self.more, self.lines_due, self.news_due, self.more_due = {}, None, None, 0, 0, 0
+        self.lines, self.events, self.more, self.lines_due, self.events_due, self.more_due = {}, None, None, 0, 0, 0
 
     def round(self):
         """One snapshot. Returns its prices, or raises an error."""
@@ -353,18 +302,17 @@ class Watch:
             raise RuntimeError("Yahoo didn't answer for enough stocks")
         if started >= self.lines_due:
             self.lines, self.lines_due = fetch_day_lines(INDEXES), started + LINES_EVERY
-        if self.news is None:  # the headlines take a while, so show the first prices without waiting for them
-            old = feed.read_local() or {}
-            self.news = {key: old.get(key) or empty for key, empty in NO_NEWS.items()}
+        if self.events is None:  # show the first prices without waiting for the calendar
+            self.events = (feed.read_local() or {}).get("events") or []
         if started >= self.more_due:
             more = read_more(WATCH_WAITS, timeout=15)
             # After a refusal the old prices stay, each with its own time, and the next round tries again.
             self.more = more or self.more or old_more()
             self.more_due = started + MORE_EVERY if more is not None else 0
-        save_snapshot(with_lines(prices, self.lines) | {"more": self.more} | self.news)
+        save_snapshot(with_lines(prices, self.lines) | {"more": self.more, "events": self.events})
         publish()
-        if started >= self.news_due:
-            self.news, self.news_due = fetch_news(prices), started + NEWS_EVERY  # goes out with the next round
+        if started >= self.events_due:
+            self.events, self.events_due = fetch_events(pd.Timestamp(prices["taken"])), started + EVENTS_EVERY  # goes out with the next round
         return prices
 
 
@@ -425,7 +373,7 @@ def main():
         return 1
     save_snapshot(snapshot)
     print(f"Saved {len(snapshot['stocks'])} quotes, market {snapshot['state']}, "
-          f"{len(snapshot['stockHeadlines'])} stocks with headlines, {len(snapshot['events'])} events")
+          f"{len(snapshot['events'])} events")
     return 0
 
 

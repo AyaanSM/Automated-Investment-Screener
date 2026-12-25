@@ -13,6 +13,7 @@ import today_view as today
 import tool_data as data
 
 MOVERS = 5  # rows in each of the short lists
+LARGEST = 150  # companies whose headlines count as market news
 CHART_HEIGHT = 350
 NEWS_ROWS = 9
 
@@ -119,6 +120,11 @@ def draw_short_list(key, title, content, label, view, movers=None):
         st.button(label, type="tertiary", key=f"{key}_all", on_click=open_list, args=(view, movers))
 
 
+def market_news(table, now, count):
+    """The newest headlines about the largest companies."""
+    return data.news_about(table.nlargest(LARGEST, "marketCap").index, now, count)
+
+
 # ---------------------------------------------------------------- the views
 
 def draw_dashboard(colors, more=lambda: None):
@@ -140,7 +146,7 @@ def draw_dashboard(colors, more=lambda: None):
             with down:
                 draw_short_list("md_down", "Went down most", movers_html(table, "Losers"), "See more", "Big movers", "Losers")
             with news:
-                draw_short_list("md_news", "In the news", news_html(snapshot["headlines"][:MOVERS], now), "More news", "News")
+                draw_short_list("md_news", "In the news", news_html([item for _, item in market_news(table, now, MOVERS)], now), "More news", "News")
         more()
         with st.expander("How this page works"):
             st.markdown(
@@ -174,17 +180,21 @@ def draw_news_view(colors):
         no_prices()
         return
     today.draw_styles(colors)
-    named = [(ticker, item) for ticker, items in snapshot["stockHeadlines"].items() for item in items]
+    now, table = today.now(), market.stock_table(snapshot)
+    general = market_news(table, now, NEWS_ROWS)
+    movers = dict.fromkeys(ticker for name in market.LISTS for ticker in market.movers(table, name, today.LONG).index)
+    named = data.news_about(movers, now, NEWS_ROWS)
     left, right = st.columns(2)
     with left, blocks.block("news", fill=True):
-        data.page_title("In the news", "What people are writing about the market.")
-        if snapshot["headlines"]:
-            today.headline_items([(None, item) for item in snapshot["headlines"]])
+        data.page_title("In the news", "The newest headlines about the largest companies.")
+        if general:
+            today.headline_items(general)
+            today.credit_news()
         else:
             st.caption("No recent headlines.")
     with right, blocks.block("stock_news", "Stocks on the move", "Headlines about the stocks at the top of the lists of big movers. They may not be the reason for the move.", fill=True):
         if named:
-            today.headline_items(sorted(named, key=lambda pair: -pair[1]["time"])[:NEWS_ROWS])
+            today.headline_items(named)
         else:
             st.caption("No recent headlines.")
     today.watch_for_news(snapshot["taken"])

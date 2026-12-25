@@ -9,7 +9,6 @@ Limits worth knowing
     Today's yearly highs and lows use the day's extremes, while price_signals.py uses closing prices.
 """
 
-import re
 
 import pandas as pd
 
@@ -27,13 +26,6 @@ PERIODS = {"1 day": 0, "1 week": 5, "1 month": 21, "3 months": 63, "This year": 
 LISTS = {
     "Gainers": "change", "Losers": "change", "Most traded": "dollars", "Unusual volume": "timesNormal",
     "Yearly highs": "marketCap", "Yearly lows": "marketCap",
-}
-# Words that start many company names, so on their own they don't identify one in a headline.
-COMMON_WORDS = {
-    "the", "first", "american", "united", "general", "national", "international", "global", "advanced", "applied",
-    "west", "western", "southern", "north", "new", "old", "home", "public", "royal", "capital", "digital", "energy",
-    "live", "element", "best", "target", "block", "gap", "match", "smith", "service", "core", "texas", "progressive",
-    "five", "geo",
 }
 
 
@@ -286,31 +278,3 @@ def coming_results(table, now, days=7):
 def coming_events(snapshot, now):
     now = pd.Timestamp(now)
     return [event for event in snapshot["events"] if pd.Timestamp(event["time"]) >= now - pd.Timedelta(hours=1)]
-
-
-# ---------------------------------------------------------------- headlines
-
-def name_in_headline(company):
-    """The part of a company's name that a headline would use."""
-    words = re.sub(r"[^\w&'\- ]", " ", company).split()
-    if words and words[0].lower() == "the":
-        words = words[1:]
-    if not words:
-        return company
-    return " ".join(words[:2]) if words[0].lower() in COMMON_WORDS or len(words[0]) < 3 else words[0]
-
-
-def about_us_market(title):
-    """Whether a general market headline is about the US, since Yahoo mixes in other countries' markets."""
-    return not re.search(r"\b(Canad\w*|UK|Europe\w*|Asia\w*|India\w*|Austral\w*|Japan\w*|Hong Kong|German\w*|TSX|FTSE|ASX|Nifty|Sensex) (Stock|Shares|Markets?)\b", title, flags=re.IGNORECASE)
-
-
-def mentions(title, ticker, company):
-    """Whether a headline is about this company. Yahoo also returns loosely related stories."""
-    name = re.escape(name_in_headline(company))
-    if re.search(rf"\b{name}(?!\w)", title):
-        return True
-    # Short symbols such as A, IT or GEO are also ordinary words, so they only count in brackets.
-    if len(ticker) > 3 and re.search(rf"\b{re.escape(ticker)}\b", title):
-        return True
-    return f"({ticker})" in title
