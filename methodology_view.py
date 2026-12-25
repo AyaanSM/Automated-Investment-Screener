@@ -116,6 +116,11 @@ Click any row in a table, or use the search at the top of every page. The page h
   TradingView Lightweight Charts, copyright [TradingView](https://www.tradingview.com). Both are under the Apache License 2.0.
 - **Your index** buys on the first day and never trades. Weighing it by company size uses today's sizes, which favors past
   winners. The year-by-year table goes back to the starting weights every January.
+- **Interest rates** of the US government and of companies rated A or better come from the US Treasury. The rates, growth, inflation and
+  unemployment of other countries come from the [OECD](https://data-explorer.oecd.org), and the size of their economies from the
+  [World Bank](https://data.worldbank.org) (CC BY 4.0). Countries publish at different speeds and revise old figures. Free sources have no daily
+  rates for other countries, so those are monthly averages.
+- **Kinds of stocks and bonds** (factors) are measured with funds, so fees and each fund's own rules are part of the result.
 - **New listings** come from Yahoo Finance's calendar. A company counts as new when its first price ever is within a week of
   its calendar date. Returns start at the first day's close, because offer prices aren't in the data.
 - **Funds** are about a hundred large ETFs and mutual funds picked by hand, so funds that closed are missing. Returns are after

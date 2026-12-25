@@ -1,9 +1,18 @@
-"""The Market Dashboard and its views. The first ones are in dashboard_view.py; market health, sectors and past returns are here."""
+"""The Market Dashboard: its two rows of buttons, and the views of market health, industries and past returns.
+
+VIEWS holds every view and its parts, so a page without one of them only has to leave it out there.
+"""
+
+from functools import partial
+from typing import NamedTuple
 
 import pandas as pd
 import streamlit as st
 
 import blocks
+import calendar_view as calendar
+import macro_view as macro
+import market_sections as sections
 import price_signals as signals
 import site_chart
 import tables
@@ -153,57 +162,171 @@ def draw_other_markets(funds, commodities):
             st.caption("Nearest futures contract. Moving to the next contract can cause a jump that nobody earned or lost.")
 
 
+def draw_health_view(colors):
+    draw_health(data.load("breadth"), colors, blocks.block("intro"))
+
+
+def draw_industries_view(colors):
+    with blocks.block("intro"):
+        data.page_title("Industries", "Which parts of the market lead, measured by their typical stock.")
+    draw_groups(data.scan_table())
+
+
+def draw_returns_view(colors):
+    with blocks.block("intro"):
+        data.page_title("Past returns", "What indexes, bonds, gold and raw materials did over a week, a month and a year.")
+    draw_other_markets(data.load("funds"), data.load("commodities"))
+
+
+class View(NamedTuple):
+    icon: str
+    parts: dict  # {name: function that draws it}. A view with one part has no second row of buttons
+
+
+def _section(key):
+    return partial(sections.draw_section, key)
+
+
+FIRST = "Dashboard"
 VIEWS = {
-    "Dashboard": "dashboard", "Big movers": "swap_vert", "News and dates": "newspaper", "Market health": "favorite",
-    "Sectors and industries": "category", "Past returns": "calendar_month",
+    FIRST: View("dashboard", {FIRST: None}),
+    "Big movers": View("swap_vert", {"Big movers": draw_movers_view}),
+    "News": View("newspaper", {"News": draw_news_view}),
+    "US stocks": View("monitoring", {
+        "Sectors": _section("sectors"),
+        "Industries": draw_industries_view,
+        "Kinds of stocks": _section("factors"),
+        "Market health": draw_health_view,
+        "Past returns": draw_returns_view,
+    }),
+    "World": View("public", {
+        "World indexes": _section("indexes"),
+        "Countries": _section("countries"),
+        "Economies": macro.draw_economies,
+    }),
+    "Rates and bonds": View("percent", {
+        "Yield curve": macro.draw_curve,
+        "World rates": macro.draw_world_rates,
+        "Rate gaps": macro.draw_gaps,
+        "Bonds": _section("bonds"),
+        "What drives bonds": sections.draw_drivers,
+    }),
+    "Currencies and commodities": View("currency_exchange", {
+        "Currencies": _section("currencies"),
+        "Commodities": _section("commodities"),
+    }),
+    "Calendar": View("calendar_month", {
+        "Economic reports": calendar.draw_reports,
+        "Company results": calendar.draw_results,
+        "Dividends and splits": calendar.draw_payouts,
+        "New companies": calendar.draw_new_companies,
+    }),
 }
-OLD_VIEWS = {"Today": "Dashboard", "Other markets": "Past returns"}
+OLD_VIEWS = {  # names in addresses from before, and where they are now
+    "Today": (FIRST, None), "Other markets": ("US stocks", "Past returns"), "Past returns": ("US stocks", "Past returns"), "News and dates": ("News", None),
+    "Market health": ("US stocks", "Market health"), "Sectors and industries": ("US stocks", "Industries"),
+}
+
+
+def go_to(view, part=None):
+    """Runs when a button to another view is clicked."""
+    st.session_state["view"] = view
+    if part:
+        st.session_state["part"] = part
 
 
 def follow_old_link():
-    """Addresses from before the page became the Market Dashboard still open the right view."""
+    """Addresses from before a view was renamed or moved still open the right one."""
     asked = st.query_params.get("view")
     if asked in OLD_VIEWS:
-        st.session_state["view"] = OLD_VIEWS[asked]
+        go_to(*OLD_VIEWS[asked])
     elif not asked and "movers" in st.query_params and "view" not in st.session_state:
-        st.session_state["view"] = "Big movers"
+        go_to("Big movers")
+
+
+# On a phone the rows are wider than the screen, so bring the open view to where it can be seen
+_show_open = st.components.v2.component("offherd_open_view", js="""
+export default function ({ data }) {
+    if (window.offherdView === data.now) return;
+    window.offherdView = data.now;
+    setTimeout(() => {
+        for (const button of document.querySelectorAll(":is(.st-key-mk_views, .st-key-mk_parts) button[aria-checked=true]")) {
+            const row = button.parentElement;
+            row.scrollLeft = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
+        }
+    }, 300);
+}
+""")
+
+
+def switch(label, options, key, icons=()):
+    """A row of buttons that scrolls sideways where it doesn't fit. The choice is kept in the address, so a link or the Back button returns to it."""
+    with st.container(key=f"mk_{key}s"):
+        # The icons are added here, because an icon in a label would end up in the address too.
+        pictures = "".join(f'.st-key-mk_{key}s button:nth-of-type({n}) p::before {{content: "{icon}";}}' for n, icon in enumerate(icons, 1))
+        st.html(f"<style>{pictures}</style>")
+        return st.segmented_control(label, options, default=options[0], required=True, label_visibility="collapsed", key=key, bind="query-params")
+
+
+def draw_styles(colors):
+    st.html(f"""<style>
+    .block-container:has(.st-key-mk_views) {{max-width: 1560px; padding-top: calc(var(--bar-full) + .9rem);}}
+    :is(.st-key-mk_views, .st-key-mk_parts) [data-testid="stButtonGroup"] > div {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
+    :is(.st-key-mk_views, .st-key-mk_parts) button {{flex: 0 0 auto;}}
+    :is(.st-key-mk_views, .st-key-mk_parts) button p {{font-size: var(--text); font-weight: 500; white-space: nowrap;}}
+    .st-key-mk_views button p {{display: flex; align-items: center; gap: .4rem;}}
+    .st-key-mk_views button p::before {{font-family: "Material Symbols Rounded"; font-size: 1.2rem; font-weight: 400; line-height: 1; font-feature-settings: "liga";}}
+    [data-testid="stVerticalBlock"]:has(> div > .st-key-mk_views) {{gap: .75rem;}}
+    [data-testid="stLayoutWrapper"]:has(> .st-key-mk_open) {{position: absolute;}}
+    .ms-head p {{color: {colors['muted']}; font-size: var(--text); line-height: 1.45; margin: 0;}}
+    .ms-head .page-title {{font-size: var(--number); margin: 0 0 .15rem; line-height: 1.15;}}
+    [class*="st-key-block_ms_"], :is(.st-key-block_curve, .st-key-block_gaps, .st-key-block_economies, .st-key-block_world_rates, [class*="st-key-block_cal_"]) {{padding: 1.1rem 1.2rem; gap: .7rem;}}
+    @media (max-width: 900px) {{
+      :is([class*="st-key-block_ms_"], .st-key-block_curve, .st-key-block_gaps, .st-key-block_economies, .st-key-block_world_rates) [data-testid="stHorizontalBlock"]:has([class*="st-key-chart_"]) {{flex-direction: column; gap: .6rem;}}
+      [data-testid="stHorizontalBlock"]:has([class*="st-key-chart_"]) > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
+      [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has([class*="st-key-chart_"]) {{order: -1;}}
+    }}
+    @media (max-width: 640px) {{[class*="st-key-block_ms_"], [class*="st-key-block_cal_"], :is(.st-key-block_curve, .st-key-block_gaps, .st-key-block_economies, .st-key-block_world_rates) {{padding: .85rem;}}}}
+    </style>""")
+
+
+def draw_index(colors):
+    """Every part of the dashboard in one place, so that nobody has to look behind each button."""
+    st.html(f"""<style>
+    .st-key-md_index [data-testid="stHorizontalBlock"] {{gap: 1rem;}}
+    .st-key-md_index [data-testid="stColumn"] [data-testid="stVerticalBlock"] {{gap: 0;}}
+    .st-key-md_index button {{padding: .15rem 0; min-height: 0; justify-content: flex-start; text-align: left;}}
+    .st-key-md_index [data-testid="stBaseButton-tertiary"] p {{color: {colors['ink']}; font-size: var(--text); font-weight: 500;}}
+    .md-group {{color: {colors['muted']}; font-size: var(--small); margin: 0 0 .2rem;}}
+    @media (max-width: 640px) {{
+      .st-key-md_index [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
+      .st-key-md_index [data-testid="stColumn"] {{flex: 1 1 42%; min-width: 42%; width: auto;}}
+      .st-key-md_index button {{padding: .4rem 0;}}
+    }}
+    </style>""")
+    groups = {name: view for name, view in VIEWS.items() if len(view.parts) > 1}
+    # On a phone the list is as long as a screen, so there it opens with a tap
+    with st.expander("Everything on this dashboard") if tables.on_phone() else blocks.block("md_index", "Look closer"), st.container(key="md_index"):
+        for column, (name, view) in zip(st.columns(len(groups)), groups.items()):
+            with column:
+                st.html(f'<p class="md-group">{name}</p>')
+                for part in view.parts:
+                    st.button(part, type="tertiary", key=f"go_{part}", on_click=go_to, args=(name, part))
 
 
 def draw_markets(colors):
-    # The choice is kept in the address, so a link or the Back button returns to the same view.
     follow_old_link()
-    with st.container(key="mk_views"):
-        # The icons are added here, because an icon in a label would end up in the address too.
-        icons = "".join(
-            f'.st-key-mk_views button:nth-of-type({n}) p::before {{content: "{icon}";}}' for n, icon in enumerate(VIEWS.values(), 1)
-        )
-        st.html(f"""<style>{icons}
-        .st-key-mk_views [data-testid="stButtonGroup"] > div {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
-        .st-key-mk_views button {{flex: 0 0 auto;}}
-        .block-container:has(.st-key-mk_views) {{padding-top: calc(var(--bar-full) + .9rem);}}
-        .st-key-mk_views button p {{display: flex; align-items: center; gap: .45rem; font-size: 1.05rem; font-weight: 600;}}
-        .st-key-mk_views button p::before {{font-family: "Material Symbols Rounded"; font-size: 1.3rem; font-weight: 400; line-height: 1; font-feature-settings: "liga";}}
-        </style>""")
-        view = st.segmented_control(
-            "View", list(VIEWS), default="Dashboard", required=True, label_visibility="collapsed", key="view", bind="query-params",
-        )
-    if view == "Dashboard":
-        draw_dashboard(colors)
+    draw_styles(colors)
+    view = switch("View", list(VIEWS), "view", [view.icon for view in VIEWS.values()])
+    parts = VIEWS[view].parts
+    if view == FIRST:
+        draw_dashboard(colors, lambda: draw_index(colors))
         return
-    if view == "Big movers":
-        draw_movers_view(colors)
-        return
-    if view == "News and dates":
-        draw_news_view(colors)
-        return
-    intro = blocks.block("intro")
-    if view == "Market health":
-        draw_health(data.load("breadth"), colors, intro)
-    elif view == "Sectors and industries":
-        with intro:
-            data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
-        draw_groups(data.scan_table())
-    else:
-        with intro:
-            data.page_title("Past returns", "What indexes, bonds, gold and raw materials did over a week, a month and a year.")
-        draw_other_markets(data.load("funds"), data.load("commodities"))
+    part = next(iter(parts))
+    if len(parts) > 1:
+        wanted = st.session_state.get("part", st.query_params.get("part"))
+        st.session_state["part"] = wanted if wanted in parts else part  # the last view's part means nothing here
+        part = switch("Part", list(parts), "part")
+    with st.container(key="mk_open"):
+        _show_open(key="open_view", data={"now": f"{view}/{part}"})
+    parts[part](colors)

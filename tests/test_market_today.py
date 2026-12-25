@@ -177,8 +177,8 @@ def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state, view):
 
 
 @pytest.mark.parametrize("address, view", [
-    ({"view": "Today"}, "Dashboard"), ({"view": "Other markets"}, "Past returns"),
-    ({"movers": "Losers"}, "Big movers"),
+    ({"view": "Today"}, ("Dashboard", None)), ({"view": "Other markets"}, ("US stocks", "Past returns")),
+    ({"movers": "Losers"}, ("Big movers", None)),
 ])
 def test_old_links_open_the_right_view(monkeypatch, address, view):
     monkeypatch.setattr(feed, "read_remote", lambda: None)
@@ -186,7 +186,9 @@ def test_old_links_open_the_right_view(monkeypatch, address, view):
     for name, value in address.items():
         page.query_params[name] = value
     page.run()
+    view, part = view
     assert not page.exception and page.session_state["view"] == view
+    assert part is None or page.session_state["part"] == part
 
 
 # ---------------------------------------------------------------- live prices
