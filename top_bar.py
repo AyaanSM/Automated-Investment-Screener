@@ -8,6 +8,7 @@ from typing import NamedTuple
 import streamlit as st
 
 import scan_engine as scans
+import search_box
 import stock_view
 from settings import BRAND
 
@@ -49,14 +50,13 @@ MENU = {
 def search_options(companies):
     """What the search finds: tools first, then ready-made screens, then stocks. Maps each choice to its label."""
     tools = {("tool", item.name): item.name for group in MENU.values() for item in group}
-    screens = {("screen", key): f"{scan.name} (screen)" for key, scan in scans.SCANS.items()}
+    screens = {("screen", key): scan.name for key, scan in scans.SCANS.items()}
     stocks = {("stock", ticker): f"{ticker}, {companies[ticker]}" for ticker in sorted(companies)}
     return {**tools, **screens, **stocks}
 
 
-def _open_found():
-    found = st.session_state["search_box"]
-    st.session_state["search_box"] = None  # empty the box for the next search
+def _open_found(labels):
+    found = search_box.picked(labels)
     if not found:
         return
     kind, name = found
@@ -82,10 +82,7 @@ def draw_top_bar(stocks, pages, current):
         with st.container(key="logo"):
             st.page_link(pages["Home"], label=BRAND)
         with st.container(key="search"):
-            st.selectbox(
-                "Search", list(labels), index=None, key="search_box", format_func=labels.get, on_change=_open_found,
-                placeholder="Search stocks, screens and tools", label_visibility="collapsed",
-            )
+            search_box.draw(labels, on_found=lambda: _open_found(labels))
         with st.container(key="main_pages", horizontal=True):
             for name in MAIN_PAGES:
                 with st.container(key="open_page" if pages[name] is current else f"page_{name}", width="content"):

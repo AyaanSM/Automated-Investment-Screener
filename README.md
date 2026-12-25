@@ -191,6 +191,7 @@ Files
 - fetch_ownership.py: insider trades and large owners from Yahoo Finance
 - tool_data.py: loads and joins the saved files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages
+- search_box.py and search_box/: the search in the top bar. It opens on what the visitor picked before, which is kept only in their own browser
 - chart_tool.py and chart_tool/: the chart itself, a Streamlit component. indicators.js holds the math, chart.js the toolbar and drawing, and klinecharts.min.js is KLineChart 10.1.1 (Apache License 2.0, see LICENSE-klinecharts)
 - chart_engine.py, listings_engine.py, funds_engine.py: the math behind them. price_bars.py reads and writes the bars
 - fetch_bars.py, fetch_listings.py: collect the price bars and the new listings
