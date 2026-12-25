@@ -22,6 +22,9 @@ MOST_PE = 200  # a multiple above this only says that profit was close to zero
 FEW_YEARS = 3
 
 
+EQUITY_RETURN = "Return on equity"
+
+
 class Row(NamedTuple):
     label: str
     values: list
@@ -305,26 +308,19 @@ def _latest_growth(periods, column):
     return now / before - 1 if now > 0 and before > 0 else np.nan
 
 
-def growth_boxes(periods, closes, price):
-    """{box title: [(label, rate)]}. closes are month-end prices without dividends, price is the latest."""
+def growth_boxes(periods):
+    """{name: [(span, rate)]}: how fast sales and profit grew per year, and the average return on equity."""
     years = pick(periods, YEAR)
-    sales = years["revenue"]
     roe = _over(years["netIncome"], years["equity"])
-    closes = closes.dropna()
-
-    def price_rate(span):
-        then = closes[closes.index <= pd.Timestamp.now() - pd.DateOffset(years=span)]
-        return (price / then.iloc[-1]) ** (1 / span) - 1 if len(then) and price > 0 else np.nan
 
     def average(count):
         return roe.tail(count).mean() if len(roe) >= count and roe.tail(count).notna().all() else np.nan
 
-    spans = (10, 5, 3)
+    spans = (3, 5, 10)
     return {
-        "Compounded Sales Growth": [*((f"{n} Years", compound(sales, n)) for n in spans), ("Last 12 months", _latest_growth(periods, "revenue"))],
-        "Compounded Profit Growth": [*((f"{n} Years", compound(years["netIncome"], n)) for n in spans), ("Last 12 months", _latest_growth(periods, "netIncome"))],
-        "Stock Price CAGR": [(f"{n} Year{'s' if n > 1 else ''}", price_rate(n)) for n in (*spans, 1)],
-        "Return on Equity": [*((f"{n} Years", average(n)) for n in spans), ("Last Year", average(1))],
+        "Sales growth": [("Latest", _latest_growth(periods, "revenue")), *((f"{n}Y", compound(years["revenue"], n)) for n in spans)],
+        "Profit growth": [("Latest", _latest_growth(periods, "netIncome")), *((f"{n}Y", compound(years["netIncome"], n)) for n in spans)],
+        EQUITY_RETURN: [("Latest", average(1)), *((f"{n}Y", average(n)) for n in spans)],
     }
 
 

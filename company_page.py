@@ -10,6 +10,7 @@ can be linked to, as in /stock?stock=AAPL#balance-sheet.
 
 import html
 import io
+import json
 import re
 
 import numpy as np
@@ -34,10 +35,11 @@ from today_view import price_now, quote
 
 STATEMENTS_FILE = data.DATA_DIR / "statements.parquet"
 SECTIONS = {
-    "about": "About", "key-numbers": "Key numbers", "chart": "Chart", "news": "News", "analysis": "Pros & cons", "peers": "Peers", "quarters": "Quarters", "profit-loss": "Profit & Loss",
-    "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios", "investors": "Investors",
-    "documents": "Documents", "score": "Score",
+    "about": "About", "key-numbers": "Key numbers", "chart": "Chart", "news": "News", "analysis": "Pros & cons", "returns": "Returns",
+    "peers": "Peers", "financials": "Financials", "investors": "Investors", "documents": "Documents", "score": "Score",
 }
+# The tabs of the financials block, by the name an address can use, as in /stock?stock=AAPL#balance-sheet
+FINANCIALS = {"quarters": "Quarterly P&L", "profit-loss": "Yearly P&L", "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios"}
 PLAIN_ROWS = {  # what a line in a statement means, where statement_tables.py has no note on it
     "Sales": "Everything customers paid or owe for the period",
     "Expenses": "The cost of making the products and running the company",
@@ -70,6 +72,7 @@ LOWEST_BOOK = 0.02  # anything lower is a mistake: Yahoo divides Berkshire's boo
 RIVALS = 5  # shown among the key numbers
 ANNOUNCEMENT_DAYS = 90  # how far back the company's own filings can fill up a short list of news
 CHART_HEIGHT = 480
+SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Beta", "Volatility")  # already among the key numbers
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 PRICE, SALES = "Price", "Sales & margin"
 MULTIPLES = {"PE ratio": "pe", "EV / EBITDA": "evEbitda", "Price to book": "pb", "Price to sales": "ps"}
@@ -118,12 +121,14 @@ def _style(c):
     """The layout and spacing follow Screener.in's company page. Blocks, buttons, text and colors come from look.py."""
     down = "#b3261e" if c["surface"] == "#ffffff" else "#f28b82"
     st.html(f"""<style>
-    .block-container:has(.co-nav) {{max-width: 1360px; padding: 4.8rem 48px 4rem;}}
+    .block-container:has(.co-nav) {{max-width: 1360px; padding: var(--bar-full, 4.8rem) 48px 3rem;}}
     .block-container:has(.co-nav) > [data-testid="stVerticalBlock"] {{gap: 0;}}
-    .st-key-company {{gap: 24px;}}
+    .st-key-company {{gap: 16px;}}
 
     /* The bar of links under the app's own bar */
-    .st-key-co_bar {{position: sticky; top: 4.8rem; z-index: 90; height: 44px; gap: 0; background: {c["surface"]};
+    /* Streamlit wraps the bar in a box of its own height, so the box has to stick. */
+    [data-testid="stLayoutWrapper"]:has(> .st-key-co_bar) {{position: sticky; top: var(--bar, 4.8rem); z-index: 90;}}
+    .st-key-co_bar {{height: 44px; gap: 0; background: {c["surface"]};
       box-shadow: 0 0 0 100vmax {c["surface"]}; clip-path: inset(0 -100vmax);}}
     .st-key-co_bar > :has(.co-nav) {{min-width: 0; flex: 1 1 0;}}
     .co-nav {{display: flex; overflow-x: auto; scrollbar-width: none; height: 44px;}}
@@ -134,15 +139,18 @@ def _style(c):
     .st-key-co_bar button p {{font-size: 15px;}}
 
     /* Blocks */
-    .st-key-company [class*="st-key-block_"] {{padding: 24px; gap: 12px;}}
-    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(4.8rem + 84px);}}
-    .co-short {{font-size: 17px; line-height: 27px; margin: 4px 0 0; max-width: 62em; color: {c["ink"]};}}
+    .st-key-company [class*="st-key-block_"] {{padding: 18px 24px; gap: 10px;}}
+    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(var(--bar, 4.8rem) + 72px);}}
+    .st-key-company .block-title {{font-size: 20px; line-height: 28px;}}
+    .st-key-company .block-note {{font-size: 15px; line-height: 22px; margin: 0; max-width: none;}}
+    .co-overview {{display: grid; grid-template-columns: 1fr 340px; gap: 8px 56px; align-items: center;}}
+    .co-short {{font-size: 16px; line-height: 25px; margin: 0; color: {c["ink"]};}}
     .co-note {{color: {c["muted"]}; font-size: 15px; line-height: 23px; margin: 8px 0 0;}}
 
     /* The top block */
     .st-key-block_top > [data-testid="stHorizontalBlock"]:first-child {{align-items: flex-start;}}
     .co-top {{display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px;}}
-    .co-top h1 {{font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 46px; margin: 0; padding: 0; color: {c["ink"]};}}
+    .co-top h1 {{font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 40px; margin: 0; padding: 0; color: {c["ink"]};}}
     .co-price b {{font-size: 28px; font-weight: 600; letter-spacing: -.01em; line-height: 34px; margin-right: 8px;}}
     .co-price span {{font-size: 18px; font-weight: 600; color: {c["muted"]};}}
     .co-price span.up {{color: {c["accent"]};}}
@@ -156,62 +164,51 @@ def _style(c):
     .st-key-stock_actions > :has(.st-key-browser-store-watchlist) {{position: absolute;}}
     .st-key-stock_actions button {{min-height: 44px; padding: 10px 16px;}}
     .st-key-stock_actions button p {{white-space: nowrap;}}
-    .st-key-co_ratios {{gap: 20px;}}
-    .st-key-co_ratios [data-testid="stMultiSelect"] {{max-width: 480px;}}
-    .st-key-co_ratios [data-testid="stWidgetLabel"] p {{font-size: 15px; font-weight: 500;}}
-    .st-key-co_ratios [data-testid="stMultiSelect"] [role="group"] {{border: 1px solid {c["edge"]}; border-radius: 6px; min-height: 46px; padding-left: 8px; background: transparent;}}
-    .st-key-co_ratios [data-testid="stMultiSelect"] input {{font-size: 15px;}}
-    .co-ratios {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 24px; margin: 0 !important; padding: 0 !important; list-style: none;}}
-    .co-ratios li {{display: flex; justify-content: space-between; gap: 12px; padding: 12px; margin: 0; border-radius: 8px; font-size: 16px; font-weight: 500; line-height: 24px; color: {c["ink"]};}}
-    .co-ratios small {{display: block; font-size: 14px; font-weight: 400; line-height: 19px; color: {c["muted"]};}}
-    .co-ratios b {{font-weight: 600; white-space: nowrap; color: {c["ink"]};}}
+    .co-ratios {{display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px 24px; margin: 0 !important; padding: 0 !important; list-style: none;}}
+    .co-ratios li {{margin: 0; min-width: 0; font-size: 14px; line-height: 20px; color: {c["muted"]};}}
+    .co-ratios b {{display: block; font-size: 18px; font-weight: 600; line-height: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
     .co-ratios b u {{font-weight: 400; text-decoration: none; color: {c["soft"]};}}
-    .co-about {{display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px 56px; align-items: start;}}
-    .co-about p {{font-size: 17px; line-height: 28px; margin: 0; color: {c["ink"]};}}
-    .co-about p.co-credit {{font-size: 14px; line-height: 20px; margin-top: 12px; color: {c["muted"]};}}
+    .co-kin {{display: flex; flex-wrap: wrap; gap: 4px 40px; font-size: 15px; line-height: 24px; padding-top: 10px; border-top: 1px solid {c["rule"]}; color: {c["muted"]};}}
+    .co-kin b {{font-weight: 500; margin-left: 8px; color: {c["ink"]};}}
+    .co-kin a {{color: {c["accent"]}; text-decoration: none; margin-left: 10px; font-weight: 500;}}
+    .co-kin a:hover {{text-decoration: underline;}}
+    .co-about p {{font-size: 16px; line-height: 25px; margin: 0; color: {c["ink"]};}}
+    .co-about p.co-credit {{font-size: 14px; line-height: 20px; margin-top: 2px; color: {c["muted"]};}}
     .co-about :is(p, dd) a, .co-credit a {{color: {c["accent"]}; text-decoration: none;}}
     .co-about :is(p, dd) a:hover, .co-credit a:hover {{text-decoration: underline;}}
-    .co-about dl {{margin: -8px 0 0 !important; padding: 0; font-size: 16px; line-height: 24px;}}
-    .co-about dl div {{display: flex; justify-content: space-between; gap: 20px; padding: 8px 0; border-bottom: 1px solid {c["rule"]};}}
-    .co-about dl div:last-child {{border-bottom: 0;}}
-    .co-about dt {{color: {c["muted"]}; font-weight: 400; flex: none;}}
-    .co-about dd {{margin: 0; font-weight: 500; text-align: right; color: {c["ink"]};}}
+    .co-about dl {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 24px; margin: 14px 0 0 !important; padding: 12px 0 0; border-top: 1px solid {c["rule"]};}}
+    .co-about dt {{font-size: 14px; font-weight: 400; line-height: 20px; color: {c["muted"]};}}
+    .co-about dd {{margin: 0; font-size: 16px; font-weight: 500; line-height: 22px; color: {c["ink"]};}}
 
     /* The cards with key numbers */
-    .co-cards {{display: grid; grid-template-columns: repeat(24, 1fr); gap: 24px;}}
-    .co-card {{background: {c["surface"]}; border: 1px solid {c["line"]}; border-radius: 16px; padding: 20px 24px 12px; min-width: 0;}}
-    .co-card.w13 {{grid-column: span 13;}} .co-card.w11 {{grid-column: span 11;}} .co-card.w10 {{grid-column: span 10;}} .co-card.w7 {{grid-column: span 7;}}
-    .co-card h3 {{font-size: 20px; font-weight: 600; line-height: 28px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
-    .co-card table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
-    .co-card :is(th, td) {{padding: 10px 0 10px 12px; border: 0; border-top: 1px solid {c["rule"]}; font-size: 16px; line-height: 22px; text-align: right; font-weight: 500; white-space: nowrap; color: {c["ink"]};}}
-    .co-card :is(th, td):first-child {{text-align: left; padding-left: 0; font-weight: 400; color: {c["muted"]};}}
-    .co-card thead th {{border-top: 0; font-size: 15px; padding-top: 4px; color: {c["muted"]};}}
-    .co-card thead small {{display: block; font-size: 13px; line-height: 16px; font-weight: 400;}}
-    .co-card tr.sub th:first-child {{padding-left: 14px;}}
-    .co-card td.up {{color: {c["accent"]};}}
-    .co-card td.down {{color: {down};}}
-    .co-card td.none {{font-weight: 400; color: {c["soft"]};}}
-    .co-card p {{font-size: 14px; line-height: 20px; margin: 8px 0 4px; color: {c["muted"]};}}
-    .co-pairs {{display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px;}}
-    .co-pairs > div {{display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid {c["rule"]}; font-size: 16px; line-height: 22px; color: {c["muted"]};}}
-    .co-pairs > div:nth-child(-n+2) {{border-top: 0;}}
-    .co-pairs > div.wide {{grid-column: 1 / -1;}}
-    .co-pairs b {{font-weight: 500; text-align: right; color: {c["ink"]};}}
-    .co-pairs a {{color: {c["accent"]}; text-decoration: none; margin-left: 16px;}}
-    .co-pairs a:hover {{text-decoration: underline;}}
-    .co-range {{border-top: 1px solid {c["rule"]}; padding: 12px 0 6px; font-size: 14px; line-height: 20px; color: {c["muted"]};}}
+    .co-cards {{display: grid; grid-template-columns: 7fr 7fr 10fr; gap: 16px;}}
+    .co-card {{background: {c["surface"]}; border: 1px solid {c["line"]}; border-radius: 16px; padding: 16px 24px 10px; min-width: 0;}}
+    .co-card h3, .co-returns h3 {{font-size: 18px; font-weight: 600; line-height: 26px; margin: 0 0 4px; padding: 0; color: {c["ink"]};}}
+    .co-numbers {{overflow-x: auto; scrollbar-width: thin;}}
+    :is(.co-card, .co-returns) table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
+    :is(.co-card, .co-returns) :is(th, td) {{padding: 7px 0 7px 12px; border: 0; border-top: 1px solid {c["rule"]}; font-size: 16px; line-height: 22px; text-align: right; font-weight: 500; white-space: nowrap; color: {c["ink"]};}}
+    :is(.co-card, .co-returns) :is(th, td):first-child {{text-align: left; padding-left: 0; font-weight: 400; color: {c["muted"]};}}
+    :is(.co-card, .co-returns) thead th {{border-top: 0; vertical-align: bottom; font-size: 15px; padding-top: 4px; color: {c["muted"]};}}
+    :is(.co-card, .co-returns) thead small {{display: block; font-size: 13px; line-height: 16px; font-weight: 400;}}
+    :is(.co-card, .co-returns) tr.sub th:first-child {{padding-left: 14px;}}
+    :is(.co-card, .co-returns) td.up {{color: {c["accent"]};}}
+    :is(.co-card, .co-returns) td.down {{color: {down};}}
+    :is(.co-card, .co-returns) td.none {{font-weight: 400; color: {c["soft"]};}}
+    :is(.co-card, .co-returns) p {{font-size: 14px; line-height: 20px; margin: 8px 0 4px; color: {c["muted"]};}}
+    .co-returns {{display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px 56px;}}
+    .co-returns > .all {{grid-column: 1 / -1;}}
+    .co-range {{ font-size: 14px; line-height: 20px; color: {c["muted"]};}}
     .co-range > div {{display: flex; justify-content: space-between;}}
-    .co-range i {{display: block; position: relative; height: 6px; border-radius: 3px; margin: 10px 0 8px; background: linear-gradient(to right, {c["accent"]} var(--at), {c["rule"]} var(--at));}}
+    .co-range i {{display: block; position: relative; height: 6px; border-radius: 3px; margin: 7px 0 6px; background: linear-gradient(to right, {c["accent"]} var(--at), {c["rule"]} var(--at));}}
     .co-range i::after {{content: ""; position: absolute; left: var(--at); top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); background: {c["accent"]}; border: 3px solid {c["surface"]}; box-sizing: content-box;}}
-    .st-key-co_key_words {{padding: 0 24px; margin: -14px 0;}}
 
     /* News */
     .co-news {{list-style: none; margin: 0 !important; padding: 0 !important;}}
-    .co-news li {{margin: 0; padding: 14px 0; border-top: 1px solid {c["rule"]};}}
-    .co-news li:first-child {{border-top: 0; padding-top: 4px;}}
-    .co-news a {{font-size: 18px; font-weight: 500; line-height: 26px; color: {c["ink"]}; text-decoration: none;}}
+    .co-news li {{margin: 0; padding: 9px 0; border-top: 1px solid {c["rule"]};}}
+    .co-news li:first-child {{border-top: 0; padding-top: 2px;}}
+    .co-news a {{font-size: 16px; font-weight: 500; line-height: 23px; color: {c["ink"]}; text-decoration: none;}}
     .co-news a:hover {{color: {c["accent"]}; text-decoration: underline;}}
-    .co-news small {{display: block; font-size: 15px; line-height: 22px; margin-top: 2px; color: {c["muted"]};}}
+    .co-news small {{display: block; font-size: 14px; line-height: 20px; margin-top: 1px; color: {c["muted"]};}}
 
     /* The chart's switches */
     .st-key-co_switches [data-testid="stButtonGroup"] {{flex-wrap: wrap;}}
@@ -220,7 +217,7 @@ def _style(c):
     /* Tables reach the block's edges */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
     .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; margin: 0;}}
-    .co-table :is(th, td) {{padding: 9px 8px; text-align: right; white-space: nowrap; border: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
+    .co-table :is(th, td) {{padding: 6px 8px; text-align: right; white-space: nowrap; border: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
     .co-table thead th {{color: {c["muted"]}; font-weight: 500; border-bottom: 1px solid {c["rule"]}; vertical-align: bottom;}}
     .co-table thead small {{display: block; font-size: 14px; font-weight: 400;}}
     .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 24px; min-width: 152px; max-width: 200px; white-space: normal;}}
@@ -241,71 +238,70 @@ def _style(c):
     .co-table label:has(input:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px; border-radius: 4px;}}
     .co-table :is(th, td) a {{color: {c["accent"]}; text-decoration: none;}}
     .co-table :is(th, td) a:hover {{text-decoration: underline;}}
-    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: 14px; font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 16px; padding-bottom: 16px;}}
+    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: 14px; font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 10px; padding-bottom: 10px;}}
     .co-table tr.own > * {{font-weight: 500;}}
     .co-table tr.quiet a {{color: {c["muted"]};}}
-    [class*="st-key-co_peer_buttons"] {{display: none;}}
+    [class*="st-key-co_peer_buttons"], :has(> [class*="st-key-co_peer_buttons"]) {{display: none;}}
+    .st-key-company :is(:has(> [data-testid="stHtml"] > .block-anchor), :has(> [class*="st-key-browser-store"])) {{position: absolute; width: 1px;}}
 
-    .co-boxes {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;}}
-    .co-boxes > div {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 16px 20px;}}
-    .co-boxes table {{width: 100%; border-collapse: collapse; margin: 0;}}
-    .co-boxes :is(th, td) {{padding: 4px 0; border: 0; text-align: left; font-size: 15px; line-height: 20px; color: {c["muted"]};}}
-    .co-boxes th {{font-size: 16px; font-weight: 600; line-height: 22px; padding: 0 0 6px; color: {c["ink"]};}}
-    .co-boxes tbody td:last-child {{text-align: right; font-weight: 500; color: {c["ink"]};}}
-    .co-sides {{display: grid; grid-template-columns: 1fr 1fr; gap: 32px;}}
-    .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 16px 16px 12px;}}
+    .co-sides {{display: grid; gap: 14px;}}
+    .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 12px 16px 10px;}}
     .co-side.good {{border-color: {c["good"]};}}
     .co-side h3 {{font-size: 18px; font-weight: 600; line-height: 25px; margin: 0 0 10px; padding: 0; color: {c["ink"]};}}
     .co-side ul {{margin: 0; padding-left: 16px;}}
     .co-side li {{margin: 0 0 4px; font-size: 16px; line-height: 25px; color: {c["muted"]};}}
-    .co-docs {{display: grid; grid-template-columns: 368fr 260fr 260fr 260fr; gap: 24px;}}
-    .co-docs.three {{grid-template-columns: 1fr 1.3fr 1.3fr; margin-top: 16px;}}
+    .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;}}
+    .co-docs.three {{grid-template-columns: 1fr 1.3fr 1.3fr; margin-top: 8px;}}
     .co-doc {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 0 12px 16px; min-width: 0;}}
     .co-doc h3 {{font-size: 18px; font-weight: 600; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
-    .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 16px 0 0 !important; max-height: 300px; overflow-y: auto; scrollbar-width: thin;}}
-    .co-doc li {{margin: 0; padding: 8px 0; font-size: 16px; line-height: 25px; color: {c["ink"]};}}
+    .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 16px 0 0 !important; max-height: 300px; overflow-y: auto; scrollbar-width: thin;
+      mask-image: linear-gradient(#000 calc(100% - 28px), transparent);}}
+    .co-doc ul::after {{content: ""; display: block; height: 16px;}}  /* so the last line can scroll clear of the fade */
+    .co-doc li {{margin: 0; padding: 5px 0; font-size: 15px; line-height: 22px; color: {c["ink"]};}}
     .co-doc li.pair {{display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 22px;}}
     .co-doc li.pair b {{font-weight: 500; white-space: nowrap; text-align: right;}}
     .co-doc small {{display: block; color: {c["muted"]}; font-size: 14px; line-height: 20px;}}
-    @media (min-width: 1251px) {{ .co-ratios li:is(:nth-child(6n+4), :nth-child(6n+5), :nth-child(6n)) {{background: {c["stripe"]};}} }}
     @media (max-width: 1500px) {{ .st-key-co_bar button p {{display: none;}} }}
     @media (max-width: 1250px) {{
-      .co-ratios {{grid-template-columns: 1fr 1fr;}}
-      .co-cards .w13 {{grid-column: 1 / -1;}}
-      .co-cards :is(.w11, .w10, .w7) {{grid-column: span 12;}}
+      .co-ratios {{grid-template-columns: repeat(5, 1fr);}}
+      .co-cards {{grid-template-columns: 1fr 1fr;}}
+      .co-card:last-child {{grid-column: 1 / -1;}}
+      .co-returns {{grid-template-columns: minmax(0, 1fr);}}
     }}
     @media (max-width: 1000px) {{
-      .co-boxes, .co-docs, .co-docs.three {{grid-template-columns: 1fr 1fr;}}
-      .co-ratios {{grid-template-columns: 1fr;}}
-      .co-ratios li {{padding: 11px 0; border-radius: 0; border-bottom: 1px solid {c["rule"]};}}
-      .co-about {{grid-template-columns: 1fr;}}
-      .co-cards {{grid-template-columns: minmax(0, 1fr);}}
-      .co-cards .co-card {{grid-column: auto;}}
+      .co-docs, .co-docs.three {{grid-template-columns: 1fr 1fr;}}
+      .co-ratios {{grid-template-columns: repeat(4, 1fr);}}
+      .co-about dl {{grid-template-columns: 1fr 1fr;}}
+      .co-overview {{grid-template-columns: 1fr;}}
+      .st-key-co_reading [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
+      .st-key-co_reading [data-testid="stColumn"] {{width: 100%; flex: none;}}
     }}
     @media (max-width: 640px) {{
-      .block-container:has(.co-nav) {{padding: 4.8rem 0 2rem;}}
-      .st-key-company {{gap: 16px;}}
+      .block-container:has(.co-nav) {{padding: var(--bar-full, 4.8rem) 0 2rem;}}
+      .st-key-company {{gap: 10px;}}
+      .st-key-co_reading :is([data-testid="stHorizontalBlock"], [data-testid="stColumn"] > [data-testid="stVerticalBlock"]) {{gap: 10px;}}
       .st-key-co_bar {{padding-right: 12px;}}
-      .st-key-company [class*="st-key-block_"] {{padding: 20px; border-radius: 0; border-width: 1px 0;}}
-      .co-table {{margin: 0 -20px 8px;}}
-      .co-table :is(th, td):first-child {{padding-left: 20px; min-width: 113px; max-width: 113px;}}
-      .co-top h1 {{font-size: 28px; line-height: 34px;}}
-      .co-links {{gap: 2px 20px;}}
-      .co-boxes, .co-sides, .co-docs, .co-docs.three {{grid-template-columns: 1fr;}}
-      .st-key-stock_actions {{justify-content: flex-start; flex-wrap: wrap;}}
+      .st-key-company [class*="st-key-block_"] {{padding: 14px 16px; border-radius: 0; border-width: 1px 0;}}
+      .co-table {{margin: 0 -16px 8px;}}
+      .co-table :is(th, td):first-child {{padding-left: 16px; min-width: 113px; max-width: 113px;}}
+      .co-top h1 {{font-size: 26px; line-height: 32px;}}
       .co-top {{flex-direction: column; align-items: flex-start;}}
-      .co-cards {{gap: 16px;}}
-      .co-card {{padding: 18px 20px 10px; border-radius: 0; border-width: 1px 0;}}
-      .co-pairs {{grid-template-columns: minmax(0, 1fr);}}
-      .co-card :is(th, td) {{font-size: 15px; padding-left: 8px;}}
+      .co-links {{gap: 0 20px; font-size: 15px;}}
+      .co-ratios {{grid-template-columns: 1fr 1fr; gap: 10px 20px;}}
+      .co-about dl {{gap: 8px 16px;}}
+      .co-about dd {{font-size: 15px;}}
+      .co-cards {{grid-template-columns: minmax(0, 1fr); gap: 10px;}}
+      .co-card {{padding: 14px 16px 8px; border-radius: 0; border-width: 1px 0;}}
+      :is(.co-card, .co-returns) :is(th, td) {{font-size: 15px; padding-left: 10px;}}
+      .co-returns :is(th, td):first-child {{position: sticky; left: 0; background: {c["surface"]};}}
       .st-key-co_switches [data-testid="stButtonGroup"] > div {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
       .st-key-co_switches [data-testid="stButtonGroup"] button {{flex: none;}}
-      .co-pairs a {{margin-left: 12px;}}
-      .co-pairs > div:nth-child(2) {{border-top: 1px solid {c["rule"]};}}
-      .co-pairs > div.wide {{grid-column: auto;}}
-      .co-news a {{font-size: 17px; line-height: 25px;}}
-      .st-key-co_key_words {{padding: 0 20px;}}
-      .st-key-company > [data-testid="stElementContainer"]:last-child {{padding: 0 20px;}}
+      .st-key-stock_actions {{justify-content: flex-start;}}
+      .st-key-stock_actions button {{padding: 8px 12px;}}
+      /* These lists sit side by side and are swiped, so that they don't make the page longer */
+      .co-docs, .co-docs.three {{display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin-right: -16px; padding-right: 16px;}}
+      .co-doc {{flex: 0 0 78%; scroll-snap-align: start;}}
+      .st-key-company > [data-testid="stElementContainer"]:last-child {{padding: 0 16px;}}
     }}
     </style>""")
 
@@ -339,8 +335,26 @@ _SCRIPT = """<script>
   };
   document.addEventListener('click', window.offherdPeer, true);
   document.addEventListener('scroll', mark, true);
+  // Goes to the block named in the address once it is there, and stays with it while the blocks above still grow.
+  const goThere = () => {
+    const aim = window.offherdAim, block = aim && document.getElementById(aim.id);
+    if (!block) return;
+    if (aim.tab >= 0) {
+      const tab = document.querySelectorAll('.st-key-block_financials [role="tab"]')[aim.tab];
+      if (!tab) return;
+      aim.tab = -1;
+      tab.click();
+    }
+    aim.until ??= Date.now() + 3000;
+    if (Date.now() > aim.until) window.offherdAim = null;
+    else block.scrollIntoView();
+  };
   const settle = () => {
-    document.querySelectorAll('.co-table:not([data-set]):not(:has(tfoot))').forEach(box => { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; });
+    // A table in a closed tab has no width yet, so it is done when its tab opens.
+    document.querySelectorAll('.co-table:not([data-set]):not(:has(tfoot))').forEach(box => {
+      if (box.offsetWidth) { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; }
+    });
+    goThere();
     mark();
   };
   // A newly opened stock starts at the top, or at the section named in the address.
@@ -348,15 +362,15 @@ _SCRIPT = """<script>
   if (window.offherdStock !== stock) {
     window.offherdStock = stock;
     const page = document.querySelector('[data-testid="stMain"]');
-    const aim = location.hash.slice(1);
-    if (!aim && page) page.scrollTo(0, 0);
-    // The sections below are still being drawn, so the place moves for a moment.
-    if (aim) [800, 1800, 3000].forEach(wait => setTimeout(() => document.getElementById(aim)?.scrollIntoView(), wait));
+    const name = location.hash.slice(1), tab = FINANCIALS.indexOf(name);
+    window.offherdAim = name ? {id: tab >= 0 ? 'financials' : name, tab} : null;
+    if (!name && page) page.scrollTo(0, 0);
+    ['wheel', 'touchmove', 'keydown'].forEach(kind => window.addEventListener(kind, () => { window.offherdAim = null; }, {once: true, passive: true}));
   }
   // Tables can arrive late on a slow connection, so the page is watched instead of timed.
   window.offherdWatch && window.offherdWatch.disconnect();
   window.offherdWatch = new MutationObserver(() => requestAnimationFrame(settle));
-  window.offherdWatch.observe(document.querySelector('[data-testid="stMain"]') || document.body, {childList: true, subtree: true});
+  window.offherdWatch.observe(document.querySelector('[data-testid="stMain"]') || document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected']});
   settle();
 })();
 </script>"""
@@ -366,7 +380,7 @@ def _nav(ticker, company):
     links = f'<a href="#top" target="_self">{html.escape(company)}</a>'
     links += "".join(f'<a href="#{key}" target="_self">{html.escape(name)}</a>' for key, name in SECTIONS.items())
     # Only the ticker, checked against the saved list, comes from outside this file.
-    st.html(f'<nav class="co-nav" aria-label="Sections">{links}</nav>{_SCRIPT}', unsafe_allow_javascript=True)
+    st.html(f'<nav class="co-nav" aria-label="Sections">{links}</nav>{_SCRIPT.replace("FINANCIALS", json.dumps(list(FINANCIALS)))}', unsafe_allow_javascript=True)
 
 
 def _month(column):
@@ -525,7 +539,7 @@ def draw_about(table, ticker, chief, today):
         f'{_link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}.</p>'
     ) if known else ""
     lines = "".join(f"<div><dt>{name}</dt><dd>{value}</dd></div>" for name, value in company_facts(table, ticker, chief, today))
-    st.html(f'<div class="co-about"><div><p>{html.escape(text)}</p>{credit}</div><dl>{lines}</dl></div>')
+    st.html(f'<div class="co-about"><p>{html.escape(text)}</p>{credit}<dl>{lines}</dl></div>')
 
 
 def in_short(row, table):
@@ -551,28 +565,36 @@ def in_short(row, table):
 
 
 def ratio_grid(row, extra):
-    """The nine key ratios, then any the visitor added."""
+    """The key numbers, then any the visitor added."""
     price = row["price"]
     high, low = (max(row["yearHigh"], price), min(row["yearLow"], price)) if pd.notna(row.get("yearHigh")) else (np.nan, np.nan)
 
     def percent(value):
         return "n/a" if pd.isna(value) else f"{value * 100:,.1f}%"
 
+    def plain(value, form):
+        return "n/a" if pd.isna(value) else form.format(value)
+
     book = price / row["priceToBook"] if row["priceToBook"] > 0 else np.nan
     pairs = [
-        ("Market Cap", "What the whole company is worth", dollars(row["marketCap"])),
-        ("Current Price", "What one share costs", f"${price:,.2f}"),
-        ("High / Low", "Range over the past year", "n/a" if pd.isna(high) else f"${high:,.0f} / {low:,.0f}" if low >= 10 else f"${high:,.2f} / {low:,.2f}"),
-        ("Stock P/E", "Price against the past year's profit", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
-        ("Book Value", "What it owns per share, after debts", "n/a" if pd.isna(book) else f"${book:,.2f}"),
-        ("Dividend Yield", "Cash paid to you a year, against the price", percent(row["dividendYield"])),
-        ("ROCE", "Yearly profit on all money put in", percent(row["roce"])),
-        ("ROE", "Yearly profit on the owners' money", percent(row["returnOnEquity"])),
-        ("Forward P/E", "Price against next year's expected profit", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
+        ("Market cap", dollars(row["marketCap"])),
+        ("Price", f"${price:,.2f}"),
+        ("Year high / low", "n/a" if pd.isna(high) else f"${high:,.0f} / {low:,.0f}" if low >= 10 else f"${high:,.2f} / {low:,.2f}"),
+        ("P/E", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
+        ("Forward P/E", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
+        ("Book value", plain(book, "${:,.2f}")),
+        ("Dividend yield", plain(row["dividendYield"] * 100, "{:.2f}%")),
+        ("ROCE", percent(row["roce"])),
+        ("ROE", percent(row["returnOnEquity"])),
+        ("Beta (5 years)", plain(row["beta"], "{:.2f}")),
+        ("Volatility (1 year)", percent(row["volatility"])),
+        ("Volume (10 days)", dollars(row["averageVolume10d"]).replace("$", "")),
+        ("Shares", dollars(row["sharesOutstanding"]).replace("$", "")),
+        ("Short interest", percent(row["shortShare"])),
     ]
     frame = row.to_frame().T
-    pairs += [(name, blocks.explain(name), show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
-    st.html('<ul class="co-ratios">' + "".join(f"<li><span>{html.escape(name)}<small>{html.escape(meaning)}</small></span><b>{_with_units(value)}</b></li>" for name, meaning, value in pairs) + "</ul>")
+    pairs += [(name, show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
+    st.html('<ul class="co-ratios">' + "".join(f"<li>{html.escape(name)}<b>{_with_units(value)}</b></li>" for name, value in pairs) + "</ul>")
 
 
 def _with_units(value):
@@ -616,100 +638,123 @@ def draw_top(ticker, table, sheets, score, watch_button):
     st.html(f'<div class="co-links">{"".join(links)}</div>')
     summary = in_short(row, table)
     if summary:
-        st.html(f'<p class="co-short">{html.escape(summary)}</p>')
+        summary = f'<p class="co-short">{html.escape(summary)}</p>'
+    st.html(f'<div class="co-overview"><div>{summary}</div>{_year_range(row)}</div>')
 
 
-def draw_ratios(row):
-    names = [name for name in scans.FIELDS if name not in ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity")]
+def draw_key_numbers(table, ticker):
+    """The key numbers, with the industry and its nearest competitors underneath."""
+    row = table.loc[ticker]
+    names = [name for name in scans.FIELDS if name not in SHOWN]
     saved = browser_store.read("ratios", [])
     saved = [name for name in saved if name in names][:MOST_EXTRA] if isinstance(saved, list) else []
     if st.session_state.get("extra_ratios_from") != saved:
         st.session_state["extra_ratios"] = st.session_state["extra_ratios_from"] = saved
-    with st.container(key="co_ratios"):
-        ratio_grid(row, saved)
-        st.multiselect(
-            "Add ratio to table", names, key="extra_ratios", max_selections=MOST_EXTRA, on_change=_keep_ratios,
-            placeholder="Such as operating margin",
-        )
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.html('<h2 class="block-title">Key numbers</h2>', width="content")
+        with st.popover("Add a number", icon=":material/add:", type="tertiary"):
+            st.multiselect(
+                "Numbers to add", names, key="extra_ratios", max_selections=MOST_EXTRA, on_change=_keep_ratios,
+                placeholder="Such as operating margin",
+            )
+    ratio_grid(row, saved)
+    rivals = closest_peers(table, ticker, RIVALS)
+    links = " ".join(f'<a href="?stock={html.escape(other)}" data-peer="r{i}" target="_self" title="{html.escape(str(table.at[other, "company"]))}">{html.escape(other)}</a>' for i, other in enumerate(rivals))
+    industry = f'<span>Industry<b>{html.escape(str(row["industry"]))}</b></span>' if pd.notna(row.get("industry")) else ""
+    st.html(f'<div class="co-kin">{industry}<span>Competitors{links}</span></div>')
+    with st.container(key="co_peer_buttons_rivals"):
+        for i, other in enumerate(rivals):
+            st.button(other, key=f"peer_r{i}", on_click=stock_view.open_stock, args=(other,))
+    blocks.words([
+        ("P/E", blocks.explain("P/E")), ("Forward P/E", blocks.explain("Forward P/E")), ("Book value", "What the company owns per share, after its debts"),
+        ("Dividend yield", blocks.explain("Dividend yield")), ("ROCE", blocks.explain("ROCE")), ("ROE", blocks.explain("Return on equity")),
+        ("Beta", blocks.explain("Beta")), ("Volatility", blocks.explain("Volatility")), ("Volume", "Shares traded on an average day"),
+        ("Short interest", "Share of the tradable shares that is borrowed and sold by people who expect the price to fall"),
+        *((name, blocks.explain(name)) for name in saved),
+        ("EV", "Enterprise value: the market value plus debt, minus cash. It is what buying the whole company would cost"),
+        ("EBITDA", "Profit before interest, tax and wear on equipment"), ("Debt to equity", blocks.explain("Debt to equity")),
+        ("EPS", "Earnings per share: the profit that belongs to one share"),
+        ("Next 12 months", "Worked out from what analysts expect for this fiscal year and the next. Analysts leave out one-off costs, so their earnings can differ from the reported ones"),
+        ("n/a", "Not available. The figure is missing, or it would mean nothing, such as a P/E after a loss or company value for a bank"),
+    ])
 
 
 # ---------------------------------------------------------------- sections
 
 
-def draw_cards(table, ticker, expected, today):
-    """Key data, returns, valuation, capital and estimates: the numbers a data terminal puts on its first screen."""
-    row = table.loc[ticker]
+def _cell(text, kind=""):
+    return f'<td class="{kind if text else "none"}">{text or "n/a"}</td>'
 
-    def cell(text, kind=""):
-        return f'<td class="{kind if text else "none"}">{text or "n/a"}</td>'
 
+def _moved(value):
+    """A change in percent, green when it is up and red when it is down."""
+    return _cell("" if pd.isna(value) else f"{value * 100:+,.1f}%", "up" if value > 0 else "down" if value < 0 else "")
+
+
+def _numbers(head, body):
+    """A small table. head holds the columns' titles as HTML, and body holds (name, cells, whether it belongs to the row above)."""
+    head = f'<thead><tr><th></th>{"".join(f"<th scope='col'>{name}</th>" for name in head)}</tr></thead>' if head else ""
+    rows = "".join(f'<tr{" class='sub'" if sub else ""}><th scope="row">{name}</th>{"".join(cells)}</tr>' for name, cells, sub in body)
+    return f'<div class="co-numbers"><table>{head}<tbody>{rows}</tbody></table></div>'
+
+
+def draw_cards(row, expected, today):
+    """Valuation, capital and estimates side by side."""
     def plain(value, form):
         return "" if pd.isna(value) else form.format(value)
-
-    def moved(value):
-        return cell(plain(value * 100, "{:+,.1f}%"), "up" if value > 0 else "down" if value < 0 else "")
 
     def money(value):
         size, unit = next(((size, unit) for size, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")) if abs(value) >= size), (1, ""))
         return "" if pd.isna(value) else f"{'-' if value < 0 else ''}${abs(value) / size:,.2f}{unit}"
 
-    def grid(head, body):
-        head = f'<thead><tr><th></th>{"".join(f"<th scope='col'>{name}</th>" for name in head)}</tr></thead>' if head else ""
-        rows = "".join(f'<tr{" class='sub'" if sub else ""}><th scope="row">{name}</th>{"".join(cells)}</tr>' for name, cells, sub in body)
-        return f"<table>{head}<tbody>{rows}</tbody></table>"
+    def card(title, inside):
+        return f'<section class="co-card"><h3>{title}</h3>{inside}</section>'
 
-    def card(width, title, inside):
-        return f'<section class="co-card w{width}"><h3>{title}</h3>{inside}</section>'
-
-    rivals = closest_peers(table, ticker, RIVALS)
-    links = " ".join(f'<a href="?stock={html.escape(other)}" data-peer="r{i}" target="_self" title="{html.escape(str(table.at[other, "company"]))}">{html.escape(other)}</a>' for i, other in enumerate(rivals))
-    pairs = [
-        ("Dividend yield", plain(row["dividendYield"] * 100, "{:.2f}%")), ("Average volume (10 days)", plain(row["averageVolume10d"] / 1e6, "{:,.2f}M")),
-        ("Beta (5 years)", plain(row["beta"], "{:.2f}")), ("Volatility (1 year)", plain(row["volatility"] * 100, "{:.1f}%")),
-        ("Shares outstanding", money(row["sharesOutstanding"]).replace("$", "")), ("Short interest", plain(row["shortShare"] * 100, "{:.1f}%")),
-    ]
-    inside = "".join(f"<div>{name}<b>{value or 'n/a'}</b></div>" for name, value in pairs)
-    if pd.notna(row.get("industry")):
-        inside += f'<div class="wide">Industry<b>{html.escape(str(row["industry"]))}</b></div>'
-    inside += f'<div class="wide">Competitors<b>{links}</b></div>'
-    out = card(13, "Key data", f'<div class="co-pairs">{inside}</div>')
-
-    returns = facts.returns(row, data.price_only(ticker))
-    lines = [(name, [moved(pair[i]) for pair in returns.values()], False) for i, name in enumerate(("Price", "Total"))]
-    out += card(11, "Performance returns", grid(returns, lines) + _year_range(row))
-
-    lines = [(name, [cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items()]
-    out += card(7, "Valuation", grid(["Last 12 months", "Next 12 months"], lines).replace("12 months", "<small>12 months</small>"))
-    out += card(7, "Capital structure", grid([], [
-        *((name, [cell(money(value))], False) for name, value in facts.capital(row).items()),
-        ("Debt to equity", [cell(plain(row["debtToEquity"], "{:.2f}x"))], False),
+    lines = [(name, [_cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items()]
+    out = card("Valuation", _numbers(["Last<small>12 months</small>", "Next<small>12 months</small>"], lines))
+    out += card("Capital structure", _numbers([], [
+        *((name, [_cell(money(value))], False) for name, value in facts.capital(row).items()),
+        ("Debt to equity", [_cell(plain(row["debtToEquity"], "{:.2f}x"))], False),
     ]))
-
     years = facts.estimates(expected)
     if years:
         lines = [
-            ("Sales", [cell(money(year.sales)) for year in years], False), ("Change", [moved(year.sales_growth) if year.forecast else "<td></td>" for year in years], True),
-            ("EPS", [cell(plain(year.eps, "{:,.2f}")) for year in years], False), ("Change", [moved(year.eps_growth) if year.forecast else "<td></td>" for year in years], True),
+            ("Sales", [_cell(money(year.sales)) for year in years], False), ("Change", [_moved(year.sales_growth) if year.forecast else "<td></td>" for year in years], True),
+            ("EPS", [_cell(plain(year.eps, "{:,.2f}")) for year in years], False), ("Change", [_moved(year.eps_growth) if year.forecast else "<td></td>" for year in years], True),
         ]
         asked = facts.number(expected, "thisAnalysts")
-        note = f"<p>The average of {asked:.0f} analysts.</p>" if asked > 1 else ""
-        inside = grid([f"{year.name}<small>{'forecast' if year.forecast else 'reported'}</small>" for year in years], lines) + note
+        inside = _numbers([f"{year.name}<small>{'forecast' if year.forecast else 'reported'}</small>" for year in years], lines)
+        inside += f"<p>The average of {asked:.0f} analysts.</p>" if asked > 1 else ""
     else:
         inside = "<p>No analyst forecasts on record.</p>"
-    out += card(10, "Analyst estimates", inside)
-    st.html(f'<div class="co-cards">{out}</div>')
-    with st.container(key="co_peer_buttons_rivals"):
-        for i, other in enumerate(rivals):
-            st.button(other, key=f"peer_r{i}", on_click=stock_view.open_stock, args=(other,))
-    with st.container(key="co_key_words"):
-        blocks.words([
-            ("Total", "The change in price with dividends added, as if they were used to buy more shares"), ("Beta", blocks.explain("Beta")), ("Volatility", blocks.explain("Volatility")),
-            ("Short interest", "Share of the tradable shares that is borrowed and sold by people who expect the price to fall"),
-            ("P/E", blocks.explain("P/E")), ("EV", "Enterprise value: the market value plus debt, minus cash. It is what buying the whole company would cost"),
-            ("Debt to equity", blocks.explain("Debt to equity") or "What it owes against the owners' money in the business"), ("EBITDA", "Profit before interest, tax and wear on equipment"), ("EPS", "Earnings per share: the profit that belongs to one share"),
-            ("Next 12 months", "Worked out from what analysts expect for this fiscal year and the next. Analysts leave out one-off costs, so their earnings can differ from the reported ones"),
-            ("n/a", "Not available. The figure is missing, or it would mean nothing, such as a P/E after a loss or company value for a bank"),
-        ])
+    st.html(f'<div class="co-cards">{out}{card("Analyst estimates", inside)}</div>')
+
+
+def draw_returns(ticker, row, periods, today):
+    """What the stock returned over each period and in each year, next to the S&P 500, and how the business grew."""
+    spans, *_ = data.market_race()
+    market = {key: span.market for key, span in spans.items()}
+    closes = data.load("monthly_closes")
+    closes = closes[ticker] if ticker in closes else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    found = facts.returns(row, data.price_only(ticker), closes, market, today)
+    head = [f"{name}<small>{'a year' if name in ('3Y', '5Y', '10Y') else ''}</small>" for name in found]
+    lines = [(name, [_moved(three[i]) for three in found.values()], False) for i, name in enumerate(("Price", "With dividends", "S&amp;P 500"))]
+    out = f"<div><h3>Over time</h3>{_numbers(head, lines)}</div>"
+
+    if len(periods):
+        growth = tables.growth_boxes(periods)
+        head = [f"{label}<small>{'a year' if label.endswith('Y') else ''}</small>" for label, _ in next(iter(growth.values()))]
+        lines = [(name, [_cell("" if pd.isna(rate) else f"{rate * 100:,.0f}%") if name == tables.EQUITY_RETURN else _moved(rate) for _, rate in rates], False) for name, rates in growth.items()]
+        out += f"<div><h3>The business</h3>{_numbers(head, lines)}</div>"
+
+    years = facts.calendar_years(data.load("monthly"), ticker, data.BENCHMARK)
+    if len(years):
+        now = pd.DataFrame({"stock": [found["YTD"][1]], "market": [found["YTD"][2]]}, index=[today.year])
+        years = pd.concat([years[years.index < today.year], now])
+        head = [f"{year}{'<small>so far</small>' if year == today.year else ''}" for year in years.index]
+        lines = [(name, [_moved(value) for value in years[column]], False) for name, column in ((html.escape(ticker), "stock"), ("S&amp;P 500", "market"))]
+        out += f'<div class="all"><h3>Year by year</h3>{_numbers(head, lines)}</div>'
+    st.html(f'<div class="co-returns">{out}</div>')
 
 
 def _year_range(row):
@@ -882,17 +927,6 @@ def _filing_links(columns, reports):
     return links
 
 
-def draw_boxes(periods, ticker, price):
-    closes = data.load("monthly_closes")
-    closes = closes[ticker] if ticker in closes else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
-    out = ""
-    for title, rates in tables.growth_boxes(periods, closes, price).items():
-        lines = "".join(f"<tr><td>{label}:</td><td>{'n/a' if pd.isna(rate) else f'{rate:.0%}'}</td></tr>" for label, rate in rates)
-        out += f'<div><table><thead><tr><th colspan="2">{title}</th></tr></thead><tbody>{lines}</tbody></table></div>'
-    st.html(f'<div class="co-boxes">{out}</div>')
-    st.html('<p class="co-note">Growth here is the average rise per year. CAGR is the same thing for the share price.</p>')
-
-
 def draw_investors(ticker, table, periods):
     """The share count over the years, then who holds the shares now."""
     row, trades, owners = table.loc[ticker], data.load("trades"), data.load("owners")
@@ -936,7 +970,7 @@ def draw_documents(ticker, reports):
         box("Announcements", [(r.topic, day(r.filed), r.url) for r in news.itertuples()]),
         box("Annual reports", [(f"Fiscal year {(pd.Timestamp(r.period) - pd.Timedelta(days=10)).year}", f"10-K, {day(r.filed)}", r.url) for r in of("annual")]),
         box("Quarterly reports", [(f"Quarter to {_month(r.period)}", f"10-Q, {day(r.filed)}", r.url) for r in of("quarterly")]),
-        box("Results releases", [(day(r.filed), "8-K, with the press release attached", r.url) for r in of("release")]),
+        box("Results releases", [(day(r.filed), "8-K with press release", r.url) for r in of("release")]),
     ]
     st.html(f'<div class="co-docs">{"".join(boxes)}</div>')
 
@@ -974,8 +1008,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
-    latest = "TTM is the latest twelve months. " if "TTM" in sheets["Profit and loss"].columns else ""
-    units = "In millions of dollars, from SEC filings."
+    units = "In millions of dollars, from SEC filings." + (" TTM is the latest twelve months." if "TTM" in sheets["Profit and loss"].columns else "")
 
     with st.container(key="company"):
         with st.container(key="co_bar", horizontal=True, vertical_alignment="center"):
@@ -985,30 +1018,37 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             draw_top(ticker, table, sheets, score, watch_button)
         with blocks.block("about", "About"):
             draw_about(table, ticker, str(expected["chief"]) if expected is not None and pd.notna(expected["chief"]) else "", today)
-        with blocks.block("key-numbers", "Key numbers"):
-            draw_ratios(row)
-        draw_cards(table, ticker, expected, today)
+        with blocks.block("key-numbers"):
+            draw_key_numbers(table, ticker)
+        draw_cards(row, expected, today)
         with blocks.block("chart", "Chart"):
             draw_chart(ticker, periods, colors)
-        with blocks.block("news", "Latest news"):
-            draw_news(ticker, row["company"], int(pd.Timestamp.now(tz="UTC").timestamp()))
-        with blocks.block("analysis", "Pros and cons"):
-            draw_analysis(periods, row)
+        with st.container(key="co_reading"):
+            left, right = st.columns([1.25, 1], gap="small")
+            with left, blocks.block("news", "Latest news", fill=True):
+                draw_news(ticker, row["company"], int(pd.Timestamp.now(tz="UTC").timestamp()))
+            with right:
+                with blocks.block("analysis", "Pros and cons"):
+                    draw_analysis(periods, row)
+                with blocks.block("flags", "Red flags in the filings", "Warning signs in its reports to the SEC.", fill=True):
+                    draw_stock_flags(ticker)
+        with blocks.block("returns", "Historical returns"):
+            draw_returns(ticker, row, periods, today)
         with blocks.block("peers", "Peer comparison", f"Similar companies side by side. {_trail(row)}"):
             draw_peers(ticker, table)
-        with blocks.block("quarters", "Quarterly Results", f"What it sold and earned in each three months. {units}"):
-            draw_table(sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports), seasons=True)
-        with blocks.block("profit-loss", "Profit & Loss", f"What it sold, spent and kept each year. {latest}{units}"):
-            draw_table(sheets["Profit and loss"])
-            if has:
-                draw_boxes(periods, ticker, row["price"])
-        with blocks.block("balance-sheet", "Balance Sheet", f"What it owns and what it owes. {units}"):
-            draw_table(sheets["Balance sheet"])
-        with blocks.block("cash-flow", "Cash Flows", f"Where cash came from and where it went. {units}"):
-            draw_table(sheets["Cash flow"])
-        with blocks.block("ratios", "Ratios", "How well it uses its money, worked out from the statements above."):
-            draw_table(sheets["Ratios"])
-        with blocks.block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings. US companies don't publish holdings by quarter in one place."):
+        with blocks.block("financials", "Financials", units):
+            tabs = dict(zip(FINANCIALS, st.tabs(list(FINANCIALS.values()))))
+            with tabs["quarters"]:
+                draw_table(sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports), seasons=True)
+            with tabs["profit-loss"]:
+                draw_table(sheets["Profit and loss"])
+            with tabs["balance-sheet"]:
+                draw_table(sheets["Balance sheet"])
+            with tabs["cash-flow"]:
+                draw_table(sheets["Cash flow"])
+            with tabs["ratios"]:
+                draw_table(sheets["Ratios"])
+        with blocks.block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings."):
             draw_investors(ticker, table, periods)
         with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website."):
             draw_documents(ticker, reports)
@@ -1021,8 +1061,6 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             blocks.words([(name, blocks.explain_column(column)) for column, (name, *_) in stock_view.METRICS.items()])
             with st.expander("Ready-made screens it is in"):
                 draw_scans()
-        with blocks.block("flags", "Red flags in the filings", "Warning signs in the company's own reports to the SEC."):
-            draw_stock_flags(ticker)
         with blocks.block("overlap", "What it moves with", "Stocks that rise and fall on the same days are partly the same bet."):
             stock_view.draw_neighbors(ticker, stocks, screen.passing, prices, limit)
         st.caption(
