@@ -483,19 +483,18 @@ def write_prices(bars, wanted):
 
 
 def save_estimates():
-    params = {"modules": "earningsTrend,assetProfile", "corsDomain": "finance.yahoo.com", "formatted": "false"}
-
+    """Forecasts, price targets and ownership. Yahoo has no named owners for India apart from a few insiders."""
     def read(ticker):
-        answer = fetch_estimates.ask(lambda: YfData().get(fetch_estimates.URL.format(ticker), params=params, timeout=20), WAITS)
+        answer = fetch_estimates.ask(lambda: YfData().get(fetch_estimates.URL.format(ticker), params=fetch_estimates.PARAMS, timeout=20), WAITS)
         found = ((answer or {}).get("quoteSummary") or {}).get("result")
-        return fetch_estimates.parse(ticker, found[0]) if found else None
+        return (ticker, found[0]) if found else None
 
     wanted = tickers()
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        rows = [row for row in pool.map(read, wanted) if row]
-    if len(rows) < source.MIN_COVERAGE * len(wanted):
-        return f"got estimates for {len(rows)} of {len(wanted)} stocks"
-    pd.DataFrame(rows, columns=fetch_estimates.COLUMNS).to_csv(FOLDER / "estimates.csv", index=False, float_format="%.6g")
+        results = dict(answer for answer in pool.map(read, wanted) if answer)
+    if len(results) < source.MIN_COVERAGE * len(wanted):
+        return f"got estimates for {len(results)} of {len(wanted)} stocks"
+    fetch_estimates.save(results, FOLDER, pd.Timestamp.now(tz=INDIA.zone).tz_localize(None))
     return None
 
 

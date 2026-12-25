@@ -40,6 +40,8 @@ SOURCES = {
     "flag_details": FLAGS_FILE,
     "trades": DATA_DIR / "insider_trades.csv.gz",
     "owners": DATA_DIR / "institutional_owners.csv.gz",
+    "holders": DATA_DIR / "holders.csv.gz",
+    "ownership": DATA_DIR / "ownership.csv.gz",
     "filings": DATA_DIR / "filings.csv.gz",
     "reports": DATA_DIR / "reports.csv.gz",
     "monthly": DATA_DIR / "monthly_prices.csv.gz",
@@ -67,6 +69,7 @@ DATED = ("prices", "funds", "monthly", "monthly_closes", "breadth", "commodities
 EMPTY = {
     "trades": ownership.TRADE_COLUMNS, "owners": ownership.HOLDER_COLUMNS,
     "calls": ["ticker", "periodEnd", "reported", "eps", "forecast", "currency", "revenue", "profit", "revenueCurrency"],
+    "holders": ["ticker", "group", "holder", "role", "reported", "shares", "share", "change"], "ownership": ["ticker", "quarter", "insiders", "institutions", "institutionCount"],
 }
 
 

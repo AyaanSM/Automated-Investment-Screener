@@ -270,10 +270,10 @@ def compound(values, years):
 
 
 def _latest_growth(periods, column):
-    """The last four quarters against the four before."""
+    """The last four quarters against the four before, or the last fiscal year against the one before if there are too few quarters."""
     quarters = pick(periods, QUARTER)[column]
     if len(quarters) < 8 or quarters.tail(8).isna().any():
-        return np.nan
+        return compound(pick(periods, YEAR)[column], 1)
     now, before = quarters.tail(4).sum(), quarters.tail(8).head(4).sum()
     return now / before - 1 if now > 0 and before > 0 else np.nan
 
