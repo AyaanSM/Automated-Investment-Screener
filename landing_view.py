@@ -14,33 +14,19 @@ import backtest_engine as backtest
 import backtest_view
 import forensic_checks as forensic
 import market_board
-import market_groups
+import market_explorer
 import portfolio_book as book
 import portfolio_editor
 import portfolio_engine as xray
 import portfolio_store
 import scan_library as library
 import screener_engine as engine
-import site_chart
 import today_view
 import tool_data
 import top_bar
 from forensic_view import load_flags
 from settings import HOME_PRESETS, PRESETS, TAGLINE, preset_rules
 
-# Short names, so that every group of market_board.py fits in one row of tabs.
-MARKET_TABS = {
-    "us": "US markets", "sectors": "Sectors", "bonds": "Bonds", "world": "World", "currencies": "Currencies",
-    "commodities": "Commodities", "yields": "Interest rates", "styles": "Styles",
-}
-# The lines each tab's chart starts with, at most four so that they can be told apart. The fear gauge and Bitcoin would
-# flatten the rest, and the yen is quoted the other way around, so they are only in the tables.
-CHART_LINES = {
-    "us": ["^GSPC", "^DJI", "^NDX", "^RUT"], "sectors": ["XLK", "XLF", "XLV", "XLE"], "bonds": ["GOVT", "TIP", "LQD", "HYG"],
-    "world": ["EFA", "EEM", "EWJ", "MCHI"], "currencies": ["EURUSD=X", "GBPUSD=X"], "commodities": ["GC=F", "CL=F", "NG=F"],
-    "styles": ["IVW", "IVE", "IJH", "IJR"],
-}
-STYLE_LABELS = {"IVW": "Large growth", "IVE": "Large value", "IJH": "Medium", "IJR": "Small"}
 CHART_HEIGHT = 340
 MOVERS = 5
 
@@ -114,6 +100,9 @@ def draw_style(c):
 .st-key-landing::before {{content: ""; position: absolute; z-index: -1; inset: -2rem 0 auto; height: 12rem; background: {c["hero"]};
   box-shadow: 0 0 0 100vmax {c["hero"]}; clip-path: inset(0 -100vmax);}}
 .st-key-landing .page-title {{color: {c["hero_text"]}; font-size: clamp(1.45rem, 3vw, 2.1rem); margin: 0; line-height: 1.2;}}
+
+/* On this page the market names stand without an explanation */
+.st-key-block_market .mb small {{display: none;}}
 
 /* The part that asks the browser for the portfolio takes no room */
 .st-key-landing > :has(> .st-key-browser-store-portfolio) {{position: absolute;}}
@@ -199,7 +188,8 @@ def draw_style(c):
   /* Only what a small screen has room for. The rest is one tap away, and the menu lists every page. */
   :is(.st-key-landing_screens, .st-key-landing_presets) > :nth-child(n+5), .st-key-tools_list,
   .st-key-landing_checks [data-testid="stElementContainer"]:has(.bars),
-  .st-key-block_tools > :has(> .st-key-tools_list) {{display: none;}}
+  .st-key-block_tools > :has(> .st-key-tools_list), .st-key-block_market .me-title,
+  .st-key-block_market [data-testid="stElementContainer"]:has(.mb-grid) {{display: none;}}
 }}
 </style>
 """)
@@ -219,35 +209,10 @@ def topic(key, title, note=""):
 
 # ---------------------------------------------------------------- the market
 
-@st.fragment
 def draw_market(colors):
-    """The day's prices in tabs, with a chart, and nothing else. Only the open tab is drawn."""
+    """The day's prices in tabs, with a chart that shows what the visitor picks, and nothing else."""
     with st.container(key="block_market"):
-        tabs = st.tabs(
-            [MARKET_TABS.get(key, title) for key, title in market_board.GROUPS.items()], key="market_group", on_change="rerun",
-        )
-        for tab, group in zip(tabs, market_board.GROUPS):
-            if not tab.open:
-                continue
-            table, chart = tab.columns([1, 1.45], gap="large")
-            with table:
-                market_board.draw_group(group, colors)
-            with chart:
-                draw_market_chart(group, colors)
-
-
-def draw_market_chart(group, colors):
-    key = f"home_{group}"
-    if group == "yields":  # the change of a rate in percent of itself misleads, so one rate is drawn as it is
-        site_chart.stock("^TNX", colors, key, height=CHART_HEIGHT, store=key, start={"type": "line", "range": "1Y", "indicators": []})
-        return
-    lines = st.session_state.get(f"{key}_lines") or CHART_LINES.get(group)
-    if lines:
-        labels = {symbol: market.name for symbol, market in market_groups.MARKETS.items() if group != "styles"}
-        site_chart.compare(
-            lines, colors, key, height=CHART_HEIGHT, labels=labels or STYLE_LABELS,
-            change=lambda symbols: st.session_state.update({f"{key}_lines": symbols}),
-        )
+        market_explorer.draw("home", colors, height=CHART_HEIGHT)
 
 
 # ---------------------------------------------------------------- the portfolio
