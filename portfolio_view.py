@@ -347,7 +347,7 @@ def draw_worth(lots, stocks, example, colors, down):
         if note := st.session_state.get(store.NOTE):
             st.info(note.replace("$", "\\$"), icon=":material/info:")
         if missing := sorted({lot["ticker"] for lot in lots} - set(table.index)):
-            st.caption(f"No price for {', '.join(missing)}, so that isn't counted. Edit your holdings to replace them with a custom holding.")
+            st.caption(f"Not counted, because we have no price: {', '.join(missing)}. You can edit your holdings and add your own price under Custom holdings.")
         if table.empty:
             return
         _, totals = xray.measure_value(book.as_rows(lots), quotes)
@@ -429,6 +429,8 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
         draw_start(names, quotes)
         return
     draw_worth(lots, stocks, example, colors, down)
+    if not any(book.is_custom(lot) or lot["ticker"] in quotes.index for lot in lots):
+        return
     view = st.segmented_control("Show", [GROWTH, RISK], default=GROWTH, required=True, key="portfolio_view", label_visibility="collapsed")
     if view == GROWTH:
         draw_history(lots, colors)
