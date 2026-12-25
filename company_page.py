@@ -361,7 +361,7 @@ _SCRIPT = """<script>
   };
   const settle = () => {
     // A table in a closed tab has no width yet, so it is done when its tab opens.
-    document.querySelectorAll(':is(.co-table, .co-returns .all .co-numbers):not([data-set]):not(:has(tfoot))').forEach(box => {
+    document.querySelectorAll(':is(.co-table:not(.co-est), .co-returns .all .co-numbers):not([data-set]):not(:has(tfoot))').forEach(box => {
       if (box.offsetWidth) { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; }
     });
     goThere();
