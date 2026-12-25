@@ -163,7 +163,7 @@ def _bars(ticker, path):
 
 
 def load_bars(ticker, within_day=False):
-    """Up to ten years of daily bars for one stock, or 60 days of 15-minute ones. Empty if there are none."""
+    """Every daily bar on file for one symbol, or 60 days of 15-minute ones. Empty if there are none."""
     path = _bars_file(price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE)
     return _bars(ticker, str(path)) if path else pd.DataFrame()
 

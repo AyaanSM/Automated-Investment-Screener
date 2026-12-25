@@ -1,8 +1,8 @@
-"""Downloads price bars for the Charts page: open, high, low, close and volume. Takes about fifteen minutes.
+"""Downloads price bars for every price chart: open, high, low, close and volume. Takes about fifteen minutes.
 
 Usage:  python fetch_bars.py
 
-Writes  data/price_bars.parquet      ten years of daily bars, one row per stock and day, sorted by stock
+Writes  data/price_history.parquet   daily bars as far back as Yahoo has them, one row per stock and day, sorted by stock
         data/intraday_bars.parquet   60 days of 15-minute bars, which is as far back as Yahoo goes
 
 Prices are adjusted for splits, and daily ones for dividends too, so an old bar is lower than the price people paid
@@ -15,12 +15,12 @@ import time
 import pandas as pd
 import yfinance as yf
 
+import chart_symbols
 import fetch_data as source
 import price_bars
 
 FIELDS = price_bars.COLUMNS
-FUNDS = ["SPY", "QQQ", "DIA", "IWM"]  # to compare a stock with the market
-DAILY = {"period": "10y", "interval": "1d"}
+DAILY = {"period": "max", "interval": "1d"}
 INTRADAY = {"period": "60d", "interval": "15m"}
 
 
@@ -70,7 +70,8 @@ def save(bars, path):
 
 def main():
     stocks = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"]
-    tickers = [*stocks, *FUNDS]
+    funds = pd.read_csv(source.DATA_DIR / "funds.csv", usecols=["ticker"])["ticker"]
+    tickers = list(dict.fromkeys([*stocks, *chart_symbols.NAMES, *funds]))
     daily = fetch_all(tickers, DAILY)
     if daily is not None:
         daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
