@@ -110,16 +110,19 @@ def draw_others(snapshot):
 
 
 def headline_items(items):
-    """items are (ticker or None, headline) pairs."""
+    """items are (ticker, headline) pairs."""
     rows = []
     for ticker, item in items:
-        label = f"<b>{html.escape(ticker)}</b> · " if ticker else ""
         age = market.age_text(now() - pd.Timestamp(item["time"], unit="s", tz="UTC"))
         rows.append(
             f'<li><a href="{html.escape(item["link"], quote=True)}" target="_blank" rel="noopener noreferrer">'
-            f'{html.escape(item["title"])}</a><small>{label}{html.escape(item["publisher"])} · {age}</small></li>'
+            f'{html.escape(item["title"])}</a><small><b>{html.escape(ticker)}</b> · {html.escape(item["publisher"])} · {age}</small></li>'
         )
     st.html(f'<ul class="mk-list">{"".join(rows)}</ul>')
+
+
+def credit_news():
+    st.caption("Headlines open on the publisher's site. Found through [the GDELT Project](https://www.gdeltproject.org/).")
 
 
 # ---------------------------------------------------------------- sections
@@ -140,7 +143,7 @@ def draw_movers(snapshot, table):
         st.caption("No stock in Offherd is on this list right now.")
         return
 
-    news = [(ticker, item) for ticker in ranked.index[:SHORT] for item in snapshot["stockHeadlines"].get(ticker, [])[:1]]
+    news = data.news_about(ranked.index[:SHORT], now(), SHORT)
     left, right = st.columns([5, 3], gap="large") if news else (st.container(), None)
     with left:
         everything = st.session_state.get("mk_more", False)
@@ -171,7 +174,8 @@ def draw_movers(snapshot, table):
     if right:
         with right:
             st.markdown("**Latest headlines on these stocks**")
-            headline_items(news[:SHORT])
+            headline_items(news)
+            credit_news()
             st.caption("Matched by company name. A headline may not be the reason for the move.")
 
 
@@ -193,7 +197,7 @@ def draw_market_method():
         "most of these stocks within seconds, but at least a quarter of them, nearly all listed on the New York Stock "
         "Exchange, about 15 minutes late. Oil and gold are about 10 minutes late. The job runs for free on GitHub, "
         "which can start it late, and the time above the prices always says how old they are. Headlines are renewed "
-        "every 15 minutes. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
+        "every hour. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
         "day trading.\n\n"
         "**What is ranked.** Only the 1,200 or so most-traded stocks and index members. The other companies in Offherd get new prices "
         "about every 5 minutes on their own pages, and a very small one that jumped today isn't ranked here.\n\n"
@@ -201,8 +205,8 @@ def draw_market_method():
         "morning and grows until the close.\n\n"
         "**Longer periods.** Returns over a week or more use closing prices adjusted for dividends and splits. "
         "Companies that failed or were bought are missing, which makes past winners look more common than they were.\n\n"
-        "**Headlines and dates** come from Yahoo Finance. Result dates can change, and a headline next to a stock "
-        "doesn't prove why it moved."
+        "**Headlines** come from news sites, found through [the GDELT Project](https://www.gdeltproject.org/). A headline next to a stock "
+        "doesn't prove why it moved. **Dates** come from Yahoo Finance and can change."
     )
 
 

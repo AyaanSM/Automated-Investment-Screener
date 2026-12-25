@@ -146,7 +146,7 @@ Click any row in a table, or use the search at the top of every page. The page h
 - **About** is shortened from the company's article on Wikipedia, which volunteers write. Sentences with yearly figures or
   rankings are left out, because they go out of date. A company without a matching article gets a few plain facts instead.
 - **Latest news** comes from the [GDELT Project](https://www.gdeltproject.org/), a public list of news articles, and is
-  updated every hour. A headline is picked when a known publisher names the company in it. Some large publishers, such as
+  updated every hour. A headline is picked when a known news publisher names the company in it. Sites that sell stock research are left out. Some large publishers, such as
   Reuters and Bloomberg, aren't in that list. When there is little news, the company's own announcements to the SEC fill the list.
 - **Next 12 months** mixes what analysts expect for this fiscal year and the next, by how much of this year is left. Forecasts
   come from Yahoo Finance, reach two years ahead and are often too hopeful. Analysts leave out one-off costs, so the

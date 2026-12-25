@@ -4,7 +4,9 @@ The headlines come from the GDELT Project (gdeltproject.org), which lists news a
 every 15 minutes and lets anyone use the list, on a paid site too, as long as it is credited with a link. Only
 the headline, the publisher and a link are shown, never the article. fetch_news.py collects them.
 
-A headline counts when it names the company and comes from a publisher in OUTLETS. Names that are also everyday
+A headline counts when it names the company and comes from a publisher in OUTLETS. Those are news sites only. Sites that
+sell stock research or stock picks, such as Motley Fool, Seeking Alpha, Morningstar and Yahoo Finance, compete with this
+one, so they stay out. Names that are also everyday
 words, such as Target or Gap, need a word about business right next to them.
 
 Limits: some large publishers (Reuters, Bloomberg, the Wall Street Journal) keep their articles out of GDELT.
@@ -26,14 +28,14 @@ SHOWN = 5  # headlines on a stock's page
 KEPT = 12  # headlines saved for each stock, so that newer ones can replace them
 DAYS = 45  # older headlines are dropped
 PER_OUTLET = 2  # of the headlines shown
+MAX_SHARE = 0.4  # of a list about many stocks can come from one publisher
 SAME = 0.75  # share of the shorter headline's words found in the other one
 PRESS_RELEASES = "PR Newswire"
 
 BUSINESS = {  # publishers that mostly write about companies
-    "fool.com": "Motley Fool", "seekingalpha.com": "Seeking Alpha", "investors.com": "Investor's Business Daily", "247wallst.com": "24/7 Wall St.",
-    "cnbc.com": "CNBC", "marketwatch.com": "MarketWatch", "forbes.com": "Forbes", "fortune.com": "Fortune", "businessinsider.com": "Business Insider",
-    "prnewswire.com": PRESS_RELEASES, "rttnews.com": "RTTNews", "insidermonkey.com": "Insider Monkey", "thestreet.com": "TheStreet",
-    "foxbusiness.com": "Fox Business", "financialpost.com": "Financial Post", "yahoo.com": "Yahoo", "morningstar.com": "Morningstar",
+    "cnbc.com": "CNBC", "forbes.com": "Forbes", "fortune.com": "Fortune", "businessinsider.com": "Business Insider",
+    "prnewswire.com": PRESS_RELEASES, "rttnews.com": "RTTNews",
+    "foxbusiness.com": "Fox Business", "financialpost.com": "Financial Post",
     "kiplinger.com": "Kiplinger", "techcrunch.com": "TechCrunch", "siliconangle.com": "SiliconANGLE", "crn.com": "CRN", "theregister.com": "The Register",
     "retaildive.com": "Retail Dive", "biopharmadive.com": "BioPharma Dive", "utilitydive.com": "Utility Dive", "constructiondive.com": "Construction Dive",
     "healthcaredive.com": "Healthcare Dive", "statnews.com": "STAT", "medcitynews.com": "MedCity News", "oilprice.com": "Oilprice.com",
@@ -46,7 +48,7 @@ BUSINESS = {  # publishers that mostly write about companies
     "barrons.com": "Barron's", "wsj.com": "Wall Street Journal", "reuters.com": "Reuters", "bloomberg.com": "Bloomberg", "ft.com": "Financial Times",
 }
 GENERAL = {  # publishers that write about everything, or mostly about another country
-    "moneycontrol.com": "Moneycontrol", "business-standard.com": "Business Standard", "livemint.com": "Mint",
+    "business-standard.com": "Business Standard", "livemint.com": "Mint",
     "aol.com": "AOL", "theguardian.com": "The Guardian", "bbc.com": "BBC", "bbc.co.uk": "BBC", "foxnews.com": "Fox News", "nbcnews.com": "NBC News",
     "cbsnews.com": "CBS News", "npr.org": "NPR", "latimes.com": "Los Angeles Times", "nypost.com": "New York Post", "chicagotribune.com": "Chicago Tribune",
     "bostonglobe.com": "Boston Globe", "mercurynews.com": "Mercury News", "theverge.com": "The Verge", "engadget.com": "Engadget",
@@ -64,7 +66,7 @@ NICKNAMES = {
     "BRK-A": ["Berkshire Hathaway", "Berkshire"], "BAC": ["Bank of America", "BofA"], "DAL": ["Delta Air Lines", "Delta Airlines"], "GM": ["General Motors", "GM"],
     "GE": ["GE Aerospace"], "MS": ["Morgan Stanley"], "GS": ["Goldman Sachs", "Goldman"], "DIS": ["Disney"], "LLY": ["Eli Lilly", "Lilly"], "JNJ": ["Johnson & Johnson", "J&J"],
     "KO": ["Coca-Cola", "Coke"], "PG": ["Procter & Gamble", "P&G"], "HD": ["Home Depot"], "IBM": ["IBM"], "T": ["AT&T"], "AMD": ["AMD"], "HPE": ["HPE", "Hewlett Packard Enterprise"],
-    "HPQ": ["HP Inc", "HP"], "TSM": ["TSMC"], "UPS": ["UPS"], "FDX": ["FedEx"], "PM": ["Philip Morris"], "MO": ["Altria"], "BMY": ["Bristol Myers", "Bristol-Myers"], 
+    "HPQ": ["HP Inc", "HP"], "TSM": ["TSMC"], "UPS": ["UPS"], "FDX": ["FedEx"], "PM": ["Philip Morris"], "MO": ["Altria"], "BMY": ["Bristol Myers", "Bristol-Myers"],
     "TMUS": ["T-Mobile"], "CMG": ["Chipotle"], "YUM": ["Yum Brands", "Yum! Brands"], "EL": ["Estee Lauder", "Estée Lauder"], "AXP": ["American Express", "Amex"], "MMM": ["3M"],
     "LUV": ["Southwest Airlines"], "UAL": ["United Airlines"], "AAL": ["American Airlines"], "PSKY": ["Paramount"], "WBD": ["Warner Bros"], "FOXA": ["Fox Corp"],
     "SPGI": ["S&P Global"], "BNY": ["BNY"], "BK": ["BNY", "Bank of New York"], "HIG": ["The Hartford"], "ICE": ["Intercontinental Exchange"], "NDAQ": ["Nasdaq Inc"], "LYV": ["Live Nation"],
@@ -256,6 +258,21 @@ def top(listed, count=SHOWN):
     return sorted((chosen + rest)[:count], key=lambda item: -item["time"])
 
 
+def across(news, tickers, now, count, days=3):
+    """The newest business headlines about any of these stocks, as (ticker, headline) pairs. One for each stock, each story once."""
+    business = set(BUSINESS.values())
+    pairs = [(ticker, item) for ticker in tickers for item in news.get(ticker, []) if item["time"] >= now - days * 86400 and item["publisher"] in business and about_business(item)]
+    chosen, used = [], {}
+    for ticker, item in sorted(pairs, key=lambda pair: -pair[1]["time"]):
+        if ticker in used or list(used.values()).count(item["publisher"]) >= MAX_SHARE * count or any(same_story(item, other) for _, other in chosen):
+            continue
+        chosen.append((ticker, item))
+        used[ticker] = item["publisher"]
+        if len(chosen) == count:
+            break
+    return chosen
+
+
 def ago(then, now):
     """How long ago, in plain words. Both are in seconds."""
     hours = max(now - then, 0) // 3600
@@ -281,7 +298,10 @@ def unpack(raw):
     saved = json.loads(gzip.decompress(raw))
     if not {"until", "news"} <= saved.keys():
         raise ValueError("The news file is incomplete")
-    return saved
+    # A file saved earlier can hold publishers that have been left out since
+    allowed = set(OUTLETS.values())
+    kept = {ticker: [item for item in listed if item["publisher"] in allowed] for ticker, listed in saved["news"].items()}
+    return saved | {"news": {ticker: listed for ticker, listed in kept.items() if listed}}
 
 
 def read_local(path=LOCAL_FILE):

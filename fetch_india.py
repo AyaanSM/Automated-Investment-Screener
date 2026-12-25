@@ -532,7 +532,7 @@ def time_of(rows):
 
 
 def read_market(waits=WAITS, timeout=30):
-    """A snapshot of India's market as fetch_market.py makes them for the USA, without headlines. None if too few stocks answered."""
+    """A snapshot of India's market as fetch_market.py makes them for the USA, without a calendar. None if too few stocks answered."""
     now = pd.Timestamp.now(tz="UTC")
     known = pd.read_csv(FOLDER / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company", "sector"])
     quotes = fetch_market.fetch_quotes([*indian_markets.NAMES, *known["ticker"]], waits, timeout)
@@ -551,7 +551,7 @@ def read_market(waits=WAITS, timeout=30):
         "indexes": [{"symbol": INDIA.index, "name": INDIA.index_name, "price": index["regularMarketPrice"], "change": fetch_market.change_of(index), "line": []}],
         "board": {symbol: fetch_market.board_row(quotes[symbol]) for symbol in indian_markets.NAMES if fetch_market.usable(quotes.get(symbol))},
         "funds": [{"ticker": ticker, **fetch_market.board_row(quotes[ticker])} for ticker in indian_markets.FUNDS if fetch_market.usable(quotes.get(ticker))],
-        "stocks": stocks, "others": [], "sectors": [], **fetch_market.NO_NEWS,
+        "stocks": stocks, "others": [], "sectors": [], "events": [],
     }
 
 

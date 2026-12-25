@@ -197,7 +197,7 @@ def test_headlines_are_cleaned_and_kept_once():
         article("Nike investors have opportunity to lead class action lawsuit", "prnewswire.com"),
         article("Nike opens a store in a place nobody expected", "unknown.example"),
         article("Nike signs a new sponsorship deal with a league", hours=24 * 60),
-        article("Spyre Therapeutics Inc. (SYRE)", "insidermonkey.com"),
+        article("Spyre Therapeutics Inc. (SYRE)", "rttnews.com"),
     ], news.Finder(COMPANIES), NOW)
     assert list(out) == ["NKE"]
     assert [(item["title"], item["publisher"]) for item in out["NKE"]] == [("Nike raises its outlook for the year", "CNBC")]
@@ -206,7 +206,7 @@ def test_headlines_are_cleaned_and_kept_once():
 def test_top_prefers_business_news_and_several_publishers():
     names = ["sneakers", "running", "profit", "outlook", "factory", "lawyers", "history"]
     listed = [{"title": f"Nike {names[i]}", "publisher": publisher, "link": "", "time": NOW - i} for i, publisher in
-              enumerate(["Fox News", "CNBC", "CNBC", "CNBC", "Forbes", "Fortune", "MarketWatch"])]
+              enumerate(["Fox News", "CNBC", "CNBC", "CNBC", "Forbes", "Fortune", "Kiplinger"])]
     shown = news.top(listed)
     assert len(shown) == 5 and "Fox News" not in {item["publisher"] for item in shown}
     assert [item["publisher"] for item in shown].count("CNBC") == 2
@@ -216,6 +216,25 @@ def test_top_prefers_business_news_and_several_publishers():
     assert len(news.top(twice)) == 1
 
 
+def test_stock_research_sites_are_left_out():
+    """Samir's rule: visitors are never sent to a site that competes with this one."""
+    rivals = ("fool.com", "seekingalpha.com", "morningstar.com", "yahoo.com", "investors.com", "insidermonkey.com", "247wallst.com", "moneycontrol.com", "marketwatch.com", "thestreet.com")
+    assert not set(rivals) & set(news.OUTLETS)
+    kept = {"title": "Nike", "publisher": "CNBC", "link": "", "time": NOW}
+    saved = {"until": NOW, "news": {"NKE": [kept, {**kept, "publisher": "Motley Fool"}], "AAPL": [{**kept, "publisher": "Seeking Alpha"}]}}
+    assert news.unpack(news.pack(saved))["news"] == {"NKE": [kept]}
+
+
+def test_news_about_many_stocks():
+    item = lambda title, publisher, hours: {"title": title, "publisher": publisher, "link": "", "time": NOW - hours * 3600}
+    listed = {
+        "NKE": [item("Nike lifts its outlook", "CNBC", 1), item("Nike opens a factory", "CNBC", 2)], "AAPL": [item("Apple sued over patents", "Fortune", 3)],
+        "TGT": [item("Target profit falls", "Forbes", 90)], "DIS": [item("Nike lifts its outlook again", "Forbes", 4)], "KO": [item("Coke earnings rise", "Forbes", 5)],
+    }
+    assert [ticker for ticker, _ in news.across(listed, ["NKE", "AAPL", "TGT", "DIS"], NOW, 5)] == ["NKE", "AAPL"]
+    assert len(news.across(listed, list(listed), NOW, 1)) == 1
+
+
 def test_ago():
     assert news.ago(NOW - 60, NOW) == "less than an hour ago"
     assert news.ago(NOW - 3600, NOW) == "1 hour ago" and news.ago(NOW - 86400 * 3, NOW) == "3 days ago"
@@ -223,7 +242,7 @@ def test_ago():
 
 
 def test_saved_news_survives_a_round_trip(tmp_path):
-    saved = {"until": NOW, "news": {"NKE": []}}
+    saved = {"until": NOW, "news": {"NKE": [{"title": "Nike", "publisher": "CNBC", "link": "", "time": NOW}]}}
     (tmp_path / "news.gz").write_bytes(news.pack(saved))
     assert news.read_local(tmp_path / "news.gz") == saved
     (tmp_path / "news.gz").write_bytes(b"broken")

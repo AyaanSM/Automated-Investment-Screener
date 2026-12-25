@@ -31,7 +31,7 @@ def snapshot():
     return {
         "taken": CLOSE, "marketTime": CLOSE, "state": "POST",
         "indexes": [{"symbol": "^GSPC", "name": "S&P 500", "price": 7000.0, "change": 0.01, "line": []}],
-        "others": [], "headlines": [], "stockHeadlines": {},
+        "others": [],
         "sectors": [{"name": "Energy", "change": -0.02}, {"name": "Financials", "change": 0.03}, {"name": "Utilities", "change": None}],
         "stocks": [stock("AAA", 0.10), stock("BBB", -0.05, volume=500.0), stock("CCC", 0.02, dayHigh=200.0), stock("DDD", 0.0, averageVolume=0.0)],
         "events": [{"name": "Old", "time": "2026-12-20T13:30:00Z", "period": ""}, {"name": "New", "time": "2026-12-30T13:30:00Z", "period": ""}],
@@ -120,19 +120,6 @@ def test_results_and_events_ahead(snapshot):
     assert [event["name"] for event in market.coming_events(snapshot, CLOSE)] == ["New"]
 
 
-@pytest.mark.parametrize("title, ticker, company, expected", [
-    ("Micron takes a stake in Wolfspeed", "MU", "Micron Technology", True),
-    ("Five nearly blank tax returns later", "FIVE", "Five Below", False),
-    ("Five Below cuts its outlook", "FIVE", "Five Below", True),
-    ("Best GEO Agency of the Year", "GEO", "The GEO Group", False),
-    ("Geo Group (GEO) rallies", "GEO", "The GEO Group", True),
-    ("LITE, AXTI and AAOI also fall", "AXTI", "AXT", True),
-    ("What IT teams want", "IT", "Gartner", False),
-])
-def test_headlines_name_the_company(title, ticker, company, expected):
-    assert market.mentions(title, ticker, company) is expected
-
-
 def test_snapshots_survive_saving_and_bad_files(snapshot, tmp_path):
     path = tmp_path / "market.json.gz"
     path.write_bytes(feed.pack(snapshot))
@@ -141,11 +128,6 @@ def test_snapshots_survive_saving_and_bad_files(snapshot, tmp_path):
     assert feed.read_local(path) is None and feed.read_local(tmp_path / "missing") is None
     older = snapshot | {"taken": "2026-12-22T21:00:00+00:00"}
     assert feed.newest(None, older, snapshot) is snapshot and feed.newest(None, None) is None
-
-
-def test_other_countries_are_left_out_of_the_news():
-    assert not market.about_us_market("Canadian Stock Market Today: TSX futures edge higher")
-    assert market.about_us_market("Stock market today: Dow gains as Canadian oil talks end")
 
 
 def draw_page():
