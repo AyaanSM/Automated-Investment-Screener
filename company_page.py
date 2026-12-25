@@ -121,13 +121,13 @@ def _style(c):
     """The layout and spacing follow Screener.in's company page. Blocks, buttons, text and colors come from look.py."""
     down = "#b3261e" if c["surface"] == "#ffffff" else "#f28b82"
     st.html(f"""<style>
-    .block-container:has(.co-nav) {{max-width: 1360px; padding: var(--bar-full, 4.8rem) 48px 3rem;}}
+    .block-container:has(.co-nav) {{max-width: 1360px; padding: var(--bar-full) 48px 3rem;}}
     .block-container:has(.co-nav) > [data-testid="stVerticalBlock"] {{gap: 0;}}
     .st-key-company {{gap: 16px;}}
 
     /* The bar of links under the app's own bar */
     /* Streamlit wraps the bar in a box of its own height, so the box has to stick. */
-    [data-testid="stLayoutWrapper"]:has(> .st-key-co_bar) {{position: sticky; top: var(--bar, 4.8rem); z-index: 90;}}
+    [data-testid="stLayoutWrapper"]:has(> .st-key-co_bar) {{position: sticky; top: var(--bar); z-index: 90;}}
     .st-key-co_bar {{height: 44px; gap: 0; background: {c["surface"]};
       box-shadow: 0 0 0 100vmax {c["surface"]}; clip-path: inset(0 -100vmax);}}
     .st-key-co_bar > :has(.co-nav) {{min-width: 0; flex: 1 1 0;}}
@@ -140,7 +140,7 @@ def _style(c):
 
     /* Blocks */
     .st-key-company [class*="st-key-block_"] {{padding: 18px 24px; gap: 10px;}}
-    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(var(--bar, 4.8rem) + 72px);}}
+    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(var(--bar) + 72px);}}
     .st-key-company .block-title {{font-size: 20px; line-height: 28px;}}
     .st-key-company .block-note {{font-size: 15px; line-height: 22px; margin: 0; max-width: none;}}
     .co-overview {{display: grid; grid-template-columns: 1fr 340px; gap: 8px 56px; align-items: center;}}
@@ -277,7 +277,7 @@ def _style(c):
       .st-key-co_reading [data-testid="stColumn"] {{width: 100%; flex: none;}}
     }}
     @media (max-width: 640px) {{
-      .block-container:has(.co-nav) {{padding: var(--bar-full, 4.8rem) 0 2rem;}}
+      .block-container:has(.co-nav) {{padding: var(--bar-full) 0 2rem;}}
       .st-key-company {{gap: 10px;}}
       .st-key-co_reading :is([data-testid="stHorizontalBlock"], [data-testid="stColumn"] > [data-testid="stVerticalBlock"]) {{gap: 10px;}}
       .st-key-co_bar {{padding-right: 12px;}}

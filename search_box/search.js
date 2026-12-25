@@ -140,6 +140,20 @@ function build(root) {
     return box;
 }
 
+// Tells the styles in look.py when someone is scrolling down through a page, so that a phone can show more of it.
+function followScroll() {
+    const page = document.querySelector('[data-testid="stMain"]');
+    if (!page || page.dataset.followed) return;
+    page.dataset.followed = "yes";
+    let last = page.scrollTop;
+    page.addEventListener("scroll", () => {
+        const now = page.scrollTop;
+        if (now > 80 && Math.abs(now - last) < 8) return; // a finger is never quite still
+        document.documentElement.toggleAttribute("data-scrolled", now > 80 && now > last);
+        last = now;
+    }, { passive: true });
+}
+
 const boxes = new WeakMap();
 
 export default function ({ data, parentElement, setTriggerValue }) {
@@ -147,5 +161,6 @@ export default function ({ data, parentElement, setTriggerValue }) {
     if (!boxes.has(root)) boxes.set(root, build(root));
     const box = boxes.get(root);
     box.data = data;
+    followScroll();
     box.pick = (found) => setTriggerValue("found", found);
 }
