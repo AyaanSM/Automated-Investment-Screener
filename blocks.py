@@ -7,10 +7,17 @@ The styles are in look.py. A page gets its tinted background by having at least 
 """
 
 import html
+import importlib
 
 import streamlit as st
 
+import fresh_code
 import scan_engine as scans
+
+# For an app still running the version from before forget_app: take the new file and drop the old app.py.
+# It can go once every running app has restarted.
+if not hasattr(fresh_code, "forget_app"):
+    importlib.reload(fresh_code).forget_app()
 
 
 def heading(key, title="", note=""):
