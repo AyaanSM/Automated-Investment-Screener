@@ -151,6 +151,7 @@ def draw_style(c):
 [class*="st-key-pick_"] {{position: relative; display: grid; grid-template-columns: 11.4rem 1fr auto; align-items: center; gap: 0 .8rem;
   border-top: 1px solid {c["line"]}; padding: .32rem 0;}}
 [class*="st-key-pick_"] > * {{width: auto !important; min-width: 0;}}
+[class*="st-key-pick_"] * {{position: static;}}
 [class*="st-key-pick_"] :is(a, button) {{position: static; padding: 0; min-height: 0; background: none !important; justify-content: flex-start; text-align: left;}}
 [class*="st-key-pick_"] button > div {{justify-content: flex-start;}}
 [class*="st-key-pick_"] :is(a, button)::after {{content: ""; position: absolute; inset: 0 -.5rem; border-radius: 8px;}}
