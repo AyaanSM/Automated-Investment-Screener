@@ -19,6 +19,7 @@ import streamlit as st
 
 import blocks
 import browser_store
+import calls_view
 import company_news
 import company_ratios
 import countries
@@ -39,7 +40,7 @@ from today_view import price_now, quote
 
 SECTIONS = {
     "about": "About", "key-numbers": "Key numbers", "chart": "Chart", "news": "News", "analysis": "Pros & cons", "returns": "Returns",
-    "peers": "Peers", "financials": "Financials", "investors": "Investors", "documents": "Documents", "score": "Score",
+    "peers": "Peers", "financials": "Financials", "calls": "Earnings calls", "investors": "Investors", "documents": "Documents", "score": "Score",
 }
 # The tabs of the financials block, by the name an address can use, as in /stock?stock=AAPL#balance-sheet
 FINANCIALS = {"quarters": "Quarterly P&L", "profit-loss": "Yearly P&L", "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios"}
@@ -1106,6 +1107,8 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
                 draw_table(sheets["Cash flow"])
             with tabs["ratios"]:
                 draw_table(sheets["Ratios"])
+        with blocks.block("calls", "Earnings calls", "After each quarter, managers explain the results and take questions. Here is how each one went, and where to read or hear it."):
+            calls_view.draw(ticker, row, periods, reports, colors)
         with blocks.block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings."):
             draw_investors(ticker, table, periods)
         if country.filings:

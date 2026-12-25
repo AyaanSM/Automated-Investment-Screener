@@ -31,6 +31,8 @@ jobs:
           git push
       - run: python fetch_estimates.py # analyst forecasts on each stock's page
         continue-on-error: true
+      - run: python fetch_calls.py # results, forecasts and dates of the earnings calls
+        continue-on-error: true
       - run: python fetch_about.py # what each company does, from Wikipedia
         continue-on-error: true
       - run: python fetch_volume.py # gaps, volume records and breakouts for the ready-made screens
