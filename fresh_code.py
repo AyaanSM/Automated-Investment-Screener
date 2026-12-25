@@ -19,8 +19,10 @@ def forget_changed_modules(folder=FOLDER):
     """If any Python file here changed since the last call, unload them all so imports read the new ones."""
     global _seen
     files = {path.stem: path.stat().st_mtime_ns for path in Path(folder).glob("*.py")}
-    # chart_tool.py reads these when it is imported
-    parts = {path.name: path.stat().st_mtime_ns for path in Path(folder).glob("chart_tool/*.*s")}
+    # chart_tool.py and search_box.py read these when they are imported
+    parts = {
+        str(path): path.stat().st_mtime_ns for part in ("chart_tool", "search_box") for path in Path(folder).glob(f"{part}/*.*s")
+    }
     with _lock:
         if (files, parts) == _seen:
             return False
