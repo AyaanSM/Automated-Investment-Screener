@@ -190,18 +190,25 @@ def follow_old_link():
     """Addresses from before the page became the Market Dashboard still open the right view."""
     asked = st.query_params.get("view")
     if asked in OLD_VIEWS:
-        st.query_params["view"] = OLD_VIEWS[asked]
+        st.session_state["view"] = OLD_VIEWS[asked]
     elif not asked and "movers" in st.query_params and "view" not in st.session_state:
-        st.query_params["view"] = "Big movers"
+        st.session_state["view"] = "Big movers"
 
 
 def draw_markets(colors):
     # The choice is kept in the address, so a link or the Back button returns to the same view.
     follow_old_link()
     with st.container(key="mk_views"):
+        # The icons are added here, because an icon in a label would end up in the address too.
+        icons = "".join(
+            f'.st-key-mk_views button:nth-of-type({n}) p::before {{content: "{icon}";}}' for n, icon in enumerate(VIEWS.values(), 1)
+        )
+        st.html(f"""<style>{icons}
+        .st-key-mk_views button p {{display: flex; align-items: center; gap: .45rem; font-size: 1.05rem; font-weight: 600;}}
+        .st-key-mk_views button p::before {{font-family: "Material Symbols Rounded"; font-size: 1.3rem; font-weight: 400; line-height: 1; font-feature-settings: "liga";}}
+        </style>""")
         view = st.segmented_control(
             "View", list(VIEWS), default="Dashboard", required=True, label_visibility="collapsed", key="view", bind="query-params",
-            format_func=lambda name: f":material/{VIEWS[name]}: {name}",
         )
     if view == "Dashboard":
         draw_dashboard(colors)

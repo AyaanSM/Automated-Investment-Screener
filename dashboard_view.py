@@ -8,6 +8,7 @@ import blocks
 import market_board
 import market_groups
 import market_today as market
+import site_chart
 import today_view as today
 import tool_data as data
 
@@ -21,7 +22,6 @@ def draw_styles(colors):
     down = market_board.FALLING["dark"]
     st.html(f"""<style>
     .block-container:has(.st-key-dashboard) {{max-width: 1560px;}}
-    .st-key-mk_views [data-testid="stButtonGroup"] p {{font-size: 1.05rem; font-weight: 600;}}
     .st-key-dashboard [class*="st-key-block_"] {{padding: 1.25rem 1.3rem;}}
     .st-key-dashboard .block-title {{font-size: 1.3rem;}}
     .st-key-dashboard .block-note {{margin-top: .15rem;}}
@@ -33,7 +33,7 @@ def draw_styles(colors):
     .md-facts span b {{color: {colors['glow']}; font-weight: 600;}} .md-facts span b.md-down {{color: {down};}}
     .md-ten {{flex: 0 1 560px; margin: 0;}}
     .md-dots {{display: flex; justify-content: space-between; gap: .4rem; padding: 1.1rem 0;}}
-    .md-dots i {{flex: 1 1 0; max-width: 3rem; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 1.05rem; color: {colors['hero']};
+    .md-dots i {{flex: 1 1 0; max-width: 3rem; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 1.35rem; line-height: 1; color: {colors['hero']};
       animation: md-in .7s cubic-bezier(.2, .9, .3, 1.25) backwards; animation-delay: calc(var(--n) * 55ms);}}
     .md-dots .md-u {{background: {colors['glow']}; transform: translateY(-.75rem);}}
     .md-dots .md-f {{background: {colors['herd']};}}
@@ -43,9 +43,11 @@ def draw_styles(colors):
     .hero.md-hero figcaption {{color: {colors['hero_muted']}; font-size: 1rem; margin: 0; text-align: center;}}
     .md-how {{display: flex; flex-wrap: wrap; gap: .4rem 1.8rem; font-size: 1.05rem; color: {colors['muted']}; padding: 0 .3rem;}}
     .md-how b {{font-weight: 600; color: {colors['ink']};}}
-    @media (max-width: 1080px) {{
+    @media (max-width: 1240px) {{
       .st-key-md_columns > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
       .st-key-md_columns > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
+      /* The chart comes first, before the long lists */
+      .st-key-md_columns [data-testid="stColumn"]:has(.st-key-block_md_chart) {{order: -1;}}
     }}
     @media (max-width: 640px) {{.md-hero {{padding: 1.5rem 1.3rem;}} .md-dots {{gap: .25rem;}} .md-dots i {{font-size: .8rem;}}}}
     </style>""")
@@ -63,6 +65,11 @@ def pick(symbol):
     if len(chosen) == len(picked()):
         chosen = [*chosen, symbol][-MOST_PICKED:]
     st.session_state[PICKED] = chosen or [symbol]
+
+
+def changed_in_chart(symbols):
+    """A visitor added or removed a line inside the chart itself."""
+    st.session_state[PICKED] = [symbol for symbol in symbols if isinstance(symbol, str)][:MOST_PICKED] or list(START)
 
 
 # ---------------------------------------------------------------- parts
@@ -103,8 +110,11 @@ def draw_group_block(key, colors, lines):
             market_board.draw_picker(key, colors, lines, pick)
 
 
-def draw_chart(colors, lines):
-    st.caption("chart")
+def draw_chart(colors):
+    names = {symbol: item.name for symbol, item in market_groups.MARKETS.items()}
+    drawn = site_chart.compare(picked(), colors, "market_chart", change=changed_in_chart, labels=names, height=430)
+    if not drawn:
+        st.caption(f"There are no past prices for {names.get(picked()[0], picked()[0])} yet. Click another name.")
 
 
 # ---------------------------------------------------------------- the views
@@ -122,7 +132,7 @@ def draw_dashboard(colors):
         st.html(hero_html(snapshot, table, now))
         st.html(f"<style>{market_board.styles(colors)}</style>" '<div class="md-how"><span><span class="mb-up">▲</span> <b>Green</b> means it went up</span>'
                 '<span><span class="mb-down">▼</span> <b>Red</b> means it went down</span><span><b>Click any name</b> to see it on the chart</span></div>')
-        lines = {symbol: colors["accent"] for symbol in picked()}
+        lines = dict(zip(picked(), site_chart.line_colors(len(picked()), colors)))
         with st.container(key="md_columns"):
             left, middle, right = st.columns([1, 1.25, 1])
             with left:
@@ -130,10 +140,10 @@ def draw_dashboard(colors):
                     draw_group_block(key, colors, lines)
             with middle:
                 with blocks.block("md_chart", "Who is winning?", "How much each one gained or lost since the start of the chart."):
-                    draw_chart(colors, lines)
+                    draw_chart(colors)
                 with blocks.block("md_news", "In the news"):
                     if snapshot["headlines"]:
-                        today.headline_items([(None, item) for item in snapshot["headlines"][:4]])
+                        today.headline_items([(None, item) for item in snapshot["headlines"][:6]])
                     else:
                         st.caption("No recent headlines.")
                 for key in MIDDLE:

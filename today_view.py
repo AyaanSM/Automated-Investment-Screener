@@ -271,9 +271,11 @@ def draw_market_strip(colors):
 
 @st.fragment(run_every=REDRAW_EVERY)
 def quote(ticker):
-    """The stock's line in the newest snapshot, or None."""
-    snapshot = latest()
-    row = next((row for row in snapshot["stocks"] if row["ticker"] == ticker), None) if snapshot else None
+    """The newest quote of a stock, a market on the dashboard or a fund, or None."""
+    snapshot = latest() or {}
+    row = snapshot.get("board", {}).get(ticker) or next(
+        (row for name in ("stocks", "funds") for row in snapshot.get(name, []) if row["ticker"] == ticker), None,
+    )
     return None if not row or row["price"] is None or row["change"] is None else row
 
 

@@ -135,6 +135,8 @@ def board_row(quote):
     return {
         "price": source.to_number(quote.get("regularMarketPrice")), "change": change_of(quote),
         "points": None if points is None else round(points, 6), "time": source.to_number(quote.get("regularMarketTime")),
+        "open": source.to_number(quote.get("regularMarketOpen")), "dayHigh": source.to_number(quote.get("regularMarketDayHigh")),
+        "dayLow": source.to_number(quote.get("regularMarketDayLow")), "volume": source.to_number(quote.get("regularMarketVolume")) or 0,
     }
 
 

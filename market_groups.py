@@ -26,7 +26,7 @@ GROUPS = {
     "us": Group("US stock market", "Many companies added up into one number.", (
         Market("^GSPC", "S&P 500", "500 of the biggest US companies", "groups", "number"),
         Market("^DJI", "Dow 30", "30 famous US companies", "star", "number"),
-        Market("^NDX", "Nasdaq 100", "100 big companies, many in technology", "memory", "number"),
+        Market("^NDX", "Nasdaq 100", "100 big ones, many in technology", "memory", "number"),
         Market("^RUT", "Small companies", "About 2,000 smaller US companies", "storefront", "number"),
         Market("^VIX", "Fear gauge (VIX)", "Goes up when people are nervous", "speed", "number"),
     )),
@@ -39,16 +39,16 @@ GROUPS = {
         Market("XLY", "Consumer discretionary", "Things people like to have", "shopping_bag"),
         Market("XLP", "Consumer staples", "Food, soap and other basics", "shopping_cart"),
         Market("XLU", "Utilities", "Electricity, gas and water", "bolt"),
-        Market("XLC", "Communication", "Search, social media and phone service", "smartphone"),
+        Market("XLC", "Communication", "Search, social media and phones", "smartphone"),
         Market("XLB", "Materials", "Metals, chemicals and packaging", "layers"),
-        Market("XLRE", "Real estate", "Owners of buildings, towers and warehouses", "apartment"),
+        Market("XLRE", "Real estate", "Offices, shops and warehouses", "apartment"),
     ), True),
     "bonds": Group("Bonds", "A bond is a loan that pays interest.", (
         Market("GOVT", "US government", "Loans to the US government", "account_balance"),
         Market("TIP", "Inflation-protected", "Government loans that grow with prices", "shield"),
         Market("MUB", "Cities and states", "Loans to US cities and states", "location_city"),
-        Market("LQD", "Strong companies", "Loans to companies likely to pay back", "verified"),
-        Market("HYG", "Riskier companies", "They pay more interest, because more can go wrong", "warning"),
+        Market("LQD", "Strong companies", "Companies likely to pay back", "verified"),
+        Market("HYG", "Riskier companies", "Higher interest, more can go wrong", "warning"),
         Market("CWB", "Convertible", "Loans that can turn into shares", "sync_alt"),
     ), True),
     "world": Group("Around the world", "Stock markets in other countries.", (
@@ -64,8 +64,8 @@ GROUPS = {
     "currencies": Group("Currencies", "What the money of other countries is worth.", (
         Market("EURUSD=X", "Euro", "Dollars for 1 euro", "euro", "rate"),
         Market("GBPUSD=X", "British pound", "Dollars for 1 pound", "currency_pound", "rate"),
-        Market("JPY=X", "Japanese yen", "Yen for 1 dollar. Up means a weaker yen", "currency_yen", "rate"),
-        Market("BTC-USD", "Bitcoin", "Dollars for 1 bitcoin, day and night", "currency_bitcoin"),
+        Market("JPY=X", "Japanese yen", "Yen for 1 dollar", "currency_yen", "rate"),
+        Market("BTC-USD", "Bitcoin", "Dollars for 1 bitcoin", "currency_bitcoin"),
     )),
     "commodities": Group("Gold, oil and gas", "What metals and fuels cost.", (
         Market("GC=F", "Gold", "Dollars for one ounce", "diamond"),

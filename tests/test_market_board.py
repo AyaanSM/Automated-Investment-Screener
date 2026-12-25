@@ -1,8 +1,11 @@
 import re
 
+import pandas as pd
+
 import fetch_market
 import market_board as board
 import market_groups as groups
+import market_today as market
 from look import LIGHT, colors
 
 ROW = {"price": 100.0, "change": 0.0123, "points": 1.22, "time": 1}
@@ -49,6 +52,25 @@ def test_grid_shows_a_gap_for_a_missing_fund():
 
 
 def test_a_quote_becomes_a_row():
-    quote = {"regularMarketPrice": 10, "regularMarketChange": 0.5, "regularMarketChangePercent": 5.0, "regularMarketTime": 7}
-    assert fetch_market.board_row(quote) == {"price": 10, "change": 0.05, "points": 0.5, "time": 7}
+    quote = {"regularMarketPrice": 10, "regularMarketChange": 0.5, "regularMarketChangePercent": 5.0, "regularMarketTime": 7, "regularMarketOpen": 9}
+    row = fetch_market.board_row(quote)
+    assert (row["price"], row["change"], row["points"], row["time"], row["open"], row["volume"]) == (10, 0.05, 0.5, 7, 9, 0)
     assert fetch_market.usable(quote) and not fetch_market.usable(None) and not fetch_market.usable({"regularMarketPrice": 1})
+
+
+def test_hero_counts_ten_stocks():
+    table = pd.DataFrame({"change": [0.01] * 55 + [-0.01] * 45})
+    assert market.out_of_ten(table) in ((6, 0, 4), (5, 0, 5))
+    assert market.out_of_ten(pd.DataFrame({"change": [0.0] * 4 + [0.01]})) == (2, 8, 0)
+    for up in range(0, 101):
+        parts = market.out_of_ten(pd.DataFrame({"change": [0.01] * up + [-0.01] * (100 - up)}))
+        assert sum(parts) == 10 and min(parts) >= 0
+
+
+def test_plain_title_names_the_day():
+    snapshot = {"indexes": [{"symbol": "^GSPC", "change": 0.01}], "state": "POST", "marketTime": "2026-12-24T18:00:00+00:00"}
+    table = pd.DataFrame({"change": [0.01]})
+    assert market.plain_title(snapshot, table, "2026-12-25T01:00:00+00:00") == "The market went up today"
+    assert market.plain_title(snapshot, table, "2026-12-27T15:00:00+00:00") == "The market went up on Thursday"
+    snapshot |= {"state": "REGULAR", "indexes": [{"symbol": "^GSPC", "change": -0.01}]}
+    assert market.plain_title(snapshot, table, "2026-12-24T18:01:00+00:00") == "The market is down today"

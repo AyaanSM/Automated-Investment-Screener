@@ -151,24 +151,42 @@ def test_other_countries_are_left_out_of_the_news():
 def draw_page():
     import streamlit as st
 
+    import look
+    import markets_view
     import today_view
 
     st.cache_data.clear()
     st.cache_resource.clear()
-    colors = {name: "#0b6b4f" for name in ("accent", "ink", "muted", "line", "faded", "surface")}
-    today_view.draw_today(colors, st.container())
+    colors = look.colors(False)
+    markets_view.draw_markets(colors)
     today_view.draw_market_strip(colors)
 
 
+@pytest.mark.parametrize("view", ["Dashboard", "Big movers", "News and dates"])
 @pytest.mark.parametrize("state", ["none", "bare", "falling"])
-def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state):
+def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state, view):
     if state == "falling":  # nothing rose, and no sector answered
         snapshot |= {"sectors": [], "stocks": [stock("AAA", -0.1), stock("BBB", -0.2)]}
     monkeypatch.setattr(feed, "read_remote", lambda: None if state == "none" else snapshot)
     monkeypatch.setattr(feed, "read_local", lambda: None)
-    page = AppTest.from_function(draw_page, default_timeout=30).run()
+    page = AppTest.from_function(draw_page, default_timeout=30)
+    page.session_state["view"] = view
+    page.run()
     assert not page.exception
-    assert ("hasn't been collected" in page.info[0].value) if state == "none" else len(page.metric) == 2
+    assert ("hasn't been collected" in page.info[0].value) if state == "none" else len(page.metric) == 1  # the strip
+
+
+@pytest.mark.parametrize("address, view", [
+    ({"view": "Today"}, "Dashboard"), ({"view": "Other markets"}, "Past returns"),
+    ({"movers": "Losers"}, "Big movers"),
+])
+def test_old_links_open_the_right_view(monkeypatch, address, view):
+    monkeypatch.setattr(feed, "read_remote", lambda: None)
+    page = AppTest.from_function(draw_page, default_timeout=30)
+    for name, value in address.items():
+        page.query_params[name] = value
+    page.run()
+    assert not page.exception and page.session_state["view"] == view
 
 
 # ---------------------------------------------------------------- live prices
