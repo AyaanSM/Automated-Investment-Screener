@@ -3,7 +3,7 @@
 Usage:  python fetch_bars.py
 
 Writes  data/price_history.parquet   daily bars as far back as Yahoo has them, one row per stock and day, sorted by stock
-        data/intraday_bars.parquet   60 days of 15-minute bars, which is as far back as Yahoo goes
+        data/intraday_history.parquet   60 days of 15-minute bars, which is as far back as Yahoo goes
 
 Prices are adjusted for splits, and daily ones for dividends too, so an old bar is lower than the price people paid
 that day. GitHub runs this after every close and publishes the files outside the repository. See price_bars.py.

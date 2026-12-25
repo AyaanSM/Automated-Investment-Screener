@@ -28,4 +28,4 @@ jobs:
           gh release view market-data > /dev/null 2>&1 || gh release create market-data --prerelease \
             --title "Market data" --notes "The latest market data, replaced by scheduled jobs. The app reads it from here."
           gh release upload market-data data/price_history.parquet --clobber
-          gh release upload market-data data/intraday_bars.parquet --clobber
+          gh release upload market-data data/intraday_history.parquet --clobber
