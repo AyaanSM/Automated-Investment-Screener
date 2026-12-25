@@ -249,7 +249,7 @@ def draw_value(stocks):
         amount = f"{dollars(totals['gain'], sign=True)} " if totals["gain"] is not None else ""
         moves.append(f'<div><span>Today</span><b class="{direction(totals["change"])}">{amount}({percent(totals["change"])})</b></div>')
     if totals["paid_gain"] is not None:
-        part = "" if totals["paid_count"] == len(holdings) else f' on {totals["paid_count"]} of {len(holdings)}'
+        part = "" if totals["paid_count"] == len(holdings) else f' on {totals["paid_count"]} of {len(holdings)} holdings'
         moves.append(
             f'<div><span>Total gain or loss{part}</span><b class="{direction(totals["paid_gain"])}">'
             f'{dollars(totals["paid_gain"], sign=True)} ({percent(totals["paid_change"])})</b></div>'
