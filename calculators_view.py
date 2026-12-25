@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import tool_data as data
 import valuation
 
@@ -193,17 +194,31 @@ def draw_returns():
     st.caption("This is the money-weighted return, called XIRR in spreadsheets. SPY uses month-end prices with dividends, before taxes and fees.")
 
 
+PER_SHARE = ("Earnings per share", "The profit that belongs to one share")
+WORDS = {
+    REVERSE: [
+        ("Free cash flow", "The cash left over after running the business and paying for equipment"),
+        ("Market value", "What all the company's shares cost together"),
+    ],
+    EARNINGS: [PER_SHARE, ("P/E", blocks.explain("P/E"))],
+    MARGINS: [("Net margin", blocks.explain("Net margin")), ("P/E", blocks.explain("P/E"))],
+}
+
+
 def draw_calculators(colors):
-    data.page_title("Calculators", "Test what a price assumes, using a company's own numbers as the starting point.")
     table = data.scan_table()
-    choice = st.segmented_control("Calculator", [REVERSE, EARNINGS, MARGINS, RETURNS], default=REVERSE, required=True, key="calculator", label_visibility="collapsed")
-    if choice == REVERSE:
-        draw_reverse(table, colors)
-    elif choice == EARNINGS:
-        draw_earnings(table)
-    elif choice == MARGINS:
-        draw_margins(table)
-    else:
-        draw_returns()
-        return
-    st.caption("These are what-if sums, not forecasts. Small changes to the inputs move the answer a lot, which is why each result shows a range.")
+    with blocks.block("intro"):
+        data.page_title("Calculators", "Test what a price assumes, using a company's own numbers as the starting point.")
+        choice = st.segmented_control("Calculator", [REVERSE, EARNINGS, MARGINS, RETURNS], default=REVERSE, required=True, key="calculator", label_visibility="collapsed")
+    with blocks.block("sum", choice):
+        if choice == REVERSE:
+            draw_reverse(table, colors)
+        elif choice == EARNINGS:
+            draw_earnings(table)
+        elif choice == MARGINS:
+            draw_margins(table)
+        else:
+            draw_returns()
+            return
+        blocks.words(WORDS[choice])
+        st.caption("These are what-if sums, not forecasts. Small changes to the inputs move the answer a lot, which is why each result shows a range.")

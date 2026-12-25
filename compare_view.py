@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+import blocks
 import scan_engine as scans
 import tool_data as data
 
@@ -74,33 +75,36 @@ def side_by_side(table, tickers, section):
 
 
 def draw_compare(colors):
-    data.page_title("Compare", "Put up to ten stocks side by side.")
     table = data.scan_table()
     if "compare" not in st.session_state:
         asked = st.query_params.get("stocks", "").upper().split(",")
         saved = st.session_state.get("kept_compare", START)
         st.session_state["compare"] = ([t for t in dict.fromkeys(asked) if t in table.index] or [t for t in saved if t in table.index])[:MOST]
-    picker, peers = st.columns([4, 1.2], vertical_alignment="bottom")
-    tickers = picker.multiselect(
-        "Stocks", sorted(table.index), key="compare", max_selections=MOST, format_func=data.name_of(table),
-        placeholder="Search ticker or company",
-    )
-    if not tickers:
-        st.info("Pick at least one stock to start.")
-        return
-    peers.button("Add similar companies", on_click=_add_peers, args=(table,), width="stretch", disabled=len(tickers) >= MOST,
-                 help=f"Adds companies from {tickers[0]}'s industry that are closest in size")
+    with blocks.block("intro"):
+        data.page_title("Compare", "Put up to ten stocks side by side, and see which is best on each number.")
+        picker, peers = st.columns([4, 1.2], vertical_alignment="bottom")
+        tickers = picker.multiselect(
+            "Stocks", sorted(table.index), select_all=False, key="compare", max_selections=MOST, format_func=data.name_of(table),
+            placeholder="Search ticker or company",
+        )
+        if not tickers:
+            st.info("Pick at least one stock to start.")
+            return
+        peers.button("Add similar companies", on_click=_add_peers, args=(table,), width="stretch", disabled=len(tickers) >= MOST,
+                     help=f"Adds companies from {tickers[0]}'s industry that are closest in size")
     st.session_state["kept_compare"] = tickers
     st.query_params["stocks"] = ",".join(tickers)
 
-    section = st.segmented_control("Metrics", list(SECTIONS), default="Valuation", required=True, key="compare_section", label_visibility="collapsed")
-    shown, best = side_by_side(table, tickers, section)
-    bold = f"color: {colors['accent']}; font-weight: 700"
-    styled = shown.style.apply(lambda row: [bold if t == best[shown.index.get_loc(row.name)] else "" for t in shown.columns], axis=1)
-    st.dataframe(styled, row_height=36, height=36 * (len(shown) + 1) + 3, column_config={
-        "Metric": st.column_config.TextColumn(width=190), **{t: st.column_config.TextColumn(help=table.at[t, "company"]) for t in tickers},
-    })
-    export = pd.concat([side_by_side(table, tickers, name)[0].assign(Section=name) for name in SECTIONS])
-    st.download_button("Export comparison (CSV)", export.to_csv().encode("utf-8-sig"), "offherd-comparison.csv", "text/csv", icon=":material/download:")
-    st.caption("The best value in each row is in green. This page's address keeps the list.")
-    data.link_to("Returns", "Compare their returns with the market", ":material/show_chart:", hold=",".join(tickers))
+    with blocks.block("table", "Side by side", "The best value in each row is in green."):
+        section = st.segmented_control("Metrics", list(SECTIONS), default="Valuation", required=True, key="compare_section", label_visibility="collapsed")
+        shown, best = side_by_side(table, tickers, section)
+        bold = f"color: {colors['accent']}; font-weight: 700"
+        styled = shown.style.apply(lambda row: [bold if t == best[shown.index.get_loc(row.name)] else "" for t in shown.columns], axis=1)
+        st.dataframe(styled, row_height=36, height=36 * (len(shown) + 1) + 3, column_config={
+            "Metric": st.column_config.TextColumn(width=190), **{t: st.column_config.TextColumn(help=table.at[t, "company"]) for t in tickers},
+        })
+        blocks.metric_words(SECTIONS[section])
+        export = pd.concat([side_by_side(table, tickers, name)[0].assign(Section=name) for name in SECTIONS])
+        st.download_button("Export comparison (CSV)", export.to_csv().encode("utf-8-sig"), "offherd-comparison.csv", "text/csv", icon=":material/download:", type="primary")
+        st.caption("This page's address keeps the list.")
+        data.link_to("Returns", "Compare their returns", ":material/show_chart:", hold=",".join(tickers))

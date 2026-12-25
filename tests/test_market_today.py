@@ -156,7 +156,7 @@ def draw_page():
     st.cache_data.clear()
     st.cache_resource.clear()
     colors = {name: "#0b6b4f" for name in ("accent", "ink", "muted", "line", "faded", "surface")}
-    today_view.draw_today(colors)
+    today_view.draw_today(colors, st.container())
     today_view.draw_market_strip(colors)
 
 

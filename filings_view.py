@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+import blocks
 import filings_engine as filings
 import tool_data as data
 
@@ -99,15 +100,16 @@ def draw_filings(table, listed):
 
 
 def draw_filings_page():
-    data.page_title("Results and filings", "Who reports next, who just did, and what companies had to disclose.")
+    with blocks.block("intro"):
+        data.page_title("Results and filings", "Who reports next, who just did, and what companies had to disclose.")
     table, listed = data.scan_table(), data.load("filings")
     first, second, third = st.tabs(["Filings", "Reporting soon", "Latest results"])
-    with first:
+    with first, blocks.block("filings", "What companies told the SEC"):
         if listed.empty:
             data.missing("fetch_sec_scans.py")
         else:
             draw_filings(table, listed)
-    with second:
+    with second, blocks.block("soon", "Reporting soon", "Companies about to say how much they sold and earned. Click a row to open that stock's page."):
         draw_upcoming(table)
-    with third:
+    with third, blocks.block("done", "Latest results", "How the companies that just reported did. Click a row to open that stock's page."):
         draw_recent(table)

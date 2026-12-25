@@ -62,6 +62,10 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 [data-testid="stElementContainer"]:has(> * > .block-anchor) {{position: absolute;}}
 .block-head, .block-anchor {{scroll-margin-top: 6rem;}}
 
+/* On a tinted page, a part that opens is a white block of its own */
+[data-testid="stMain"]:has([class*="st-key-block_"]) [data-testid="stExpander"] details {{background: {c["surface"]};}}
+[data-testid="stExpander"] summary p {{font-size: 1rem; font-weight: 600;}}
+
 /* What a term means, in plain words */
 .words summary {{cursor: pointer; width: fit-content; color: {c["accent"]}; font-weight: 600; padding: .35rem 0;}}
 .words summary:hover {{text-decoration: underline;}}
@@ -117,8 +121,7 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 .page-title {{font-size: clamp(1.9rem, 3vw, 2.4rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.05;
   margin: 0 0 .45rem; padding: 0;}}
 .page-lead {{color: {c["muted"]}; font-size: 1.05rem; line-height: 1.5; margin: 0; max-width: 40em;}}
-.result-title {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.75rem; font-weight: 700;
-  letter-spacing: -.03em; line-height: 1.15; margin-bottom: .4rem;}}
+.result-title {{font-size: 1.6rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-bottom: .4rem;}}
 
 /* The dark panel: one per page at most, for the thing that page is about */
 .hero {{background: {c["hero"]}; color: {c["hero_text"]}; border-radius: 22px; padding: 2.2rem 2.4rem;
@@ -156,7 +159,7 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 [data-testid="stMetricLabel"] {{color: {c["muted"]};}}
 [data-testid="stMetricValue"] {{font-size: 1.9rem; font-weight: 600; letter-spacing: -.02em;}}
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{color: {c["muted"]}; font-size: .94rem; line-height: 1.5; opacity: 1;}}
-[data-testid="stVerticalBlock"].st-key-kpis {{padding: 1.1rem 1.5rem;}}
+[data-testid="stVerticalBlock"].st-key-kpis {{padding: .6rem 0;}}
 
 /* Tabs as plain words with a line under the open one */
 [data-testid="stTabs"] [role="tablist"] {{gap: 1.7rem; border-bottom: 1px solid {c["line"]};}}

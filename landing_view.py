@@ -389,7 +389,7 @@ def draw_backtest(open_view):
             "returns.</p>"
         )
     # The Backtest page's own sentence, in this page's words.
-    verdict = backtest_view.describe(metrics, list(strategies)).replace("presets", "strategies").replace("SPY", "the S&P 500")
+    verdict = backtest_view.describe(metrics, list(strategies)).replace("SPY", "the S&P 500")
     text.html(
         "<h2 class='block-title'>We test our own strategies, and show the result</h2>"
         f"<p class='block-note'>{html.escape(verdict)} Use {BRAND} to "

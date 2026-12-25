@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import price_signals as signals
 import tool_data as data
 
@@ -119,7 +120,6 @@ def draw_years(names, benchmark, focus, weights):
 
 
 def draw_returns_page(colors):
-    data.page_title("Returns", "Did your picks beat the market? Compare them, or weigh them into your own index.")
     table, funds = data.scan_table(), data.load("fund_list")
     names = {**table["company"].to_dict(), **dict(zip(funds["ticker"], funds["name"]))}
     if "return_picks" not in st.session_state:
@@ -133,17 +133,18 @@ def draw_returns_page(colors):
         st.session_state["return_benchmark"] = wanted if wanted in BENCHMARKS else "SPY"
     st.session_state.setdefault("return_method", EQUAL)
 
-    pick_box, against_box = st.columns([3, 1.3])
-    tickers = pick_box.multiselect(
-        "Stocks and funds", sorted(names), key="return_picks", max_selections=MOST,
-        format_func=lambda t: f"{t}, {names[t]}", placeholder="Search ticker or name",
-    )
-    benchmark = against_box.selectbox("Compare with", list(BENCHMARKS), key="return_benchmark", format_func=BENCHMARKS.get)
+    with blocks.block("intro"):
+        data.page_title("Returns", "Did your picks beat the market? Compare them, or weigh them into your own index.")
+        pick_box, against_box = st.columns([3, 1.3])
+        tickers = pick_box.multiselect(
+            "Stocks and funds", sorted(names), select_all=False, key="return_picks", max_selections=MOST,
+            format_func=lambda t: f"{t}, {names[t]}", placeholder="Search ticker or name",
+        )
+        benchmark = against_box.selectbox("Compare with", list(BENCHMARKS), key="return_benchmark", format_func=BENCHMARKS.get)
+        period = st.segmented_control("Period", [*DAILY, *MONTHLY], default="1 year", required=True, key="return_period", label_visibility="collapsed")
     if not tickers:
         st.info("Pick at least one stock or fund to start.")
         return
-    period = st.segmented_control("Period", [*DAILY, *MONTHLY], default="1 year", required=True, key="return_period", label_visibility="collapsed")
-
     prices, per_year = price_window([*tickers, benchmark], period)
     long_enough = [t for t in prices if prices[t].notna().sum() >= 0.9 * len(prices) and prices[t].iloc[:3].notna().any()]
     held = [t for t in tickers if t in long_enough]
@@ -180,22 +181,29 @@ def draw_returns_page(colors):
     default = INDEX_NAME if INDEX_NAME in choices else choices[0]
     results = signals.performance(values, per_year)
     gap = results["return"] - results.at[benchmark, "return"]
+    result = blocks.block("result")
     if default != benchmark:
         verb = "beat" if gap[default] > 0 else "trailed"
-        st.markdown(f"**{default} {verb} {benchmark} by {abs(gap[default]) * 100:,.1f} percentage points.** \\$100 became \\${values[default].iloc[-1]:,.0f}, against \\${values[benchmark].iloc[-1]:,.0f}.")
-    draw_lines(values, default, benchmark, colors)
+        result.markdown(f"**{default} {verb} {benchmark} by {abs(gap[default]) * 100:,.1f} percentage points.** \\$100 became \\${values[default].iloc[-1]:,.0f}, against \\${values[benchmark].iloc[-1]:,.0f}.")
+    with result:
+        draw_lines(values, default, benchmark, colors)
 
-    number = st.column_config.NumberColumn
-    shown = pd.DataFrame({
-        "Name": results.index, "Return": results["return"] * 100, f"Against {benchmark}": gap * 100,
-        "Yearly swings": results["volatility"] * 100, "Worst fall": results["worstFall"] * 100,
-    }).sort_values("Return", ascending=False)
-    st.dataframe(shown, hide_index=True, row_height=36, column_config={
-        "Return": number(format="%+.1f%%", help="Over the whole period, dividends included"),
-        f"Against {benchmark}": number(format="%+.1f%%", help="Percentage points ahead or behind"),
-        "Yearly swings": number(format="%.1f%%", help="Volatility per year"),
-        "Worst fall": number(format="%.1f%%", help="Largest drop from a peak within the period"),
-    })
+    with blocks.block("numbers", "The numbers", "What each one returned, and how rough the ride was."):
+        number = st.column_config.NumberColumn
+        shown = pd.DataFrame({
+            "Name": results.index, "Return": results["return"] * 100, f"Against {benchmark}": gap * 100,
+            "Yearly swings": results["volatility"] * 100, "Worst fall": results["worstFall"] * 100,
+        }).sort_values("Return", ascending=False)
+        st.dataframe(shown, hide_index=True, row_height=36, column_config={
+            "Return": number(format="%+.1f%%", help="Over the whole period, dividends included"),
+            f"Against {benchmark}": number(format="%+.1f%%", help="Percentage points ahead or behind"),
+            "Yearly swings": number(format="%.1f%%", help="Volatility per year"),
+            "Worst fall": number(format="%.1f%%", help="Largest drop from a peak within the period"),
+        })
+        blocks.words([
+            ("Return", "How much the value rose or fell, with dividends"), ("Yearly swings", blocks.explain("Volatility")),
+            ("Worst fall", "The largest drop from a high point"), ("Your index", "Your picks held together, as if they were one fund"),
+        ])
     with st.expander("Year by year", icon=":material/calendar_month:"):
         draw_years(tickers, benchmark, default, dict(usable) if len(usable) > 1 else None)
     note = "The index buys on the first day and never trades again. " if INDEX_NAME in values else ""

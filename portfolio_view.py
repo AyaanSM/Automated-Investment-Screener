@@ -7,7 +7,9 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import portfolio_engine as xray
+import tool_data as data
 from funds_engine import FACTS as FUND_FACTS
 from screener_engine import flag_concentration_risk
 
@@ -35,14 +37,6 @@ def load_funds(modified):
     return funds, holdings, prices
 
 
-def panel(title, body, colors):
-    st.html(
-        f'<div style="background:{colors["tint"]};border-radius:18px;padding:1.4rem 1.6rem;line-height:1.55">'
-        f'<div style="font-family:\'Bricolage Grotesque\',sans-serif;font-size:1.75rem;font-weight:700;'
-        f'letter-spacing:-.03em;line-height:1.15;margin-bottom:.45rem">{title}</div>{body}</div>'
-    )
-
-
 def name_list(names):
     names = [f"<b>{html.escape(name)}</b>" for name in names]
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
@@ -65,12 +59,12 @@ def draw_input(on_run):
     filled = bool((st.session_state.get("xray_text") or "").strip())
     if filled:
         with st.expander("Change your holdings", icon=":material/edit:"):
-            return _draw_form(on_run, border=False)
-    return _draw_form(on_run, border=True)
+            return _draw_form(on_run)
+    return _draw_form(on_run)
 
 
-def _draw_form(on_run, border):
-    with st.form("xray", border=border):
+def _draw_form(on_run):
+    with st.form("xray", border=False):
         text = st.text_area(
             "Your holdings, one per line", key="xray_text", height=190, max_chars=20_000,
             placeholder="AAPL 10\nMSFT 5\nVOO 12.5\nEli Lilly 3",
@@ -146,12 +140,11 @@ def describe(weights, risk, market_volatility, groups, crowded, sectors, market,
             f"{'more' if ratio > 1 else 'less'} than SPY."
         )
     items = "".join(f"<li>{line}</li>" for line in lines)
-    return title, f'<ul style="margin:0;padding-left:1.1rem">{items}</ul>'
+    return title, f'<ul class="px-points">{items}</ul>'
 
 
 def draw_risk(weights, risk, colors):
     """Each holding's share of the money next to its share of the swings."""
-    st.markdown("**Where your risk comes from**")
     share = risk["share"].sort_values(ascending=False)
     shown = share.head(MAX_BARS).iloc[::-1]
     money = weights.reindex(share.index)
@@ -176,7 +169,6 @@ def draw_risk(weights, risk, colors):
 
 
 def draw_sectors(sectors, market, colors):
-    st.markdown("**Your sectors against SPY**")
     table = pd.DataFrame({"yours": sectors, "spy": market.reindex(sectors.index).fillna(0.0)})
     table = table[(table >= 0.005).any(axis=1)].sort_values("yours")
     figure = go.Figure()
@@ -204,7 +196,6 @@ def _finish(figure, rows):
 
 
 def draw_pairs(returns, names, limit):
-    st.markdown("**Your closest pairs**")
     pairs = flag_concentration_risk(returns.corr(), -1.1).head(CLOSEST_PAIRS)
     st.dataframe(
         pd.DataFrame({
@@ -221,7 +212,6 @@ def draw_pairs(returns, names, limit):
 
 
 def draw_ideas(risk, prices, candidates, crowded, held):
-    st.markdown("**What could balance it**")
     candidates = candidates[~candidates["ticker"].isin(held)]
     ideas = xray.find_balancers(risk, prices, candidates, list(crowded.index))
     if ideas.empty:
@@ -258,7 +248,9 @@ def draw_ideas(risk, prices, candidates, crowded, held):
 
 def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
-    text, unit = draw_input(on_run)
+    with blocks.block("intro"):
+        data.page_title("Portfolio", "Enter what you own to see which holdings are the same bet, and what could balance them.")
+        text, unit = draw_input(on_run)
     try:
         funds, fund_holdings, fund_prices = load_funds(
             tuple(file.stat().st_mtime_ns for file in (FUNDS_FILE, FUND_HOLDINGS_FILE, FUND_PRICES_FILE))
@@ -297,15 +289,25 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     spy = prices[xray.BENCHMARK].pct_change(fill_method=None).reindex(returns.index)
     market_volatility = spy.std() * xray.TRADING_DAYS ** 0.5
 
-    panel(*describe(weights, risk, market_volatility, groups, crowded, sectors, market, companies), colors)
-    left, right = st.columns(2, gap="large")
-    with left:
+    title, points = describe(weights, risk, market_volatility, groups, crowded, sectors, market, companies)
+    with blocks.block("summary", title):
+        st.html(f"<style>.px-points {{margin: 0; padding-left: 1.2rem; line-height: 1.6;}} .px-points li {{margin: 0 0 .35rem;}}</style>{points}")
+        blocks.words([
+            ("Holding", "One stock or fund that you own"),
+            ("They act like", "How many truly separate bets you have. Holdings that move together count as fewer"),
+            ("SPY", "A fund that follows the S&P 500, about 500 of the largest US companies"),
+            ("Swing", "How far the value moves up and down over a year"),
+        ])
+    left, right = st.columns(2)
+    with left, blocks.block("risk", "Where your risk comes from", "Each holding's share of your money, and its share of the ups and downs.", fill=True):
         draw_risk(weights, risk, colors)
-    with right:
+    with right, blocks.block("sectors", "Your sectors against SPY", "Where your money sits, next to the market as a whole.", fill=True):
         draw_sectors(sectors, market, colors)
     if len(returns.columns) > 1:
-        draw_pairs(returns, names, limit)
-    draw_ideas(risk, prices, passing, crowded, weights.index)
+        with blocks.block("pairs", "Your closest pairs", "Holdings that tend to rise and fall on the same days."):
+            draw_pairs(returns, names, limit)
+    with blocks.block("ideas", "What could balance it", "Stocks that moved differently from yours over the past year."):
+        draw_ideas(risk, prices, passing, crowded, weights.index)
     st.caption(
         f"Based on {len(returns)} trading days through {returns.index.max():%B %d, %Y}. "
         "The How it works page explains the math and its limits."

@@ -5,6 +5,7 @@ import re
 import pandas as pd
 import streamlit as st
 
+import blocks
 import browser_store
 import ownership_engine as ownership
 import tool_data as data
@@ -75,9 +76,8 @@ def draw_news(table, tickers):
     soon = table.loc[tickers]
     soon = soon[soon["daysToResults"].between(0, RESULT_DAYS)].sort_values("daysToResults")
     items = news(table, tickers, today)
-    left, right = st.columns([2, 1], gap="large")
-    with left:
-        st.subheader("What's new", anchor=False)
+    left, right = st.columns([2, 1])
+    with left, blocks.block("new", "What's new", fill=True):
         if not items:
             st.caption("No SEC filings in two weeks and no insider purchases in a month.")
         for date, ticker, text, link in items[:MOST_NEWS]:
@@ -85,8 +85,7 @@ def draw_news(table, tickers):
             st.markdown(f"**{safe(ticker)}** {what} :gray[{date:%b} {date.day}]")
         if len(items) > MOST_NEWS:
             st.caption(f"{len(items) - MOST_NEWS} more are on the Results and filings and Owners pages.")
-    with right:
-        st.subheader("Reporting soon", anchor=False)
+    with right, blocks.block("soon", "Reporting soon", fill=True):
         if soon.empty:
             st.caption("None of these reports in the next two weeks.")
         for ticker, row in soon.iterrows():
@@ -98,18 +97,22 @@ def draw_news(table, tickers):
 def draw_list(table, tickers):
     table, age = with_live_prices(table.loc[tickers])
     names = ["Price", "1-day return", "1-month return", "1-year return", "Below 52-week high", "Forward P/E", "Red flags"]
-    data.stock_table(table, names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
-    st.caption(f"{age} The longer returns run through the last saved close.")
+    with blocks.block("list", "Your stocks", "Click a row to open that stock's page."):
+        data.stock_table(table, names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
+        st.caption(f"{age} The longer returns run through the last saved close.")
+        blocks.metric_words(names)
 
 
 def draw_watchlist():
-    data.page_title("Watchlist", "Your stocks, and what's new about them.")
-    table = data.scan_table()
-    current = saved_list(set(table.index))
+    intro = blocks.block("intro")
+    with intro:
+        data.page_title("Watchlist", "Your stocks, and what's new about them.")
+        table = data.scan_table()
+        current = saved_list(set(table.index))
     shared = clean(st.query_params.get("stocks", "").upper().split(","), set(table.index))
     if shared and shared != current:
-        st.markdown("**This is a shared list.** Your own list hasn't changed.")
-        st.button("Add these to my watchlist", type="primary", on_click=_save_shared, args=(shared, current))
+        intro.markdown("**This is a shared list.** Your own list hasn't changed.")
+        intro.button("Add these to my watchlist", type="primary", on_click=_save_shared, args=(shared, current))
         draw_list(table, shared)
         draw_news(table, shared)
         return
@@ -118,21 +121,21 @@ def draw_watchlist():
     # The box follows the saved list, which the stock page can change too.
     if st.session_state.get("watch_picks") != current:
         st.session_state["watch_picks"] = current
-    tickers = st.multiselect(
-        "Your stocks", sorted(table.index), key="watch_picks", max_selections=MOST, format_func=data.name_of(table),
+    tickers = intro.multiselect(
+        "Your stocks", sorted(table.index), select_all=False, key="watch_picks", max_selections=MOST, format_func=data.name_of(table),
         placeholder="Add a ticker or company", on_change=_save_choice, label_visibility="collapsed",
     )
     if not tickers:
-        st.markdown("Add a few stocks above, or use the button on any stock's page. The list stays in this browser, so there's nothing to sign up for.")
+        intro.markdown("Add a few stocks above, or use the button on any stock's page. The list stays in this browser, so there's nothing to sign up for.")
         return
     draw_list(table, tickers)
     draw_news(table, tickers)
-    st.divider()
-    first, second, _ = st.columns([1, 1, 2])
-    with first:
-        data.link_to("Returns", "Compare returns", ":material/show_chart:", hold=",".join(tickers[:10]))
-    with second:
-        data.link_to("Compare", "Compare side by side", ":material/table_chart:", stocks=",".join(tickers[:10]))
+    with blocks.block("next", "Look closer", "See how these stocks did against the market, or put them side by side."):
+        first, second, _ = st.columns([1, 1, 2])
+        with first:
+            data.link_to("Returns", "Compare returns", ":material/show_chart:", hold=",".join(tickers[:10]))
+        with second:
+            data.link_to("Compare", "Compare side by side", ":material/table_chart:", stocks=",".join(tickers[:10]))
     with st.expander("Share or move this list"):
         st.markdown("Send this ending, added to the app's address, to open the same list on another device.")
         st.code(f"/watchlist?stocks={','.join(tickers)}", language=None)
