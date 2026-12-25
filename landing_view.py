@@ -86,7 +86,7 @@ def draw_style(c):
     c = {**c, "loss": market_board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]}
     st.html(f"""
 <style>
-.block-container:has(.st-key-landing) {{padding-top: 5.7rem; padding-bottom: 2rem;}}
+.block-container:has(.st-key-landing) {{padding-top: calc(var(--bar-full, 4.8rem) + .9rem); padding-bottom: 2rem;}}
 .st-key-landing {{gap: .75rem;}}
 .st-key-landing [class*="st-key-block_"] {{padding: 1rem 1.15rem; border-radius: 14px; gap: .5rem;}}
 .st-key-landing .block-title {{font-size: 1.2rem;}}
