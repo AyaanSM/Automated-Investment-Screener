@@ -72,7 +72,8 @@ def read_fails(files):
 
 
 def read_holdings(url, quarters, tickers):
-    """(the reports in one data set, their lines for our stocks): whole shares only, no options and no bonds."""
+    """(the reports in one data set, their lines for our stocks): whole shares only, no options and no bonds. None if
+    the set has no report on these quarters."""
     with zipfile.ZipFile(io.BytesIO(download(url))) as pack:
         def table(name, columns, **more):
             path = next(item for item in pack.namelist() if item.upper().endswith(name))
@@ -84,6 +85,8 @@ def read_holdings(url, quarters, tickers):
         sent.columns = ["accession", "filed", "kind", "cik", "period", "amendment", "manager"]
         sent["filed"], sent["period"] = (pd.to_datetime(sent[name], format="%d-%b-%Y", errors="coerce") for name in ("filed", "period"))
         sent = sent[sent["kind"].isin((history.REPORT, history.AMENDED)) & sent["period"].isin(quarters)]
+        if sent.empty:  # an older set than these quarters need
+            return None
         sent["amendment"] = sent["amendment"].fillna("").str.upper().str.strip()
         period, lines = sent.set_index("accession")["period"], []
         for part in table("INFOTABLE.TSV", ["ACCESSION_NUMBER", "CUSIP", "VALUE", "SSHPRNAMT", "SSHPRNAMTTYPE", "PUTCALL"], chunksize=LINES):
@@ -164,7 +167,7 @@ def main():
     tickers = history.symbols_of(read_fails(links(FAILS_PAGE)[:FAILS_FILES]), stocks.index)
     print(f"{len(set(tickers.values())):,} of {len(stocks):,} stocks have a CUSIP number", flush=True)
     counted = shares_outstanding(quarters)
-    sets = [read_holdings(url, quarters, tickers) for url in links(HOLDINGS_PAGE)[:QUARTERS + 1]]
+    sets = [found for url in links(HOLDINGS_PAGE)[:QUARTERS + 1] if (found := read_holdings(url, quarters, tickers))]
     sent, lines = (pd.concat(parts, ignore_index=True) for parts in zip(*sets))
     total, holders = combine(sent, lines, tickers, closes, stocks["sharesOutstanding"], counted, sec_filings.load_ciks(), quarters)
     if total["ticker"].nunique() < len(stocks) / 2:

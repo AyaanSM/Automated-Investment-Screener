@@ -79,10 +79,9 @@ def split_since(then, now):
     if not (then > 0 and now > 0):
         return None
     ratio = then / now
-    if ratio >= 1:
-        near = Fraction(ratio).limit_denominator(4 if ratio < 10 else 1)
-    else:
-        near = 1 / Fraction(1 / ratio).limit_denominator(4 if ratio > 0.1 else 1)
+    size = max(ratio, 1 / ratio)
+    near = Fraction(size).limit_denominator(4 if size < 3 else 2 if size < 10 else 1)  # 5 for 4 happens, 17 for 4 doesn't
+    near = near if ratio >= 1 else 1 / near
     if abs(ratio / float(near) - 1) <= NEAR_SPLIT and 1 / FARTHEST_SPLIT <= ratio <= FARTHEST_SPLIT:
         return float(near)
     # A spin-off lowers the old prices without changing the number of shares.
