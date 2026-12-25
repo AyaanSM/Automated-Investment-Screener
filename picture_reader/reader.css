@@ -1,0 +1,24 @@
+.reader {font-family: var(--st-font); color: var(--st-text-color); font-size: var(--text); line-height: 1.5;}
+.reader [hidden] {display: none !important;}
+.drop {display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: 1.5rem 1rem; text-align: center; cursor: pointer;
+  border: 1.5px dashed var(--st-border-color); border-radius: var(--st-base-radius, 12px); background: var(--st-secondary-background-color);}
+.drop:hover, .drop.over, .drop:focus-within {border-color: var(--st-primary-color);}
+.drop svg {width: 1.8rem; height: 1.8rem; color: var(--st-primary-color);}
+.drop b {font-weight: 500;}
+.drop span {font-size: var(--table); opacity: .85;}
+.drop.small {flex-direction: row; justify-content: center; padding: .6rem 1rem;}
+.drop.small svg {width: 1.2rem; height: 1.2rem;}
+.drop.small span {display: none;}
+input {position: absolute; width: 1px; height: 1px; opacity: 0;}
+.private {margin: .6rem 0 0; font-size: var(--table); opacity: .85;}
+.problem {margin: .8rem 0 0; padding: .7rem .9rem; border-radius: 10px; background: var(--st-secondary-background-color); border-left: 3px solid var(--st-primary-color);}
+.status {margin-top: .8rem;}
+.track {height: 6px; margin-top: .4rem; border-radius: 3px; overflow: hidden; background: var(--st-secondary-background-color);}
+.bar {height: 100%; width: 0; border-radius: 3px; background: var(--st-primary-color); transition: width .3s;}
+.shelf {display: flex; gap: .8rem; margin-top: .8rem; overflow-x: auto;}
+.card {flex: 1 0 min(100%, 14rem); min-width: 0;}
+.frame {max-height: 15rem; overflow: auto; border: 1px solid var(--st-border-color); border-radius: 10px;}
+.frame:focus-visible {outline: 2px solid var(--st-primary-color);}
+.frame img {display: block; width: 100%; max-width: 40rem; margin: 0 auto;}
+.frame.tall img {max-width: 22rem;}
+.card button {font: inherit; font-size: var(--table); padding: .35rem 0; color: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer;}
