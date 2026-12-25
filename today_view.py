@@ -174,15 +174,15 @@ def draw_last_check():
 
 def draw_market_method():
     st.markdown(
-        "**How current it is.** While the market is open, a scheduled job takes the price of every stock about once a "
+        "**How current it is.** While the market is open, a scheduled job takes the prices about once a "
         "minute, and this page updates by itself. Expect prices one to two minutes old. Yahoo Finance itself gives "
         "most of these stocks within seconds, but at least a quarter of them, nearly all listed on the New York Stock "
         "Exchange, about 15 minutes late. Oil and gold are about 10 minutes late. The job runs for free on GitHub, "
         "which can start it late, and the time above the prices always says how old they are. Headlines are renewed "
         "every 15 minutes. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
         "day trading.\n\n"
-        "**What is ranked.** Only the stocks in Offherd, about 1,200 of the most traded in the US. Very small companies "
-        "that jumped today aren't here.\n\n"
+        "**What is ranked.** Only the 1,200 or so most-traded stocks and index members. The other companies in Offherd get new prices "
+        "about every 15 minutes on their own pages, and a very small one that jumped today isn't ranked here.\n\n"
         "**Volume.** Today's shares traded are compared with a normal full day, so the number starts near zero in the "
         "morning and grows until the close.\n\n"
         "**Longer periods.** Returns over a week or more use closing prices adjusted for dividends and splits. "
@@ -219,7 +219,7 @@ def quote(ticker):
     """The newest quote of a stock, a market on the dashboard or a fund, or None."""
     snapshot = latest() or {}
     row = snapshot.get("board", {}).get(ticker) or next(
-        (row for name in ("stocks", "funds") for row in snapshot.get(name, []) if row["ticker"] == ticker), None,
+        (row for name in ("stocks", "funds", "more") for row in snapshot.get(name, []) if row["ticker"] == ticker), None,
     )
     return None if not row or row["price"] is None or row["change"] is None else row
 
@@ -243,6 +243,8 @@ def bar_today(ticker):
     parts = ("open", "dayHigh", "dayLow", "price", "volume")
     if row is None or any(row.get(name) is None for name in parts):
         return None
+    if market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC")).date() != market.session_date(snapshot):
+        return None  # a small company that hasn't traded today
     opened, high, low, close, volume = (row[name] for name in parts)
     return pd.Timestamp(market.session_date(snapshot)), {
         "open": opened, "high": max(high, opened, close), "low": min(low, opened, close), "close": close, "volume": volume,
@@ -254,7 +256,6 @@ def with_live_prices(table):
     snapshot = latest()
     if snapshot is None:
         return table, "Prices are from the last close."
-    quotes = market.stock_table(snapshot)
-    fresh = quotes.reindex(table.index)
+    fresh = market.all_prices(snapshot).reindex(table.index)
     table = table.assign(price=fresh["price"].fillna(table["price"]), return1d=fresh["change"].fillna(table["return1d"]))
     return table, market.freshness(snapshot, now())["detail"]

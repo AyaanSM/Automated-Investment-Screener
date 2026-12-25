@@ -1,6 +1,8 @@
 """Reads and writes the price bars behind every price chart. No Streamlit and no Yahoo.
 
-There are two files: daily bars as far back as Yahoo has them (Coca-Cola from 1962), and 60 days of 15-minute bars, which is as far back as Yahoo goes.
+There are two files: daily bars as far back as Yahoo has them (Coca-Cola from 1962), and 60 days of 15-minute bars, which is
+as far back as Yahoo goes. Both hold the core stocks, the funds and the markets. The 4,000 smaller companies are in PARTS
+more files of each kind, and the app downloads one of those only when somebody opens a company in it.
 
 GitHub collects new bars after every close (see .github/workflows/price-bars.yml) and attaches the files to
 the "market-data" release, replacing the last ones, so that 80 MB of new files a day don't fill the repository's
@@ -16,6 +18,7 @@ import logging
 import shutil
 import tempfile
 import urllib.request
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +28,8 @@ import pyarrow.parquet as parquet
 LOCAL_FILE = Path(__file__).resolve().parent / "data" / "price_history.parquet"
 STARTER = LOCAL_FILE.with_name("price_start.parquet")
 LOCAL_INTRADAY = LOCAL_FILE.with_name("intraday_history.parquet")
+LOCAL_STATEMENTS = LOCAL_FILE.with_name("statements_more.parquet")
+PARTS = 10  # files for the companies outside the core, so that opening one of them downloads a tenth
 RELEASE = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/"
 NEW_YORK = "America/New_York"
 TIMEOUT = 15
@@ -45,6 +50,11 @@ def _shorten(volume):
 def _units(prices):
     prices = prices.astype(float)
     return (prices.round(2).where(prices >= CENTS_FROM, prices) / UNIT).round().astype("int64")
+
+
+def part_of(path, ticker):
+    """The file with a ticker from outside the core, such as price_history_more_3.parquet. path is the core's file."""
+    return path.with_name(f"{path.stem}_more_{zlib.crc32(ticker.encode()) % PARTS}{path.suffix}")
 
 
 def pack(bars):
@@ -105,9 +115,10 @@ def _tidy_up(name):
 
 
 def last_day(path):
-    """Read from the file's own summary, as eight million dates would fill the server's memory."""
+    """Read from the file's own summary, as eight million dates would fill the server's memory. Statements have the
+    last day of their period instead of a date."""
     about = parquet.ParquetFile(path).metadata
-    column = about.schema.names.index("date")
+    column = about.schema.names.index("date" if "date" in about.schema.names else "periodEnd")
     return pd.Timestamp(max(about.row_group(n).column(column).statistics.max for n in range(about.num_row_groups)))
 
 

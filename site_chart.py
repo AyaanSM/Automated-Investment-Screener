@@ -4,7 +4,7 @@
     site_chart.compare(["^GSPC", "^DJI", "^NDX"], colors, key="home")       several, as lines in percent
     site_chart.lines(table, colors, key="growth", unit="$")                 any values over time, one line per column
 
-Which symbols have prices: the 1,200 stocks, everything in chart_symbols.py and the funds in data/funds.csv. A visitor's
+Which symbols have prices: every stock, everything in chart_symbols.py and the funds in data/funds.csv. A visitor's
 drawings are shared between pages. Their settings are too, except where a page passes store, which gives it its own.
 """
 

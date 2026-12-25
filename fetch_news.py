@@ -22,7 +22,7 @@ import pandas as pd
 import requests
 
 import company_news as news
-from fetch_data import DATA_DIR
+from fetch_data import DATA_DIR, core_of
 
 FILES = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/{:%Y%m%d%H%M%S}.gkg.csv.zip"
 STEP = pd.Timedelta(minutes=15)
@@ -92,7 +92,7 @@ def main():
         print(f"NOT SAVED: only {share:.0%} of {len(times)} files could be read. The old headlines were left untouched.")
         return 1
     kept = {ticker: listed for ticker, listed in (saved or {"news": {}})["news"].items() if ticker in companies}
-    found = news.add(kept, items, news.Finder(companies), int(now.timestamp()))
+    found = news.add(kept, items, news.Finder(companies, set(companies) - set(core_of(companies))), int(now.timestamp()))
     news.LOCAL_FILE.write_bytes(news.pack({"until": int(times[-1].timestamp()), "news": found}))
     publishers = Counter(item["publisher"] for listed in found.values() for item in listed)
     print(f"Read {len(times)} files with {len(items)} articles. {len(found)} of {len(companies)} companies have headlines, "

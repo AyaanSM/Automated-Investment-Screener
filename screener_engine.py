@@ -12,7 +12,15 @@ TREND_DAYS, SKIPPED_DAYS = 252, 21  # the past year without its latest month
 SHORTEST_TREND = 240  # days of history below which a trend is left blank
 
 
-FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf", "sp500_only")
+FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf", "sp500_only", "core_only")
+
+
+LISTED = "Listed"  # how tickers.csv marks a company that is on an exchange but not part of the core
+
+
+def in_core(df):
+    """True for each index member and heavily traded stock. A table that doesn't say, such as a test's, is all core."""
+    return df["indexes"].ne(LISTED) if "indexes" in df else pd.Series(True, index=df.index)
 
 
 def in_sp500(df):
@@ -20,7 +28,7 @@ def in_sp500(df):
     return df["indexes"].fillna("").map(lambda text: "S&P 500" in text.split("; "))
 
 
-def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False):
+def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False, core_only=False):
     """One True/False column per rule that is switched on, named as in FILTERS.
 
     Pass None for any limit to switch that rule off. min_roe and min_rev_growth are decimals.
@@ -49,25 +57,43 @@ def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_posi
         )
     if sp500_only:
         checks["sp500_only"] = in_sp500(df)
+    if core_only:
+        checks["core_only"] = in_core(df)
     return checks
 
 
-def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False):
+def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False, core_only=False):
     """Keep only the stocks that pass every rule. See check_hard_filters for the rules."""
-    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only)
+    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only, core_only)
     return df[checks.all(axis=1)].copy()
 
 
-def _percentile(series, higher_is_better=True):
+def rank_against(values, core):
+    """Each value's rank from 0 to 1 among the core ones, where 1 is the highest. Missing values stay missing.
+
+    A stock in the core gets the same rank as in a list of the core alone. Any other stock gets the rank it
+    would have if it joined.
+    """
+    values = values.astype(float)
+    known = np.sort(values[core].dropna().to_numpy())
+    if not len(known):
+        return pd.Series(np.nan, index=values.index)
+    below, through = np.searchsorted(known, values, side="left"), np.searchsorted(known, values, side="right")
+    # Equal values share the middle of their places, as in pandas. A newcomer adds no place of its own.
+    ranks = pd.Series((below + through + 1) / 2 / len(known), index=values.index)
+    return ranks.clip(upper=1).where(values.notna())
+
+
+def _percentile(series, core, higher_is_better=True):
     """Percentile rank from 0 to 100, where 100 is best. Missing values get a neutral 50."""
-    ranks = series.astype(float).rank(pct=True, ascending=higher_is_better)
-    return ranks.mul(100).fillna(50.0)
+    values = series.astype(float)
+    return rank_against(values if higher_is_better else -values, core).mul(100).fillna(50.0)
 
 
-def _multiple_percentile(series):
+def _multiple_percentile(series, core):
     """Rank a valuation multiple: lower is better, but zero or negative counts as the worst."""
     values = series.astype(float)
-    return _percentile(values.mask(values <= 0, np.inf), higher_is_better=False)
+    return _percentile(values.mask(values <= 0, np.inf), core, higher_is_better=False)
 
 
 def price_trend(prices):
@@ -108,26 +134,31 @@ def fcf_yield(df):
 
 
 def metric_percentiles(df):
-    """Every scored metric as a 0-100 rank against the rows passed in, where 100 is best."""
+    """Every scored metric as a 0-100 rank against the core stocks passed in, where 100 is best.
+
+    The core is the 1,200 index members and most-traded stocks. Ranking against every listed company instead would
+    let thousands of tiny ones, many without profits, decide what a good score is.
+    """
+    core = in_core(df)
     debt = df["debtToEquity"].mask(df["debtToEquity"] < 0, np.inf)
     return pd.DataFrame({
-        "forwardPE": _multiple_percentile(df["forwardPE"]),
-        "pegRatio": _multiple_percentile(df["pegRatio"]),
-        "priceToBook": _multiple_percentile(df["priceToBook"]),
-        "fcfYield": _percentile(fcf_yield(df)),
-        "returnOnEquity": _percentile(df["returnOnEquity"]),
-        "operatingMargins": _percentile(df["operatingMargins"]),
-        "revenueGrowth": _percentile(df["revenueGrowth"]),
-        "beta": _percentile(df["beta"], higher_is_better=False),
-        "debtToEquity": _percentile(debt, higher_is_better=False),
-        "trend": _percentile(df["trend"] if "trend" in df else pd.Series(np.nan, index=df.index)),
+        "forwardPE": _multiple_percentile(df["forwardPE"], core),
+        "pegRatio": _multiple_percentile(df["pegRatio"], core),
+        "priceToBook": _multiple_percentile(df["priceToBook"], core),
+        "fcfYield": _percentile(fcf_yield(df), core),
+        "returnOnEquity": _percentile(df["returnOnEquity"], core),
+        "operatingMargins": _percentile(df["operatingMargins"], core),
+        "revenueGrowth": _percentile(df["revenueGrowth"], core),
+        "beta": _percentile(df["beta"], core, higher_is_better=False),
+        "debtToEquity": _percentile(debt, core, higher_is_better=False),
+        "trend": _percentile(df["trend"] if "trend" in df else pd.Series(np.nan, index=df.index), core),
     })
 
 
 def compute_composite_score(df, w_val, w_qual, w_growth, w_risk, w_trend=0):
     """Add five pillar scores and a 0-100 compositeScore, sorted best first.
 
-    Score the full universe first and filter afterwards. Ranks are relative to the rows passed in,
+    Score the full universe first and filter afterwards. Ranks are relative to the core stocks passed in,
     so this keeps a stock's score steady while the filters change.
     """
     out = df.copy()
@@ -160,7 +191,7 @@ def rank_by_figure(df, figure):
     if figure == "trailingPE":
         values = values.where(values > 0)
     values = values.dropna().sort_values(ascending=not FIGURES[figure], kind="stable")
-    score = _percentile(values, FIGURES[figure]).round(1)
+    score = _percentile(values, in_core(df).loc[values.index], FIGURES[figure]).round(1)
     return df.loc[values.index].assign(rankedBy=values, compositeScore=score).reset_index(drop=True)
 
 

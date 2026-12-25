@@ -30,6 +30,7 @@ import stock_view
 import tool_data as data
 from compare_view import closest_peers, show
 from forensic_view import draw_stock_flags
+from screener_engine import LISTED, in_core
 from statements import LATEST, QUARTER, YEAR
 from stock_view import dollars
 from today_view import price_now, quote
@@ -72,6 +73,7 @@ SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", 
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 INVESTED = 10_000  # the example amount under Historical returns
 MARKET = "S&P 500"
+OWN_GROUPS = ("Most traded", LISTED)  # what tickers.csv says about a stock that is in no index
 
 
 # ---------------------------------------------------------------- data
@@ -536,7 +538,7 @@ def company_facts(table, ticker, chief, today):
             add("Size in its industry", f"Largest of {len(peers)} here" if rank == 1 else f"Number {rank} of {len(peers)} here")
     if pd.notna(row.get("indexes")):
         names = [name.strip() for name in str(row["indexes"]).split(";")]
-        add("Part of", html.escape(", ".join(name for name in names if name != "Most traded")))  # a group of our own, not an index
+        add("Part of", html.escape(", ".join(name for name in names if name not in OWN_GROUPS)))
     listed, coming = pd.to_datetime(row.get("listedSince")), pd.to_datetime(row.get("nextEarnings"))
     add("Traded since", f"{listed:%B %Y}" if pd.notna(listed) else "")
     if pd.notna(coming) and coming >= today:
@@ -558,7 +560,7 @@ def draw_about(table, ticker, chief, today):
 
 def in_short(row, table):
     """The stock in two or three plain sentences: what its profit costs, how it is growing and how the price has moved."""
-    peers = table[table["sector"].eq(row["sector"])]
+    peers = table[in_core(table) & table["sector"].eq(row["sector"])]
     typical = peers["trailingPE"].where(peers["trailingPE"] > 0).median()
     paid, text = row["trailingPE"], []
     if paid > 0 and typical > 0:

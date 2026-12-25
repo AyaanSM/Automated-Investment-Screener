@@ -69,26 +69,21 @@ st.html(look.style(COLORS))
 # ---------------------------------------------------------------- data
 
 # The file's modified time is part of the cache key, so refreshed data is picked up at once.
-@st.cache_data(show_spinner=False)
+@tool_data.shared(max_entries=1)
 def load_stocks(modified):
     stocks = pd.read_csv(STOCKS_FILE, keep_default_na=False, na_values=[""])
     listed = tool_data.load("universe").drop_duplicates("ticker").set_index("ticker")["source"]
     # The technical strategies rank by these. A day on which few stocks have a price is a half-loaded one.
-    prices = load_prices(modified[-1])
+    prices = tool_data.load("prices")
     measured = technical_engine.measure(prices.dropna(thresh=prices.shape[1] // 2))
     figures = measured[[name for name in measured if name in screener_engine.FIGURES]].rename_axis("ticker").reset_index()
     return stocks.assign(indexes=stocks["ticker"].map(listed)).merge(figures, on="ticker", how="left")
 
 
-@st.cache_data(show_spinner=False)
-def load_prices(modified):
-    return pd.read_csv(PRICES_FILE, index_col="date", parse_dates=["date"]).sort_index()
-
-
 def load_data():
     try:
         stocks = load_stocks(tuple(path.stat().st_mtime_ns for path in (STOCKS_FILE, UNIVERSE_FILE, PRICES_FILE)))
-        prices = load_prices(PRICES_FILE.stat().st_mtime_ns)
+        prices = tool_data.load("prices")
     except FileNotFoundError:
         st.info(
             "**No data yet.** Run `python fetch_data.py` once to create the `data/` folder, "

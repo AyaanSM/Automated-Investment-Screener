@@ -139,3 +139,17 @@ def test_waiting_trades_later():
 def test_low_pe_leaves_out_losses():
     stocks = pd.DataFrame({"ticker": list("ABC"), "trailingPE": [10.0, -3.0, 5.0]})
     assert engine.rank_by_figure(stocks, "trailingPE")["ticker"].tolist() == ["C", "A"]
+
+
+def test_small_companies_do_not_change_the_scores_of_the_core():
+    rng = np.random.default_rng(1)
+    columns = ["forwardPE", "pegRatio", "priceToBook", "freeCashflow", "marketCap", "returnOnEquity", "operatingMargins", "revenueGrowth", "beta", "debtToEquity"]
+    stocks = pd.DataFrame(rng.normal(1, 1, (60, len(columns))).round(1), columns=columns)  # rounded, so that some are equal
+    stocks.loc[::7, "forwardPE"] = np.nan
+    stocks = stocks.assign(ticker=[f"T{n}" for n in range(60)], sector="Energy", indexes=["Most traded"] * 40 + [engine.LISTED] * 20)
+    everyone = engine.compute_composite_score(stocks, 25, 25, 25, 25).set_index("ticker")
+    core = engine.compute_composite_score(stocks[:40], 25, 25, 25, 25).set_index("ticker")
+    assert everyone.loc[core.index, "compositeScore"].equals(core["compositeScore"])
+    assert everyone["compositeScore"].between(0, 100).all()
+    plain = stocks["returnOnEquity"][:40].rank(pct=True)
+    assert engine.rank_against(stocks["returnOnEquity"], engine.in_core(stocks))[:40].tolist() == pytest.approx(plain.tolist())

@@ -31,6 +31,7 @@ from yfinance.exceptions import YFRateLimitError
 
 from price_signals import YEAR, breadth
 from relative_returns import price_only
+from screener_engine import LISTED
 
 BASE_DIR = Path(__file__).resolve().parent
 TICKERS_FILE = BASE_DIR / "tickers.csv"
@@ -41,6 +42,7 @@ RATE_LIMIT_WAITS = (15, 45, 90)  # seconds to back off when Yahoo returns "too m
 # Yahoo often refuses the first request of a run for a few minutes, so wait longer before giving up.
 YAHOO_READY_WAITS = (15, 30, 60, 120, 240, 300)
 PRICE_BATCH_SIZE = 25
+PRICE_THREADS = 4  # price requests at the same time, which is eight times as fast as one after another
 COMMODITIES = {
     "CL=F": "Crude oil", "NG=F": "Natural gas", "RB=F": "Gasoline", "GC=F": "Gold", "SI=F": "Silver",
     "PL=F": "Platinum", "HG=F": "Copper", "ALI=F": "Aluminum", "HRC=F": "Steel", "LBR=F": "Lumber",
@@ -51,7 +53,7 @@ SHORT_HISTORY = 0.8  # retry a stock with less than this share of the usual numb
 PAYOUT_DAYS, PAYOUT_DROP = 15, 0.03  # a diversified fund this far behind the others in one day has paid something out
 MAX_FAILURES_IN_A_ROW = 10  # Yahoo is blocking us at this point, so pause and check
 MAX_PAUSES = 3  # give up for good after this many blocks in one run
-MIN_COVERAGE = 0.9  # below this share of tickers, keep the old files instead of saving
+MIN_COVERAGE = 0.9  # below this share of the core stocks, keep the old files instead of saving
 
 # This script prints its own messages, so silence yfinance's much longer ones.
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
@@ -130,12 +132,29 @@ def load_universe(path=TICKERS_FILE):
     df = df.rename(columns={"symbol": "ticker", "security": "company", "gics sector": "sector"})
     if "ticker" not in df.columns:
         raise ValueError("tickers.csv needs a 'ticker' column.")
-    for col in ("company", "sector"):
+    for col in ("company", "sector", "source"):
         if col not in df.columns:
             df[col] = ""
-    df = df[["ticker", "company", "sector"]].apply(lambda col: col.str.strip())
+    df = df[["ticker", "company", "sector", "source"]].apply(lambda col: col.str.strip())
     df["ticker"] = df["ticker"].str.upper().str.replace(".", "-", regex=False)
     return df[df["ticker"] != ""].drop_duplicates("ticker").reset_index(drop=True)
+
+
+def core_of(tickers):
+    """Those of the tickers that are index members or heavily traded. See build_universe.py."""
+    universe = load_universe()
+    listed = set(universe.loc[universe["source"] == LISTED, "ticker"])
+    return [ticker for ticker in tickers if ticker not in listed]
+
+
+def enough(found, wanted, share=MIN_COVERAGE):
+    """Whether a download is complete enough to replace the old file.
+
+    Only the core counts. Among the smallest companies, many have no estimates, no filings or no trades, so a gap
+    there doesn't mean that a source was down.
+    """
+    core = core_of(wanted)
+    return len(set(core) & set(found)) >= share * len(core)
 
 
 def to_number(value):
@@ -290,7 +309,7 @@ def download_closes(tickers, interval="1d", dividends=True, **span):
     """
     try:
         raw = yf.download(
-            tickers, interval=interval, auto_adjust=dividends, progress=False, threads=False, **span
+            tickers, interval=interval, auto_adjust=dividends, progress=False, threads=PRICE_THREADS, **span
         )
         if raw is None or raw.empty:
             return pd.DataFrame()
@@ -338,16 +357,19 @@ def fetch_prices(tickers, period="1y"):
         frames.append(download_closes(batch, period=period))
         time.sleep(REQUEST_DELAY)
 
-    # Give anything the batches missed or cut short one more try on its own.
+    # Give anything the batches missed or cut short one more try.
     days = {ticker: count for frame in frames for ticker, count in frame.count().items()}
     usual = max(days.values(), default=0)
-    for ticker in [t for t in tickers if days.get(t, 0) < SHORT_HISTORY * usual]:
-        print(f"Retrying prices for {ticker}", flush=True)
-        retry = download_closes([ticker], period=period)
+    short = [t for t in tickers if days.get(t, 0) < SHORT_HISTORY * usual]
+    for start in range(0, len(short), PRICE_BATCH_SIZE):
+        batch = short[start:start + PRICE_BATCH_SIZE]
+        print(f"Retrying prices for {', '.join(batch)}", flush=True)
+        retry = download_closes(batch, period=period)
         time.sleep(REQUEST_DELAY)
         # Recent listings really do have a short history, so only a longer answer replaces the first.
-        if not retry.empty and retry[ticker].count() > days.get(ticker, 0):
-            frames = [frame.drop(columns=ticker, errors="ignore") for frame in frames] + [retry]
+        longer = [t for t in retry if retry[t].count() > days.get(t, 0)]
+        if longer:
+            frames = [frame.drop(columns=longer, errors="ignore") for frame in frames] + [retry[longer]]
 
     frames = [frame for frame in frames if not frame.empty]
     if not frames:
@@ -392,8 +414,8 @@ def fetch_commodities():
 
 
 def save_daily_prices(prices):
-    """The daily closes and what is counted from them. prices holds two years."""
-    counts = breadth(prices.set_axis(pd.to_datetime(prices.index)))
+    """The daily closes, and how many core stocks took part in each day's moves. prices holds two years."""
+    counts = breadth(prices[core_of(prices.columns)].set_axis(pd.to_datetime(prices.index)))
     counts.index = prices.index
     save_csv(prices.iloc[-YEAR:], DATA_DIR / "prices.csv", index=True)
     save_csv(counts.iloc[-YEAR:].round(4), DATA_DIR / "breadth.csv", index=True)
@@ -412,7 +434,7 @@ def save_price_returns(prices):
         frames.append(download_closes(tickers[start:start + PRICE_BATCH_SIZE], dividends=False, start=days[0]))
         time.sleep(REQUEST_DELAY)
     frames = [frame for frame in frames if not frame.empty]
-    if not frames or sum(frame.shape[1] for frame in frames) < MIN_COVERAGE * len(tickers):
+    if not enough([ticker for frame in frames for ticker in frame], tickers):
         print("Kept the old price returns: too few stocks answered")
         return
     closes = pd.concat(frames, axis=1)
@@ -439,7 +461,7 @@ def save_market_files(prices, tickers):
     save_price_returns(prices)
     for name, dividends in (("monthly_prices", True), ("monthly_closes", False)):
         monthly = fetch_monthly(tickers, dividends)
-        if monthly.shape[1] >= MIN_COVERAGE * len(tickers):
+        if enough(monthly.columns, tickers):
             # mtime=0 makes identical data give an identical file.
             monthly.to_csv(DATA_DIR / f"{name}.csv.gz", compression={"method": "gzip", "mtime": 0})
         else:
@@ -469,8 +491,7 @@ def main():
     # Only the second year is saved. The first is there for the averages and yearly highs.
     prices = fetch_prices(stocks["ticker"].tolist(), "2y") if len(stocks) else pd.DataFrame()
 
-    needed = MIN_COVERAGE * len(universe)
-    if len(stocks) < needed or prices.shape[1] < needed:
+    if not enough(stocks["ticker"], universe["ticker"]) or not enough(prices.columns, universe["ticker"]):
         print(
             f"\nNOT SAVED: got fundamentals for {len(stocks)} and prices for {prices.shape[1]} "
             f"of {len(universe)} tickers. Any existing files in data/ were left untouched. "

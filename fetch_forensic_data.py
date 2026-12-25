@@ -19,7 +19,7 @@ import pandas as pd
 
 import forensic_checks as forensic
 import sec_filings
-from fetch_data import DATA_DIR, load_universe
+from fetch_data import DATA_DIR, enough, load_universe
 
 FLAGS_FILE = DATA_DIR / "forensic_flags.csv"
 SUMMARY_FILE = DATA_DIR / "forensic_summary.csv"
@@ -30,7 +30,7 @@ SUGGESTIONS_URL = (
 )
 RECORD_URL = "https://data.sec.gov/submissions/CIK{:010d}.json"
 DOWNLOADS = 3
-MIN_COVERAGE = 0.85  # below this share of stocks, keep the old files instead of saving
+MIN_COVERAGE = 0.85  # below this share of the core stocks, keep the old files instead of saving
 
 
 def add_missing_numbers(tickers):
@@ -99,7 +99,7 @@ def main():
         return 0
     with ThreadPoolExecutor(DOWNLOADS) as pool:
         ready = dict(zip((ticker for ticker, _ in wanted), pool.map(download, wanted)))
-    if sum(ready.values()) < MIN_COVERAGE * len(universe):
+    if not enough([ticker for ticker, done in ready.items() if done], universe["ticker"], MIN_COVERAGE):
         print("NOT SAVED: too many downloads failed. Existing files were left untouched.")
         return 0
 
@@ -116,7 +116,7 @@ def main():
     summary["cik"] = summary["ticker"].map(ciks).astype("Int64")
     summary = summary[forensic.SUMMARY_COLUMNS]
     flags = pd.DataFrame([flag for _, rows in reports for flag in rows], columns=forensic.FLAG_COLUMNS)
-    if summary["status"].ne("unavailable").mean() < MIN_COVERAGE:
+    if not enough(summary.loc[summary["status"].ne("unavailable"), "ticker"], universe["ticker"], MIN_COVERAGE):
         print("NOT SAVED: too few stocks could be checked. Existing files were left untouched.")
         return 0
     flags.to_csv(FLAGS_FILE, index=False)

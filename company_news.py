@@ -77,6 +77,7 @@ NICKNAMES = {
 }
 # For these the name itself would match too much, so only these phrases count
 PHRASES = {
+    "QUBT": ["Quantum Computing Inc"],
     "NWSA": ["News Corp"], "NWS": ["News Corp"], "GAP": ["Gap Inc", "Gap stock", "Gap Stock", "Old Navy", "Banana Republic"], "SLM": ["Sallie Mae"],
     "TGT": ["Target Corp", "Target stock", "Target Stock", "Target shares", "Target Shares", "Target CEO", "Target stores", "Target Stores", "Target earnings", "Target sales"],
     "XYZ": ["Block Inc", "Block stock", "Block Stock", "Block shares", "Block Shares", "Cash App", "Jack Dorsey"],
@@ -131,25 +132,30 @@ def trimmed(company):
     return name or company
 
 
-def names_of(ticker, company):
-    """What headlines call a company, as (name, whether it is also an everyday word)."""
+def names_of(ticker, company, little_known=False):
+    """What headlines call a company, as (name, whether it could also mean something else).
+
+    That is an everyday word, and for a little-known company any single word: a headline with Crawford or Orion
+    in it is rarely about the small company of that name. For the same reason its name isn't shortened, or Next
+    Technology Holding would be found wherever a headline says Next.
+    """
     if ticker in PHRASES:
         return [(name, False) for name in PHRASES[ticker]]
     full = trimmed(company)
     names = [full, *NICKNAMES.get(ticker, [])]
     words = full.split()
-    while len(words) > 1 and words[-1].lower() in TAIL:
+    while len(words) > 1 and words[-1].lower() in TAIL and not little_known:
         words = words[:-1]
     if len(words) == 1 and len(words[0]) >= 4 and ticker not in NICKNAMES:
         names.append(words[0])
-    everyday = lambda name: " " not in name and (name.lower() in EVERYDAY or len(name) < 3)
+    everyday = lambda name: " " not in name and (little_known or name.lower() in EVERYDAY or len(name) < 3)
     return [(name, everyday(name)) for name in dict.fromkeys(names)]
 
 
-def pattern(ticker, company):
+def pattern(ticker, company, little_known=False):
     """(a pattern that finds the company in a headline, the first words of its names)."""
     parts, starts = [rf"\((?:NYSE|NASDAQ|Nasdaq)?:? ?{re.escape(ticker)}\)"], {ticker}
-    for name, everyday in names_of(ticker, company):
+    for name, everyday in names_of(ticker, company, little_known):
         found = rf"(?<![\w&-]){re.escape(name)}(?:['’]s?)?(?![\w&-])"
         if everyday:
             near = rf"(?:\W+\w+)?\W+(?:{CONTEXT})\b"
@@ -160,12 +166,13 @@ def pattern(ticker, company):
 
 
 class Finder:
-    """Finds the companies that a headline names. companies maps tickers to names."""
+    """Finds the companies that a headline names. companies maps tickers to names, and little_known has the tickers
+    whose one-word names need more proof."""
 
-    def __init__(self, companies):
+    def __init__(self, companies, little_known=()):
         self._patterns, self._by_word = {}, {}
         for ticker, company in companies.items():
-            self._patterns[ticker], starts = pattern(ticker, company)
+            self._patterns[ticker], starts = pattern(ticker, company, ticker in little_known)
             for word in starts:
                 self._by_word.setdefault(word, set()).add(ticker)
 

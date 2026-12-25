@@ -19,7 +19,7 @@ import pandas as pd
 import requests
 
 import company_text
-from fetch_data import DATA_DIR
+from fetch_data import DATA_DIR, enough
 
 ABOUT_FILE = DATA_DIR / "about.csv"
 WIKIDATA, WIKIPEDIA = "https://query.wikidata.org/sparql", "https://en.wikipedia.org/w/api.php"
@@ -122,7 +122,7 @@ def main():
         found |= {t: row for t in wanted if (row := describe(companies[t], links[t], guesses[t], pages))}
     rows = {t: found.get(t) or rows.get(t) for t in companies.index}
     rows = {t: row for t, row in rows.items() if row}
-    if len(rows) < MIN_COVERAGE * len(companies):
+    if not enough(rows, companies.index, MIN_COVERAGE):
         print(f"NOT SAVED: only {len(rows)} companies had an article. The existing file was left untouched.")
         return 0
     pd.DataFrame.from_dict(rows, orient="index").rename_axis("ticker").to_csv(ABOUT_FILE)

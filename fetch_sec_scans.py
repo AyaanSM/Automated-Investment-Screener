@@ -20,7 +20,7 @@ import pandas as pd
 import filings_engine
 import long_term
 import sec_filings
-from fetch_data import DATA_DIR, load_universe
+from fetch_data import DATA_DIR, enough, load_universe
 from fetch_forensic_data import DOWNLOADS, MIN_COVERAGE, RECORD_URL
 
 LONG_TERM_FILE = DATA_DIR / "long_term.csv"
@@ -65,7 +65,7 @@ def main():
     with ThreadPoolExecutor(DOWNLOADS) as pool:
         found = dict(zip((ticker for ticker, _ in wanted), pool.map(functools.partial(download, today=today), wanted)))
     ready = {ticker: rows for ticker, rows in found.items() if rows is not None}
-    if len(ready) < MIN_COVERAGE * len(universe):
+    if not enough(ready, universe["ticker"], MIN_COVERAGE):
         print("NOT SAVED: too many downloads failed. Existing files were left untouched.")
         return 0
     filings = pd.DataFrame([row for rows, _ in ready.values() for row in rows], columns=filings_engine.COLUMNS)
@@ -77,7 +77,7 @@ def main():
         # Today's filings count, so measure as of tomorrow.
         measure = functools.partial(summarize, date=today + pd.Timedelta(days=1))
         rows = [row for row in pool.map(measure, jobs, chunksize=8) if row]
-    if len(rows) < MIN_COVERAGE * len(universe):
+    if not enough([row["ticker"] for row in rows], universe["ticker"], MIN_COVERAGE):
         print(f"NOT SAVED: only {len(rows)} stocks had numbers. Existing files were left untouched.")
         return 0
     table = pd.DataFrame(rows, columns=["ticker", *long_term.COLUMNS])

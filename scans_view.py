@@ -19,12 +19,16 @@ import scan_engine as scans
 import scan_library as library
 import tables
 import tool_data as data
+from screener_engine import in_core
 
 STARTER = "Return on equity > 15 AND Forward P/E < 20 AND Revenue growth > 5"
 MOST_COLUMNS = 8
 FIRST_PERIOD = "1y"
 LARGE = 10  # billions of dollars
-SIZES = {"Over $100 billion": (100, None), "$10 to $100 billion": (10, 100), "Under $10 billion": (0, 10)}
+SIZES = {
+    "Over $100 billion": (100, None), "$10 to $100 billion": (10, 100), "$2 to $10 billion": (2, 10), "$300 million to $2 billion": (0.3, 2),
+    "Under $300 million": (0, 0.3),
+}
 INDEXES = ["S&P 500", "Nasdaq-100", "Dow 30", "S&P MidCap 400"]
 REPORTS = {  # metric, and the most days it may be
     "Reports within a week": ("Days to results", 7), "Reports within a month": ("Days to results", 31),
@@ -34,6 +38,7 @@ CHARTS = "Charts"
 ALL = "All"
 SAVED = "Saved"
 EVERYONE = "Every investor"
+CORE, EVERYTHING = "Most-traded stocks", "All companies"
 MOST_SAVED = 50
 LONGEST_NAME = 60
 TAGS_WIDTH = 20  # letters that fit on one line of a card, beside "+2"
@@ -44,6 +49,30 @@ TAGS_WIDTH = 20  # letters that fit on one line of a card, beside "+2"
 
 def _go(**address):
     st.query_params.from_dict(address)
+
+
+def _remember_scope():
+    st.session_state["sc_kept_scope"] = st.session_state["sc_scope"]
+
+
+def _scope():
+    # Kept apart from the control, which Streamlit forgets while another page is open
+    return st.session_state.get("sc_kept_scope", CORE)
+
+
+def _choose_scope(place=st):
+    """Which stocks every screen looks through. Draws nothing for a list without smaller companies, such as India's."""
+    whole = data.scan_table()
+    core = int(in_core(whole).sum())
+    if core == len(whole):
+        return
+    st.session_state["sc_scope"] = _scope()
+    place.segmented_control(
+        "Stocks to look through", [CORE, EVERYTHING], key="sc_scope", required=True, on_change=_remember_scope, label_visibility="collapsed",
+        format_func=lambda name: f"{name} ({core if name == CORE else len(whole):,})",
+        help="The most-traded stocks include every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30. The others are "
+             "smaller, trade less and have more gaps in their figures.",
+    )
 
 
 def _edit(key):
@@ -218,6 +247,7 @@ def draw_gallery(table, matches, saved):
         create.button("Create your own", icon=":material/add:", width="stretch", on_click=_go, kwargs={"view": "build"}, key="sc_own")
         if not wanted:
             name, investor = _choose_gallery(saved)
+        _choose_scope()
     if wanted:
         _draw_search(wanted, matches)
     elif name == SAVED:
@@ -462,6 +492,7 @@ def draw_beat(table):
     spans, _, repeats = data.market_race()
     with blocks.block("intro"):
         data.page_title("Beating the market", "Stocks that earned more than the market as a whole. Choose how far back to look.")
+        _choose_scope()
         if not spans:
             data.missing("fetch_funds.py")
             return
@@ -528,6 +559,7 @@ def draw_screen(table, key, saved):
     found, used, unknown = scans.run_query(table, scan.query)
     with blocks.block("intro"):
         data.page_title(scan.name, scan.about)
+        _choose_scope()
         if len(found):
             _draw_facts(table, found)
         rules, actions = st.columns([4, 1.5], vertical_alignment="center")
@@ -675,6 +707,7 @@ def draw_builder(table, saved):
     _back()
     with blocks.block("intro"):
         data.page_title("Create your own screen", "Write rules in plain words, and every stock that meets them is listed below.")
+        _choose_scope()
         state = st.session_state
         if "scan_query" not in state:
             state["scan_query"] = st.query_params.get("q", STARTER)[:scans.MAX_LENGTH]
@@ -740,6 +773,7 @@ def draw_match(table, matches):
     _back()
     with blocks.block("intro"):
         data.page_title("On the most lists", "Stocks found by several screens have more than one thing going for them.")
+        _choose_scope()
         ticker = st.selectbox(
             "Look up a stock", sorted(table.index), index=None, key="match_ticker", placeholder="Ticker or company",
             format_func=data.name_of(table), label_visibility="collapsed",
@@ -795,6 +829,9 @@ def draw_stock_scans(ticker, matches):
 def draw_scans(colors):
     draw_style(colors)
     table, matches = data.scan_table(), data.scan_matches()
+    if _scope() == CORE:
+        table = table[in_core(table)]
+        matches = matches.loc[table.index]
     address, saved = st.query_params, _saved()
     if address.get("scan") in scans.SCANS:
         draw_screen(table, address["scan"], saved)

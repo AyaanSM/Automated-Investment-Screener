@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from scan_library import SCANS
+from screener_engine import in_core
 
 PERCENT, TIMES, NUMBER, BILLIONS, DAYS, COUNT, LINK = "%", "x", "", "$B", "days", "count", "-1 to 1"
 MAX_LENGTH = 1000
@@ -211,8 +212,8 @@ def build_table(stocks, signals, long_term, flags, insiders, institutions, today
         checked = flags[flags["status"] != "unavailable"]
         out["redFlags"] = checked["flags"].reindex(out.index).astype(float)
 
-    # Greenblatt leaves out financials and utilities, whose capital means something different.
-    eligible = ~out["sector"].isin(["Financials", "Utilities"])
+    # Greenblatt leaves out financials and utilities, whose capital means something different, and very small companies.
+    eligible = ~out["sector"].isin(["Financials", "Utilities"]) & in_core(out)
     pair = out.loc[eligible, ["earningsYield", "returnOnCapital"]].dropna().astype(float)
     if len(pair):
         out["magicRank"] = pair.rank(ascending=False).sum(axis=1).rank(method="min")

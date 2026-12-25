@@ -1,9 +1,10 @@
-"""Downloads price bars for every price chart: open, high, low, close and volume. Takes about fifteen minutes.
+"""Downloads price bars for every price chart: open, high, low, close and volume. Takes about half an hour.
 
 Usage:  python fetch_bars.py
 
 Writes  data/price_history.parquet   daily bars as far back as Yahoo has them, one row per stock and day, sorted by stock
         data/intraday_history.parquet   60 days of 15-minute bars, which is as far back as Yahoo goes
+        data/price_history_more_0.parquet and so on   the same two for the companies outside the core, in ten parts each
 
 Prices are adjusted for splits, and daily ones for dividends too, so an old bar is lower than the price people paid
 that day. GitHub runs this after every close and publishes the files outside the repository. See price_bars.py.
@@ -22,6 +23,8 @@ import price_bars
 FIELDS = price_bars.COLUMNS
 DAILY = {"period": "max", "interval": "1d"}
 INTRADAY = {"period": "60d", "interval": "15m"}
+RETRY_SIZE = 5
+LEAST_OF_SMALL = 0.8  # many of the smallest companies go days without a trade
 
 
 def tidy(raw):
@@ -37,26 +40,27 @@ def tidy(raw):
 
 def fetch_batch(tickers, span):
     try:
-        raw = yf.download(tickers, **span, auto_adjust=True, progress=False, threads=False, group_by="column")
+        raw = yf.download(tickers, **span, auto_adjust=True, progress=False, threads=source.PRICE_THREADS, group_by="column")
         return tidy(raw) if raw is not None and not raw.empty else pd.DataFrame()
     except Exception as exc:
         print(f"    failed: {type(exc).__name__}: {exc}")
         return pd.DataFrame()
 
 
-def fetch_all(tickers, span):
-    """Every stock's bars in one table, or None if too many are missing."""
+def fetch_all(tickers, span, least=source.MIN_COVERAGE):
+    """Every stock's bars in one table, or None if more than the share least is missing."""
     frames = []
     for start in range(0, len(tickers), source.PRICE_BATCH_SIZE):
         print(f"{span['interval']} bars {start + 1}-{start + source.PRICE_BATCH_SIZE} of {len(tickers)}", flush=True)
         frames.append(fetch_batch(tickers[start:start + source.PRICE_BATCH_SIZE], span))
         time.sleep(source.REQUEST_DELAY)
     got = set().union(*(frame["ticker"] for frame in frames if len(frame)))
-    for ticker in [t for t in tickers if t not in got]:
-        frames.append(fetch_batch([ticker], span))
+    missing = [t for t in tickers if t not in got]
+    for start in range(0, len(missing), RETRY_SIZE):
+        frames.append(fetch_batch(missing[start:start + RETRY_SIZE], span))
     frames = [frame for frame in frames if len(frame)]
     bars = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["ticker"])
-    if bars["ticker"].nunique() < source.MIN_COVERAGE * len(tickers):
+    if bars["ticker"].nunique() < least * len(tickers):
         print(f"NOT SAVED: got {bars['ticker'].nunique()} of {len(tickers)} stocks. The old file was left alone.")
         return None
     bars["volume"] = bars["volume"].fillna(0)
@@ -87,21 +91,36 @@ def save(bars, path):
     print(f"Saved {len(bars):,} bars for {bars['ticker'].nunique()} stocks, {path.stat().st_size / 1e6:.0f} MB")
 
 
-def main():
-    stocks = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"]
-    funds = pd.read_csv(source.DATA_DIR / "funds.csv", usecols=["ticker"])["ticker"]
-    tickers = list(dict.fromkeys([*stocks, *chart_symbols.NAMES, *funds]))
-    daily = fetch_all(tickers, DAILY)
+def save_parts(bars, path):
+    """The companies outside the core, spread over a fixed number of files by ticker."""
+    parts = bars["ticker"].map({ticker: price_bars.part_of(path, ticker) for ticker in bars["ticker"].unique()})
+    for part, rows in bars.groupby(parts):
+        save(rows, part)
+
+
+def collect(tickers, write, least=source.MIN_COVERAGE):
+    """Download both kinds of bars and save them with write(bars, path). Returns whether both were saved."""
+    daily = fetch_all(tickers, DAILY, least)
     if daily is not None:
         daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
         daily = drop_unrecorded_payouts(daily)
         daily = source.drop_unfinished_day(daily.set_index("date").sort_index()).reset_index()
-        save(drop_broken_days(daily), price_bars.LOCAL_FILE)
-    intraday = fetch_all(tickers, INTRADAY)
+        write(drop_broken_days(daily), price_bars.LOCAL_FILE)
+    intraday = fetch_all(tickers, INTRADAY, least)
     if intraday is not None:
         intraday["date"] = pd.to_datetime(intraday["date"], utc=True)
-        save(intraday, price_bars.LOCAL_INTRADAY)
-    return 1 if daily is None or intraday is None else 0
+        write(intraday, price_bars.LOCAL_INTRADAY)
+    return daily is not None and intraday is not None
+
+
+def main():
+    stocks = pd.read_csv(source.DATA_DIR / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
+    funds = pd.read_csv(source.DATA_DIR / "funds.csv", usecols=["ticker"])["ticker"]
+    main_file = list(dict.fromkeys([*source.core_of(stocks), *chart_symbols.NAMES, *funds]))
+    others = [ticker for ticker in stocks if ticker not in set(main_file)]
+    # The core goes first, so that a problem with the thousands of others can't hold it up.
+    done = collect(main_file, save)
+    return 0 if (not others or collect(others, save_parts, LEAST_OF_SMALL)) and done else 1
 
 
 if __name__ == "__main__":

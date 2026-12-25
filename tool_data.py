@@ -4,6 +4,7 @@ Everything is cached until a file changes. A file that hasn't been created yet g
 each page can say what is missing instead of failing.
 """
 
+import functools
 import html
 from pathlib import Path
 
@@ -18,11 +19,13 @@ import relative_returns as relative
 import scan_engine as scans
 import stock_view
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
+from screener_engine import LISTED, in_core
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATEMENTS_FILE = DATA_DIR / "statements.parquet"
 BENCHMARK = "SPY"
 INSIDER_DAYS = 90
+FILES = 2 * price_bars.PARTS + 3  # that can be downloaded: the bars of the core and of the others, and their statements
 SOURCES = {
     "stocks": DATA_DIR / "stock_data.csv",
     "prices": DATA_DIR / "prices.csv",
@@ -61,13 +64,30 @@ def _modified(name):
     return path.stat().st_mtime_ns if path.exists() else 0
 
 
+def shared(max_entries, spinner=False):
+    """Caches a table once for every visitor, where st.cache_data would unpack a copy of it for every use.
+
+    With 5,000 stocks those copies took over a hundred megabytes and most of a second per page. Each caller gets a
+    shallow copy instead. pandas copies on write, so adding a column or changing a value never reaches the cached table.
+    """
+    def wrap(build):
+        kept = st.cache_resource(show_spinner=spinner, max_entries=max_entries)(build)
+
+        @functools.wraps(build)
+        def read(*key):
+            return kept(*key).copy(deep=False)
+        return read
+    return wrap
+
+
 # The file's modified time is part of the cache key, so refreshed data is picked up at once.
-@st.cache_data(show_spinner=False)
+@shared(max_entries=len(SOURCES) + 5)
 def _read(name, modified):
     if not modified:
         return pd.DataFrame(columns=EMPTY.get(name, []))
     if name in DATED:
-        return pd.read_csv(SOURCES[name], index_col="date", parse_dates=["date"]).sort_index()
+        # copy() joins the thousands of columns into one block, which makes the math on them many times faster
+        return pd.read_csv(SOURCES[name], index_col="date", parse_dates=["date"]).sort_index().copy()
     return pd.read_csv(SOURCES[name], keep_default_na=False, na_values=[""],
                        comment="#" if name == "universe" else None)
 
@@ -76,13 +96,15 @@ def load(name):
     return _read(name, _modified(name))
 
 
-@st.cache_data(show_spinner="Measuring every stock")
+@shared(max_entries=1, spinner="Measuring every stock")
 def _table(modified, today):
     stocks, prices, long_term = load("stocks"), load("prices"), load("long_term")
     funds, monthly, flags = load("funds"), load("monthly"), load("flags")
     sectors = stocks.set_index("ticker")["sector"]
     market = funds[BENCHMARK] if BENCHMARK in funds else pd.Series(dtype=float)
-    measured = signals.add_sector_gap(signals.measure(prices, market), sectors)
+    listed = _outside_core(_modified("universe"))
+    core = [ticker for ticker in prices if ticker not in listed]
+    measured = signals.add_sector_gap(signals.measure(prices, market, core), sectors, core)
     against, _ = relative.against_market(prices, monthly, market)
     # Returns up to a year are the same numbers in both tables, so only the new columns are added.
     measured = measured.join(against[[column for column in against if column not in measured]])
@@ -107,7 +129,7 @@ def _table(modified, today):
     )
 
 
-@st.cache_data(show_spinner=False)
+@shared(max_entries=1)
 def _fund_rows(modified):
     """What prices alone say about each fund, in the columns of the scan table."""
     prices, monthly, listed = load("funds"), load("fund_monthly"), load("fund_list")
@@ -164,7 +186,13 @@ def scan_table():
     return _table(tuple(_modified(name) for name in SOURCES), _today())
 
 
-@st.cache_data(show_spinner=False)
+def core_table():
+    """The scan table with only the index members and most-traded stocks, for figures about the market as a whole."""
+    table = scan_table()
+    return table[in_core(table)]
+
+
+@shared(max_entries=1)
 def _matches(modified, today):
     return scans.match_all(_table(modified, today))
 
@@ -174,7 +202,7 @@ def scan_matches():
 
 
 # Looks for newer bars every few hours. One copy serves every visitor.
-@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=2)
+@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=FILES)
 def _downloaded_bars(name):
     path = price_bars.download(price_bars.RELEASE + name)
     if path is None:
@@ -183,7 +211,7 @@ def _downloaded_bars(name):
 
 
 # Kept only briefly, so that one failed download doesn't leave the charts on the old copy for hours.
-@st.cache_resource(show_spinner="Loading price bars", ttl="5m", max_entries=2)
+@st.cache_resource(show_spinner="Loading price bars", ttl="5m", max_entries=FILES)
 def _bars_file(local):
     try:
         downloaded = _downloaded_bars(local.name)
@@ -193,7 +221,7 @@ def _bars_file(local):
     return price_bars.newest(local, downloaded) or (price_bars.STARTER if local == price_bars.LOCAL_FILE else None)
 
 
-@st.cache_data(show_spinner=False, max_entries=200)
+@st.cache_data(show_spinner=False, max_entries=80)
 def _bars(ticker, path):
     return price_bars.read(path, ticker)
 
@@ -206,22 +234,37 @@ def bars_version():
 def load_bars(ticker, within_day=False):
     """Every daily bar on file for one symbol, or 60 days of 15-minute ones. Empty if there are none."""
     local = price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE
+    if ticker in _outside_core(_modified("universe")):
+        local = price_bars.part_of(local, ticker)
+    path = _file(local)
+    return _bars(ticker, str(path)) if path else pd.DataFrame()
+
+
+@st.cache_data(show_spinner=False)
+def _outside_core(modified):
+    universe = load("universe")
+    return frozenset(universe.loc[universe["source"] == LISTED, "ticker"]) if "source" in universe else frozenset()
+
+
+def _file(local):
+    """The newest copy of a file that GitHub publishes, or None."""
     path = _bars_file(local)
     if path and not Path(path).exists():  # another copy of the app, or the system, has cleaned up the download
         _downloaded_bars.clear()
         _bars_file.clear()
         path = _bars_file(local)
-    return _bars(ticker, str(path)) if path else pd.DataFrame()
+    return path
 
 
 @st.cache_data(show_spinner=False, max_entries=300)
-def _periods(ticker, modified):
-    return pd.read_parquet(STATEMENTS_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
+def _periods(ticker, path, modified):
+    return pd.read_parquet(path, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
 
 
 def load_periods(ticker):
     """One company's filed statements, a row per year and quarter. Empty for a fund, an index and about 20 stocks."""
-    return _periods(ticker, STATEMENTS_FILE.stat().st_mtime_ns) if STATEMENTS_FILE.exists() else pd.DataFrame()
+    path = _file(price_bars.LOCAL_STATEMENTS) if ticker in _outside_core(_modified("universe")) else STATEMENTS_FILE
+    return _periods(ticker, str(path), Path(path).stat().st_mtime_ns) if path and Path(path).exists() else pd.DataFrame()
 
 
 def _row_of(name, ticker):

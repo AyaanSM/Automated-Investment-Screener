@@ -25,14 +25,14 @@ def make_inputs():
     }, orient="index", columns=columns)
     listings = pd.DataFrame({
         "name": {"JPM-PC": "JPMorgan Chase Depositary Shares", "SNOW": "Snowflake Common Stock"},
-        "country": dict.fromkeys(traded.index, "United States") | {"TSM": "Taiwan", "ASML": "Netherlands"},
+        "industry": "", "country": dict.fromkeys(traded.index, "United States") | {"TSM": "Taiwan", "ASML": "Netherlands"},
     })
     members = {"GOOGL": ["S&P 500"], "GOOG": ["S&P 500"], "ASML": ["Nasdaq-100"], "NVR": ["S&P 500"]}
     return members, traded, listings
 
 
 def test_members_are_kept_and_topped_up_by_dollar_volume():
-    chosen = build_universe.choose_universe(*make_inputs(), size=4).set_index("ticker")
+    chosen = build_universe.choose_core(*make_inputs(), size=4).set_index("ticker")
     # NVR isn't in Yahoo's screen and ASML is foreign, but both are index members.
     assert set(chosen.index) == {"GOOGL", "ASML", "NVR", "SNOW"}
     assert chosen.at["SNOW", "source"] == "Most traded"
@@ -40,7 +40,7 @@ def test_members_are_kept_and_topped_up_by_dollar_volume():
 
 
 def test_foreign_and_preferred_shares_never_top_up():
-    chosen = build_universe.choose_universe(*make_inputs(), size=100)
+    chosen = build_universe.choose_core(*make_inputs(), size=100)
     assert set(chosen["ticker"]) == {"GOOGL", "ASML", "NVR", "SNOW", "ETSY"}
 
 
@@ -103,3 +103,28 @@ def test_a_cut_short_price_history_is_fetched_again(monkeypatch, no_waiting):
     prices = fetch_data.fetch_prices(["CUT", "FINE"])
     assert prices.columns.tolist() == ["CUT", "FINE"]
     assert prices["CUT"].count() == 10
+
+
+def test_every_other_company_joins_as_listed():
+    names = {
+        "GOOG": "Alphabet Inc. Class C Capital Stock", "TSM": "Taiwan Semiconductor American Depositary Shares", "TINY": "Tiny Corp. Common Stock",
+        "TINYW": "Tiny Corp. Warrant", "SPAC": "Big Idea Acquisition Corp. Class A Ordinary Shares", "BLNK": "Some Vehicle Ltd. Ordinary Shares",
+        "FUND": "Quiet Municipal Income Fund Common Shares", "JPM-PC": "JPMorgan 5.75% Preferred Stock", "PIPE": "Pipes L.P. Common Units", "GONE": "Gone Inc. Common Stock",
+    }
+    listings = pd.DataFrame({"name": names, "country": "", "industry": {"BLNK": "Blank Checks"}})
+    quote = {"quoteType": "EQUITY", "currency": "USD", "regularMarketPrice": 5.0, "marketCap": 1e7, "averageDailyVolume3Month": 1000}
+    quotes = {t: quote | {"longName": n} for t, n in {
+        "GOOGL": "Alphabet Inc.", "GOOG": "Alphabet Inc.", "TSM": "Taiwan Semiconductor", "TINY": "Tiny Corp.", "PIPE": "Pipes L.P.",
+        "TINYW": "Tiny Warrants", "SPAC": "Big Idea", "BLNK": "Some Vehicle", "FUND": "Quiet", "JPM-PC": "JPMorgan",
+    }.items()}
+    core = pd.DataFrame({"ticker": ["GOOGL"], "company": ["Alphabet"], "source": ["S&P 500"]})
+    out = build_universe.add_listed(core, quotes, listings).set_index("ticker")
+    assert set(out.index) == {"GOOGL", "TSM", "TINY", "PIPE"}  # GOOG is a second class, and GONE has no price
+    assert out.at["GOOGL", "source"] == "S&P 500" and out.at["TINY", "source"] == build_universe.LISTED
+
+
+def test_only_the_core_decides_whether_a_download_is_complete(monkeypatch):
+    universe = pd.DataFrame({"ticker": ["A", "B", "TINY", "MINI"], "source": ["S&P 500", "Most traded", "Listed", "Listed"]})
+    monkeypatch.setattr(fetch_data, "load_universe", lambda: universe)
+    assert fetch_data.enough(["A", "B"], universe["ticker"])
+    assert not fetch_data.enough(["A", "TINY", "MINI"], universe["ticker"])
