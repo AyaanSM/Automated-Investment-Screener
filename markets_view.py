@@ -14,6 +14,7 @@ import calendar_view as calendar
 import macro_view as macro
 import market_sections as sections
 import price_signals as signals
+import pulse_view as pulse
 import site_chart
 import tables
 import tool_data as data
@@ -190,6 +191,7 @@ def _section(key):
 FIRST = "Dashboard"
 VIEWS = {
     FIRST: View("dashboard", {FIRST: None}),
+    pulse.VIEW: View(pulse.ICON, {pulse.VIEW: lambda colors: pulse.draw_pulse(colors, draw_industries_view)}),
     "Big movers": View("swap_vert", {"Big movers": draw_movers_view}),
     "News": View("newspaper", {"News": draw_news_view}),
     "US stocks": View("monitoring", {
@@ -319,6 +321,8 @@ def draw_markets(colors):
     draw_styles(colors)
     view = switch("View", list(VIEWS), "view", [view.icon for view in VIEWS.values()])
     parts = VIEWS[view].parts
+    if view != pulse.VIEW:
+        pulse.close()
     if view == FIRST:
         draw_dashboard(colors, lambda: draw_index(colors))
         return

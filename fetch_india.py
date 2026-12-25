@@ -64,6 +64,7 @@ LEAST_OTHERS = 1200  # there were about 1,750 in December 2026
 AGENT = {"User-Agent": "stock-screener/1.0"}
 AT_ONCE = 3  # with ten at once, Yahoo refused everything after five minutes
 ATTEMPTS = 6
+ACTION_DAYS = 31  # how far back the list of splits and dividends goes
 WAITS = (3, 10, 30)
 TABLES = ("income_stmt", "quarterly_income_stmt", "balance_sheet", "quarterly_balance_sheet", "cashflow")
 RATE = "INR=X"
@@ -350,15 +351,16 @@ def tickers():
     return pd.read_csv(FOLDER / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
 
 
-def fetch_bars_of(ticker, **span):
-    """One symbol's bars from Yahoo, or None. Never raises. A daily bar has its date and a shorter one its moment in UTC."""
+def fetch_bars_of(ticker, actions=False, **span):
+    """One symbol's bars from Yahoo, or None. Never raises. A daily bar has its date and a shorter one its moment in UTC.
+    actions keeps the column with the dividends."""
     for attempt in range(ATTEMPTS):
         refused.wait()
         try:
             bars = yf.Ticker(ticker).history(**span, auto_adjust=False)
             if len(bars):
                 bars.index = bars.index.tz_localize(None).normalize() if span["interval"] == "1d" else bars.index.tz_convert("UTC")
-                return bars.rename(columns=str.lower).drop(columns=["dividends", "capital gains"], errors="ignore").rename_axis("date").assign(ticker=ticker).reset_index()
+                return bars.rename(columns=str.lower).drop(columns=["capital gains"] if actions else ["dividends", "capital gains"], errors="ignore").rename_axis("date").assign(ticker=ticker).reset_index()
             if attempt:
                 return None
         except YFRateLimitError:
@@ -375,6 +377,29 @@ def fetch_all_bars(symbols, **span):
     with ThreadPoolExecutor(AT_ONCE) as pool:
         found = [bars for bars in pool.map(lambda ticker: fetch_bars_of(ticker, **span), symbols) if bars is not None]
     return pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=["ticker"])
+
+
+def past_actions(bars):
+    """Splits, bonus shares and dividends of the past ACTION_DAYS, from bars with Yahoo's columns for them."""
+    recent = bars[bars["date"] >= pd.Timestamp.now(tz=INDIA.zone).tz_localize(None).normalize() - pd.Timedelta(days=ACTION_DAYS)]
+    parts = [
+        recent.loc[recent[column] > 0, ["date", "ticker", column]].rename(columns={column: "amount"}).assign(kind=kind)
+        for column, kind in (("stock splits", "split"), ("dividends", "dividend")) if column in recent
+    ]
+    return pd.concat(parts)[["date", "ticker", "kind", "amount"]].sort_values(["date", "ticker"], ascending=[False, True])
+
+
+def save_actions():
+    """What companies gave their owners lately. Yahoo has no list for India, so it comes from each stock's own past."""
+    wanted = tickers()
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        found = [bars for bars in pool.map(lambda ticker: fetch_bars_of(ticker, actions=True, period="1mo", interval="1d"), wanted) if bars is not None]
+    if len(found) < source.MIN_COVERAGE * len(wanted):
+        return f"got {len(found)} of {len(wanted)} stocks"
+    table = past_actions(pd.concat(found, ignore_index=True))
+    source.save_csv(table.assign(date=table["date"].dt.strftime("%Y-%m-%d")), FOLDER / "actions.csv", index=False)
+    print(f"{len(table)} splits and dividends")
+    return None
 
 
 def drop_wrong_days(bars):
@@ -606,7 +631,7 @@ def watch():
 
 
 NOW = {"live": save_live, "watch": watch}  # only when asked for by name
-STEPS = {"companies": save_companies, "prices": save_prices, "estimates": save_estimates, "bars": save_bars}
+STEPS = {"companies": save_companies, "prices": save_prices, "actions": save_actions, "estimates": save_estimates, "bars": save_bars}
 
 
 def main():

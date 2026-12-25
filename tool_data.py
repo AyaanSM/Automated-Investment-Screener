@@ -59,6 +59,11 @@ SOURCES = {
     "price_returns": DATA_DIR / "price_returns.csv",
     "dividends": DATA_DIR / "dividends.csv",
     "splits": DATA_DIR / "splits.csv",
+    "calls": DATA_DIR / "calls.csv",
+    "actions": DATA_DIR / "actions.csv",
+    "pulse_filings": DATA_DIR / "pulse_filings.csv.gz",
+    "pulse_trades": DATA_DIR / "pulse_trades.csv.gz",
+    "foreign_flows": DATA_DIR / "foreign_flows.csv",
     "world_events": DATA_DIR / "world_events.csv",
     "universe": DATA_DIR.parent / "tickers.csv",
 }
