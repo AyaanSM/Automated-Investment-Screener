@@ -334,7 +334,7 @@ def draw_holdings(table, names, known, colors, down):
         styled, hide_index=True, key=key, on_select=lambda: _open_holding(key, list(table.index), known), selection_mode="single-cell",
         row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="",
         column_config={
-            "Ticker": text(width=125 if table.index.map(lambda ticker: len(countries.short(ticker))).max() > 7 else 80), "Name": text(width=190), "Shares": number(format="%,.6g"),
+            "Ticker": text(width=countries.ticker_width(table.index, 80)), "Name": text(width=190), "Shares": number(format="%,.6g"),
             "Cost": number(format=plain, help="What you paid for one share, on average"), "Price": number(format=plain),
             "Today": number(format="%+.2f%%"), "Value": number(format=plain), "Gain or loss": number(help="Since you bought, without dividends"),
             "Gain %": number(format="%+.1f%%"),

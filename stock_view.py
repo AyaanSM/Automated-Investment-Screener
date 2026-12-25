@@ -213,4 +213,6 @@ def draw_clickable(table, key, styled=None, **options):
 
     if styled is None:
         styled = table.assign(Ticker=table["Ticker"].map(countries.short))
+    if countries.ticker_width(table["Ticker"]) > 70:
+        options["column_config"] = {**options.get("column_config", {}), "Ticker": st.column_config.TextColumn(width=countries.ticker_width(table["Ticker"]))}
     tables.draw(styled, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", **options)

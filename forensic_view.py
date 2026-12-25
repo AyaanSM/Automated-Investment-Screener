@@ -161,7 +161,7 @@ def draw_red_flags(passing, top):
         table = table.drop(columns="Since")
     text = st.column_config.TextColumn
     tables.draw(table, hide_index=True, height=420, column_config={
-        "Ticker": text(width=65), "Severity": text(width=75), "Red flag": text(width=270),
+        "Ticker": text(width=countries.ticker_width(shown["ticker"], 65)), "Severity": text(width=75), "Red flag": text(width=270),
         "What the filings show": text(width=480),
         "Since": st.column_config.DateColumn(
             format="MMM D, YYYY", width=110, help="Date of the filing that first raised the flag",

@@ -72,6 +72,11 @@ def short(ticker):
     return ticker[:-len(suffix)] if suffix else ticker
 
 
+def ticker_width(tickers, usual=70):
+    """How wide a table's Ticker column has to be. Indian tickers are often longer than American ones."""
+    return 125 if max((len(short(ticker)) for ticker in tickers), default=0) > 7 else usual
+
+
 # ---------------------------------------------------------------- money
 
 LAKH, CRORE = 1e5, 1e7
