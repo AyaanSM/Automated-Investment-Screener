@@ -88,11 +88,19 @@ def test_what_happened_to_each_holding():
     assert smart.action(smart.compare(now, None)).eq("").all()  # nothing to compare with
 
 
+def test_changes_say_how_much():
+    before = lines(("1", "AAPL", "Apple", "", 100, 1000.0), ("2", "NVDA", "Nvidia", "", 10, 50.0), ("5", "TSLA", "Tesla", "", 7, 1.0))
+    now = lines(("1", "AAPL", "Apple", "", 150, 3000.0), ("4", "KO", "Coke", "", 5, 60.0), ("5", "TSLA", "Tesla", "", 7, 2.0), ("1", "AAPL", "Apple", "put", 900, 9.0))
+    found, counts = smart.moves(now, before)
+    assert list(zip(found["name"], found["amount"])) == [("Apple", 1000), ("Coke", 60), ("Nvidia", 50)]  # largest first, without options or Tesla
+    assert counts == {"new": 1, "added": 1, "trimmed": 0, "out": 1}
+
+
 def test_shared_lists():
     rows = [(who, ticker, ticker, "", now, now * 1.0, before, before * 1.0, weight) for who, ticker, now, before, weight in (
         ("a", "AAPL", 10, 0, 0.5), ("b", "AAPL", 10, 5, 0.06), ("c", "AAPL", 0, 5, 0), ("a", "KO", 0, 5, 0), ("b", "KO", 1, 5, 0.01), ("giant", "KO", 9, 1, 0.9))]
     holdings = pd.DataFrame(rows, columns=smart.HOLDING_COLUMNS)
-    quarters = pd.DataFrame([(who, "2026-09-30", "", 1, count) for who, count in (("a", 2), ("b", 2), ("c", 2), ("giant", 5000))] + [("late", "2025-09-30", "", 1, 3)], columns=smart.QUARTER_COLUMNS)
+    quarters = pd.DataFrame([(who, "2026-09-30", "", 1, count, 0, 0, 0, 0) for who, count in (("a", 2), ("b", 2), ("c", 2), ("giant", 5000))] + [("late", "2025-09-30", "", 1, 3, 0, 0, 0, 0)], columns=smart.QUARTER_COLUMNS)
     picked = smart.comparable(quarters)
     assert set(picked) == {"a", "b", "c"}
     table = smart.shared(holdings, picked)

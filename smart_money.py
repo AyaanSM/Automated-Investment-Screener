@@ -13,14 +13,17 @@ import pandas as pd
 import institution_history as history
 
 HOLDING_COLUMNS = ["investor", "ticker", "name", "kind", "shares", "value", "sharesBefore", "valueBefore", "weight"]
-QUARTER_COLUMNS = ["investor", "quarter", "filed", "value", "positions"]
+MOVE_COLUMNS = ["investor", "quarter", "ticker", "name", "shares", "sharesBefore", "amount", "weight"]
 STOCK, PUT, CALL = "", "put", "call"
 KEPT, KEPT_SOLD = 400, 100  # holdings per investor in the file, the largest first
+KEPT_MOVES = 150  # changes per investor and quarter in the file, the largest first
 SAME_COMPANY = {"GOOG": "GOOGL"}  # two kinds of share with nearly the same price, of which the app has one
 SAME = 0.005  # a change in shares smaller than this is none
 PICKY = 150  # an investor with more stocks than this isn't choosing single companies, so the shared lists leave them out
 BIG_BET = 0.05
 NEW, ADDED, HELD, TRIMMED, SOLD = "New", "Added", "Unchanged", "Trimmed", "Sold out"
+COUNTS = {"new": NEW, "added": ADDED, "trimmed": TRIMMED, "out": SOLD}  # columns with the number of stocks each happened to
+QUARTER_COLUMNS = ["investor", "quarter", "filed", "value", "positions", *COUNTS]
 
 
 def in_dollars(lines, closes):
@@ -53,7 +56,7 @@ def settle(lines, closes):
     return lines.assign(shares=(shares * splits).round(), ticker=lines["ticker"].mask(other, ""))
 
 
-def compare(now, before):
+def beside(now, before):
     """One investor's holdings now, with those of the quarter before beside them. Both have ticker, cusip, name, kind,
     shares and value. A stock that was sold out has 0 shares now. Before the first report, nothing is known (NaN)."""
     def added_up(lines):
@@ -71,10 +74,28 @@ def compare(now, before):
         out[["shares", "value", "sharesBefore", "valueBefore"]] = out[["shares", "value", "sharesBefore", "valueBefore"]].fillna(0)
     out = out.reset_index("kind")
     stocks = out["kind"].eq(STOCK)
-    out["weight"] = (out["value"] / out.loc[stocks, "value"].sum()).where(stocks)
+    return out.assign(weight=(out["value"] / out.loc[stocks, "value"].sum()).where(stocks)).reset_index(drop=True)
+
+
+def compare(now, before):
+    """beside(), with only the largest holdings and the largest that were sold out."""
+    out = beside(now, before)
     held = out[out["shares"] > 0].nlargest(KEPT, "value")
     sold = out[~(out["shares"] > 0)].nlargest(KEPT_SOLD, "valueBefore")
     return pd.concat([held, sold]).reset_index(drop=True)
+
+
+def moves(now, before):
+    """(the largest changes in one quarter, how many stocks each thing happened to). Options are left out.
+
+    amount is what the shares that came or went were worth at the end of the quarter, or before it for a stock that was sold out."""
+    out = beside(now, before)
+    out = out[out["kind"].eq(STOCK)]
+    did = action(out)
+    counts = {name: int(did.eq(what).sum()) for name, what in COUNTS.items()}
+    price = (out["value"] / out["shares"]).where(out["shares"] > 0, out["valueBefore"] / out["sharesBefore"])
+    out = out.assign(amount=(out["shares"] - out["sharesBefore"]).abs() * price)[did.isin(COUNTS.values())]
+    return out.nlargest(KEPT_MOVES, "amount").reset_index(drop=True), counts
 
 
 def action(table):
