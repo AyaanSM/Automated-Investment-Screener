@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+import blocks
 import listings_engine as listings
 import tool_data as data
 
@@ -80,9 +81,11 @@ def draw_coming():
 
 
 def draw_listings():
-    data.page_title("New listings", "Companies that just joined the stock market, and how they've done since.")
-    view = st.segmented_control("Show", [NEW, COMING], default=NEW, required=True, key="listing_view", label_visibility="collapsed")
-    if view == NEW:
-        draw_new(set(data.load("stocks")["ticker"]))
-    else:
-        draw_coming()
+    with blocks.block("intro"):
+        data.page_title("New listings", "Companies that just joined the stock market, and how they've done since.")
+        view = st.segmented_control("Show", [NEW, COMING], default=NEW, required=True, key="listing_view", label_visibility="collapsed")
+    with blocks.block("list"):
+        if view == NEW:
+            draw_new(set(data.load("stocks")["ticker"]))
+        else:
+            draw_coming()

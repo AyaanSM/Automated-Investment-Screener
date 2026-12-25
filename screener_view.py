@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+import blocks
 import screener_engine as engine
 import stock_view
 import tool_data
@@ -96,28 +97,27 @@ def run_screen(stocks):
 def draw_style(c):
     st.html(f"""
 <style>
-.st-key-screener {{gap: 1.5rem;}}
 
 /* Strategies as four choices side by side. The whole card is clickable. */
 .st-key-preset, .st-key-preset [data-testid="stRadio"] {{width: 100%;}}
 .st-key-preset [role="radiogroup"] {{display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; width: 100%;}}
-.st-key-preset [role="radiogroup"] > div {{position: relative; border: 1px solid {c["line"]}; border-radius: 14px;
+.st-key-preset [role="radiogroup"] > div {{position: relative; border: 1px solid {c["edge"]}; border-radius: 14px;
   padding: .85rem 1rem; margin: 0; height: 100%;}}
 .st-key-preset [role="radiogroup"] > div:hover {{border-color: {c["faded"]};}}
 .st-key-preset [role="radiogroup"] > div[data-selected] {{border-color: {c["accent"]}; background: {c["tint"]};}}
 .st-key-preset [data-testid="stRadioOption"] {{position: static;}}
 .st-key-preset [data-testid="stRadioOption"]::after {{content: ""; position: absolute; inset: 0; z-index: 1; cursor: pointer;}}
-.st-key-preset [data-testid="stRadioOption"] p {{font-weight: 600;}}
+.st-key-preset [data-testid="stRadioOption"] p {{font-size: 1rem; font-weight: 600;}}
 .st-key-preset [data-testid="stRadioCaption"] {{padding: 0; margin: .15rem 0 0;}}
-.st-key-preset [data-testid="stRadioCaption"] p {{line-height: 1.4;}}
+.st-key-preset [data-testid="stRadioCaption"] p {{font-size: 1rem; line-height: 1.45;}}
 
 /* Each rule shows its limit and opens to change it */
 .st-key-rules {{gap: .5rem;}}
 .st-key-rules button {{border-radius: 999px; min-height: 2.25rem; padding: .2rem .9rem;}}
 
-.outcome h2 {{font-size: clamp(1.6rem, 2.6vw, 2.1rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1;
+.outcome h2 {{font-size: 1.5rem; font-weight: 600; line-height: 1.25;
   margin: 0 0 .4rem; padding: 0;}}
-.outcome p {{color: {c["muted"]}; font-size: 1.02rem; line-height: 1.55; margin: 0; max-width: 46em;}}
+.outcome p {{color: {c["muted"]}; font-size: 1rem; line-height: 1.55; margin: 0; max-width: 46em;}}
 .outcome p b {{color: {c["ink"]}; font-weight: 600;}}
 
 @media (max-width: 1000px) {{
@@ -567,6 +567,12 @@ def draw_shortlist(passing, prices):
         shortlist, "shortlist", column_config=config, column_order=[name for name in chosen if name in shortlist],
         row_height=38, placeholder="n/a", height=38 * (len(shortlist) + 1) + 3,
     )
+    blocks.words([
+        ("Score", "How the stock ranks on value, quality, growth and low risk together, from 0 to 100. Higher is better"),
+        ("Forward P/E", blocks.explain("Forward P/E")), ("Return on equity", blocks.explain("Return on equity")),
+        ("Sales growth", blocks.explain("Revenue growth")), ("Red flags", "Warning signs in the company's own reports to the SEC"),
+        ("Moves with", "Stocks in this list that rise and fall on the same days, so owning both is close to one bet"),
+    ])
 
 
 def draw_empty_state():
@@ -581,37 +587,43 @@ def draw_empty_state():
 def draw_screener(stocks, prices, c):
     draw_style(c)
     with st.container(key="screener"):
-        tool_data.page_title("Strategies", "Pick a strategy, then change any rule. The list updates as you go.")
         screen = run_screen(stocks)
-        with st.container():
+        with blocks.block("intro"):
+            tool_data.page_title(
+                "Strategies", f"A strategy checks all {len(stocks):,} stocks against a few rules and puts the best scores first. "
+                "Pick one, then change any rule.",
+            )
             draw_strategies()
+            st.markdown("**Rules a stock must meet.** Click one to change it.")
             draw_rules(stocks)
         passing = screen.passing
         if passing.empty:
-            draw_empty_state()
+            with blocks.block("empty"):
+                draw_empty_state()
             return
         matrix = engine.compute_correlation_matrix(prices, passing["ticker"].head(CORRELATION_STOCKS).tolist())
         pairs = engine.flag_concentration_risk(matrix, CORRELATION_LIMIT)
-        draw_outcome(screen, pairs)
+        with blocks.block("outcome"):
+            draw_outcome(screen, pairs)
 
-        # Bound to the address, so that a link can open a view.
-        shortlist, valuation, diversification, flags = st.tabs(VIEWS, key="tab", bind="query-params")
-        with shortlist:
-            draw_shortlist(passing, prices)
-        with valuation:
-            draw_scatter(screen.ranked, passing, screen.filters, c)
-        with diversification:
-            compared = min(CORRELATION_STOCKS, len(passing))
-            if len(matrix) > 1:
-                finding, detail = describe_overlap(compared, pairs)
-                lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
-                st.html(
-                    f'<section class="hero"><div class="hero-text"><h2 class="finding">{lines}</h2><p>{detail}</p></div>'
-                    f"{herd_picture(screen.ranked, passing, pairs, c)}</section>"
-                )
-            draw_correlation(passing, matrix, pairs, c)
-        with flags:
-            draw_red_flags(passing, FLAG_STOCKS)
+            # Bound to the address, so that a link can open a view.
+            shortlist, valuation, diversification, flags = st.tabs(VIEWS, key="tab", bind="query-params")
+            with shortlist:
+                draw_shortlist(passing, prices)
+            with valuation:
+                draw_scatter(screen.ranked, passing, screen.filters, c)
+            with diversification:
+                compared = min(CORRELATION_STOCKS, len(passing))
+                if len(matrix) > 1:
+                    finding, detail = describe_overlap(compared, pairs)
+                    lines = "".join(f"<span>{html.escape(line)}</span>" for line in finding)
+                    st.html(
+                        f'<section class="hero"><div class="hero-text"><h2 class="finding">{lines}</h2><p>{detail}</p></div>'
+                        f"{herd_picture(screen.ranked, passing, pairs, c)}</section>"
+                    )
+                draw_correlation(passing, matrix, pairs, c)
+            with flags:
+                draw_red_flags(passing, FLAG_STOCKS)
         st.caption(
             f"Prices through {prices.index.max():%B %d, %Y}. Scores compare each stock with all {len(stocks):,} covered here."
         )

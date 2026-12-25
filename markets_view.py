@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import price_signals as signals
 import tool_data as data
 from today_view import draw_today
@@ -11,7 +12,7 @@ from today_view import draw_today
 INDEX_FUNDS = {
     "SPY": "Large companies (S&P 500)", "RSP": "S&P 500, every company equal", "QQQ": "Nasdaq-100",
     "DIA": "Dow 30", "IJH": "Mid-sized companies (S&P 400)", "IWM": "Small companies (Russell 2000)",
-    "VEA": "Developed markets abroad", "VWO": "Emerging markets", "TLT": "Long-term US government bonds",
+    "VEA": "Developed markets abroad", "VWO": "Emerging markets", "TLT": "Long-term US bonds",
     "AGG": "US bonds", "GLD": "Gold", "VNQ": "US real estate", "IBIT": "Bitcoin",
 }
 AVERAGES = {"200-day average": "above200", "50-day average": "above50", "20-day average": "above20"}
@@ -62,23 +63,29 @@ def two_way_bars(up, down, names, colors):
     return figure
 
 
-def draw_breadth(breadth, colors):
+def draw_breadth(breadth, colors, intro):
     last, before = breadth.iloc[-1], breadth.iloc[-min(22, len(breadth))]
     mood, detail = describe(last, before)
-    data.page_title(mood, detail)
-    tiles = st.container(border=True, key="kpis").columns(4)
-    tiles[0].metric("Above 200-day average", f"{last['above200']:.0%}", f"{(last['above200'] - before['above200']) * 100:+.0f} pts in a month", delta_color="off")
-    tiles[1].metric("Above 50-day average", f"{last['above50']:.0%}", f"{(last['above50'] - before['above50']) * 100:+.0f} pts in a month", delta_color="off")
-    tiles[2].metric("New yearly highs", f"{last['highs']:.0f}", help="Stocks that closed at a 52-week high on the last trading day")
-    tiles[3].metric("New yearly lows", f"{last['lows']:.0f}", help="Stocks that closed at a 52-week low on the last trading day")
+    with intro:
+        data.page_title(mood, detail)
+        tiles = st.container(key="kpis").columns(4)
+        tiles[0].metric("Above 200-day average", f"{last['above200']:.0%}", f"{(last['above200'] - before['above200']) * 100:+.0f} pts in a month", delta_color="off")
+        tiles[1].metric("Above 50-day average", f"{last['above50']:.0%}", f"{(last['above50'] - before['above50']) * 100:+.0f} pts in a month", delta_color="off")
+        tiles[2].metric("New yearly highs", f"{last['highs']:.0f}", help="Stocks that closed at a 52-week high on the last trading day")
+        tiles[3].metric("New yearly lows", f"{last['lows']:.0f}", help="Stocks that closed at a 52-week low on the last trading day")
 
-    left, right = st.columns(2, gap="large")
-    with left:
-        st.markdown("**Share of stocks above their average**")
+        blocks.words([
+            ("200-day average", "The average price of the past 200 trading days. Trading above it is a simple sign that a stock is rising"),
+            ("50-day average", "The same over 50 trading days, so it turns sooner"),
+            ("New yearly highs", "Stocks at their highest closing price in a year"),
+            ("New yearly lows", "Stocks at their lowest closing price in a year"),
+        ])
+
+    left, right = st.columns(2)
+    with left, blocks.block("breadth", "Share of stocks above their average", "A higher line means that more of the market is rising.", fill=True):
         name = st.segmented_control("Average", list(AVERAGES), default="200-day average", required=True, label_visibility="collapsed", key="breadth_average")
         st.plotly_chart(line_chart(breadth[AVERAGES[name]], colors, True), key="breadth_line")
-    with right:
-        st.markdown("**Stocks making extreme moves**")
+    with right, blocks.block("extremes", "Stocks making extreme moves", "How many moved up and how many moved down each day.", fill=True):
         kind = st.segmented_control(
             "Moves", ["Yearly highs and lows", "Days of 4% or more"], default="Yearly highs and lows", required=True,
             label_visibility="collapsed", key="breadth_moves",
@@ -92,31 +99,36 @@ def percent_columns(names):
 
 
 def draw_groups(table):
-    by = st.segmented_control("Group by", ["Sectors", "Industries"], default="Sectors", required=True, label_visibility="collapsed", key="group_by")
-    column = "sector" if by == "Sectors" else "industry"
-    if not table[column].notna().any():
-        data.missing("fetch_data.py")
-        return
-    groups = signals.group_strength(table, column)
-    st.dataframe(
-        pd.DataFrame({
-            by[:-1] if by == "Sectors" else "Industry": groups.index, "Stocks": groups["stocks"], "Strength": groups["strength"],
-            "1 month": groups["return1m"] * 100, "3 months": groups["return3m"] * 100, "1 year": groups["return1y"] * 100,
-            "In an uptrend": groups["above200"] * 100, "Sales growth": groups["revenueGrowth"] * 100,
-            "Profit growth": groups["incomeGrowth"] * 100, "Forward P/E": groups["forwardPE"],
-        }),
-        hide_index=True, row_height=36, placeholder="n/a", height=36 * (min(len(groups), 14) + 1) + 3,
-        column_config={
-            "Strength": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f", color="primary", help="Median return rank of its stocks, from 0 to 100"),
-            **percent_columns(["1 month", "3 months", "1 year", "Sales growth", "Profit growth"]),
-            "In an uptrend": st.column_config.NumberColumn(format="%.0f%%", help="Share of its stocks above their 200-day average"),
-            "Forward P/E": st.column_config.NumberColumn(format="%.1f"),
-        },
-    )
-    note = "Every figure is the median stock, so one giant can't decide a whole group."
-    if by == "Industries":
-        note += " Industries with fewer than five stocks here are left out."
-    st.caption(note)
+    with blocks.block("groups", "How each group is doing", "The groups with the strongest prices come first."):
+        by = st.segmented_control("Group by", ["Sectors", "Industries"], default="Sectors", required=True, label_visibility="collapsed", key="group_by")
+        column = "sector" if by == "Sectors" else "industry"
+        if not table[column].notna().any():
+            data.missing("fetch_data.py")
+            return
+        groups = signals.group_strength(table, column)
+        st.dataframe(
+            pd.DataFrame({
+                by[:-1] if by == "Sectors" else "Industry": groups.index, "Stocks": groups["stocks"], "Strength": groups["strength"],
+                "1 month": groups["return1m"] * 100, "3 months": groups["return3m"] * 100, "1 year": groups["return1y"] * 100,
+                "In an uptrend": groups["above200"] * 100, "Sales growth": groups["revenueGrowth"] * 100,
+                "Profit growth": groups["incomeGrowth"] * 100, "Forward P/E": groups["forwardPE"],
+            }),
+            hide_index=True, row_height=36, placeholder="n/a", height=36 * (min(len(groups), 14) + 1) + 3,
+            column_config={
+                "Strength": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f", color="primary", help="Median return rank of its stocks, from 0 to 100"),
+                **percent_columns(["1 month", "3 months", "1 year", "Sales growth", "Profit growth"]),
+                "In an uptrend": st.column_config.NumberColumn(format="%.0f%%", help="Share of its stocks above their 200-day average"),
+                "Forward P/E": st.column_config.NumberColumn(format="%.1f"),
+            },
+        )
+        note = "Every figure is the median stock, so one giant can't decide a whole group."
+        if by == "Industries":
+            note += " Industries with fewer than five stocks here are left out."
+        st.caption(note)
+        blocks.words([
+            ("Strength", blocks.explain("Strength")), ("In an uptrend", "Share of its stocks above their 200-day average price"),
+            ("Sales growth", blocks.explain("Revenue growth")), ("Forward P/E", blocks.explain("Forward P/E")),
+        ])
 
 
 def price_list(prices, names, label):
@@ -134,16 +146,17 @@ def price_list(prices, names, label):
     }).sort_values("3 months", ascending=False)
     st.dataframe(
         rows, hide_index=True, row_height=36, height=36 * (len(rows) + 1) + 3,
-        column_config={**percent_columns(["1 week", "1 month", "3 months", "1 year"]), "Past year": st.column_config.LineChartColumn(width=130, color="primary")},
+        column_config={**percent_columns(["1 week", "1 month", "3 months", "1 year"]), "Past year": st.column_config.LineChartColumn(width=80, color="primary")},
     )
 
 
-def draw_health(breadth, colors):
+def draw_health(breadth, colors, intro):
     if breadth.empty:
-        data.page_title("Market health", "How many stocks are taking part in the market's moves.")
-        data.missing("fetch_data.py")
+        with intro:
+            data.page_title("Market health", "How many stocks are taking part in the market's moves.")
+            data.missing("fetch_data.py")
         return
-    draw_breadth(breadth, colors)
+    draw_breadth(breadth, colors, intro)
     st.caption(
         f"Counts cover the {int(breadth['stocks'].iloc[-1]):,} stocks in Offherd, not the whole exchange, "
         f"through {breadth.index.max():%B %d, %Y}. Today's list is used for past dates, so companies that failed "
@@ -152,16 +165,13 @@ def draw_health(breadth, colors):
 
 
 def draw_other_markets(funds, commodities):
-    data.page_title("Other markets", "Indexes, bonds, gold and raw materials, best quarter first.")
-    left, right = st.columns(2, gap="large")
-    with left:
-        st.subheader("Indexes and funds", anchor=False)
+    left, right = st.columns([1.2, 1])
+    with left, blocks.block("indexes", "Indexes and funds", "What each part of the market returned.", fill=True):
         chosen = funds[[ticker for ticker in INDEX_FUNDS if ticker in funds]]
         if len(chosen):
             price_list(chosen, INDEX_FUNDS, "Market")
             st.caption(f"Measured with funds that track each market, dividends included, through {chosen.index.max():%B %d, %Y}.")
-    with right:
-        st.subheader("Raw materials", anchor=False)
+    with right, blocks.block("materials", "Raw materials", "How the price of each one changed.", fill=True):
         if commodities.empty:
             data.missing("fetch_data.py")
         else:
@@ -174,15 +184,20 @@ VIEWS = ("Today", "Market health", "Sectors and industries", "Other markets")
 
 def draw_markets(colors):
     # The choice is kept in the address, so a link or the Back button returns to the same view.
-    view = st.segmented_control(
-        "View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="view", bind="query-params",
-    )
+    intro = blocks.block("intro")
+    with intro:
+        view = st.segmented_control(
+            "View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="view", bind="query-params",
+        )
     if view == "Market health":
-        draw_health(data.load("breadth"), colors)
+        draw_health(data.load("breadth"), colors, intro)
     elif view == "Sectors and industries":
-        data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
+        with intro:
+            data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
         draw_groups(data.scan_table())
     elif view == "Other markets":
+        with intro:
+            data.page_title("Other markets", "Indexes, bonds, gold and raw materials, best quarter first.")
         draw_other_markets(data.load("funds"), data.load("commodities"))
     else:
-        draw_today(colors)
+        draw_today(colors, intro)

@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import market_live
 import market_today as market
 import stock_view
@@ -43,19 +44,19 @@ def now():
 
 def draw_styles(colors):
     st.html(f"""<style>
-    .mk-fresh {{display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; color: {colors['muted']}; font-size: .92rem;}}
+    .mk-fresh {{display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; color: {colors['muted']}; font-size: 1rem;}}
     .mk-fresh b {{color: {colors['ink']}; font-weight: 600;}}
     .mk-dot {{width: .55rem; height: .55rem; border-radius: 50%; background: {colors['faded']};}}
     .mk-dot.mk-on {{background: {colors['accent']};}}
-    .mk-others {{display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; font-size: .92rem; font-variant-numeric: tabular-nums;}}
+    .mk-others {{display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; font-size: 1rem; font-variant-numeric: tabular-nums;}}
     .mk-others span {{color: {colors['muted']};}}
     .mk-others b {{font-weight: 600; margin: 0 .3rem;}}
     ul.mk-list {{list-style: none; margin: 0 !important; padding: 0 !important;}}
-    .mk-list li {{padding: .6rem 0 !important; margin: 0 !important; border-bottom: 1px solid {colors['line']}; line-height: 1.4; font-size: .95rem;}}
+    .mk-list li {{padding: .6rem 0 !important; margin: 0 !important; border-bottom: 1px solid {colors['line']}; line-height: 1.4; font-size: 1rem;}}
     .mk-list li:last-child {{border-bottom: 0;}}
     .mk-list a {{color: {colors['ink']}; text-decoration: none; font-weight: 500;}}
     .mk-list a:is(:hover, :focus-visible) {{color: {colors['accent']}; text-decoration: underline;}}
-    .mk-list small {{display: block; color: {colors['muted']}; font-size: .85rem;}}
+    .mk-list small {{display: block; color: {colors['muted']}; font-size: .9rem;}}
     .mk-list small b {{color: {colors['accent']}; font-weight: 600;}}
     @media (max-width: 640px) {{
       [class*="st-key-mk-tiles"] [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
@@ -73,7 +74,7 @@ def draw_tiles(snapshot, extra=False):
     items = list(snapshot["indexes"])
     if extra:
         items += [item for item in snapshot["others"] if item["symbol"] == "^VIX"]
-    for column, item in zip(st.container(border=True, key="mk-tiles-strip" if extra else "mk-tiles").columns(len(items)), items):
+    for column, item in zip(st.container(border=extra, key="mk-tiles-strip" if extra else "mk-tiles").columns(len(items)), items):
         column.metric(
             item["name"], f"{item['price']:,.2f}" if item["price"] < 100 else f"{item['price']:,.0f}", f"{item['change']:+.2%}",
             delta_color="primary" if item["change"] > 0 else "off", chart_data=item.get("line") or None,
@@ -112,7 +113,6 @@ def headline_items(items):
 # ---------------------------------------------------------------- sections
 
 def draw_movers(snapshot, table):
-    st.subheader("Stocks on the move", anchor=False)
     pick, over = st.columns([4, 1], vertical_alignment="center")
     name = pick.segmented_control(
         "List", list(market.LISTS), default="Gainers", required=True, label_visibility="collapsed", key="movers", bind="query-params",
@@ -155,7 +155,7 @@ def draw_movers(snapshot, table):
             if through != session:
                 note += " Newer closes haven't been added yet."
         late = market.delayed_note(shown, snapshot["taken"]) if market.is_open(snapshot, now()) else ""
-        st.caption(" ".join(part for part in (note, late, "Select a stock to open its page.") if part))
+        st.caption(" ".join(part for part in (note, late, "Click a stock to open its page.") if part))
     if right:
         with right:
             st.markdown("**Latest headlines on these stocks**")
@@ -185,7 +185,6 @@ def day_text(moment):
 
 
 def draw_results(table):
-    st.subheader("Reporting results next", anchor=False)
     days = 7
     coming = market.coming_results(table, now(), days)
     if coming.empty:
@@ -210,7 +209,6 @@ def draw_results(table):
 
 
 def draw_events(snapshot):
-    st.subheader("Economic news ahead", anchor=False)
     events = market.coming_events(snapshot, now())[:7]
     if not events:
         st.caption("No major US release is on the calendar for the next two weeks.")
@@ -259,35 +257,43 @@ def watch_for_news(shown):
 
 # ---------------------------------------------------------------- the page
 
-def draw_today(colors):
+def draw_today(colors, intro):
+    """intro is the first block, which already holds the choice of view."""
     snapshot = latest()
     if snapshot is None:
-        data.page_title("Today's market", "Prices haven't been collected yet.")
-        data.missing("fetch_market.py")
+        with intro:
+            data.page_title("Today's market", "Prices haven't been collected yet.")
+            data.missing("fetch_market.py")
         return
     draw_styles(colors)
     table, state = market.stock_table(snapshot), market.freshness(snapshot, now())
     title, detail = market.summarize(snapshot, table, now())
-    data.page_title(title, detail)
-    draw_freshness(state)
-    draw_tiles(snapshot)
-    draw_others(snapshot)
-    draw_movers(snapshot, table)
-
-    left, right = st.columns(2, gap="large")
-    with left:
-        st.subheader("Sectors", anchor=False)
+    with intro:
+        data.page_title(title, detail)
+        draw_freshness(state)
+        draw_tiles(snapshot)
+        draw_others(snapshot)
+        blocks.words([
+            ("S&P 500", "About 500 of the largest US companies, the usual measure of the market"),
+            ("Nasdaq", "Every stock on the Nasdaq exchange, with many technology companies"),
+            ("Dow 30", "Thirty large, well-known US companies"),
+            ("Fear gauge (VIX)", "How big the price swings are that traders expect over the next month. Higher means more nervous"),
+            ("10-year Treasury yield", "What the US government pays each year to borrow for ten years"),
+        ])
+    with blocks.block("movers", "Stocks on the move", "Which stocks changed most, and the news about them."):
+        draw_movers(snapshot, table)
+    left, right = st.columns(2)
+    with left, blocks.block("sectors", "Sectors", "Which kinds of companies rose or fell today.", fill=True):
         draw_sectors(snapshot, colors)
-    with right:
-        st.subheader("In the news", anchor=False)
+    with right, blocks.block("news", "In the news", fill=True):
         if snapshot["headlines"]:
             headline_items([(None, item) for item in snapshot["headlines"][:5]])
         else:
             st.caption("No recent headlines.")
-    left, right = st.columns(2, gap="large")
-    with left:
+    left, right = st.columns(2)
+    with left, blocks.block("results", "Reporting results next", "Companies about to say how much they sold and earned.", fill=True):
         draw_results(table)
-    with right:
+    with right, blocks.block("events", "Economic news ahead", "Reports that often move the whole market.", fill=True):
         draw_events(snapshot)
     with st.expander("How this page works"):
         draw_market_method()

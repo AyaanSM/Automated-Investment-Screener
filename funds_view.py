@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import funds_engine as funds
 import tool_data as data
 
@@ -41,9 +42,8 @@ def fund_table(table, key, extra=None):
 
 def draw_fund(row, holdings, colors):
     """What is inside one fund."""
-    st.subheader(row["name"], anchor=False)
     facts = [row["ticker"], row["kind"], row["category"]]
-    st.caption(" · ".join(fact for fact in facts if isinstance(fact, str)))
+    st.caption(", ".join(fact for fact in facts if isinstance(fact, str)))
     inside = holdings[holdings["fund"].eq(row["ticker"])].sort_values("weight", ascending=False)
     sectors = row[[name for name in data.load("stocks")["sector"].dropna().unique() if name in row]].astype(float).sort_values()
     left, right = st.columns(2, gap="large")
@@ -75,36 +75,44 @@ def draw_fund(row, holdings, colors):
 
 
 def draw_funds(colors):
-    data.page_title("Funds", "What popular ETFs and mutual funds cost, return and hold.")
     if data.load("fund_list").empty or data.load("fund_monthly").empty or "expenseRatio" not in data.load("fund_list"):
         data.missing("fetch_funds.py")
         return
     table = _measured(tuple(data._modified(name) for name in ("fund_list", "funds", "fund_monthly", "fund_holdings")))
     holdings, stocks = data.load("fund_holdings"), data.load("stocks").set_index("ticker")
-    kind_box, stock_box = st.columns([1.2, 2])
-    kind = kind_box.selectbox("Kind", KINDS, key="fund_kind", label_visibility="collapsed")
     held = [ticker for ticker in stocks.index if ticker in set(holdings["ticker"])]
-    ticker = stock_box.selectbox(
-        "Funds that hold", held, index=None, key="fund_stock", label_visibility="collapsed",
-        placeholder="Find funds that hold a stock", format_func=lambda t: f"{t}, {stocks.at[t, 'company']}",
-    )
+    with blocks.block("intro"):
+        data.page_title("Funds", "A fund holds many stocks at once, so you buy them all together. See what popular ones cost, return and hold.")
+        kind_box, stock_box = st.columns([1.2, 2])
+        kind = kind_box.selectbox("Kind", KINDS, key="fund_kind", label_visibility="collapsed")
+        ticker = stock_box.selectbox(
+            "Funds that hold", held, index=None, key="fund_stock", label_visibility="collapsed",
+            placeholder="Find funds that hold a stock", format_func=lambda t: f"{t}, {stocks.at[t, 'company']}",
+        )
     chosen = table if kind == KINDS[0] else table[table["kind"].eq(kind)]
-    if ticker:
-        found = funds.holders(chosen, holdings, ticker)
-        st.markdown(f"**{len(found)} funds have {ticker} among their ten largest holdings.**")
-        extra = {"In the fund": found["weight"] * 100}
-    else:
-        name = st.pills("Search", list(funds.SCANS), default="All", required=True, key="fund_scan", label_visibility="collapsed")
-        keep = funds.pick(table, name)
-        found, extra = keep[keep.index.isin(chosen.index)], None
-        st.markdown(f"**{len(found)} of {len(chosen)} funds.** {funds.SCANS[name]}".replace("$", "\\$"))
-    if found.empty:
-        st.info("No fund fits that.")
-        return
-    opened = fund_table(found, f"fund_rows_{ticker or name}_{kind}", extra)
-    st.caption(
-        "Click a fund to see inside it. Returns include dividends and are after costs, but before taxes and sales charges. "
-        "These are large funds that survived, which flatters them as a group."
-    )
+    with blocks.block("list", "The funds", "Click a fund to see inside it."):
+        if ticker:
+            found = funds.holders(chosen, holdings, ticker)
+            st.markdown(f"**{len(found)} funds have {ticker} among their ten largest holdings.**")
+            extra = {"In the fund": found["weight"] * 100}
+        else:
+            name = st.pills("Search", list(funds.SCANS), default="All", required=True, key="fund_scan", label_visibility="collapsed")
+            keep = funds.pick(table, name)
+            found, extra = keep[keep.index.isin(chosen.index)], None
+            st.markdown(f"**{len(found)} of {len(chosen)} funds.** {funds.SCANS[name]}".replace("$", "\\$"))
+        if found.empty:
+            st.info("No fund fits that.")
+            return
+        opened = fund_table(found, f"fund_rows_{ticker or name}_{kind}", extra)
+        st.caption(
+            "Returns include dividends and are after costs, but before taxes and sales charges. "
+            "These are large funds that survived, which flatters them as a group."
+        )
+        blocks.words([
+            ("ETF", "A fund that you can buy and sell all day, like a stock"), ("Mutual fund", "A fund that is bought and sold once a day, at one price"),
+            ("Cost", "The yearly fee, as a share of your money"), ("Pays", "Cash paid out over the past year, as a share of the price"),
+            ("Worst fall", "The largest drop between two month-ends in five years"),
+        ])
     if opened:
-        draw_fund(table.loc[opened], holdings, colors)
+        with blocks.block("inside", table.at[opened, "name"]):
+            draw_fund(table.loc[opened], holdings, colors)

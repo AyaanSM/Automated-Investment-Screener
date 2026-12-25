@@ -16,6 +16,7 @@ if fresh_code.forget_changed_modules():
     st.cache_data.clear()
     st.cache_resource.clear()
 
+import blocks
 import look
 import screener_view
 import stock_view
@@ -162,10 +163,11 @@ def stock_page():
     # would undo every press of Back, so the same stock is shown and the address is left alone.
     ticker = ticker or st.session_state.get("last_stock", "")
     if ticker not in set(stocks["ticker"]):
-        tool_data.page_title(
-            "Find a stock", f"{ticker} isn't one of the {len(stocks):,} stocks covered here." if ticker
-            else "Search for a ticker or company at the top of the page.",
-        )
+        with blocks.block("intro"):
+            tool_data.page_title(
+                "Find a stock", f"{ticker} isn't one of the {len(stocks):,} stocks covered here." if ticker
+                else "Search for a ticker or company at the top of the page.",
+            )
         return
     st.session_state["last_stock"] = ticker
     screen = screener_view.run_screen(stocks)
@@ -182,19 +184,18 @@ def stock_page():
 
 
 def portfolio_page():
-    tool_data.page_title("Portfolio", "Enter what you own to see which holdings are the same bet, and what could balance them.")
     stocks, prices = load_data()
     screen = screener_view.run_screen(stocks)
     draw_portfolio(stocks, prices, screen.passing, CORRELATION_LIMIT, COLORS, lambda: count_event("xray"))
 
 
 def backtest_page():
-    tool_data.page_title("Backtest", "How the four strategies would have done against SPY.")
     draw_backtest(preset_rules(), COLORS["accent"], COLORS["ink"], COLORS["muted"])
 
 
 def methodology_page():
-    tool_data.page_title("How it works", "Every formula behind the numbers, and where it falls short.")
+    with blocks.block("intro"):
+        tool_data.page_title("How it works", "Every formula behind the numbers, and where it falls short.")
     draw_methodology(bool(GOATCOUNTER_CODE))
 
 

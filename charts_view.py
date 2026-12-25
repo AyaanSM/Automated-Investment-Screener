@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+import blocks
 import chart_engine as charts
 import tool_data as data
 
@@ -100,19 +101,21 @@ def draw_links(ticker):
 
 
 def draw_charts(colors):
-    data.page_title("Charts", "See how a price got here.")
     table = data.scan_table()
     if "chart_stock" not in st.session_state:
         asked = st.query_params.get("symbol", "").upper()
         st.session_state["chart_stock"] = asked if asked in table.index else st.session_state.get("kept_chart", START)
-    stock_box, span_box, line_box = st.columns([2.2, 3.4, 1.3], vertical_alignment="bottom")
-    ticker = stock_box.selectbox("Stock", sorted(table.index), key="chart_stock", format_func=data.name_of(table), label_visibility="collapsed")
-    span = span_box.segmented_control("Time", SPANS, default="6 months", required=True, key="chart_span", label_visibility="collapsed")
+    with blocks.block("intro"):
+        data.page_title("Charts", "See how a stock's price got to where it is. Pick a stock and how far back to look.")
+        stock_box, span_box, line_box = st.columns([2.2, 3.4, 1.3], vertical_alignment="bottom")
+        ticker = stock_box.selectbox("Stock", sorted(table.index), key="chart_stock", format_func=data.name_of(table), label_visibility="collapsed")
+        span = span_box.segmented_control("Time", SPANS, default="6 months", required=True, key="chart_span", label_visibility="collapsed")
     st.session_state["kept_chart"] = st.query_params["symbol"] = ticker
 
     if span == LONG:
-        draw_long(ticker, colors)
-        draw_links(ticker)
+        with blocks.block("chart", table.at[ticker, "company"]):
+            draw_long(ticker, colors)
+            draw_links(ticker)
         return
     with line_box.popover("Lines", width="stretch"):
         # Two years of daily bars would be too thin to read, and three months of weekly ones too few.
@@ -126,14 +129,19 @@ def draw_charts(colors):
     if bars.empty:
         data.missing("fetch_bars.py")
         return
-    st.markdown(facts_line(charts.describe(bars["close"]), table.at[ticker, "company"]))
-    latest = bars.index[-1]
-    if weekly:
-        bars = charts.weekly(bars)
-    lines = {name: charts.average(bars["close"], names[name]) for name in chosen}
-    draw_bars(bars, min(WEEKS[span] if weekly else DAILY[span], len(bars)), lines, with_rsi, colors)
-    st.caption(
-        f"Green bars closed higher than they opened. Prices are adjusted for splits and dividends, through {latest:%B %d, %Y}. "
-        "A pattern in a chart isn't evidence of what comes next."
-    )
-    draw_links(ticker)
+    with blocks.block("chart"):
+        st.markdown(facts_line(charts.describe(bars["close"]), table.at[ticker, "company"]))
+        latest = bars.index[-1]
+        if weekly:
+            bars = charts.weekly(bars)
+        lines = {name: charts.average(bars["close"], names[name]) for name in chosen}
+        draw_bars(bars, min(WEEKS[span] if weekly else DAILY[span], len(bars)), lines, with_rsi, colors)
+        st.caption(
+            f"Green bars closed higher than they opened. Prices are adjusted for splits and dividends, through {latest:%B %d, %Y}. "
+            "A pattern in a chart isn't evidence of what comes next."
+        )
+        blocks.words([
+            ("Average", "The average price of the past days or weeks. It smooths out the daily ups and downs"),
+            ("Volume", "How many shares changed hands"), ("RSI", blocks.explain("RSI")),
+        ])
+        draw_links(ticker)

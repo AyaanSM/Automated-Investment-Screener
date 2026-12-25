@@ -22,9 +22,12 @@ def heading(key, title="", note=""):
     st.html(f'<div class="block-head" id="{key}"><h2 class="block-title">{html.escape(title)}</h2>{note}</div>')
 
 
-def block(key, title="", note=""):
-    """A white part of the page about one topic, for use in a with statement. Its container key is block_ and the key."""
-    frame = st.container(border=True, key=f"block_{key}")
+def block(key, title="", note="", fill=False):
+    """A white part of the page about one topic, for use in a with statement. Its container key is block_ and the key.
+
+    fill makes it as tall as its column, so that blocks side by side end level.
+    """
+    frame = st.container(border=True, key=f"block_{key}", height="stretch" if fill else "content")
     with frame:
         heading(key, title, note)
     return frame
@@ -39,6 +42,11 @@ def explain(term):
 def explain_column(column):
     """Like explain, by the name of a column in the scan table, such as forwardPE."""
     return next((field.about for field in scans.FIELDS.values() if field.column == column), "")
+
+
+def metric_words(names, title="What these words mean"):
+    """words for metrics that scan_engine.py knows, by name."""
+    words([(name, explain(name)) for name in names], title)
 
 
 def words(pairs, title="What these words mean"):
