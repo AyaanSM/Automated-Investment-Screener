@@ -10,6 +10,7 @@ import browser_store
 import countries
 import country_choice
 import ownership_engine as ownership
+import scans_view
 import tool_data as data
 from today_view import with_live_prices
 
@@ -107,12 +108,16 @@ def draw_list(table, tickers):
     table, age = with_live_prices(table.loc[tickers])
     names = ["Price", "1-day return", "1-month return", "1-year return", "Below 52-week high", "Forward P/E", "Red flags"]
     with blocks.block("list", "Your stocks", "Click a row to open that stock's page."):
-        data.stock_table(table, names, "watch_rows", height=36 * (min(len(tickers), 15) + 1) + 3)
-        st.caption(f"{age} The longer returns run through the last saved close.")
-        blocks.metric_words(names)
+        def draw_overview(left):
+            data.stock_table(table.loc[left], names, "watch_rows")
+            st.caption(f"{age} The longer returns run through the last saved close.")
+            blocks.metric_words(names)
+
+        scans_view.draw_own(table, "watchlist", draw_overview, data.load("prices"))
 
 
-def draw_watchlist():
+def draw_watchlist(colors):
+    scans_view.draw_style(colors)
     intro = blocks.block("intro")
     with intro:
         data.page_title("Watchlist", "Your stocks, and what's new about them.")

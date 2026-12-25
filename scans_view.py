@@ -171,14 +171,14 @@ def draw_style(colors):
 .st-key-sc_kind, .st-key-sc_kind > div {{width: 100% !important;}}
 
 /* Filters stay in one line that wraps, and column sets look like tabs that scroll sideways on a phone */
-.st-key-sc_columns, .st-key-sc_columns > div {{width: 100% !important;}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] {{flex-wrap: nowrap; overflow-x: auto; width: 100%; gap: 1.5rem; scrollbar-width: none;
+[class*="st-key-sc_columns"], [class*="st-key-sc_columns"] > div {{width: 100% !important;}}
+:is([class*="st-key-sc_columns"], .st-key-sc_kind) [role="radiogroup"] {{flex-wrap: nowrap; overflow-x: auto; width: 100%; gap: 1.5rem; scrollbar-width: none;
   border-bottom: 1px solid {line};}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button {{flex: none; background: none; border: 0; border-bottom: 2px solid transparent;
+:is([class*="st-key-sc_columns"], .st-key-sc_kind) [role="radiogroup"] button {{flex: none; background: none; border: 0; border-bottom: 2px solid transparent;
   border-radius: 0; margin: 0; padding: .5rem 0 .6rem; color: {muted};}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button p {{font-size: var(--text); font-weight: 500;}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button:hover {{color: {ink};}}
-:is(.st-key-sc_columns, .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] {{background: none !important; color: {ink}; border-bottom-color: {accent};}}
+:is([class*="st-key-sc_columns"], .st-key-sc_kind) [role="radiogroup"] button p {{font-size: var(--text); font-weight: 500;}}
+:is([class*="st-key-sc_columns"], .st-key-sc_kind) [role="radiogroup"] button:hover {{color: {ink};}}
+:is([class*="st-key-sc_columns"], .st-key-sc_kind) [role="radiogroup"] button[aria-checked="true"] {{background: none !important; color: {ink}; border-bottom-color: {accent};}}
 
 .sc-note + .sc-tags {{margin-top: .5rem;}}
 .sc-tags {{display: flex; flex-wrap: wrap; gap: .35rem;}}
@@ -188,6 +188,9 @@ def draw_style(colors):
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 .sc-card .sc-tags span.sc-more {{flex: none;}}
 @media (max-width: 640px) {{
+  /* Over a visitor's own list, the filters stay one row that slides sideways */
+  [class*="st-key-sc-filters-"] {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
+  [class*="st-key-sc-filters-"] > div {{flex: none;}}
   .sc-facts {{grid-template-columns: 1fr; gap: .4rem;}}
   .sc-facts > div {{padding: .55rem .8rem;}}
   .sc-facts :is(b, span) {{display: inline; font-size: var(--text);}}
@@ -490,6 +493,8 @@ def draw_beat(table):
 def _filter_choice(label, options, key, several=False):
     """A quiet button that opens a choice. Its text shows what is chosen."""
     chosen = st.session_state.get(key)
+    if several and chosen and not set(chosen) <= set(options):  # the list has changed since, so a choice may be gone
+        chosen = st.session_state[key] = [name for name in chosen if name in options]
     if several and chosen:
         label = chosen[0] if len(chosen) == 1 else f"{label}: {len(chosen)}"
     elif chosen:
@@ -500,7 +505,7 @@ def _filter_choice(label, options, key, several=False):
         return st.pills("Show only", options, key=key, label_visibility="collapsed")
 
 
-def _narrow(found, name):
+def narrow(found, name):
     """Filters above a result table. Each lists only what the results contain."""
     keep = pd.Series(True, index=found.index)
     chosen = _filter_choice("Sector", sorted(found["sector"].dropna().unique()), f"sc_sector_{name}", True)
@@ -578,14 +583,14 @@ def _download(shown, name, place=st):
     )
 
 
-def _choose_columns(columns, sort):
+def choose_columns(columns, sort, key="sc_columns"):
     """Tabs with other sets of columns. The one the list is sorted by always stays in view."""
     known = data.metrics()
     sets = {title: names for title, names in library.COLUMN_SETS.items() if sum(name in known for name in names) >= min(3, len(names))}
-    chosen = st.segmented_control(
-        "Columns", [library.OVERVIEW, *sets, CHARTS], key="sc_columns", required=True, format_func=data.words,
-        default=library.OVERVIEW, label_visibility="collapsed",
-    )
+    options = [library.OVERVIEW, *sets, CHARTS]
+    if st.session_state.get(key) not in options:  # nothing chosen yet, or a set that the other country lacks
+        st.session_state[key] = library.OVERVIEW
+    chosen = st.segmented_control("Columns", options, key=key, required=True, format_func=data.words, label_visibility="collapsed")
     if chosen == library.OVERVIEW:
         return chosen, list(columns)
     names = ["1-year return"] if chosen == CHARTS else [name for name in sets[chosen] if name in known]
@@ -602,6 +607,46 @@ def draw_results(table, found, columns, sort, ascending, unknown, name, ratio=No
                    extra={} if ratio is None else {"Your ratio": (ratio, "%,.3f")})
 
 
+def draw_own(rows, name, draw_overview, prices):
+    """The same filters and tabs over a visitor's own list, in its own order.
+
+    rows is like the scan table. draw_overview gets the tickers that are left and draws the first tab. The
+    other tabs leave out what has no figures for them, and say so.
+    """
+    found = rows
+    if rows["sector"].notna().sum() > 1:
+        with st.container(horizontal=True, gap="small", key=f"sc-filters-{name}"):
+            found = narrow(rows, name)
+    key, last = f"sc_columns_{name}", f"sc_last_columns_{name}"
+    # Streamlit forgets the tab while another page is open, and people come back here after each stock they look at
+    st.session_state.setdefault(key, st.session_state.get(last, library.OVERVIEW))
+    chosen, columns = choose_columns((), None, key)
+    st.session_state[last] = chosen
+    if found.empty:
+        _say("Nothing on your list fits these filters.", "Clear one to see more.")
+        return
+    if len(found) < len(rows):
+        st.caption(f"Showing {len(found)} of {len(rows)}.")
+    if chosen == library.OVERVIEW:
+        draw_overview(list(found.index))
+        return
+    if chosen == CHARTS:
+        known = pd.Series([ticker in prices and prices[ticker].count() > 1 for ticker in found.index], index=found.index)
+    else:
+        known = pd.concat([scans.in_units(found, column) for column in columns], axis=1).notna().any(axis=1)
+    shown, absent = found[known], list(found.index[~known])
+    if shown.empty:
+        _say("We have no figures of this kind for these.", "They describe companies, so funds and custom holdings have none." if chosen != CHARTS else "")
+        return
+    if chosen == CHARTS:
+        data.chart_table(shown, columns, f"own_{name}_charts", prices)
+    else:
+        data.stock_table(shown, columns, f"own_{name}_{chosen}")
+    if absent:
+        st.caption(f"Not in this tab, because we have no such figures: {', '.join(map(countries.short, absent))}.".replace("$", "\\$"))
+    blocks.metric_words(columns, "What the columns mean")
+
+
 def draw_found(table, found, columns, sort, ascending, name, order=None, unknown=0, extra=None, lead=None, words=()):
     """Filters, sets of columns, the stocks and a download. Strategies uses it too, so both pages work the same.
 
@@ -609,8 +654,8 @@ def draw_found(table, found, columns, sort, ascending, name, order=None, unknown
     in tool_data.stock_table, with extra only in the overview. words explains them.
     """
     with st.container(horizontal=True, gap="small"):
-        found = _narrow(found, name)
-    chosen, columns = _choose_columns(columns, sort)
+        found = narrow(found, name)
+    chosen, columns = choose_columns(columns, sort)
     if found.empty:
         _say("No stocks are left after the filters.", "Clear one to see some.")
         return

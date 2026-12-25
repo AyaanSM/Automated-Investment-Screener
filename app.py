@@ -240,7 +240,7 @@ def funds_page():
 
 
 def watchlist_page():
-    draw_watchlist()
+    draw_watchlist(COLORS)
 
 
 def owners_page():

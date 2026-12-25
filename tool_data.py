@@ -136,6 +136,37 @@ def _table(modified, today, code):
 
 
 @st.cache_data(show_spinner=False)
+def _fund_rows(modified, code):
+    """What prices alone say about each fund, in the columns of the scan table."""
+    country = countries.named(code)
+    prices, monthly, listed = load("funds", country), load("fund_monthly", country), load("fund_list", country)
+    names = indian_markets.FUNDS if country is countries.INDIA else dict(zip(listed.get("ticker", []), listed.get("name", [])))
+    if country.benchmark not in prices or not names:
+        return pd.DataFrame()
+    if monthly.empty:  # a country without a fund list keeps its market fund beside the stocks
+        monthly = load("monthly", country).reindex(columns=prices.columns)
+    market = prices[country.benchmark]
+    monthly = monthly.assign(**{relative.BENCHMARK: monthly[country.benchmark]})
+    # Strength is a rank among the stocks, so a fund has none.
+    measured = signals.measure(prices, market).drop(columns="strength")
+    for more in (relative.against_market(prices, monthly, market)[0], relative.steadiness(prices, monthly, market)):
+        measured = measured.join(more[[column for column in more if column not in measured]])
+    return measured.assign(ticker=measured.index, company=measured.index.map(names), sector="Fund")
+
+
+def rows_of(tickers):
+    """The scan table's rows for these tickers, in their order. A fund has only the figures that come from its prices,
+    and a ticker that isn't known here has none."""
+    stocks = scan_table()
+    funds = _fund_rows(tuple(modified(name) for name in ("funds", "fund_monthly", "fund_list", "monthly")), country_choice.current().code)
+    out = stocks.reindex(tickers)
+    held = [ticker for ticker in tickers if ticker in funds.index and ticker not in stocks.index]
+    for column in funds.columns.intersection(out.columns) if held else []:
+        out[column] = out[column].where(~out.index.isin(held), funds[column].reindex(out.index))
+    return out.assign(ticker=out.index)
+
+
+@st.cache_data(show_spinner=False)
 def _race(modified, code):
     """The dates and the market fund's return for each period, the fall it went through, and how often leaders led again."""
     country = countries.named(code)

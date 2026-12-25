@@ -15,6 +15,7 @@ import portfolio_book as book
 import portfolio_editor as editor
 import portfolio_engine as xray
 import portfolio_store as store
+import scans_view
 import site_chart
 import stock_view
 import tables
@@ -370,9 +371,16 @@ def draw_worth(lots, stocks, example, colors, down):
         draw_facts(lots, table, totals, _closes(lots))
     with blocks.block("holdings", "Your holdings", "Click a holding to open its page."):
         funds = store.fund_table()[0]
-        draw_holdings(table, names, {*stocks["ticker"], *funds.index}, colors, down)
-        if table["partlyPaid"].any():
-            st.caption("Where only some purchases have a cost, the gain covers only those.")
+
+        def draw_overview(left):
+            draw_holdings(table.loc[left], names, {*stocks["ticker"], *funds.index}, colors, down)
+            if table.loc[left, "partlyPaid"].any():
+                st.caption("Where only some purchases have a cost, the gain covers only those.")
+
+        rows = data.rows_of(list(table.index))
+        # The same change as in the overview, which follows the market during the day
+        rows["return1d"] = table["change"].fillna(rows["return1d"])
+        scans_view.draw_own(rows, "portfolio", draw_overview, data.load("prices").join(data.load("funds"), suffixes=("", "_fund")))
         st.download_button(
             "Download as CSV", book.write_csv(lots, names, quotes["price"].to_dict()), "my-portfolio.csv", "text/csv", icon=":material/download:",
             type="tertiary", on_click="ignore", help="Upload this file on another device to open the same portfolio there.",
@@ -425,6 +433,7 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
     """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
     down = draw_styles(colors)
     editor.draw_styles(colors)
+    scans_view.draw_style(colors)
     store.restore(stocks)
     if not store.is_ready():  # the browser answers within a moment, and the page runs again
         with blocks.block("start"):
