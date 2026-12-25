@@ -18,6 +18,7 @@ import scans_view
 import screener_engine as engine
 import site_chart
 import strategy_test
+import tables
 import tool_data
 from forensic_view import draw_red_flags, flag_labels
 from look import svg_image
@@ -687,17 +688,14 @@ def draw_correlation(passing, matrix, pairs, c):
         cells, zmin=0, zmax=1, aspect="auto", height=540,
         color_continuous_scale=[c["surface"], c["heat"]], labels={"color": "Correlation"},
     )
+    # The numbers are drawn by the browser, which also picks a color that shows on each cell. As annotations, 90 of them
+    # took longer than the rest of the page.
     figure.update_traces(
-        xgap=2, ygap=2, hoverongaps=False, hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>"
+        xgap=2, ygap=2, hoverongaps=False, hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>",
+        texttemplate="%{z:.2f}", textfont={"size": 9 if tables.on_phone() else 12},
     )
-    for row in cells.index:
-        for column in cells.columns:
-            value = cells.at[row, column]
-            if pd.notna(value):
-                color = "#ffffff" if value > 0.5 else c["ink"]
-                figure.add_annotation(
-                    x=column, y=row, text=f"{value:.2f}", showarrow=False, font={"color": color, "size": 12}
-                )
+    if tables.on_phone():  # every cell holds its number, so the scale gives its room to them
+        figure.update_layout(coloraxis_showscale=False)
     figure.update_xaxes(title=None, side="top", showgrid=False, ticks="")
     figure.update_yaxes(title=None, showgrid=False, ticks="")
     figure.update_layout(margin={"t": 30, "b": 10, "l": 10, "r": 10}, plot_bgcolor="rgba(0,0,0,0)")

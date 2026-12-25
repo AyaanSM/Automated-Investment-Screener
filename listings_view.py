@@ -5,6 +5,7 @@ import streamlit as st
 
 import blocks
 import listings_engine as listings
+import tables
 import tool_data as data
 
 NEW, COMING = "Past year", "Expected soon"
@@ -49,7 +50,7 @@ def draw_new(known):
         "Below high": found["belowHigh"] * 100, "Size": found["marketCap"] / 1e6,
     })
     number = st.column_config.NumberColumn
-    st.dataframe(
+    tables.draw(
         shown, hide_index=True, row_height=36, height=36 * (min(len(shown), 12) + 1) + 3, placeholder="n/a", key="listing_rows",
         on_select=lambda: open_known(shown, "listing_rows", known), selection_mode="single-cell",
         column_config={
@@ -73,7 +74,7 @@ def draw_coming():
     if coming.empty:
         st.info("The calendar has no new companies for the coming weeks.")
         return
-    st.dataframe(
+    tables.draw(
         pd.DataFrame({"Expected": pd.to_datetime(coming["date"]), "Ticker": coming["ticker"], "Company": coming["company"], "Exchange": coming["exchange"]}),
         hide_index=True, row_height=36, column_config={"Expected": st.column_config.DateColumn(format="ddd, MMM D")},
     )

@@ -6,6 +6,7 @@ import streamlit as st
 
 import blocks
 import funds_engine as funds
+import tables
 import tool_data as data
 
 KINDS = ["ETFs and mutual funds", "ETF", "Mutual fund"]
@@ -24,7 +25,7 @@ def fund_table(table, key, extra=None):
         "1 year": percent("return1y"), "5 years": percent("return5y"), "10 years": percent("return10y"),
         "Worst fall": percent("worstFall"), "Cost": percent("expenseRatio", 3), "Pays": percent("yield"), "Size": table["assets"] / 1e9,
     })
-    event = st.dataframe(
+    event = tables.draw(
         shown, hide_index=True, row_height=36, height=36 * (min(len(shown), 12) + 1) + 3, placeholder="n/a", key=key,
         on_select="rerun", selection_mode="single-cell", column_config={
             "Ticker": st.column_config.TextColumn(width=70), "Fund": st.column_config.TextColumn(width=250),
@@ -50,7 +51,7 @@ def draw_fund(row, holdings, colors):
     with left:
         st.markdown(f"**Largest holdings, {inside['weight'].sum():.0%} of the fund**" if len(inside) else "**Largest holdings**")
         if len(inside):
-            st.dataframe(
+            tables.draw(
                 pd.DataFrame({"Holding": inside["ticker"], "Share": inside["weight"] * 100}), hide_index=True, row_height=36,
                 column_config={"Share": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=max(inside["weight"].max() * 100, 1))},
             )

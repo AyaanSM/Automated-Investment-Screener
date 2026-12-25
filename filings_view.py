@@ -5,6 +5,7 @@ import streamlit as st
 
 import blocks
 import filings_engine as filings
+import tables
 import tool_data as data
 
 MOST_ROWS = 1000
@@ -86,7 +87,7 @@ def draw_filings(table, listed):
         return
     shown = chosen.head(MOST_ROWS)
     st.markdown(f"**{len(chosen):,} filings**" + (f", newest {MOST_ROWS:,} shown" if len(chosen) > MOST_ROWS else ""))
-    st.dataframe(
+    tables.draw(
         pd.DataFrame({
             "Filed": pd.to_datetime(shown["filed"]), "Ticker": shown["ticker"], "Company": shown["ticker"].map(table["company"]),
             "About": shown["topic"], "Also": shown["alsoAbout"].fillna(""), "Form": shown["form"], "Read it": shown["url"],

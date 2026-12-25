@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 import forensic_checks as forensic
+import tables
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 FLAGS_FILE = DATA_DIR / "forensic_flags.csv"
@@ -148,7 +149,7 @@ def draw_red_flags(passing, top):
         "What the filings show": shown["detail"], "Since": pd.to_datetime(shown["since"]),
     }).sort_values(["Since", "Ticker"], ascending=[False, True])
     text = st.column_config.TextColumn
-    st.dataframe(table, hide_index=True, height=420, column_config={
+    tables.draw(table, hide_index=True, height=420, column_config={
         "Ticker": text(width=65), "Severity": text(width=75), "Red flag": text(width=270),
         "What the filings show": text(width=480),
         "Since": st.column_config.DateColumn(

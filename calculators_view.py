@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
+import tables
 import tool_data as data
 import valuation
 
@@ -139,7 +140,7 @@ def draw_margins(table):
 
 def draw_grid(title, rows, columns, measure, corner, name):
     st.markdown(f"**{title}**")
-    st.dataframe(
+    tables.draw(
         pd.DataFrame({corner: [f"{row:.1%}" for row in rows], **{name(column): [f"{measure(row, column):+.1%}" for row in rows] for column in columns}}),
         hide_index=True, row_height=36,
     )

@@ -5,6 +5,7 @@ import streamlit as st
 
 import blocks
 import scan_engine as scans
+import tables
 import tool_data as data
 
 MOST = 10
@@ -100,7 +101,7 @@ def draw_compare(colors):
         shown, best = side_by_side(table, tickers, section)
         bold = f"color: {colors['accent']}; font-weight: 700"
         styled = shown.style.apply(lambda row: [bold if t == best[shown.index.get_loc(row.name)] else "" for t in shown.columns], axis=1)
-        st.dataframe(styled, row_height=36, height=36 * (len(shown) + 1) + 3, column_config={
+        tables.draw(styled, row_height=36, height=36 * (len(shown) + 1) + 3, column_config={
             "Metric": st.column_config.TextColumn(width=190), **{t: st.column_config.TextColumn(help=table.at[t, "company"]) for t in tickers},
         })
         blocks.metric_words(SECTIONS[section])

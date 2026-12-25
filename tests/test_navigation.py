@@ -60,3 +60,12 @@ def test_search_takes_only_what_it_offered(monkeypatch):
 
 def test_landing_page_screens_exist():
     assert set(landing_view.POPULAR_SCREENS) <= set(scan_library.SCANS)
+
+
+def test_the_page_script_names_parts_that_exist():
+    """search_box/page.js finds these by their keys, so renaming one would quietly switch its help off."""
+    script = (ROOT / "search_box" / "page.js").read_text()
+    code = "".join(path.read_text() for path in ROOT.glob("*.py"))
+    keys = set(re.findall(r"\.st-key-([\w-]+)", script))
+    assert keys == {"menu", "full_menu", "more", "all_pages", "portfolio_save"}
+    assert all(f'key="{key}"' in code for key in keys)
