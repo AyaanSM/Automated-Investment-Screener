@@ -17,6 +17,7 @@ import tool_data as data
 from today_view import REDRAW_EVERY, bar_today, price_now
 
 MOST_CHOSEN = 4
+NOT_DOLLARS = {*chart_symbols.INDEXES, "DX-Y.NYB", "JPY=X"}
 SHORT_NAMES = {
     "^GSPC": "S&P 500", "^DJI": "Dow Jones", "^IXIC": "Nasdaq", "^NDX": "Nasdaq 100", "^RUT": "Russell 2000", "^VIX": "VIX", "^TNX": "10-year yield",
     "^FVX": "5-year yield", "DX-Y.NYB": "US dollar", "EURUSD=X": "Euro", "GBPUSD=X": "British pound", "JPY=X": "Japanese yen", "BTC-USD": "Bitcoin",
@@ -50,14 +51,18 @@ def _dark():
     return st.context.theme.type == "dark"
 
 
+def _today(symbol, last_day):
+    """Today's bar if it is newer than the last one on file, or None."""
+    today = bar_today(symbol)
+    return {"time": chart_tool.seconds(pd.DatetimeIndex([today[0]]))[0], **today[1]} if today and today[0] > last_day else None
+
+
 @st.fragment(run_every=REDRAW_EVERY)
-def _follow_price(symbol, last_day, key):
-    """Adds today's bar to the chart while the market is open, without sending the rest again."""
-    today, price = bar_today(symbol), price_now(symbol)
-    bar = None
-    if today and today[0] > last_day:
-        bar = {"time": chart_tool.seconds(pd.DatetimeIndex([today[0]]))[0], **today[1]}
-    chart_tool.send_quote(symbol, bar, price[2] if price else "", key)
+def _follow_prices(symbol, last_days, key):
+    """Adds today's prices to the chart while the market is open, without sending the rest again."""
+    bars, price = {other: _today(other, day) for other, day in last_days.items()}, price_now(symbol)
+    others = {other: {"time": bar["time"], "close": bar["close"]} for other, bar in bars.items() if bar and other != symbol}
+    chart_tool.send_quote(symbol, bars[symbol], others, price[2] if price else "", key)
 
 
 def _draw(symbol, colors, key, compared, options, change=None, pick=None):
@@ -78,14 +83,15 @@ def _draw(symbol, colors, key, compared, options, change=None, pick=None):
             pick([other for other in wanted if other in known])
 
     others = {other: _bars(other) for other in compared if other in known and other != symbol}
+    others = {other: bars for other, bars in others.items() if len(bars[0])}
     options = {
         "search": change is not None, "digits": chart_symbols.decimals(symbol), "title": SHORT_NAMES.get(symbol), "labels": SHORT_NAMES, **options,
     }
     chart_tool.draw(
-        symbol, daily, within, {other: bars for other, bars in others.items() if len(bars[0])}, known, [*chart_symbols.FUNDS, *chart_symbols.INDEXES],
+        symbol, daily, within, others, known, [*chart_symbols.FUNDS, *chart_symbols.INDEXES],
         colors, _dark(), options, changed, picked if pick else lambda: _keep_compared(key), key,
     )
-    _follow_price(symbol, daily.index[-1], f"{key}_quote")
+    _follow_prices(symbol, {symbol: daily.index[-1], **{other: bars[0].index[-1] for other, bars in others.items()}}, f"{key}_quote")
     return True
 
 

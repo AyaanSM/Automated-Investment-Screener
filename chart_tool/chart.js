@@ -296,6 +296,7 @@ class ChartTool {
     this.options = data.options;
     const saved = this.load(), { store, start } = this.options;
     this.layout = cleanLayout(store ? (saved.pages || {})[store] : saved.layout, cleanLayout(start));
+    if (this.options.only) [this.layout.range, this.layout.period] = ['All', 'D']; // the page chose how far back
     this.drawings = cleanDrawings(saved.drawings);
     this.steps = [];
     this.undone = [];
@@ -306,7 +307,7 @@ class ChartTool {
     registerCompare();
     this.chart = KLine.init(this.canvas, {
       timezone: 'America/New_York', styles: this.styles(), hotkey: { enabled: false }, zoomAnchor: { main: 'cursor', xAxis: 'last_bar' },
-      layout: { barSpaceLimit: { min: 0.6, max: 60 } }, thousandsSeparator: { sign: ',' }, formatter: { formatDate: params => this.dateText(params), formatBigNumber: bigNumber },
+      layout: { barSpaceLimit: { min: 0.05, max: 60 } }, thousandsSeparator: { sign: ',' }, formatter: { formatDate: params => this.dateText(params), formatBigNumber: bigNumber },
     });
     this.chart.setOffsetRightDistance(60);
     this.chart.setDataLoader({
@@ -316,7 +317,7 @@ class ChartTool {
     this.chart.subscribeAction('onVisibleRangeChange', () => this.moveCompareBase());
     this.chart.subscribeAction('onIndicatorTooltipFeatureClick', event => this.removeById((event.indicator || {}).id));
     this.sizes = new ResizeObserver(() => {
-      this.root.classList.toggle('narrow', this.root.clientWidth < 700);
+      this.fit();
       this.chart.resize();
       // The chart measures itself in the next frame
       requestAnimationFrame(() => { if (this.root.isConnected && this.layout.range && !this.moved && this.bars) this.showRange(this.layout.range, false); });
@@ -389,7 +390,9 @@ class ChartTool {
     this.root.classList.remove('waiting');
     this.symbol = data.symbol;
     this.symbolButton.lastChild.textContent = this.title();
+    const began = this.daily && this.daily[0].timestamp;
     this.daily = unpack(data.daily);
+    if (this.options.only && began && began !== this.daily[0].timestamp) [this.layout.range, this.moved] = ['All', false];
     this.intraday = unpack(data.intraday);
     this.others = Object.fromEntries(Object.entries(data.compare).map(([ticker, packed]) => [ticker, {
       daily: unpackCloses(packed.daily), intraday: unpackCloses(packed.intraday),
@@ -399,6 +402,7 @@ class ChartTool {
       this.layout.range = '6M';
     }
     if (this.layout.range && !this.reaches(this.layout.range)) this.layout.range = 'All';
+    this.applyOtherQuotes();
     this.applyQuote();
     if (moved) {
       this.steps = [];
@@ -417,10 +421,27 @@ class ChartTool {
   takeQuote(quote) {
     if (!quote || quote.symbol !== this.symbol) return;
     this.quote = quote;
+    if (this.applyOtherQuotes() && this.compareLines) this.moveCompare();
     if (!this.applyQuote()) return;
     this.makeBars();
     if (PERIODS[this.layout.period].from === 'daily' && this.pushBar && this.bars.length) this.pushBar({ ...this.bars[this.bars.length - 1] });
+    if (this.compareLines) this.moveCompare(); // there may be one bar more now
     this.drawFooter();
+  }
+
+  // Today's price of the compared lines, so that every line ends on the same day
+  applyOtherQuotes() {
+    const quote = this.quote || (window.offherdQuotes || {})[this.symbol];
+    let changed = false;
+    if (!quote || quote.symbol !== this.symbol) return changed;
+    for (const [ticker, { time, close }] of Object.entries(quote.others || {})) {
+      const list = (this.others[ticker] || {}).daily, last = list && list[list.length - 1], timestamp = time * 1000;
+      if (!last || timestamp < last.timestamp || (timestamp === last.timestamp && !last.live)) continue;
+      if (last.live) list.pop();
+      list.push({ timestamp, close, live: true });
+      changed = true;
+    }
+    return changed;
   }
 
   applyQuote() {
@@ -560,6 +581,7 @@ class ChartTool {
 
   drawCompare() {
     this.chart.removeIndicator({ id: 'compare' });
+    this.compareLines = null;
     const tickers = this.layout.compare.filter(ticker => this.others[ticker]);
     if (!tickers.length) return;
     const from = PERIODS[this.layout.period].from, { compared } = this.colors, { rebase, unit, digits } = this.options;
@@ -583,6 +605,13 @@ class ChartTool {
     }, true);
   }
 
+  // A narrow or low chart has its drawing tools in a row on top, as they don't fit beside it
+  fit() {
+    const narrow = this.root.clientWidth < 700;
+    this.root.classList.toggle('narrow', narrow);
+    this.root.classList.toggle('flat', narrow || (this.options.height && this.options.height < 590 && !this.root.classList.contains('full')));
+  }
+
   title() {
     return this.options.title || this.symbol;
   }
@@ -601,6 +630,13 @@ class ChartTool {
     if (!months || months <= 6 || !this.daily.length) return true;
     const shorter = Math.max(...Object.values(RANGES).map(range => range.months || 0).filter(count => count < months));
     return this.daily[this.daily.length - 1].timestamp - this.daily[0].timestamp > shorter / 12 * YEAR;
+  }
+
+  // The compared lines again, after a new price or a new left edge
+  moveCompare() {
+    const from = PERIODS[this.layout.period].from;
+    this.compareLines = this.compareLines.map(({ ticker }) => ({ ticker, closes: alignCloses(this.bars, this.others[ticker][from]) }));
+    this.chart.overrideIndicator({ id: 'compare', name: 'OFFHERD_COMPARE', extendData: { lines: this.compareLines, from: this.compareFrom, rebase: this.options.rebase } });
   }
 
   moveCompareBase() {
@@ -650,7 +686,8 @@ class ChartTool {
     const range = RANGES[name], narrow = this.root.clientWidth < 500;
     let period = narrow && range.narrow ? range.narrow : range.period;
     // A company with a short past gets smaller bars
-    if (range.all && this.daily.length && Date.now() - this.daily[0].timestamp < 21 * YEAR) period = Date.now() - this.daily[0].timestamp < 3 * YEAR ? 'D' : 'W';
+    if (this.options.only) period = this.daily.length > 6000 ? 'W' : 'D'; // days, so that the change shown is from the very first value
+    else if (range.all && this.daily.length && Date.now() - this.daily[0].timestamp < 21 * YEAR) period = Date.now() - this.daily[0].timestamp < 3 * YEAR ? 'D' : 'W';
     if (PERIODS[period].from === 'intraday' && !this.intraday.length) period = 'D';
     if (remember || period !== this.layout.period) this.setPeriod(period, name);
     this.moved = false;
@@ -842,7 +879,7 @@ class ChartTool {
     this.menu = el('div', { class: 'menu', hidden: true });
     this.root = el('div', { class: 'tool', tabindex: -1, onkeydown: event => this.keys(event) }, this.bar, el('div', { class: 'middle' }, this.rail, this.stage), this.footer, this.menu);
     parent.append(this.root);
-    this.root.classList.toggle('narrow', this.root.clientWidth < 700);
+    this.fit();
     this.paint();
   }
 
@@ -871,10 +908,10 @@ class ChartTool {
   }
 
   drawFooter() {
-    const ranges = Object.entries(RANGES).filter(([name, range]) => this.reaches(name) && !(this.options.only && PERIODS[range.period].from === 'intraday')).map(([key, range]) => {
+    const ranges = Object.entries(RANGES).filter(([name, range]) => this.reaches(name) && !(this.options.only && range.days)).map(([key, range]) => {
       const node = this.button(null, range.about, () => this.showRange(key), key);
       node.classList.toggle('on', key === this.layout.range && !this.moved);
-      node.disabled = PERIODS[range.period].from === 'intraday' && !this.intraday.length;
+      node.disabled = Boolean(range.days) && !this.intraday.length; // longer ones can use daily bars
       return node;
     });
     const within = PERIODS[this.layout.period].from === 'intraday', list = within ? this.intraday : this.daily, last = list[list.length - 1];
@@ -1028,6 +1065,7 @@ class ChartTool {
 
   expand() {
     const full = this.root.classList.toggle('full');
+    this.fit();
     this.expandButton.querySelector('.icon').innerHTML = icon(ICONS[full ? 'shrink' : 'expand']);
     const label = full ? 'Back to the page' : 'Fill the window';
     this.expandButton.title = label;

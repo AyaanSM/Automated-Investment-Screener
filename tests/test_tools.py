@@ -195,3 +195,12 @@ def test_the_portfolio_reads_only_sectors_from_the_fund_file():
     inside, _, _ = portfolio_view.load_funds.__wrapped__(None)
     shares = portfolio_engine.sector_exposure(pd.Series({"VFIAX": 1.0}), pd.Series(dtype=object), inside)
     assert shares.sum() == pytest.approx(1, abs=0.02)
+
+
+def test_returns_cover_the_chosen_stretch():
+    days = pd.bdate_range("2006-01-02", "2026-12-24", name="date")
+    long, short = pd.DataFrame({"close": 1.0}, index=days), pd.DataFrame({"close": 2.0}, index=days[-30:])
+    files = {"A": long, "B": short, "C": pd.DataFrame()}
+    table = returns.price_window(["A", "B", "C", "A"], "20 years", files.get)
+    assert list(table) == ["A", "B"] and table.index[0] == pd.Timestamp("2006-12-25") and table["B"].notna().sum() == 30
+    assert len(returns.price_window(["B"], "1 year", files.get)) == 30 and returns.price_window(["C"], "1 year", files.get).empty

@@ -3,11 +3,11 @@
 from pathlib import Path
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 import backtest_engine as backtest
 import blocks
+import site_chart
 import tool_data as data
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -82,22 +82,6 @@ def draw_table(metrics):
     })
 
 
-def draw_lines(frame, styles, y_title, y_format, height):
-    figure = go.Figure()
-    for name in frame:
-        figure.add_scatter(
-            x=frame.index, y=frame[name], name=name, mode="lines", line={"width": 2, **styles[name]},
-            hovertemplate=f"%{{y:{y_format}}}",
-        )
-    figure.update_xaxes(showgrid=False, hoverformat="%b %d, %Y")
-    figure.update_yaxes(title=y_title, tickformat=y_format, zeroline=False)
-    figure.update_layout(
-        height=height, hovermode="x unified", margin={"t": 40, "b": 10, "l": 10, "r": 10},
-        legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"},
-    )
-    st.plotly_chart(figure, key=y_title)
-
-
 def draw_limits(coverage):
     first, last = coverage.iloc[0], coverage.iloc[-1]
     missing = sorted({
@@ -125,7 +109,7 @@ def draw_limits(coverage):
         st.write(", ".join(missing))
 
 
-def draw_backtest(strategies, accent, ink, muted):
+def draw_backtest(strategies, colors):
     """Draw the page. strategies maps each preset name to its filters and weights."""
     try:
         modified = (SNAPSHOTS_FILE.stat().st_mtime_ns, PRICES_FILE.stat().st_mtime_ns)
@@ -158,16 +142,11 @@ def draw_backtest(strategies, accent, ink, muted):
     with blocks.block("chart", "Over the years"):
         chosen = st.selectbox("Strategy to chart", names, key="backtest_preset")
         lines = [chosen, backtest.BENCHMARK, backtest.UNIVERSE]
-        styles = {
-            chosen: {"color": accent, "width": 2.5},
-            backtest.BENCHMARK: {"color": ink},
-            backtest.UNIVERSE: {"color": muted, "dash": "dot"},
-        }
         shown = values[lines]
         st.markdown(f"**Growth of ${STARTING_AMOUNT:,}**")
-        draw_lines(shown * STARTING_AMOUNT, styles, "Portfolio value", "$,.0f", 400)
+        site_chart.lines(shown * STARTING_AMOUNT, colors, "backtest_growth", height=420, digits=0)
         st.markdown("**Drop from the previous high**")
-        draw_lines(backtest.drawdown(shown), styles, "Drawdown", ".0%", 260)
+        site_chart.lines(backtest.drawdown(shown) * 100, colors, "backtest_falls", unit="%", together=False, height=300)
 
     with blocks.block("held", "What the strategy held"):
         picks = results["holdings"][chosen]
