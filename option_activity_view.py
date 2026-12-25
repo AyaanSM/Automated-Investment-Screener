@@ -88,7 +88,7 @@ def _draw_stocks(table, kind):
     found = activity.by_ticker(table)
     calls = table.loc[table["kind"].eq(activity.CALL), "money"].sum() / table["money"].sum()
     with blocks.block("option_stocks", f"{kind} with the most unusual activity", "By money paid. Click a row to open its page."):
-        st.markdown(f"**{calls:.0%} of the money went into calls and {1 - calls:.0%} into puts,** across {len(found):,} {kind.lower()}.")
+        st.markdown(f"**{calls:.0%} of the money went into calls and {1 - calls:.0%} into puts,** across {len(found):,} {kind.lower() if len(found) != 1 else kind.lower()[:-1]}.")
         top = found.head(TOP)
         _draw_table(pd.DataFrame({
             "Ticker": top.index, "Company" if kind == SHARES else "Fund": top["company"].to_numpy(), "Money ($)": top["money"].to_numpy(),

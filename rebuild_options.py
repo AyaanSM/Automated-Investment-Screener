@@ -1,6 +1,6 @@
 """Rebuilds finished days of unusual option activity that were never collected, from each contract's daily volumes at Yahoo.
 
-Usage:  python rebuild_options.py 2026-12-17 2026-12-23    the trading days from the first through the last, in up to an hour
+Usage:  python rebuild_options.py 2026-12-17 2026-12-23    the trading days from the first through the last, in about three hours
 
 Writes  data/option_activity.json.gz, with the rebuilt days added. Publishing it is up to you:
         gh release upload market-data data/option_activity.json.gz --clobber
@@ -13,6 +13,7 @@ that it found in a random sample, 2 shouldn't have been, because Yahoo's volumes
 Also missing: contracts that ended before Yahoo was asked, and ones that few people hold or trade any more.
 """
 
+import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -28,8 +29,11 @@ import option_activity as activity
 
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/"
 CANDIDATES_FILE = source.DATA_DIR.parent / ".cache" / "option_candidates.parquet"
-TRADED, OPEN, OPEN_MONEY = 100, 250, 40_000  # a contract is looked at if it still trades this much, or this much of it is open
-AT_ONCE = 5
+TRADED, OPEN, OPEN_MONEY = 250, 250, 100_000  # a contract is looked at if it still trades this much, or this much of it is open
+PROGRESS_FILE = CANDIDATES_FILE.with_name("option_progress.jsonl")  # what was found so far, so that a second try goes on from there
+AT_ONCE, BATCH = 4, 100
+BATCH_SECONDS = 12  # Yahoo paused us after 50,000 requests in an hour, so this asks for half as many
+PAUSES = (300, 600, 1200, 1800)  # seconds to leave Yahoo alone after a refusal
 EVER = 1_600_000_000  # Yahoo gives daily volumes only between two dates. This is in 2020, before any contract that trades now
 
 
@@ -67,7 +71,8 @@ def candidates(prices):
     low, high = table["ticker"].map(prices.min()), table["ticker"].map(prices.max())
     near = (table["strike"] >= low * (1 - activity.DEEP)).where(table["kind"].eq(activity.CALL), table["strike"] <= high * (1 + activity.DEEP))
     held = table["open"] * table["price"] * activity.SHARES >= OPEN_MONEY
-    return table[near & (held | (table["volume"] >= TRADED))].reset_index(drop=True)
+    money = table[["open", "volume"]].max(axis=1) * table["price"]  # the largest first, as they matter most if Yahoo stops answering
+    return table.loc[money[near & (held | (table["volume"] >= TRADED))].sort_values(ascending=False).index].reset_index(drop=True)
 
 
 def history(symbol):
@@ -88,14 +93,7 @@ def history(symbol):
 
 def found_days(contract, days):
     """(day, row) for each of the days on which a contract traded more than on all days before."""
-    for wait in (5, 30, 120, None):
-        try:
-            past = history(contract["symbol"])
-            break
-        except Exception:
-            if wait is None:
-                raise
-            time.sleep(wait)
+    past = history(contract["symbol"])
     if past is None:
         return []
     before = past["volume"].cumsum().shift(fill_value=0)
@@ -104,6 +102,30 @@ def found_days(contract, days):
                           "time": pd.Timestamp(f"{day} 16:00", tz="America/New_York").timestamp()})
         for day in days if day in past.index and past.at[day, "volume"] > before[day]
     ]
+
+
+def ask_all(contracts, days):
+    """What found_days gives for each batch of contracts. Continues where an earlier try ended."""
+    done = [json.loads(line) for line in PROGRESS_FILE.read_text().splitlines()] if PROGRESS_FILE.exists() else []
+    yield from done
+    with ThreadPoolExecutor(AT_ONCE) as pool, PROGRESS_FILE.open("a") as progress:
+        for start in range(len(done) * BATCH, len(contracts), BATCH):
+            began = time.monotonic()
+            for wait in (*PAUSES, None):
+                try:
+                    found = [item for items in pool.map(lambda contract: found_days(contract, days), contracts[start:start + BATCH]) for item in items]
+                    break
+                except Exception as exc:
+                    print(f"    {type(exc).__name__} at {start:,}, waiting {wait}s", flush=True)
+                    if wait is None:
+                        raise
+                    time.sleep(wait)
+            progress.write(json.dumps(found) + "\n")
+            progress.flush()
+            if start % 5000 == 0:
+                print(f"    {start:,}", flush=True)
+            yield found
+            time.sleep(max(BATCH_SECONDS - (time.monotonic() - began), 0))
 
 
 def rebuild(rows, day, prices, names):
@@ -133,12 +155,9 @@ def main():
     contracts = pd.read_parquet(CANDIDATES_FILE).to_dict("records")
     print(f"Asking for the past of {len(contracts):,} contracts", flush=True)
     rows = {day: [] for day in days}
-    with ThreadPoolExecutor(AT_ONCE) as pool:
-        for number, found in enumerate(pool.map(lambda contract: found_days(contract, days), contracts), 1):
-            for day, row in found:
-                rows[day].append(row)
-            if number % 5000 == 0:
-                print(f"    {number:,}", flush=True)
+    for found in ask_all(contracts, days):
+        for day, row in found:
+            rows[day].append(row)
     book = options.newest_book() or {"sessions": []}
     kept = [day for day in book["sessions"] if day["day"] not in rows]
     for day in days:
