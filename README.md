@@ -205,7 +205,7 @@ Pages beside the screener, reached from the bar at the top.
 - Watchlist: your stocks and what is new about them, kept in your browser by browser_store.py.
 - Accounts: account.py draws the Sign in button, the Account page and the invitation to sign up. Off until the app's secret settings have the keys, see docs/accounts-setup.md. settings.OPEN_PAGES lists the pages that never need an account.
 - Owners: open-market trades by insiders, and a search by investor name.
-- Smart Money: what well-known investors own, what they bought and sold last quarter, and where they agree. The USA's figures come from Form 13F reports to the SEC. They have no short positions, cash or bonds and arrive up to 45 days late. India has no such reports, so data/in/smart_money.csv holds stakes copied by hand from dated news reports. It is incomplete and has to be updated by hand.
+- Smart Investors, a tab of the Screener: what well-known investors own, what they bought and sold in each quarter of the past year, and where they agree. The USA's figures come from Form 13F reports to the SEC. They have no short positions, cash or bonds and arrive up to 45 days late. India has no such reports, so data/in/smart_money.csv holds stakes copied by hand from dated news reports. It is incomplete and has to be updated by hand.
 - Option strategies, under Strategies: what each one does, with an example whose prices come from the Black-Scholes formula, not from real quotes.
 - Results and filings: who reports next, the latest results, and SEC filings by topic.
 - Calculators: the growth a price assumes, value from earnings or margins, and a money-weighted yearly return.

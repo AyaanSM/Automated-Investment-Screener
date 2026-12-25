@@ -89,7 +89,7 @@ nine tenths of the value of the Indian stock market, and the smaller ones whose 
     draw_portfolio_method()
     with st.expander("How the Market Dashboard is measured"):
         st.markdown(indian_market_view.METHOD)
-    with st.expander("Smart Money and option strategies"):
+    with st.expander("Smart Investors and option strategies"):
         st.markdown(smart_money_view.INDIAN_METHOD)
     with st.expander("Limits to know about"):
         st.markdown("""
@@ -225,7 +225,7 @@ Click any row in a table, or use the search at the top of every page. The page h
   doesn't look like a loss.
 - **Your watchlist and your holdings** stay in your own browser. Offherd never receives a copy to keep.
 """)
-    with st.expander("Smart Money and option strategies"):
+    with st.expander("Smart Investors and option strategies"):
         st.markdown(smart_money_view.METHOD)
     with st.expander("Limits to know about"):
         st.markdown(
