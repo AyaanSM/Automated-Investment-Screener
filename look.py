@@ -85,8 +85,6 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 16rem;}}
 .st-key-top_bar > * {{width: auto; flex: 0 0 auto;}}
 .st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 400px; min-width: 0;}}
-.st-key-search .react-aria-ComboBox > div {{height: 2.95rem;}}
-.st-key-search input {{height: 100%; font-size: 1.08rem;}}
 .st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
 .st-key-logo a {{padding: 0; background: none; gap: .5rem;}}
 .st-key-logo a::before {{content: ""; width: 36px; height: 36px; background: url("{logo_url}") center / contain no-repeat;}}
@@ -172,9 +170,13 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
   [data-baseweb="tab-border"]) {{display: none;}}
 
 /* With less room, the menu holds every page and the direct links go */
-@media (max-width: 1080px) {{
+@media (max-width: 1180px) {{
   .st-key-top_bar > :has(> .st-key-main_pages) {{display: none;}}
   .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: auto;}}
+}}
+@media (max-width: 1370px) {{ /* the owner's extra buttons take their share */
+  body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar > :has(> .st-key-main_pages) {{display: none;}}
+  body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: auto;}}
 }}
 @media (max-width: 640px) {{
   .block-container {{padding: 6.1rem 1.1rem 3rem;}}
