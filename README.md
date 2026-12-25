@@ -160,6 +160,7 @@ Click a stock in any table, or search for it, to see its page of framed blocks, 
 
 - company_history.py: finds fiscal years and total revenue in SEC filings (no UI, no network)
 - statements.py: every line of the statements, by year and by quarter, adjusted for splits (no UI, no network)
+- company_ratios.py: the ratios by year on a company's page, with the same definitions as the chart (no UI, no network)
 - statement_tables.py: turns them into tables, growth rates, pros and cons, and multiples over time (no UI, no network)
 - fetch_statements.py: runs statements.py on every stock and writes data/statements.parquet
 - stock_facts.py: valuation, capital, returns and analyst estimates for the key number cards (no UI, no network)

@@ -41,6 +41,8 @@ def test_measures_from_the_reports():
     assert first["revenue"] == 1e9 and first["grossProfit"] == 4e8 and first["ebitda"] == 2.5e8 and first["freeCash"] == 1.2e8
     assert first["grossMargin"] == 0.4 and first["netMargin"] == 0.1 and first["roe"] == 0.2 and first["debtToEquity"] == 0.5
     assert first["bookPerShare"] == 10 and first["dividendPerShare"] == 0.4 and first["shares"] == 5e7 and first["currentRatio"] == 1.5
+    assert first["interestCover"] == 20 and first["netDebtToEbitda"] == 0.6 and first["assetTurnover"] == 0.5 and first["equityToAssets"] == 0.25
+    assert first["freeCashMargin"] == 0.12 and first["cashFromProfit"] == 1.8 and first["payout"] == 0.2 and first["freeCashPerShare"] == 2.4
     assert not yearly["latest"] and len(yearly["t"]) == 8
 
 
@@ -63,7 +65,7 @@ def test_values_without_a_meaning_are_left_out():
     assert "pe" not in values["monthly"]["values"] and "peg" not in values["monthly"]["values"]
     assert values["yearly"]["values"]["eps"][0] == -2
     bank = fundamentals.trends(company(bank=True), closes())["yearly"]["values"]
-    assert not {"freeCash", "grossMargin", "ebitda", "debtToEquity", "currentRatio"} & set(bank) and "roe" in bank
+    assert not {"freeCash", "grossMargin", "ebitda", "debtToEquity", "currentRatio", "interestCover", "cashFromProfit"} & set(bank) and "roe" in bank
     assert fundamentals.trends(company().head(0), closes()) is None
     json.dumps(values, allow_nan=False)
 

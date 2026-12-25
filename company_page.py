@@ -20,6 +20,7 @@ import streamlit as st
 import blocks
 import browser_store
 import company_news
+import company_ratios
 import scan_engine as scans
 import site_chart
 import stock_detail as detail
@@ -58,10 +59,6 @@ PLAIN_ROWS = {  # what a line in a statement means, where statement_tables.py ha
     "Cash from Operating Activity": "Cash the business itself brought in",
     "Cash from Investing Activity": "Cash spent on or raised from equipment, companies and investments",
     "Cash from Financing Activity": "Cash raised from or returned to lenders and shareholders",
-    "ROE %": "Yearly profit as a share of the owners' money in the business",
-    "Return on assets %": "Yearly profit as a share of everything the company owns",
-    "Equity to assets %": "Share of the company paid for with the owners' money. Higher is safer",
-    "Loans to deposits %": "How much of its customers' deposits a bank has lent out",
     "Spent on buybacks": "Cash used to buy its own shares, so that fewer remain",
     "Paid as dividends": "Cash paid out to shareholders",
 }
@@ -73,6 +70,8 @@ ANNOUNCEMENT_DAYS = 90  # how far back the company's own filings can fill up a s
 CHART_HEIGHT = 480
 SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Beta", "Volatility")  # already among the key numbers
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
+INVESTED = 10_000  # the example amount under Historical returns
+MARKET = "S&P 500"
 
 
 # ---------------------------------------------------------------- data
@@ -114,32 +113,32 @@ def _style(c):
       box-shadow: 0 0 0 100vmax {c["surface"]}; clip-path: inset(0 -100vmax);}}
     .st-key-co_bar > :has(.co-nav) {{min-width: 0; flex: 1 1 0;}}
     .co-nav {{display: flex; overflow-x: auto; scrollbar-width: none; height: 44px;}}
-    .co-nav a {{flex: none; padding: 10px 14px 8px; font-size: 15px; font-weight: 500; line-height: 24px; color: {c["soft"]}; text-decoration: none; border-bottom: 2px solid transparent;}}
+    .co-nav a {{flex: none; padding: 10px 14px 8px; font-size: var(--bar-text); font-weight: 500; line-height: 24px; color: {c["soft"]}; text-decoration: none; border-bottom: 2px solid transparent;}}
     .co-nav a:hover {{color: {c["ink"]};}}
-    .co-nav a.on {{color: {c["accent"]}; font-weight: 600; border-color: {c["accent"]};}}
+    .co-nav a.on {{color: {c["accent"]}; border-color: {c["accent"]};}}
     .st-key-co_bar button {{min-height: 44px; height: 44px; padding: 0 0 0 12px;}}
-    .st-key-co_bar button p {{font-size: 15px;}}
+    .st-key-co_bar button p {{font-size: var(--text);}}
 
     /* Blocks */
     .st-key-company [class*="st-key-block_"] {{padding: 18px 24px; gap: 10px;}}
     .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(var(--bar) + 72px);}}
-    .st-key-company .block-title {{font-size: 20px; line-height: 28px;}}
-    .st-key-company .block-note {{font-size: 15px; line-height: 22px; margin: 0; max-width: none;}}
+    .st-key-company .block-title {{font-size: var(--block-title); line-height: 26px;}}
+    .st-key-company .block-note {{font-size: var(--text); line-height: 22px; margin: 0; max-width: none;}}
     .co-overview {{display: grid; grid-template-columns: 1fr 340px; gap: 8px 56px; align-items: center;}}
-    .co-short {{font-size: 16px; line-height: 25px; margin: 0; color: {c["ink"]};}}
-    .co-note {{color: {c["muted"]}; font-size: 15px; line-height: 23px; margin: 8px 0 0;}}
+    .co-short {{font-size: var(--text); line-height: 25px; margin: 0; color: {c["ink"]};}}
+    .co-note {{color: {c["muted"]}; font-size: var(--text); line-height: 23px; margin: 8px 0 0;}}
 
     /* The top block */
     .st-key-block_top > [data-testid="stHorizontalBlock"]:first-child {{align-items: flex-start;}}
     .co-top {{display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px;}}
-    .co-top h1 {{font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 40px; margin: 0; padding: 0; color: {c["ink"]};}}
-    .co-price b {{font-size: 28px; font-weight: 600; letter-spacing: -.01em; line-height: 34px; margin-right: 8px;}}
-    .co-price span {{font-size: 18px; font-weight: 600; color: {c["muted"]};}}
+    .co-top h1 {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.02em; line-height: 1.25; margin: 0; padding: 0; color: {c["ink"]};}}
+    .co-price b {{font-size: var(--number); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; margin-right: 8px;}}
+    .co-price span {{font-size: var(--block-title); font-weight: 500; color: {c["muted"]};}}
     .co-price span.up {{color: {c["accent"]};}}
     .co-price span.down {{color: {down};}}
-    .co-price small {{display: block; font-size: 14px; line-height: 20px; color: {c["muted"]};}}
-    .co-links {{display: flex; flex-wrap: wrap; gap: 4px 36px; font-size: 16px; font-weight: 500; line-height: 28px; color: {c["muted"]};}}
-    .co-links a, .co-doc a, .co-sub a {{color: {c["accent"]}; text-decoration: none;}}
+    .co-price small {{display: block; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
+    .co-links {{display: flex; flex-wrap: wrap; gap: 4px 36px; font-size: var(--text); font-weight: 500; line-height: 28px; color: {c["muted"]};}}
+    .co-links a, .co-doc a, .co-sub a {{color: {c["link"]}; text-decoration: none;}}
     .co-links a:hover, .co-doc a:hover, .co-sub a:hover {{text-decoration: underline;}}
     /* The watchlist's hidden link to the browser takes no room between the buttons */
     .st-key-stock_actions {{gap: 8px; flex-wrap: nowrap;}}
@@ -147,39 +146,52 @@ def _style(c):
     .st-key-stock_actions button {{min-height: 44px; padding: 10px 16px;}}
     .st-key-stock_actions button p {{white-space: nowrap;}}
     .co-ratios {{display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px 24px; margin: 0 !important; padding: 0 !important; list-style: none;}}
-    .co-ratios li {{margin: 0; min-width: 0; font-size: 14px; line-height: 20px; color: {c["muted"]};}}
-    .co-ratios b {{display: block; font-size: 18px; font-weight: 600; line-height: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
+    .co-ratios li {{margin: 0; min-width: 0; font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
+    .co-ratios b {{display: block; font-size: var(--block-title); font-weight: 500; line-height: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
     .co-ratios b u {{font-weight: 400; text-decoration: none; color: {c["soft"]};}}
-    .co-kin {{display: flex; flex-wrap: wrap; gap: 4px 40px; font-size: 15px; line-height: 24px; padding-top: 10px; border-top: 1px solid {c["rule"]}; color: {c["muted"]};}}
+    .co-kin {{display: flex; flex-wrap: wrap; gap: 4px 40px; font-size: var(--text); line-height: 24px; padding-top: 10px; border-top: 1px solid {c["rule"]}; color: {c["muted"]};}}
     .co-kin b {{font-weight: 500; margin-left: 8px; color: {c["ink"]};}}
-    .co-kin a {{color: {c["accent"]}; text-decoration: none; margin-left: 10px; font-weight: 500;}}
+    .co-kin a {{color: {c["link"]}; text-decoration: none; margin-left: 10px; font-weight: 500;}}
     .co-kin a:hover {{text-decoration: underline;}}
-    .co-about p {{font-size: 16px; line-height: 25px; margin: 0; color: {c["ink"]};}}
-    .co-about p.co-credit {{font-size: 14px; line-height: 20px; margin-top: 2px; color: {c["muted"]};}}
-    .co-about :is(p, dd) a, .co-credit a {{color: {c["accent"]}; text-decoration: none;}}
+    .co-about p {{font-size: var(--text); line-height: 25px; margin: 0; color: {c["ink"]};}}
+    .co-about p.co-credit {{font-size: var(--small); line-height: 20px; margin-top: 2px; color: {c["muted"]};}}
+    .co-about :is(p, dd) a, .co-credit a {{color: {c["link"]}; text-decoration: none;}}
     .co-about :is(p, dd) a:hover, .co-credit a:hover {{text-decoration: underline;}}
     .co-about dl {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 24px; margin: 14px 0 0 !important; padding: 12px 0 0; border-top: 1px solid {c["rule"]};}}
-    .co-about dt {{font-size: 14px; font-weight: 400; line-height: 20px; color: {c["muted"]};}}
-    .co-about dd {{margin: 0; font-size: 16px; font-weight: 500; line-height: 22px; color: {c["ink"]};}}
+    .co-about dt {{font-size: var(--table); font-weight: 400; line-height: 20px; color: {c["muted"]};}}
+    .co-about dd {{margin: 0; font-size: var(--text); font-weight: 500; line-height: 22px; color: {c["ink"]};}}
 
     /* The cards with key numbers */
     .co-cards {{display: grid; grid-template-columns: 7fr 7fr 10fr; gap: 16px;}}
     .co-card {{background: {c["surface"]}; border: 1px solid {c["line"]}; border-radius: 16px; padding: 16px 24px 10px; min-width: 0;}}
-    .co-card h3, .co-returns h3 {{font-size: 18px; font-weight: 600; line-height: 26px; margin: 0 0 4px; padding: 0; color: {c["ink"]};}}
+    .co-card h3, .co-returns h3 {{font-size: var(--block-title); font-weight: 600; line-height: 26px; margin: 0 0 4px; padding: 0; color: {c["ink"]};}}
+    .co-returns h3 {{font-size: var(--text); line-height: 22px;}}
     .co-numbers {{overflow-x: auto; scrollbar-width: thin;}}
     :is(.co-card, .co-returns) table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
-    :is(.co-card, .co-returns) :is(th, td) {{padding: 7px 0 7px 12px; border: 0; border-top: 1px solid {c["rule"]}; font-size: 16px; line-height: 22px; text-align: right; font-weight: 500; white-space: nowrap; color: {c["ink"]};}}
+    :is(.co-card, .co-returns) :is(th, td) {{padding: 7px 0 7px 12px; border: 0; border-top: 1px solid {c["rule"]}; font-size: var(--table); line-height: 20px; text-align: right; font-weight: 400; white-space: nowrap; color: {c["ink"]};}}
     :is(.co-card, .co-returns) :is(th, td):first-child {{text-align: left; padding-left: 0; font-weight: 400; color: {c["muted"]};}}
-    :is(.co-card, .co-returns) thead th {{border-top: 0; vertical-align: bottom; font-size: 15px; padding-top: 4px; color: {c["muted"]};}}
-    :is(.co-card, .co-returns) thead small {{display: block; font-size: 13px; line-height: 16px; font-weight: 400;}}
+    :is(.co-card, .co-returns) thead th {{border-top: 0; vertical-align: bottom; font-size: var(--small); padding-top: 4px; color: {c["muted"]};}}
+    :is(.co-card, .co-returns) thead small {{display: block; font-size: var(--small); line-height: 16px; font-weight: 400;}}
     :is(.co-card, .co-returns) tr.sub th:first-child {{padding-left: 14px;}}
     :is(.co-card, .co-returns) td.up {{color: {c["accent"]};}}
     :is(.co-card, .co-returns) td.down {{color: {down};}}
     :is(.co-card, .co-returns) td.none {{font-weight: 400; color: {c["soft"]};}}
-    :is(.co-card, .co-returns) p {{font-size: 14px; line-height: 20px; margin: 8px 0 4px; color: {c["muted"]};}}
+    :is(.co-card, .co-returns) p {{font-size: var(--small); line-height: 20px; margin: 8px 0 4px; color: {c["muted"]};}}
     .co-returns {{display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px 56px;}}
     .co-returns > .all {{grid-column: 1 / -1;}}
-    .co-range {{ font-size: 14px; line-height: 20px; color: {c["muted"]};}}
+    .co-returns .key {{display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; background: {c["accent"]};}}
+    .co-returns .key.market {{background: {c["soft"]};}}
+    /* Bars above a table's figures: --z is where zero lies, and --a and --b are the two ends of a bar, all from the top */
+    .co-returns tr.bars > * {{border-top: 0; padding-top: 6px; padding-bottom: 6px;}}
+    .co-returns tr.bars td > div {{position: relative; height: 72px;}}
+    .co-returns tr.bars td > div::before {{content: ""; position: absolute; left: -12px; right: 0; top: var(--z); border-top: 1px solid {c["soft"]};}}
+    .co-returns tr.bars i {{position: absolute; right: 18px; width: 14px; top: var(--a); bottom: calc(100% - var(--b)); min-height: 1px; background: {c["accent"]}; border-radius: 3px 3px 0 0;}}
+    .co-returns tr.bars i.market {{right: 2px; background: {c["soft"]};}}
+    .co-returns tr.bars i.below {{border-radius: 0 0 3px 3px;}}
+    .co-tiles {{display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1.2fr; gap: 14px 24px; margin: 0 0 16px;}}
+    .co-tiles div {{font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
+    .co-tiles b {{display: block; font-size: var(--block-title); line-height: 26px; font-weight: 500; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
+    .co-range {{ font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
     .co-range > div {{display: flex; justify-content: space-between;}}
     .co-range i {{display: block; position: relative; height: 6px; border-radius: 3px; margin: 7px 0 6px; background: linear-gradient(to right, {c["accent"]} var(--at), {c["rule"]} var(--at));}}
     .co-range i::after {{content: ""; position: absolute; left: var(--at); top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); background: {c["accent"]}; border: 3px solid {c["surface"]}; box-sizing: content-box;}}
@@ -188,38 +200,45 @@ def _style(c):
     .co-news {{list-style: none; margin: 0 !important; padding: 0 !important;}}
     .co-news li {{margin: 0; padding: 9px 0; border-top: 1px solid {c["rule"]};}}
     .co-news li:first-child {{border-top: 0; padding-top: 2px;}}
-    .co-news a {{font-size: 16px; font-weight: 500; line-height: 23px; color: {c["ink"]}; text-decoration: none;}}
-    .co-news a:hover {{color: {c["accent"]}; text-decoration: underline;}}
-    .co-news small {{display: block; font-size: 14px; line-height: 20px; margin-top: 1px; color: {c["muted"]};}}
-
-    /* The chart's switches */
+    .co-news a {{font-size: var(--text); font-weight: 500; line-height: 23px; color: {c["ink"]}; text-decoration: none;}}
+    .co-news a:hover {{text-decoration: underline;}}
+    .co-news small {{display: block; font-size: var(--small); line-height: 20px; margin-top: 1px; color: {c["muted"]};}}
 
     /* Tables reach the block's edges */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
-    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; margin: 0;}}
-    .co-table :is(th, td) {{padding: 6px 8px; text-align: right; white-space: nowrap; border: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
+    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--table); font-variant-numeric: tabular-nums; margin: 0;}}
+    .co-table :is(th, td) {{padding: 6px 8px; text-align: right; white-space: nowrap; border: 0; font-size: var(--table); line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
     .co-table thead th {{color: {c["muted"]}; font-weight: 500; border-bottom: 1px solid {c["rule"]}; vertical-align: bottom;}}
-    .co-table thead small {{display: block; font-size: 14px; font-weight: 400;}}
+    .co-table thead small {{display: block; font-size: var(--small); font-weight: 400;}}
     .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 24px; min-width: 152px; max-width: 200px; white-space: normal;}}
     .co-table :is(th, td):last-child {{padding-right: 24px;}}
     .co-table tr.odd > * {{background: {c["stripe"]};}}
     .co-table :is(th, td).q {{background: {c["stripe"]};}}
     .co-table tr.odd > td.q {{background: {c["stripe2"]};}}
-    .co-table tr.strong > * {{font-weight: 600; border-top: 2px solid {c["rule"]};}}
+    .co-table tr.strong > * {{font-weight: 500; border-top: 2px solid {c["rule"]};}}
     .co-table tr.quiet > * {{color: {c["muted"]};}}
     .co-table tbody.more {{display: none;}}
     .co-table tbody:has(input:checked) + tbody.more {{display: table-row-group;}}
-    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: 14px;}}
+    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: var(--small);}}
     .co-table tbody.more th:first-child {{padding-left: 36px;}}
     .co-table label {{cursor: pointer; display: block;}}
     .co-table label::after {{content: "+"; color: {c["accent"]}; margin-left: 4px;}}
     .co-table label:has(input:checked)::after {{content: "\\2212";}}
     .co-table input {{position: absolute; opacity: 0; width: 1px; height: 1px;}}
     .co-table label:has(input:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px; border-radius: 4px;}}
-    .co-table :is(th, td) a {{color: {c["accent"]}; text-decoration: none;}}
+    .co-table :is(th, td) a {{color: {c["link"]}; text-decoration: none;}}
     .co-table :is(th, td) a:hover {{text-decoration: underline;}}
-    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: 14px; font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 10px; padding-bottom: 10px;}}
+    .co-groups {{display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px;}}
+    .co-groups label {{cursor: pointer; padding: 6px 14px; border: 1px solid {c["rule"]}; border-radius: 999px; font-size: var(--text); line-height: 20px; font-weight: 500; white-space: nowrap; color: {c["ink"]};}}
+    .co-groups label:has(:checked) {{color: {c["accent"]}; border-color: {c["accent"]}; background: {c["stripe2"]};}}
+    .co-groups label:has(:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px;}}
+    .co-groups input {{position: absolute; opacity: 0; width: 1px; height: 1px;}}
+    .co-groups:not(:has(.all:checked)) + .co-table tbody:is(.group, .g0, .g1, .g2, .g3, .g4, .g5) {{display: none;}}
+    {" ".join(f".co-groups:has(.g{i}:checked) + .co-table tbody.g{i}{',' if i < 5 else ''}" for i in range(6))} {{display: table-row-group !important;}}
+    .co-table tbody.group > tr > * {{padding-top: 16px; font-weight: 500;}}
+    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: var(--small); font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 10px; padding-bottom: 10px;}}
     .co-table tr.own > * {{font-weight: 500;}}
+    .co-groups + .co-table :is(th, td):first-child {{min-width: 184px;}}
     .co-table tr.quiet a {{color: {c["muted"]};}}
     [class*="st-key-co_peer_buttons"], :has(> [class*="st-key-co_peer_buttons"]) {{display: none;}}
     .st-key-company :is(:has(> [data-testid="stHtml"] > .block-anchor), :has(> [class*="st-key-browser-store"])) {{position: absolute; width: 1px;}}
@@ -227,20 +246,20 @@ def _style(c):
     .co-sides {{display: grid; gap: 14px;}}
     .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 12px 16px 10px;}}
     .co-side.good {{border-color: {c["good"]};}}
-    .co-side h3 {{font-size: 18px; font-weight: 600; line-height: 25px; margin: 0 0 10px; padding: 0; color: {c["ink"]};}}
+    .co-side h3 {{font-size: var(--text); font-weight: 600; line-height: 22px; margin: 0 0 6px; padding: 0; color: {c["ink"]};}}
     .co-side ul {{margin: 0; padding-left: 16px;}}
-    .co-side li {{margin: 0 0 4px; font-size: 16px; line-height: 25px; color: {c["muted"]};}}
+    .co-side li {{margin: 0 0 4px; font-size: var(--text); line-height: 25px; color: {c["muted"]};}}
     .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;}}
     .co-docs.three {{grid-template-columns: 1fr 1.3fr 1.3fr; margin-top: 8px;}}
     .co-doc {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 0 12px 16px; min-width: 0;}}
-    .co-doc h3 {{font-size: 18px; font-weight: 600; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
+    .co-doc h3 {{font-size: var(--text); font-weight: 600; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
     .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 16px 0 0 !important; max-height: 300px; overflow-y: auto; scrollbar-width: thin;
       mask-image: linear-gradient(#000 calc(100% - 28px), transparent);}}
     .co-doc ul::after {{content: ""; display: block; height: 16px;}}  /* so the last line can scroll clear of the fade */
-    .co-doc li {{margin: 0; padding: 5px 0; font-size: 15px; line-height: 22px; color: {c["ink"]};}}
-    .co-doc li.pair {{display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 22px;}}
+    .co-doc li {{margin: 0; padding: 5px 0; font-size: var(--table); line-height: 22px; color: {c["ink"]};}}
+    .co-doc li.pair {{display: flex; justify-content: space-between; gap: 12px;}}
     .co-doc li.pair b {{font-weight: 500; white-space: nowrap; text-align: right;}}
-    .co-doc small {{display: block; color: {c["muted"]}; font-size: 14px; line-height: 20px;}}
+    .co-doc small {{display: block; color: {c["muted"]}; font-size: var(--small); line-height: 20px;}}
     @media (max-width: 1500px) {{ .st-key-co_bar button p {{display: none;}} }}
     @media (max-width: 1250px) {{
       .co-ratios {{grid-template-columns: repeat(5, 1fr);}}
@@ -264,16 +283,19 @@ def _style(c):
       .st-key-company [class*="st-key-block_"] {{padding: 14px 16px; border-radius: 0; border-width: 1px 0;}}
       .co-table {{margin: 0 -16px 8px;}}
       .co-table :is(th, td):first-child {{padding-left: 16px; min-width: 113px; max-width: 113px;}}
-      .co-top h1 {{font-size: 26px; line-height: 32px;}}
+      .co-groups + .co-table :is(th, td):first-child {{min-width: 128px; max-width: 128px;}}
       .co-top {{flex-direction: column; align-items: flex-start;}}
-      .co-links {{gap: 0 20px; font-size: 15px;}}
+      .co-links {{gap: 0 20px;}}
       .co-ratios {{grid-template-columns: 1fr 1fr; gap: 10px 20px;}}
+      .co-tiles {{grid-template-columns: 1fr 1fr; gap: 10px 20px;}}
+      .co-tiles div:first-child {{grid-column: 1 / -1;}}
+      .co-groups {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px;}}
       .co-about dl {{gap: 8px 16px;}}
-      .co-about dd {{font-size: 15px;}}
       .co-cards {{grid-template-columns: minmax(0, 1fr); gap: 10px;}}
       .co-card {{padding: 14px 16px 8px; border-radius: 0; border-width: 1px 0;}}
-      :is(.co-card, .co-returns) :is(th, td) {{font-size: 15px; padding-left: 10px;}}
-      .co-returns :is(th, td):first-child {{position: sticky; left: 0; background: {c["surface"]};}}
+      .co-card :is(th, td) {{font-size: var(--text);}}
+      :is(.co-card, .co-returns) :is(th, td) {{padding-left: 10px;}}
+      .co-returns :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; padding-right: 8px; background: {c["surface"]};}}
       .st-key-stock_actions {{justify-content: flex-start;}}
       .st-key-stock_actions button {{padding: 8px 12px;}}
       /* These lists sit side by side and are swiped, so that they don't make the page longer */
@@ -329,7 +351,7 @@ _SCRIPT = """<script>
   };
   const settle = () => {
     // A table in a closed tab has no width yet, so it is done when its tab opens.
-    document.querySelectorAll('.co-table:not([data-set]):not(:has(tfoot))').forEach(box => {
+    document.querySelectorAll(':is(.co-table, .co-returns .all .co-numbers):not([data-set]):not(:has(tfoot))').forEach(box => {
       if (box.offsetWidth) { box.dataset.set = 1; box.scrollLeft = box.scrollWidth; }
     });
     goThere();
@@ -376,6 +398,8 @@ def _figure(value, unit, small=False):
         return f"{value * 100:,.0f}%" if abs(value) >= 0.095 else f"{value * 100:,.1f}%".replace("-0.0%", "0.0%")
     if unit == tables.PER_SHARE:
         return f"{value:,.2f}"
+    if unit == tables.TIMES:
+        return f"{value:,.2f}" if abs(value) < 10 else f"{value:,.1f}"
     # Adding zero turns -0.0 into 0.0.
     return f"{round(value, 1) + 0.0:,.1f}" if small and unit != tables.DAYS else f"{round(value) + 0.0:,.0f}"
 
@@ -384,7 +408,9 @@ def table_html(table, links=None, seasons=False):
     """A statement with periods across and a + on rows that open.
 
     links holds an address for each column. seasons shades the quarters that match the newest one.
+    Rows with groups are shown one group at a time, picked with buttons above the table.
     """
+    groups = list(dict.fromkeys(row.group for row in table.rows if row.group))
     last = len(table.columns) - 1
     shade = [' class="q"' if seasons and (last - i) % 4 == 0 else "" for i in range(last + 1)]
 
@@ -400,14 +426,24 @@ def table_html(table, links=None, seasons=False):
 
     head = "".join(f'<th scope="col"{q}>{_month(column)}</th>' for column, q in zip(table.columns, shade))
     body = ""
+    place = 0  # within the group, for the stripes
     for i, row in enumerate(table.rows):
-        body += f"<tbody>{line(row, i % 2 == 0)}</tbody>"
+        kind = f' class="g{groups.index(row.group)}"' if groups else ""
+        place = place + 1 if i and row.group == table.rows[i - 1].group else 0
+        if groups and not place:
+            body += f'<tbody class="group"><tr><th scope="rowgroup">{html.escape(row.group)}</th>{"<td></td>" * len(table.columns)}</tr></tbody>'
+        body += f"<tbody{kind}>{line(row, place % 2 == 0)}</tbody>"
         if row.parts:
             body += f'<tbody class="more">{"".join(line(part) for part in row.parts)}</tbody>'
     if links and any(links):
         cells = "".join(f'<td{q}>{_link(url, "Open") if url else ""}</td>' for url, q in zip(links, shade))
         body += f'<tbody><tr class="quiet"><th scope="row">Filing</th>{cells}</tr></tbody>'
-    return f'<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead>{body}</table></div>'
+    pick = "".join(
+        f'<label><input type="radio" name="co-group" class="{key}"{" checked" if key == "g0" else ""}>{html.escape(name)}</label>'
+        for key, name in ((*((f"g{i}", name) for i, name in enumerate(groups)), ("all", "Everything")))
+    ) if groups else ""
+    pick = f'<div class="co-groups" role="radiogroup" aria-label="Kind of ratio">{pick}</div>' if pick else ""
+    return f'{pick}<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead>{body}</table></div>'
 
 
 def _link(url, text):
@@ -433,7 +469,7 @@ def export(ticker, company, sheets):
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
 
-    formats = {tables.PERCENT: "0.0%", tables.PER_SHARE: "0.00", tables.DAYS: "0", tables.SHARES: "#,##0.0", tables.MONEY: "#,##0"}
+    formats = {tables.PERCENT: "0.0%", tables.PER_SHARE: "0.00", tables.DAYS: "0", tables.SHARES: "#,##0.0", tables.TIMES: "0.00", tables.MONEY: "#,##0"}
     file = io.BytesIO()
     with pd.ExcelWriter(file, engine="openpyxl") as writer:
         for name, table in sheets.items():
@@ -669,11 +705,30 @@ def _moved(value):
     return _cell("" if pd.isna(value) else f"{value * 100:+,.1f}%", "up" if value > 0 else "down" if value < 0 else "")
 
 
-def _numbers(head, body):
+def _bars(pairs):
+    """A row of paired bars, the stock's and the market's, to stand above their figures in the same columns."""
+    known = [value for pair in pairs for value in pair if pd.notna(value)]
+    top, bottom = max([0, *known]), min([0, *known])
+    if top == bottom:
+        return ""
+
+    def spot(value):
+        return f"{(top - value) / (top - bottom):.1%}"
+
+    def bar(value, kind):
+        if pd.isna(value):
+            return ""
+        return f'<i class="{kind}{" below" if value < 0 else ""}" style="--a: {spot(max(value, 0))}; --b: {spot(min(value, 0))}"></i>'
+
+    cells = "".join(f'<td><div style="--z: {spot(0)}">{bar(own, "")}{bar(market, "market")}</div></td>' for own, market in pairs)
+    return f'<tr class="bars" aria-hidden="true"><th></th>{cells}</tr>'
+
+
+def _numbers(head, body, bars=""):
     """A small table. head holds the columns' titles as HTML, and body holds (name, cells, whether it belongs to the row above)."""
     head = f'<thead><tr><th></th>{"".join(f"<th scope='col'>{name}</th>" for name in head)}</tr></thead>' if head else ""
     rows = "".join(f'<tr{" class='sub'" if sub else ""}><th scope="row">{name}</th>{"".join(cells)}</tr>' for name, cells, sub in body)
-    return f'<div class="co-numbers"><table>{head}<tbody>{rows}</tbody></table></div>'
+    return f'<div class="co-numbers"><table>{head}<tbody>{bars}{rows}</tbody></table></div>'
 
 
 def draw_cards(row, expected, today):
@@ -708,16 +763,43 @@ def draw_cards(row, expected, today):
     st.html(f'<div class="co-cards">{out}{card("Analyst estimates", inside)}</div>')
 
 
+def _closes_of(ticker):
+    """Month-end prices without dividends. Empty for a new listing."""
+    closes = data.load("monthly_closes")
+    return closes[ticker] if ticker in closes else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+
+def _tiles(found, years, monthly, ticker):
+    """What the returns come down to, in five figures. years holds full calendar years only."""
+    out = []
+    span = facts.longest(found)
+    if span:
+        count, own, market = span
+        ago = "a year ago" if count == 1 else f"{count} years ago"
+        out.append((f"{dollars(INVESTED)} put in {ago} is now", dollars(facts.grown(own, count, INVESTED)), f"{dollars(facts.grown(market, count, INVESTED))} in the {MARKET}"))
+    if len(years) > 1:
+        ahead, best, worst = int((years["stock"] > years["market"]).sum()), years["stock"].idxmax(), years["stock"].idxmin()
+        out += [
+            (f"Beat the {MARKET} in", f"{ahead} of {len(years)} years", "Full calendar years"),
+            ("Best year", f"{years.at[best, 'stock']:+.1%}", str(best)), ("Worst year", f"{years.at[worst, 'stock']:+.1%}", str(worst)),
+        ]
+    fall = facts.deepest_fall(monthly[ticker]) if ticker in monthly else None
+    if fall:
+        share, high, low = fall
+        out.append(("Deepest fall", f"{share:+.1%}", f"{high:%b %Y} to {low:%b %Y}"))
+    return "".join(f"<div>{html.escape(name)}<b>{value}</b>{html.escape(note)}</div>" for name, value, note in out)
+
+
 def draw_returns(ticker, row, periods, today):
     """What the stock returned over each period and in each year, next to the S&P 500, and how the business grew."""
     spans, *_ = data.market_race()
     market = {key: span.market for key, span in spans.items()}
-    closes = data.load("monthly_closes")
-    closes = closes[ticker] if ticker in closes else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
-    found = facts.returns(row, data.price_only(ticker), closes, market, today)
+    monthly = data.load("monthly")
+    found = facts.returns(row, data.price_only(ticker), _closes_of(ticker), market, today)
+    own, other = f'<span class="key"></span>{html.escape(ticker)}', f'<span class="key market"></span>{html.escape(MARKET)}'
     head = [f"{name}<small>{'a year' if name in ('3Y', '5Y', '10Y') else ''}</small>" for name in found]
-    lines = [(name, [_moved(three[i]) for three in found.values()], False) for i, name in enumerate(("Price", "With dividends", "S&amp;P 500"))]
-    out = f"<div><h3>Over time</h3>{_numbers(head, lines)}</div>"
+    lines = [(name, [_moved(three[i]) for three in found.values()], sub) for i, name, sub in ((1, own, False), (0, "Without dividends", True), (2, other, False))]
+    out = f"<div><h3>Over time</h3>{_numbers(head, lines, _bars([(with_paid, index) for _, with_paid, index in found.values()]))}</div>"
 
     if len(periods):
         growth = tables.growth_boxes(periods)
@@ -725,14 +807,15 @@ def draw_returns(ticker, row, periods, today):
         lines = [(name, [_cell("" if pd.isna(rate) else f"{rate * 100:,.0f}%") if name == tables.EQUITY_RETURN else _moved(rate) for _, rate in rates], False) for name, rates in growth.items()]
         out += f"<div><h3>The business</h3>{_numbers(head, lines)}</div>"
 
-    years = facts.calendar_years(data.load("monthly"), ticker, data.BENCHMARK)
+    years = facts.calendar_years(monthly, ticker, data.BENCHMARK)
+    years = years[years.index < today.year]
+    tiles = _tiles(found, years, monthly, ticker)
     if len(years):
-        now = pd.DataFrame({"stock": [found["YTD"][1]], "market": [found["YTD"][2]]}, index=[today.year])
-        years = pd.concat([years[years.index < today.year], now])
-        head = [f"{year}{'<small>so far</small>' if year == today.year else ''}" for year in years.index]
-        lines = [(name, [_moved(value) for value in years[column]], False) for name, column in ((html.escape(ticker), "stock"), ("S&amp;P 500", "market"))]
-        out += f'<div class="all"><h3>Year by year</h3>{_numbers(head, lines)}</div>'
-    st.html(f'<div class="co-returns">{out}</div>')
+        shown = pd.concat([years, pd.DataFrame({"stock": [found["YTD"][1]], "market": [found["YTD"][2]]}, index=[today.year])])
+        head = [f"{year}{'<small>so far</small>' if year == today.year else ''}" for year in shown.index]
+        lines = [(name, [_moved(value) for value in shown[column]], False) for name, column in ((own, "stock"), (other, "market"))]
+        out += f'<div class="all"><h3>Year by year</h3>{_numbers(head, lines, _bars(list(zip(shown["stock"], shown["market"]))))}</div>'
+    st.html((f'<div class="co-tiles">{tiles}</div>' if tiles else "") + f'<div class="co-returns">{out}</div>')
 
 
 def _year_range(row):
@@ -916,7 +999,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         "Profit and loss": tables.income_table(with_ttm) if has else none,
         "Balance sheet": tables.balance_table(periods) if has else none,
         "Cash flow": tables.cash_table(years, row["sector"]) if has else none,
-        "Ratios": tables.ratio_table(years) if has else none,
+        "Ratios": company_ratios.ratio_table(periods, _closes_of(ticker), row["sector"], facts.multiples(row)) if has else none,
     }
 
     # Where the scan data has no ROCE, the newest year in the ratio table stands in.

@@ -125,15 +125,15 @@ def draw_style(c):
 /* Two big buttons for the kind of strategy */
 .st-key-strategy_kind [role="radiogroup"], .st-key-strategy_kind [data-testid="stButtonGroup"] > div {{width: 100%;}}
 .st-key-strategy_kind button {{flex: 1; min-height: 3rem;}}
-.st-key-strategy_kind button p {{font-size: 1.1rem; font-weight: 600;}}
+.st-key-strategy_kind button p {{font-size: var(--text); font-weight: 500;}}
 
 /* Who it suits: two panels side by side */
 .suits {{display: grid; grid-template-columns: 1fr 1fr; gap: .8rem;}}
 .suits section {{border: 1px solid {c["line"]}; border-radius: 14px; padding: 1.1rem 1.25rem;}}
-.suits h3 {{font-size: 1.1rem; font-weight: 600; margin: 0 0 .5rem; padding: 0;}}
+.suits h3 {{font-size: var(--text); font-weight: 600; margin: 0 0 .5rem; padding: 0;}}
 .suits dl {{margin: 0; padding: 0; display: grid; grid-template-columns: 1.15fr 1fr; gap: .45rem 1rem; line-height: 1.45;}}
 .suits dt {{padding: 0; color: {c["muted"]}; font-weight: 400;}}
-.suits dd {{margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums;}}
+.suits dd {{margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums;}}
 .suits p {{margin: .7rem 0 0; color: {c["muted"]}; line-height: 1.5;}}
 
 /* Strategies as cards side by side. The whole card is clickable. */
@@ -146,41 +146,41 @@ def draw_style(c):
 .st-key-preset [role="radiogroup"] > div[data-selected] {{border-color: {c["accent"]}; background: {c["tint"]};}}
 .st-key-preset [data-testid="stRadioOption"] {{position: static;}}
 .st-key-preset [data-testid="stRadioOption"]::after {{content: ""; position: absolute; inset: 0; z-index: 1; cursor: pointer;}}
-.st-key-preset [data-testid="stRadioOption"] p {{font-size: 1rem; font-weight: 600;}}
+.st-key-preset [data-testid="stRadioOption"] p {{font-size: var(--text); font-weight: 600;}}
 .st-key-preset [data-testid="stRadioCaption"] {{padding: 0; margin: .15rem 0 0;}}
-.st-key-preset [data-testid="stRadioCaption"] p {{font-size: 1rem; line-height: 1.45;}}
+.st-key-preset [data-testid="stRadioCaption"] p {{font-size: var(--table); line-height: 1.45;}}
 
 /* The best of its kind comes first and takes the whole row */
 .st-key-preset [role="radiogroup"] > div:first-child {{grid-column: 1 / -1; padding: 1.1rem 1.25rem; border-width: 2px;}}
-.st-key-preset [role="radiogroup"] > div:first-child [data-testid="stRadioOption"] p {{font-size: 1.25rem;}}
+.st-key-preset [role="radiogroup"] > div:first-child [data-testid="stRadioOption"] p {{font-size: var(--block-title);}}
 
 /* The record: dark panel, then a row of years */
 .record {{display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.6rem 2.5rem; align-items: center; background: {c["hero"]};
   color: {c["hero_text"]}; border-radius: 18px; padding: 1.8rem 2rem;}}
-.record h2 {{font-family: "Bricolage Grotesque", sans-serif; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight: 700; line-height: 1.1;
+.record h2 {{font-family: "Bricolage Grotesque", sans-serif; font-size: var(--page-title); font-weight: 700; line-height: 1.1;
   letter-spacing: -.03em; margin: 0 0 .7rem; padding: 0; color: {c["hero_text"]}; text-wrap: balance;}}
-.record p {{color: {c["hero_muted"]}; line-height: 1.55; margin: 0; font-size: 1.05rem;}}
-.record p b {{color: {c["hero_text"]}; font-weight: 600;}}
+.record p {{color: {c["hero_muted"]}; line-height: 1.55; margin: 0; font-size: var(--text);}}
+.record p b {{color: {c["hero_text"]}; font-weight: 500;}}
 .race {{display: grid; gap: 1rem;}}
-.race div {{display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; font-size: 1.05rem;}}
-.race b {{font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums;}}
+.race div {{display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; font-size: var(--text);}}
+.race b {{font-size: var(--block-title); font-weight: 700; font-variant-numeric: tabular-nums;}}
 .race i {{grid-column: 1 / -1; height: 10px; border-radius: 5px; background: {c["herd"]};}}
 .race .own i {{background: {c["glow"]};}}
 .years {{display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: .5rem;}}
 .years div {{border: 1px solid {c["line"]}; border-radius: 12px; padding: .6rem .5rem; text-align: center; line-height: 1.4;}}
 .years .ahead {{background: {c["tint"]}; border-color: {c["accent"]};}}
-.years span {{display: block; color: {c["muted"]}; font-size: .94rem;}}
-.years b {{font-weight: 600; font-variant-numeric: tabular-nums;}}
+.years span {{display: block; color: {c["muted"]}; font-size: var(--table);}}
+.years b {{font-weight: 500; font-variant-numeric: tabular-nums;}}
 .years .ahead b {{color: {c["accent"]};}}
 
 /* Each rule shows its limit and opens to change it */
 .st-key-rules {{gap: .5rem;}}
 .st-key-rules button {{border-radius: 999px; min-height: 2.25rem; padding: .2rem .9rem;}}
 
-.outcome h2 {{font-size: 1.5rem; font-weight: 600; line-height: 1.25;
+.outcome h2 {{font-size: var(--block-title); font-weight: 600; line-height: 1.25;
   margin: 0 0 .4rem; padding: 0;}}
-.outcome p {{color: {c["muted"]}; font-size: 1rem; line-height: 1.55; margin: 0; max-width: 46em;}}
-.outcome p b {{color: {c["ink"]}; font-weight: 600;}}
+.outcome p {{color: {c["muted"]}; font-size: var(--text); line-height: 1.55; margin: 0; max-width: 46em;}}
+.outcome p b {{color: {c["ink"]}; font-weight: 500;}}
 
 @media (max-width: 1000px) {{
   .record {{grid-template-columns: 1fr; padding: 1.5rem 1.3rem;}}

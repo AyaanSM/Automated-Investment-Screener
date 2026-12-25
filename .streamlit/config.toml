@@ -8,8 +8,8 @@ baseFontSize = 16
 headingFont = "Bricolage Grotesque:https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap, sans-serif"
 baseRadius = "12px"
 buttonRadius = "12px"
-headingFontWeights = [700, 700, 600]
-headingFontSizes = ["2.4rem", "1.6rem", "1.35rem"]
+headingFontWeights = [700, 600, 600]
+headingFontSizes = ["1.75rem", "1.125rem", "1rem"]
 showWidgetBorder = true
 base = "light"
 primaryColor = "#0b6b4f"
