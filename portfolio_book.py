@@ -34,7 +34,7 @@ _NUMBER = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?")
 _DATE_STYLES = ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%Y%m%d", "%Y/%m/%d", "%m-%d-%Y", "%b %d, %Y", "%d %b %Y", "%b-%d-%Y")
 
 # Column names used by the large US brokers and by portfolio trackers, most telling first.
-_COLUMNS = {
+COLUMNS = {
     "ticker": ("ticker", "symbol", "tickersymbol", "securitysymbol", "stocksymbol", "symbolcusip"),
     "shares": ("quantity", "shares", "qty", "qtyquantity", "units", "numberofshares", "sharequantity", "currentquantity", "position"),
     "cost": (
@@ -52,7 +52,7 @@ CSV_HEADER = ["Ticker", "Name", "Quantity", "Cost per share", "Purchase date", "
 
 # ---------------------------------------------------------------- checking values
 
-def _amount(value):
+def amount(value):
     """A positive, sensible number, or None."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         return None
@@ -88,12 +88,12 @@ def clean_lots(value):
     for item in value if isinstance(value, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("ticker"), str):
             continue
-        ticker, shares = clean_ticker(item["ticker"]), _amount(item.get("shares"))
+        ticker, shares = clean_ticker(item["ticker"]), amount(item.get("shares"))
         if not ticker or not shares:
             continue
-        lot = {"ticker": ticker, "shares": shares, "cost": _amount(item.get("cost")), "date": _day(item.get("date"))}
+        lot = {"ticker": ticker, "shares": shares, "cost": amount(item.get("cost")), "date": _day(item.get("date"))}
         if "price" in item:
-            price = _amount(item["price"])
+            price = amount(item["price"])
             if not price:
                 continue
             kind = item.get("kind")
@@ -173,7 +173,7 @@ def _table(text):
 def _find_columns(row):
     """Maps each known field to its column in a header row."""
     names = [re.sub(r"[^a-z]", "", cell.lower()) for cell in row]
-    return {field: next(names.index(name) for name in options if name in names) for field, options in _COLUMNS.items() if set(options) & set(names)}
+    return {field: next(names.index(name) for name in options if name in names) for field, options in COLUMNS.items() if set(options) & set(names)}
 
 
 def read_number(text):
@@ -229,7 +229,7 @@ def read_csv(raw, known):
         if shares is None and readable:
             problems.append((written, "no quantity" if ticker in known else "no quantity, such as cash or a total"))
             continue
-        if not readable or not _amount(abs(shares)):
+        if not readable or not amount(abs(shares)):
             problems.append((written, "the quantity is zero" if shares == 0 else "the quantity can't be read"))
             continue
         if shares < 0:
@@ -246,7 +246,7 @@ def read_csv(raw, known):
         if cell("date") and not lot["date"]:
             undated.add(ticker)
         if ticker not in known:
-            price = _amount(read_number(cell("price"))[0])
+            price = amount(read_number(cell("price"))[0])
             if not price:
                 problems.append((written, "not in our data"))
                 continue

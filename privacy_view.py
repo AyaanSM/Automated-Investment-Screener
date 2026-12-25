@@ -21,7 +21,9 @@ def draw_privacy():
     with blocks.block("browser", "Kept in your browser only"):
         st.markdown(
             "Your portfolio, watchlist, saved screens, recent searches and chart settings are saved by your own browser. While you use a page, our "
-            "server works with them to draw it, and forgets them when your visit ends. We keep no copy and can't look them up."
+            "server works with them to draw it, and forgets them when your visit ends. We keep no copy and can't look them up.\n\n"
+            "If you add holdings from a screenshot, your own browser reads the picture, and the picture is never sent to us or anyone else. Our server gets "
+            "the words and numbers in it, with long numbers such as an account number left out, only to fill in your list."
         )
         tool_data.link_to("Account", "Remove them from this browser")
     if accounts:
