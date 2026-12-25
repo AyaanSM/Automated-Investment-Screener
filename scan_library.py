@@ -261,12 +261,12 @@ SCANS = {
         ("P/E", "Price to book", "Current ratio", "Debt to equity"), "P/E", True,
     ),
     "covered-dividends": Scan(
-        "Well-covered dividends", INCOME, "Yields at least 3% and pays out under 70% of earnings.",
+        "Well-covered dividends", INCOME, "Pays shareholders at least 3% of its price each year, from less than 70% of its profit.",
         "Dividend yield > 3 AND Payout ratio > 0 AND Payout ratio < 70 AND Return on equity > 8",
         ("Dividend yield", "Payout ratio", "Return on equity", "Debt to equity"), "Dividend yield",
     ),
     "reasonable-growth": Scan(
-        "Growth at a fair price", CHEAP, "PEG between 0.2 and 1.5, with real growth and profitability behind it.",
+        "Growth at a fair price", CHEAP, "Profitable companies whose price is low compared with how fast they are growing.",
         "PEG > 0.2 AND PEG < 1.5 AND Revenue growth > 8 AND Return on equity > 15 AND Forward P/E < 30",
         ("PEG", "Forward P/E", "Revenue growth", "Return on equity"), "PEG", True,
     ),

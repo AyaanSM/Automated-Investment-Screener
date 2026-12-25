@@ -14,6 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import blocks
 import browser_store
 import chart_engine as charts
 import scan_engine as scans
@@ -32,6 +33,32 @@ SECTIONS = {
     "chart": "Chart", "analysis": "Analysis", "peers": "Peers", "quarters": "Quarters", "profit-loss": "Profit & Loss",
     "balance-sheet": "Balance Sheet", "cash-flow": "Cash Flow", "ratios": "Ratios", "investors": "Investors",
     "documents": "Documents", "score": "Score",
+}
+PLAIN_ROWS = {  # what a line in a statement means, where statement_tables.py has no note on it
+    "Sales": "Everything customers paid or owe for the period",
+    "Expenses": "The cost of making the products and running the company",
+    "Interest": "Paid on borrowed money",
+    "Depreciation": "Wear on buildings and equipment, counted as a cost each year",
+    "Profit before tax": "What is left after every cost except tax",
+    "Margin %": "Profit before tax as a share of revenue",
+    "Tax %": "Share of the profit before tax that goes to tax",
+    "Net Profit": "What is left for the owners after every cost and tax",
+    "EPS in $": "Earnings per share: the net profit that belongs to one share",
+    "Dividend Payout %": "Share of the net profit paid out to shareholders",
+    "Equity": "What would belong to the owners if every debt were paid",
+    "Other Liabilities": "Everything else the company owes, such as unpaid bills",
+    "Total Assets": "Everything the company owns",
+    "Fixed Assets": "Things kept for years, such as buildings, equipment and brands",
+    "Other Assets": "Cash, stock to sell, money owed by customers and the rest",
+    "Cash from Operating Activity": "Cash the business itself brought in",
+    "Cash from Investing Activity": "Cash spent on or raised from equipment, companies and investments",
+    "Cash from Financing Activity": "Cash raised from or returned to lenders and shareholders",
+    "ROE %": "Yearly profit as a share of the owners' money in the business",
+    "Return on assets %": "Yearly profit as a share of everything the company owns",
+    "Equity to assets %": "Share of the company paid for with the owners' money. Higher is safer",
+    "Loans to deposits %": "How much of its customers' deposits a bank has lent out",
+    "Spent on buybacks": "Cash used to buy its own shares, so that fewer remain",
+    "Paid as dividends": "Cash paid out to shareholders",
 }
 QUIET_ROWS = {"Free Cash Flow", "CFO/OP %"}  # rows in gray, because they are worked out from the ones above
 PEERS = 6
@@ -78,52 +105,46 @@ def at_live_price(table, ticker):
 
 
 def _style(c):
-    """Sizes, spacing and grays follow Screener.in's company page, measured in a browser. The colors are Offherd's."""
+    """The layout and spacing follow Screener.in's company page. Blocks, buttons, text and colors come from look.py."""
     st.html(f"""<style>
-    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-    [data-testid="stMain"] {{background: {c["page"]};}}
     .block-container:has(.co-nav) {{max-width: 1360px; padding: 4.8rem 48px 4rem;}}
     .block-container:has(.co-nav) > [data-testid="stVerticalBlock"] {{gap: 0;}}
-    .st-key-company {{gap: 32px;}}
-    .st-key-company :is(h1, h2, h3, p, li, a, span, b, small, label, td, th, input, button, button p, [data-testid="stCaptionContainer"] p):not([data-testid="stIconMaterial"]) {{font-family: Inter, sans-serif;}}
+    .st-key-company {{gap: 24px;}}
 
     /* The bar of links under the app's own bar */
-    .st-key-co_bar {{position: sticky; top: 4.8rem; z-index: 90; height: 36px; gap: 0; margin-bottom: -8px; background: {c["stripe"]};
-      box-shadow: 0 0 0 100vmax {c["stripe"]}; clip-path: inset(0 -100vmax);}}
+    .st-key-co_bar {{position: sticky; top: 4.8rem; z-index: 90; height: 44px; gap: 0; background: {c["surface"]};
+      box-shadow: 0 0 0 100vmax {c["surface"]}; clip-path: inset(0 -100vmax);}}
     .st-key-co_bar > :has(.co-nav) {{min-width: 0; flex: 1 1 0;}}
-    .co-nav {{display: flex; overflow-x: auto; scrollbar-width: none; height: 36px;}}
-    .co-nav a {{flex: none; padding: 8px 16px 4px; font-size: 14px; line-height: 22px; color: {c["soft"]}; text-decoration: none; border-bottom: 2px solid transparent;}}
+    .co-nav {{display: flex; overflow-x: auto; scrollbar-width: none; height: 44px;}}
+    .co-nav a {{flex: none; padding: 10px 14px 8px; font-size: 15px; font-weight: 500; line-height: 24px; color: {c["soft"]}; text-decoration: none; border-bottom: 2px solid transparent;}}
     .co-nav a:hover {{color: {c["ink"]};}}
-    .co-nav a.on {{color: {c["accent"]}; font-weight: 500; border-color: {c["accent"]};}}
-    .st-key-co_bar button {{min-height: 36px; height: 36px; padding: 0 0 0 12px; color: {c["soft"]};}}
-    .st-key-co_bar button p {{font-size: 14px;}}
+    .co-nav a.on {{color: {c["accent"]}; font-weight: 600; border-color: {c["accent"]};}}
+    .st-key-co_bar button {{min-height: 44px; height: 44px; padding: 0 0 0 12px;}}
+    .st-key-co_bar button p {{font-size: 15px;}}
 
     /* Blocks */
-    [class*="st-key-block_"] {{background: {c["surface"]}; border: 0; border-radius: 16px; padding: 24px; gap: 8px; box-shadow: 0 23px 20px -24px {c["shadow"]};}}
-    .co-anchor, .co-head {{scroll-margin-top: calc(4.8rem + 84px);}}
-    [data-testid="stElementContainer"]:has(> * > .co-anchor), [data-testid="stElementContainer"]:has(> .co-anchor) {{position: absolute;}}
-    .co-head h2 {{font-size: 28px; font-weight: 500; letter-spacing: normal; line-height: 33.6px; margin: 0 0 10px; padding: 0; color: {c["ink"]};}}
-    .co-head p {{color: {c["muted"]}; font-size: 16px; line-height: 25px; margin: 0;}}
-    .co-note {{color: {c["muted"]}; font-size: 14px; font-weight: 500; line-height: 22px; margin: 8px 0 0;}}
+    .st-key-company [class*="st-key-block_"] {{padding: 24px; gap: 12px;}}
+    .st-key-company :is(.block-anchor, .block-head) {{scroll-margin-top: calc(4.8rem + 84px);}}
+    .co-short {{font-size: 17px; line-height: 27px; margin: 4px 0 0; max-width: 62em; color: {c["ink"]};}}
+    .co-note {{color: {c["muted"]}; font-size: 15px; line-height: 23px; margin: 8px 0 0;}}
 
     /* The top block */
     .st-key-block_top > [data-testid="stHorizontalBlock"]:first-child {{align-items: flex-start;}}
     .co-top {{display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px;}}
-    .co-top h1 {{font-size: 40px; font-weight: 500; letter-spacing: normal; line-height: 48px; margin: 0; padding: 0; color: {c["ink"]};}}
+    .co-top h1 {{font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 46px; margin: 0; padding: 0; color: {c["ink"]};}}
     .co-top i {{width: 4px; height: 4px; border-radius: 50%; background: {c["faded"]};}}
-    .co-price b {{font-size: 18px; font-weight: 600; line-height: 25px; margin-right: 6px;}}
-    .co-price span {{font-size: 12px; font-weight: 600; color: {c["muted"]};}}
+    .co-price b {{font-size: 22px; font-weight: 600; line-height: 28px; margin-right: 6px;}}
+    .co-price span {{font-size: 16px; font-weight: 600; color: {c["muted"]};}}
     .co-price span.up {{color: {c["accent"]};}}
-    .co-price small {{display: block; font-size: 11px; line-height: 16px; color: {c["muted"]};}}
+    .co-price small {{display: block; font-size: 14px; line-height: 20px; color: {c["muted"]};}}
     .co-links {{display: flex; flex-wrap: wrap; gap: 4px 36px; font-size: 16px; font-weight: 500; line-height: 28px; color: {c["muted"]};}}
     .co-links a, .co-doc a, .co-sub a {{color: {c["accent"]}; text-decoration: none;}}
     .co-links a:hover, .co-doc a:hover, .co-sub a:hover {{text-decoration: underline;}}
     /* The watchlist's hidden link to the browser takes no room between the buttons */
     .st-key-stock_actions {{gap: 8px; flex-wrap: nowrap;}}
     .st-key-stock_actions > :has(.st-key-browser-store-watchlist) {{position: absolute;}}
-    .st-key-stock_actions button {{min-height: 44px; padding: 10px 16px; border-radius: 6px; color: {c["muted"]};}}
-    .st-key-stock_actions button p {{font-size: 14px; font-weight: 600; letter-spacing: 1.12px; text-transform: uppercase; white-space: nowrap;}}
-    .st-key-stock_actions [class*="st-key-watch_"] button {{background: {c["accent"]}; border-color: {c["accent"]}; color: {c["on_accent"]};}}
+    .st-key-stock_actions button {{min-height: 44px; padding: 10px 16px;}}
+    .st-key-stock_actions button p {{white-space: nowrap;}}
     .st-key-co_facts > [data-testid="stHorizontalBlock"] {{gap: 0;}}
     .st-key-co_ratios {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 24px 16px; margin-top: 16px; gap: 28px;}}
     .st-key-co_ratios [data-testid="stMultiSelect"] {{max-width: 480px;}}
@@ -131,34 +152,35 @@ def _style(c):
     .st-key-co_ratios [data-testid="stMultiSelect"] [role="group"] {{border: 1px solid {c["edge"]}; border-radius: 6px; min-height: 46px; padding-left: 8px; background: transparent;}}
     .st-key-co_ratios [data-testid="stMultiSelect"] input {{font-size: 15px;}}
     .co-ratios {{display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 24px; margin: 0 !important; padding: 0 !important; list-style: none;}}
-    .co-ratios li {{display: flex; justify-content: space-between; gap: 8px; padding: 12px; margin: 0; border-radius: 6px; font-size: 15px; line-height: 23.4px; color: {c["muted"]};}}
-    .co-ratios b {{font-weight: 500; white-space: nowrap; color: {c["ink"]};}}
+    .co-ratios li {{display: flex; justify-content: space-between; gap: 12px; padding: 12px; margin: 0; border-radius: 8px; font-size: 16px; font-weight: 500; line-height: 24px; color: {c["ink"]};}}
+    .co-ratios small {{display: block; font-size: 14px; font-weight: 400; line-height: 19px; color: {c["muted"]};}}
+    .co-ratios b {{font-weight: 600; white-space: nowrap; color: {c["ink"]};}}
     .co-ratios b u {{font-weight: 400; text-decoration: none; color: {c["soft"]};}}
-    .co-about {{padding: 32px 16px 0 48px; font-size: 15px; line-height: 23.4px; color: {c["muted"]};}}
-    .co-about h3 {{font-size: 15px; font-weight: 600; letter-spacing: 1.5px; line-height: 23.4px; text-transform: uppercase; color: {c["ink"]}; margin: 0 0 8px; padding: 0;}}
-    .co-about p {{font-size: 15px; line-height: 23.4px; margin: 0 0 16px;}}
+    .co-about {{padding: 32px 8px 0 40px; font-size: 16px; line-height: 25px; color: {c["muted"]};}}
+    .co-about h3 {{font-size: 18px; font-weight: 600; line-height: 25px; color: {c["ink"]}; margin: 0 0 8px; padding: 0;}}
+    .co-about p {{font-size: 16px; line-height: 25px; margin: 0 0 16px;}}
     .co-about ul {{margin: 0; padding-left: 18px;}}
-    .co-about li {{margin: 0 0 4px; font-size: 15px; line-height: 23.4px;}}
+    .co-about li {{margin: 0 0 4px; font-size: 16px; line-height: 25px;}}
 
     /* The chart's switches */
     .st-key-co_switches [data-testid="stButtonGroup"] button {{height: 40px; min-height: 40px; padding: 8px 16px; border-color: {c["edge"]}; color: {c["muted"]}; border-left-width: 0; border-right-width: 0; border-radius: 0;}}
     .st-key-co_switches [data-testid="stButtonGroup"] button:first-of-type {{border-left-width: 1px; border-radius: 3px 0 0 3px;}}
     .st-key-co_span [data-testid="stButtonGroup"] button:last-of-type {{border-right-width: 1px;}}
     .st-key-co_switches [data-testid="stButtonGroup"] button[aria-checked="true"] {{border-color: {c["edge"]}; background: {c["tint"]}; color: {c["accent"]};}}
-    .st-key-co_switches button p {{font-size: 14px; font-weight: 500;}}
+    .st-key-co_switches button p {{font-size: 15px; font-weight: 500;}}
     .st-key-co_switches > [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] {{gap: 0;}}
     .st-key-co_menu button {{height: 40px; min-height: 40px; padding: 8px 16px; border-radius: 0 3px 3px 0; border: 1px solid {c["edge"]}; border-left: 0; color: {c["muted"]};}}
     .st-key-co_menu_on button {{background: {c["tint"]}; color: {c["accent"]};}}
-    .co-change {{height: 40px; padding: 0 16px; border: 1px solid {c["edge"]}; margin-left: -1px; border-radius: 0 3px 3px 0; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: {c["muted"]}; white-space: nowrap;}}
+    .co-change {{height: 40px; padding: 0 16px; border: 1px solid {c["edge"]}; margin-left: -1px; border-radius: 0 3px 3px 0; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; color: {c["muted"]}; white-space: nowrap;}}
     .co-change.up {{color: {c["accent"]};}}
-    .co-change small {{font-size: 11px; color: {c["muted"]};}}
+    .co-change small {{font-size: 14px; color: {c["muted"]};}}
 
     /* Tables reach the block's edges */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
-    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; margin: 0;}}
-    .co-table :is(th, td) {{padding: 9px 8px; text-align: right; white-space: nowrap; border: 0; font-size: 14px; line-height: 17.5px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
+    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; margin: 0;}}
+    .co-table :is(th, td) {{padding: 9px 8px; text-align: right; white-space: nowrap; border: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
     .co-table thead th {{color: {c["muted"]}; font-weight: 500; border-bottom: 1px solid {c["rule"]}; vertical-align: bottom;}}
-    .co-table thead small {{display: block; font-size: 12px; font-weight: 400;}}
+    .co-table thead small {{display: block; font-size: 14px; font-weight: 400;}}
     .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 24px; min-width: 152px; max-width: 200px; white-space: normal;}}
     .co-table :is(th, td):last-child {{padding-right: 24px;}}
     .co-table tr.odd > * {{background: {c["stripe"]};}}
@@ -168,7 +190,7 @@ def _style(c):
     .co-table tr.quiet > * {{color: {c["muted"]};}}
     .co-table tbody.more {{display: none;}}
     .co-table tbody:has(input:checked) + tbody.more {{display: table-row-group;}}
-    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: 13px;}}
+    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: 14px;}}
     .co-table tbody.more th:first-child {{padding-left: 36px;}}
     .co-table label {{cursor: pointer; display: block;}}
     .co-table label::after {{content: "+"; color: {c["accent"]}; margin-left: 4px;}}
@@ -177,7 +199,7 @@ def _style(c):
     .co-table label:has(input:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px; border-radius: 4px;}}
     .co-table :is(th, td) a {{color: {c["accent"]}; text-decoration: none;}}
     .co-table :is(th, td) a:hover {{text-decoration: underline;}}
-    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: 13px; font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 16px; padding-bottom: 16px;}}
+    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: 14px; font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 16px; padding-bottom: 16px;}}
     .co-table tr.own > * {{font-weight: 500;}}
     .co-table tr.quiet a {{color: {c["muted"]};}}
     .st-key-co_peer_buttons {{display: none;}}
@@ -185,41 +207,41 @@ def _style(c):
     .co-boxes {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;}}
     .co-boxes > div {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 16px 20px;}}
     .co-boxes table {{width: 100%; border-collapse: collapse; margin: 0;}}
-    .co-boxes :is(th, td) {{padding: 4px 0; border: 0; text-align: left; font-size: 14px; line-height: 14px; color: {c["muted"]};}}
-    .co-boxes th {{font-size: 16px; font-weight: 500; line-height: 16px; padding: 0 0 6px; color: {c["ink"]};}}
+    .co-boxes :is(th, td) {{padding: 4px 0; border: 0; text-align: left; font-size: 15px; line-height: 20px; color: {c["muted"]};}}
+    .co-boxes th {{font-size: 16px; font-weight: 600; line-height: 22px; padding: 0 0 6px; color: {c["ink"]};}}
     .co-boxes tbody td:last-child {{text-align: right; font-weight: 500; color: {c["ink"]};}}
     .co-sides {{display: grid; grid-template-columns: 1fr 1fr; gap: 32px;}}
     .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 16px 16px 12px;}}
     .co-side.good {{border-color: {c["good"]};}}
-    .co-side h3 {{font-size: 16px; font-weight: 600; letter-spacing: 1.6px; line-height: 25px; text-transform: uppercase; margin: 0 0 14px; padding: 0; color: {c["ink"]};}}
+    .co-side h3 {{font-size: 18px; font-weight: 600; line-height: 25px; margin: 0 0 10px; padding: 0; color: {c["ink"]};}}
     .co-side ul {{margin: 0; padding-left: 16px;}}
     .co-side li {{margin: 0 0 4px; font-size: 16px; line-height: 25px; color: {c["muted"]};}}
     .co-docs {{display: grid; grid-template-columns: 368fr 260fr 260fr 260fr; gap: 24px;}}
     .co-docs.three {{grid-template-columns: 1fr 1.3fr 1.3fr; margin-top: 16px;}}
     .co-doc {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 0 12px 16px; min-width: 0;}}
-    .co-doc h3 {{font-size: 19px; font-weight: 500; letter-spacing: normal; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
+    .co-doc h3 {{font-size: 18px; font-weight: 600; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
     .co-doc ul {{list-style: none; margin: 0 !important; padding: 0 16px 0 0 !important; max-height: 300px; overflow-y: auto; scrollbar-width: thin;}}
     .co-doc li {{margin: 0; padding: 8px 0; font-size: 16px; line-height: 25px; color: {c["ink"]};}}
-    .co-doc li.pair {{display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px;}}
+    .co-doc li.pair {{display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 22px;}}
     .co-doc li.pair b {{font-weight: 500; white-space: nowrap; text-align: right;}}
     .co-doc small {{display: block; color: {c["muted"]}; font-size: 14px; line-height: 20px;}}
-    @media (min-width: 1001px) {{ .co-ratios li:is(:nth-child(6n+4), :nth-child(6n+5), :nth-child(6n)) {{background: {c["stripe"]};}} }}
+    @media (min-width: 1251px) {{ .co-ratios li:is(:nth-child(6n+4), :nth-child(6n+5), :nth-child(6n)) {{background: {c["stripe"]};}} }}
     @media (max-width: 1500px) {{ .st-key-co_bar button p {{display: none;}} }}
+    @media (max-width: 1250px) {{ .co-ratios {{grid-template-columns: 1fr 1fr;}} }}
     @media (max-width: 1000px) {{
       .co-boxes, .co-docs, .co-docs.three {{grid-template-columns: 1fr 1fr;}}
       .co-ratios {{grid-template-columns: 1fr;}}
-      .co-ratios li {{padding: 9px 0; border-radius: 0; border-bottom: 1px solid {c["rule"]};}}
+      .co-ratios li {{padding: 11px 0; border-radius: 0; border-bottom: 1px solid {c["rule"]};}}
       .co-about {{padding: 24px 0 0;}}
     }}
     @media (max-width: 640px) {{
       .block-container:has(.co-nav) {{padding: 4.8rem 0 2rem;}}
-      .st-key-company {{gap: 20px;}}
+      .st-key-company {{gap: 16px;}}
       .st-key-co_bar {{padding-right: 12px;}}
-      [class*="st-key-block_"] {{padding: 20px; border-radius: 0;}}
+      .st-key-company [class*="st-key-block_"] {{padding: 20px; border-radius: 0; border-width: 1px 0;}}
       .co-table {{margin: 0 -20px 8px;}}
       .co-table :is(th, td):first-child {{padding-left: 20px; min-width: 113px; max-width: 113px;}}
       .co-top h1 {{font-size: 28px; line-height: 34px;}}
-      .co-head h2 {{font-size: 22px; line-height: 26px;}}
       .co-links {{gap: 2px 20px;}}
       .co-boxes, .co-sides, .co-docs, .co-docs.three {{grid-template-columns: 1fr;}}
       .st-key-stock_actions {{justify-content: flex-start; flex-wrap: wrap;}}
@@ -290,22 +312,6 @@ def _nav(ticker, company):
     st.html(f'<nav class="co-nav" aria-label="Sections">{links}</nav>{_SCRIPT}', unsafe_allow_javascript=True)
 
 
-def heading(key, title="", note=""):
-    if not title:
-        st.html(f'<div class="co-anchor" id="{key}"></div>')
-        return
-    note = f"<p>{note}</p>" if note else ""
-    st.html(f'<div class="co-head" id="{key}"><h2>{html.escape(title)}</h2>{note}</div>')
-
-
-def block(key, title="", note=""):
-    """A framed part of the page, for use in a with statement."""
-    frame = st.container(border=True, key=f"block_{key}")
-    with frame:
-        heading(key, title, note)
-    return frame
-
-
 def _month(column):
     if column == "TTM":
         return column
@@ -366,6 +372,8 @@ def draw_table(table, links=None, seasons=False, empty="These figures can't be r
     st.html(table_html(table, links, seasons))
     if table.notes:
         st.html(f'<p class="co-note">{html.escape(" ".join(table.notes))}</p>')
+    lines = [line for row in table.rows for line in (row, *row.parts)]
+    blocks.words([(line.label, line.about or PLAIN_ROWS.get(line.label, "")) for line in lines])
 
 
 # ---------------------------------------------------------------- the top
@@ -449,6 +457,28 @@ def key_points(table, ticker, today):
     return points
 
 
+def in_short(row, table):
+    """The stock in two or three plain sentences: what its profit costs, how it is growing and how the price has moved."""
+    peers = table[table["sector"].eq(row["sector"])]
+    typical = peers["trailingPE"].where(peers["trailingPE"] > 0).median()
+    paid, text = row["trailingPE"], []
+    if paid > 0 and typical > 0:
+        side = "about the same as" if abs(paid / typical - 1) < 0.05 else "more than" if paid > typical else "less than"
+        text.append(f"You pay ${paid:,.2f} for each $1 of yearly profit, {side} the ${typical:,.2f} that is typical in its sector.")
+    elif row["profitMargins"] < 0:
+        text.append("It lost money over the past year.")
+    sales, change = row["revenueGrowth"], row["return1y"]
+    parts = []
+    if pd.notna(sales):
+        parts.append(f"sales in the latest quarter were {'up' if sales >= 0 else 'down'} {abs(sales):.0%} on a year earlier")
+    if pd.notna(change):
+        parts.append(f"the share price {'rose' if change >= 0 else 'fell'} {abs(change):.0%} over the past year")
+    if parts:
+        sentence = " and ".join(parts)
+        text.append(f"{sentence[0].upper()}{sentence[1:]}.")
+    return " ".join(text)
+
+
 def ratio_grid(row, extra):
     """The nine key ratios, then any the visitor added."""
     price = row["price"]
@@ -459,16 +489,19 @@ def ratio_grid(row, extra):
 
     book = price / row["priceToBook"] if row["priceToBook"] > 0 else np.nan
     pairs = [
-        ("Market Cap", dollars(row["marketCap"])), ("Current Price", f"${price:,.2f}"),
-        ("High / Low", "n/a" if pd.isna(high) else f"${high:,.0f} / {low:,.0f}" if low >= 10 else f"${high:,.2f} / {low:,.2f}"),
-        ("Stock P/E", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
-        ("Book Value", "n/a" if pd.isna(book) else f"${book:,.2f}"), ("Dividend Yield", percent(row["dividendYield"])),
-        ("ROCE", percent(row["roce"])), ("ROE", percent(row["returnOnEquity"])),
-        ("Forward P/E", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
+        ("Market Cap", "What the whole company is worth", dollars(row["marketCap"])),
+        ("Current Price", "What one share costs", f"${price:,.2f}"),
+        ("High / Low", "Range over the past year", "n/a" if pd.isna(high) else f"${high:,.0f} / {low:,.0f}" if low >= 10 else f"${high:,.2f} / {low:,.2f}"),
+        ("Stock P/E", "Price against the past year's profit", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
+        ("Book Value", "What it owns per share, after debts", "n/a" if pd.isna(book) else f"${book:,.2f}"),
+        ("Dividend Yield", "Cash paid to you a year, against the price", percent(row["dividendYield"])),
+        ("ROCE", "Yearly profit on all money put in", percent(row["roce"])),
+        ("ROE", "Yearly profit on the owners' money", percent(row["returnOnEquity"])),
+        ("Forward P/E", "Price against next year's expected profit", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
     ]
     frame = row.to_frame().T
-    pairs += [(name, show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
-    st.html('<ul class="co-ratios">' + "".join(f"<li><span>{html.escape(a)}</span><b>{_with_units(b)}</b></li>" for a, b in pairs) + "</ul>")
+    pairs += [(name, blocks.explain(name), show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
+    st.html('<ul class="co-ratios">' + "".join(f"<li><span>{html.escape(name)}<small>{html.escape(meaning)}</small></span><b>{_with_units(value)}</b></li>" for name, meaning, value in pairs) + "</ul>")
 
 
 def _with_units(value):
@@ -510,6 +543,9 @@ def draw_top(ticker, table, sheets, score, watch_button, today):
     links.append(_link(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K", "SEC filings"))
     links.append(score)
     st.html(f'<div class="co-links">{"".join(links)}</div>')
+    summary = in_short(row, table)
+    if summary:
+        st.html(f'<p class="co-short">{html.escape(summary)}</p>')
 
     names = [name for name in scans.FIELDS if name not in ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity")]
     saved = browser_store.read("ratios", [])
@@ -644,6 +680,8 @@ def draw_chart(ticker, periods, colors):
         showlegend=len(figure.data) > 1, font={"family": "Inter, sans-serif", "size": 12},
         legend={"orientation": "h", "x": 0.5, "xanchor": "center", "y": -0.12, "yanchor": "top", "font": {"size": 14}},
     )
+    if kind != SALES and months > 1:  # upright labels with the year underneath fit a phone
+        figure.update_xaxes(tickformat="%b\n%Y", tickangle=0)
     if kind == PRICE:
         moved = figure.layout.meta
         change.html(f'<div class="co-change{" up" if moved > 0 else ""}">{moved:+.1%} <small>in {span}</small></div>')
@@ -705,6 +743,11 @@ def draw_peers(ticker, table):
     with st.container(key="co_peer_buttons"):
         for i, other in enumerate(chosen.index):
             st.button(other, key=f"peer_{i}", on_click=stock_view.open_stock, args=(other,))
+    blocks.words([
+        ("P/E", blocks.explain("P/E")), ("Mar Cap", "What the whole company is worth"), ("Div Yld", blocks.explain("Dividend yield")),
+        ("Qtr", "The latest three months reported"), ("ROCE", blocks.explain("ROCE")),
+        ("Median", "The middle of the list, with half above it and half below"),
+    ])
     left, right = st.columns(2, vertical_alignment="center")
     if len(group) > PEERS + 1:
         left.toggle(f"Show all {len(group)}", key="co_all_peers")
@@ -737,6 +780,7 @@ def draw_boxes(periods, ticker, price):
         lines = "".join(f"<tr><td>{label}:</td><td>{'n/a' if pd.isna(rate) else f'{rate:.0%}'}</td></tr>" for label, rate in rates)
         out += f'<div><table><thead><tr><th colspan="2">{title}</th></tr></thead><tbody>{lines}</tbody></table></div>'
     st.html(f'<div class="co-boxes">{out}</div>')
+    st.html('<p class="co-note">Growth here is the average rise per year. CAGR is the same thing for the share price.</p>')
 
 
 def draw_investors(ticker, table, periods):
@@ -820,47 +864,49 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
-    units = "Figures in millions of dollars, from SEC filings"
+    latest = "TTM is the latest twelve months. " if "TTM" in sheets["Profit and loss"].columns else ""
+    units = "In millions of dollars, from SEC filings."
 
     with st.container(key="company"):
         with st.container(key="co_bar", horizontal=True, vertical_alignment="center"):
             _nav(ticker, row["company"])
             came_back()
-        with block("top"):
+        with blocks.block("top"):
             draw_top(ticker, table, sheets, score, watch_button, today)
-        with block("chart"):
+        with blocks.block("chart"):
             draw_chart(ticker, periods, colors)
-        with block("analysis"):
+        with blocks.block("analysis"):
             draw_analysis(periods, row)
-        with block("peers", "Peer comparison", _trail(row)):
+        with blocks.block("peers", "Peer comparison", f"Similar companies side by side. {_trail(row)}"):
             draw_peers(ticker, table)
-        with block("quarters", "Quarterly Results", units):
+        with blocks.block("quarters", "Quarterly Results", f"What it sold and earned in each three months. {units}"):
             draw_table(sheets["Quarters"], _filing_links(sheets["Quarters"].columns, reports), seasons=True)
-        with block("profit-loss", "Profit & Loss", units):
+        with blocks.block("profit-loss", "Profit & Loss", f"What it sold, spent and kept each year. {latest}{units}"):
             draw_table(sheets["Profit and loss"])
             if has:
                 draw_boxes(periods, ticker, row["price"])
-        with block("balance-sheet", "Balance Sheet", units):
+        with blocks.block("balance-sheet", "Balance Sheet", f"What it owns and what it owes. {units}"):
             draw_table(sheets["Balance sheet"])
-        with block("cash-flow", "Cash Flows", units):
+        with blocks.block("cash-flow", "Cash Flows", f"Where cash came from and where it went. {units}"):
             draw_table(sheets["Cash flow"])
-        with block("ratios", "Ratios", "From the statements above, at each fiscal year end"):
+        with blocks.block("ratios", "Ratios", "How well it uses its money, worked out from the statements above."):
             draw_table(sheets["Ratios"])
-        with block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings. US companies don't publish holdings by quarter in one place."):
+        with blocks.block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings. US companies don't publish holdings by quarter in one place."):
             draw_investors(ticker, table, periods)
-        with block("documents", "Documents"):
+        with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website."):
             draw_documents(ticker, reports)
 
         # What Screener.in doesn't have comes after everything it does.
-        with block("score", "Offherd score"):
+        with blocks.block("score", "Offherd score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):
             stock_view.draw_verdict(stock, position + 1, len(ranked), screen.preset, screen.filters)
             pillars, metrics = detail.explain_score(stocks, ticker, screen.weights)
             stock_view.draw_score(pillars, metrics, row["sector"])
+            blocks.words([(name, blocks.explain_column(column)) for column, (name, *_) in stock_view.METRICS.items()])
             with st.expander("Ready-made screens it is in"):
                 draw_scans()
-        with block("flags", "Red flags in the filings"):
+        with blocks.block("flags", "Red flags in the filings", "Warning signs in the company's own reports to the SEC."):
             draw_stock_flags(ticker)
-        with block("overlap", "What it moves with"):
+        with blocks.block("overlap", "What it moves with", "Stocks that rise and fall on the same days are partly the same bet."):
             stock_view.draw_neighbors(ticker, stocks, screen.passing, prices, limit)
         st.caption(
             "Prices and ratios come from Yahoo Finance and statements from SEC filings. Either can be late or wrong, "
