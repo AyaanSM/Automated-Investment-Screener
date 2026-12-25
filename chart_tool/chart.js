@@ -282,12 +282,12 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 const isTicker = value => typeof value === 'string' && /^[A-Z0-9.^=-]{1,10}$/.test(value);
 
 // The visitor can change what their browser holds, and older versions of this page may have saved it.
-function cleanLayout(saved, start = START) {
+export function cleanLayout(saved, start = START, visitor = true) {
   const layout = structuredClone(start);
   if (!isObject(saved)) return layout;
   if (Object.hasOwn(PERIODS, saved.period)) layout.period = saved.period;
   // Only a type that the visitor picked counts. Older versions also saved the one a page began with.
-  if (saved.picked === true && Object.hasOwn(TYPES, saved.type)) [layout.type, layout.picked] = [saved.type, true];
+  if ((saved.picked === true || !visitor) && Object.hasOwn(TYPES, saved.type)) [layout.type, layout.picked] = [saved.type, visitor];
   if (Object.hasOwn(SCALES, saved.scale)) layout.scale = saved.scale;
   if ('range' in saved) layout.range = Object.hasOwn(RANGES, saved.range) ? saved.range : null;
   if (Object.hasOwn(MODES, saved.mode)) layout.mode = saved.mode;
@@ -345,7 +345,7 @@ class ChartTool {
     this.colors = data.colors;
     this.options = data.options;
     const saved = this.load(), { store, start } = this.options;
-    this.layout = cleanLayout(store ? (saved.pages || {})[store] : saved.layout, cleanLayout(start));
+    this.layout = cleanLayout(store ? (saved.pages || {})[store] : saved.layout, cleanLayout(start, START, false));
     if (this.options.only) [this.layout.range, this.layout.period] = ['All', 'D']; // the page chose how far back
     this.drawings = cleanDrawings(saved.drawings);
     this.steps = [];

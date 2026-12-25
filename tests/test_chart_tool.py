@@ -318,3 +318,20 @@ def test_gains_count_from_the_close_before_the_range():
     assert in_browser(code, days=weeks, since="2025-12-24T14:30Z", wide=True, days_only=False) == 0
     assert in_browser(code, days=weeks, since="2025-12-26T14:30Z", wide=True, days_only=False) == 1
     assert in_browser(code, days=weeks, since="2020-01-01T14:30Z", wide=True, days_only=False) == 0
+
+
+@needs_node
+def test_a_page_and_a_visitor_can_set_the_chart_type(tmp_path):
+    joined = tmp_path / "chart.mjs"
+    joined.write_text("const KLine = {};\n" + "\n".join((ROOT / "chart_tool" / name).read_text() for name in ("indicators.js", "figures.js", "chart.js")))
+    code = """
+const { cleanLayout } = await import(process.argv[1]);
+const page = start => cleanLayout(start, undefined, false);
+const types = [cleanLayout(null, page({})), cleanLayout(null, page({ type: 'line' })), cleanLayout({ type: 'line' }, page({})),
+  cleanLayout({ type: 'candles' }, page({ type: 'line' })), cleanLayout({ type: 'area', picked: true }, page({ type: 'line' }))].map(layout => layout.type);
+console.log(JSON.stringify(types));
+"""
+    done = subprocess.run(["node", "--input-type=module", "-e", code, joined.as_uri()], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    # Candles, unless the page compares lines or the visitor picked a type. A type saved without a pick doesn't count.
+    assert json.loads(done.stdout) == ["candles", "line", "candles", "line", "area"]
