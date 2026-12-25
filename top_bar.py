@@ -60,16 +60,9 @@ MENU = {  # everything else
 ITEMS = [*MAIN, *(item for items in MENU.values() for item in items)]
 
 
-def investors():
-    """The investors of the visitor's country, as the search shows them, by (kind, key)."""
-    known = investor_list.of_country(country_choice.current().code)
-    return {("investor", key): f"{item.person}, {item.firm}" if item.person else item.firm for key, item in known.items()}
-
-
 def other_names():
     """More words that find an investor or an option strategy, by (kind, key)."""
-    known = investor_list.of_country(country_choice.current().code)
-    return {**{("investor", key): item.also for key, item in known.items()},
+    return {**{("investor", key): words for key, words in investor_list.other_names().items()},
             **{("option", key): item.also for key, item in option_strategies.STRATEGIES.items()}}
 
 
@@ -78,8 +71,9 @@ def search_options(companies):
     tools = {("tool", item.name): item.name for item in ITEMS if country_choice.has(item.page)}
     screens = {("screen", key): scan.name for key, scan in tool_data.screens().items()}
     stocks = {("stock", ticker): f"{countries.short(ticker)}, {companies[ticker]}" for ticker in sorted(companies)}
+    investors = {("investor", key): label for key, label in investor_list.labels(country_choice.current().code).items()}
     options = {("option", key): item.name for key, item in option_strategies.STRATEGIES.items()}
-    return {**tools, **investors(), **options, **screens, **stocks}
+    return {**tools, **investors, **options, **screens, **stocks}
 
 
 # One copy for everyone: Streamlit keeps what the search was drawn with for as long as a visit lasts.

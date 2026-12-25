@@ -177,3 +177,23 @@ INDIAN_INVESTORS = {key: Investor(key, person, firm, style, (), also) for key, p
 
 def of_country(code):
     return INDIAN_INVESTORS if code == "in" else INVESTORS
+
+
+def country_of(key):
+    """The code of the country an investor is listed under, or None if nobody has that key."""
+    return "us" if key in INVESTORS else "in" if key in INDIAN_INVESTORS else None
+
+
+def labels(code):
+    """{key: name and firm} of every investor, those of one country first. The others also say where they are."""
+    def named(item):
+        return f"{item.person}, {item.firm}" if item.person else item.firm
+
+    other, place = ("us", "USA") if code == "in" else ("in", "India")
+    return {**{key: named(item) for key, item in of_country(code).items()},
+            **{key: f"{named(item)} ({place})" for key, item in of_country(other).items()}}
+
+
+def other_names():
+    """{key: more words that find this investor}, for both countries."""
+    return {key: item.also for key, item in {**INVESTORS, **INDIAN_INVESTORS}.items()}

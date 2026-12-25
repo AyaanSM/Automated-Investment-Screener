@@ -49,6 +49,10 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - run: python fetch_ownership.py # insider trades and large owners
         continue-on-error: true
+      - run: python fetch_smart_money.py # what well-known investors reported to the SEC; keeps the old file if it can't be reached
+        continue-on-error: true
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - run: python fetch_funds.py
         continue-on-error: true # fund data only feeds the Portfolio X-ray and Funds, so don't lose the stock refresh
       - run: python fetch_listings.py # companies that joined the market in the past year

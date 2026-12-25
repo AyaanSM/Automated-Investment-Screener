@@ -2,6 +2,7 @@
 
 const MOST_RESULTS = 8;
 const MOST_REMEMBERED = 8;
+const FEW = 3;
 
 const same = (one, other) => one[0] === other[0] && one[1] === other[1];
 
@@ -64,13 +65,20 @@ function distance(option, typed) {
     if (!optionWords.has(option)) optionWords.set(option, inWords(`${option[2]} ${option[3] ?? ""}`));
     let total = 0;
     for (const word of typed) {
-        const allowed = word.length < 3 ? 0 : word.length < 4 ? (typed.length > 1 ? 1 : 0) : word.length < 6 ? 1 : word.length < 9 ? 2 : 3;
+        const most = word.length < 3 ? 0 : word.length < 4 ? (typed.length > 1 ? 1 : 0) : word.length < 5 ? 1 : word.length < 9 ? 2 : 3;
         let least = Infinity;
         for (const other of optionWords.get(option)) {
-            if (Math.abs(other.length - word.length) <= allowed) least = Math.min(least, lettersApart(word, other));
-            if (other.length > word.length) least = Math.min(least, lettersApart(word, other.slice(0, word.length)) + 0.5);
+            const allowed = other[0] !== word[0] && word.length < 6 ? word.length - 4 : most; // a wrong first letter is rare in a short name
+            if (Math.abs(other.length - word.length) <= allowed) {
+                const whole = lettersApart(word, other);
+                if (whole <= allowed) least = Math.min(least, whole);
+            }
+            if (other.length > word.length) {
+                const start = lettersApart(word, other.slice(0, word.length));
+                if (start <= allowed) least = Math.min(least, start + 0.5);
+            }
         }
-        if (least > allowed + 0.5) return -1;
+        if (least === Infinity) return -1;
         total += least;
     }
     return total;
@@ -88,8 +96,12 @@ function find(options, typed) {
     const text = plain(typed.trim());
     if (!text) return { found: [], guessed: false };
     const exact = best(options, (option) => rank(option, text));
-    if (exact.length) return { found: exact, guessed: false };
     const words = inWords(text);
+    if (exact.length) { // Cohn is a stock, but it could also be meant for Steve Cohen
+        const near = exact.length < FEW && !exact.some(([kind]) => kind === "investor")
+            ? options.filter((option) => option[0] === "investor" && Math.abs(distance(option, words) - 0.75) < 0.5) : [];
+        return { found: [...exact, ...near].slice(0, MOST_RESULTS), guessed: false };
+    }
     return { found: words.length ? best(options, (option) => distance(option, words)) : [], guessed: true };
 }
 

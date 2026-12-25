@@ -32,6 +32,25 @@ OPTION_NAMES = {smart.CALL: "Calls (gain if it rises)", smart.PUT: "Puts (gain i
 OFF_LIST = "Off the list"
 GONE = (smart.SOLD, OFF_LIST)
 
+METHOD = f"""
+- **Smart Money** reads the Form 13F reports that investors with $100 million or more in US stocks send to the SEC each quarter, up to 45 days
+  after it ends. They show shares and options, but no bets against stocks, no cash, no bonds and few foreign stocks.
+- **Who is in it** was chosen by hand: people and firms that investors often ask about. Their past results weren't a condition.
+- **Changes** compare the number of shares with the quarter before, corrected for splits. Under {smart.SAME:.1%} counts as unchanged.
+- **Where they agree** counts only investors with up to {smart.PICKY} stocks and a report for the newest quarter. Firms with thousands of stocks
+  own a little of everything, which says nothing about one company.
+- **Option strategies** use a made-up share with a price that swings 30% a year. The option prices come from the Black-Scholes formula at an
+  interest rate of 4%, so they fit together, but they aren't quotes. Fees, taxes, dividends and being made to buy or sell early are left out.
+"""
+INDIAN_METHOD = """
+- **Smart Money** lists stakes that dated news articles reported, copied by hand. Companies in India name whoever holds 1% or more of them, but the
+  exchanges don't allow their lists to be shown without a license. So stakes are missing, and none is newer than its date.
+- **Sizes** are the reported share of the company, or the reported number of shares divided by all shares. The worth uses today's market value.
+  Where two articles disagreed on a stake, it was left out.
+- **Option strategies** use a made-up share with a price that swings 30% a year. The option prices come from the Black-Scholes formula at an
+  interest rate of 4%, so they fit together, but they aren't quotes. Fees, taxes, dividends and being made to buy or sell early are left out.
+"""
+
 
 @st.cache_resource(show_spinner=False, max_entries=2)
 def _read(modified):
@@ -69,11 +88,11 @@ def _open_found(labels):
         open_investor(found[1])
 
 
-def draw_search(investors, first, hint):
-    labels = {("investor", key): f"{item.person}, {item.firm}" if item.person else item.firm for key, item in investors.items()}
+def draw_search(first, hint):
+    labels = {("investor", key): label for key, label in investor_list.labels(country_choice.current().code).items()}
     with st.container(key="sm_search"):
         search_box.draw(
-            labels, lambda: _open_found(labels), also={("investor", key): item.also for key, item in investors.items()}, key=SEARCH,
+            labels, lambda: _open_found(labels), also={("investor", key): words for key, words in investor_list.other_names().items()}, key=SEARCH,
             place=browser_store.PREFIX + country_choice.stored("investors"), hint=hint, first=[("investor", key) for key in first], missing=MISSING,
         )
 
@@ -82,7 +101,9 @@ def draw_style(c):
     scans_view.draw_style(c)
     st.html(f"""
 <style>
+/* What the search finds lies over whatever comes after it */
 .st-key-sm_search {{max-width: 34rem;}}
+[data-testid="stLayoutWrapper"]:has(> .st-key-sm_search) {{position: relative; z-index: 20;}}
 .sc-card .sm-firm {{color: {c["muted"]}; font-size: var(--table); margin: -.45rem 0 .7rem;}}
 .sc-card .sm-worth {{color: {c["ink"]}; font-size: var(--table); margin: 0 0 1rem;}}
 .sm-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .8rem; margin: .2rem 0;}}
@@ -313,7 +334,7 @@ def draw_american(investors):
     names = _company(largest, stocks)
     with blocks.block("intro"):
         data.page_title("Smart Money", f"What {len(investors)} well-known investors own, and what they just bought and sold.")
-        draw_search(investors, famous[:8], "Type a name or a firm, such as Buffett or Pershing Square")
+        draw_search(famous[:8], "Type a name or a firm, such as Buffett or Pershing Square")
     with blocks.block("famous", "Investors people ask about", "Pick one to see every stock they reported."):
         _cards(investors, famous, lambda key: f"{countries.money(last.at[key, 'value'])} in {last.at[key, 'positions']:,} stocks. Largest: {names[key]}")
     draw_shared(holdings, quarters, stocks)
@@ -327,8 +348,8 @@ def draw_american(investors):
 
 # ---------------------------------------------------------------- India
 
-PARTIAL = ("India has no public list of everything an investor owns. Companies name whoever holds 1% or more of them, and newspapers report on "
-           "the well-known names. We collected these stakes from dated news reports, so the lists are incomplete, and each row says how old it is.")
+PARTIAL = ("India has no public list of everything an investor owns. These stakes come from dated news reports, so some are missing. "
+           "Each row says how old it is and who reported it.")
 
 
 def _indian_table(table, key, names=None):
@@ -356,7 +377,7 @@ def draw_indian_investor(key, investors, table):
         known = held["value"].sum()
         _facts([("Stakes we found in the news", f"{len(held)}"), ("Worth today, where the size is known", countries.money(known, countries.INDIA) if known else "n/a"),
                 ("New stakes", f"{held['action'].eq(smart.NEW).sum()}"), ("Newest report", _day(own["quarter"].max(), short=True))])
-        st.info(PARTIAL, icon=":material/info:")
+        st.caption(PARTIAL)
     with blocks.block("holdings", "What they own", "Click a row to open that stock's page. Rows without a ticker are small companies we don't cover."):
         _indian_table(held, "sm_owned")
         if len(gone):
@@ -371,8 +392,8 @@ def draw_indian(investors):
     held = table[~table["action"].isin(GONE)]
     with blocks.block("intro"):
         data.page_title("Smart Money", f"What {len(investors)} of India's best-known investors own, as far as the news reported it.")
-        draw_search(investors, list(investors)[:8], "Type a name or a firm, such as Kedia or Abakkus")
-        st.info(PARTIAL, icon=":material/info:")
+        draw_search(list(investors)[:8], "Type a name or a firm, such as Kedia or Abakkus")
+        st.caption(PARTIAL)
 
     def worth(key):
         own = held[held["investor"].eq(key)].sort_values(["value", "stake"], ascending=False, na_position="last")
