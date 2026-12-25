@@ -30,7 +30,7 @@ SIZES = {
     "us": {"Over $100 billion": (100, None), "$10 to $100 billion": (10, 100), "Under $10 billion": (0, 10)},
     "in": {"Over ₹1 lakh crore": (100_000, None), "₹25,000 crore to ₹1 lakh crore": (25_000, 100_000), "Under ₹25,000 crore": (0, 25_000)},
 }
-INDEXES = ["S&P 500", "Nasdaq-100", "Dow 30", "S&P MidCap 400"]
+INDEXES = {"us": ["S&P 500", "Nasdaq-100", "Dow 30", "S&P MidCap 400"], "in": ["Nifty 500"]}
 REPORTS = {  # metric, and the most days it may be
     "Reports within a week": ("Days to results", 7), "Reports within a month": ("Days to results", 31),
     "Reported in the past week": ("Days since results", 7), "Reported in the past month": ("Days since results", 31),
@@ -515,8 +515,8 @@ def narrow(found, name):
     chosen = _filter_choice("Industry", sorted(found.loc[keep, "industry"].dropna().unique()), f"sc_industry_{name}", True)
     if chosen:
         keep &= found["industry"].isin(chosen)
-    if "indexes" in found and country_choice.current() is countries.US:  # every Indian stock is in the one index
-        chosen = _filter_choice("Index", INDEXES, f"sc_index_{name}")
+    if "indexes" in found:
+        chosen = _filter_choice("Index", INDEXES[country_choice.current().code], f"sc_index_{name}")
         if chosen:
             keep &= found["indexes"].fillna("").map(lambda text: chosen in text.split("; "))
     sizes = SIZES[country_choice.current().code]

@@ -53,7 +53,7 @@ def load_funds(modified):
 
 def _indian_funds():
     """The same three tables for India. Yahoo doesn't say what is inside its funds, so the one that follows the Nifty 50
-    gets the sectors of all 500 companies by their size, and the gold fund holds no stocks."""
+    gets the sectors of all companies by their size, and the gold fund holds no stocks."""
     stocks = tool_data.load("stocks")
     sectors = stocks.groupby("sector")["marketCap"].sum() / stocks["marketCap"].sum()
     funds = pd.DataFrame({ticker: {"name": name, "stockShare": 0.0 if "Gold" in name else 1.0, **(sectors * ("Gold" not in name))}

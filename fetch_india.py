@@ -1,18 +1,23 @@
-"""Collects the data for India: 500 companies, with the same file and column names as the US data.
+"""Collects the data for India: about 2,000 companies, with the same file and column names as the US data.
 
-Usage:  python fetch_india.py                 everything, in about 40 minutes
+Usage:  python fetch_india.py                 everything, in about two hours
         python fetch_india.py companies ...   only the named steps, from STEPS
+        python fetch_india.py live            the prices of this moment, which Yahoo gives 15 minutes late, in seconds
+        python fetch_india.py watch           the same once a minute until the exchange closes
 
 Writes  data/in/   which git leaves out. Yahoo's terms and the National Stock Exchange's both ask for permission before
                    their data is shown to others, so nothing here belongs in the public repository or its releases.
 
-The companies are those of the Nifty 500 index, as listed on Wikipedia (CC BY-SA 4.0). Amounts are in rupees, and
+The companies are those of the Nifty 500 index, as listed on Wikipedia (CC BY-SA 4.0), and the others on the National
+Stock Exchange that people really trade, as Yahoo lists them. Amounts are in rupees, and
 statements in millions of rupees. Yahoo's figures for a company that reports in another currency, such as Infosys, are
 worked out again from its converted statements, because Yahoo divides rupees by dollars.
 """
 
 import io
+import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,14 +26,18 @@ import pandas as pd
 import requests
 import yfinance as yf
 from yfinance.data import YfData
+from yfinance.exceptions import YFRateLimitError
 
 import countries
 import fetch_bars
 import fetch_data as source
 import fetch_estimates
+import fetch_market
 import fetch_volume
 import forensic_checks as forensic
 import indian_markets
+import market_feed as feed
+import market_today as market
 import price_bars
 import yahoo_statements
 
@@ -40,8 +49,12 @@ RUPEES_FROM = 10  # a statement this many times the sales in dollars is in rupee
 FOLDER = source.DATA_DIR / INDIA.folder
 LIST_URL = "https://en.wikipedia.org/wiki/NIFTY_500"
 INDEX = "Nifty 500"
+SCREEN_PAGE = 250  # the most that Yahoo gives at once
+LEAST_TRADED = 5 * countries.LAKH  # rupees a day over three months. Below this, a price can be days old
+LEAST_OTHERS = 1200  # there were about 1,750 in December 2026
 AGENT = {"User-Agent": "stock-screener/1.0"}
-AT_ONCE = 4
+AT_ONCE = 3  # with ten at once, Yahoo refused everything after five minutes
+ATTEMPTS = 6
 WAITS = (3, 10, 30)
 TABLES = ("income_stmt", "quarterly_income_stmt", "balance_sheet", "quarterly_balance_sheet", "cashflow")
 RATE = "INR=X"
@@ -79,10 +92,43 @@ def read_list(page):
     return listed[~symbols.str.startswith("DUMMY")].drop_duplicates("ticker").reset_index(drop=True)
 
 
+def fetch_shares():
+    """Yahoo's quote of every share on the National Stock Exchange, largest company first."""
+    wanted = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", "in"]), yf.EquityQuery("eq", ["exchange", "NSI"])])
+    rows, total = [], 1
+    while len(rows) < total:
+        page = yf.screen(wanted, offset=len(rows), size=SCREEN_PAGE, sortField="intradaymarketcap", sortAsc=False)
+        if not page["quotes"]:
+            break
+        rows, total = rows + page["quotes"], page["total"]
+        time.sleep(source.REQUEST_DELAY)
+    return pd.DataFrame(rows).drop_duplicates("symbol")
+
+
+def pick_shares(shares):
+    """The shares that people really trade, in the columns of tickers.csv.
+
+    Leaves out the exchange's lists for very small companies and for rights, whose tickers end in a dash and two letters
+    (ZTECH-SM), shares worth under LEAST_TRADED a day, a company's second kind of share, and funds, for which Yahoo has
+    neither a size nor the currency of their reports.
+    """
+    listing = shares["symbol"].str.fullmatch(r".+-[A-Z0-9]{2}\.NS")
+    fund = shares["marketCap"].isna() & shares["financialCurrency"].isna()
+    traded = shares["regularMarketPrice"] * shares["averageDailyVolume3Month"]
+    kept = shares.assign(company=shares["longName"].fillna(shares["shortName"]).str.strip(), traded=traded)[~listing & ~fund & traded.ge(LEAST_TRADED)]
+    kept = kept.dropna(subset="company").sort_values("traded", ascending=False).drop_duplicates("company")
+    return pd.DataFrame({"ticker": kept["symbol"], "company": kept["company"], "sector": "", "source": "", "industry": ""}).sort_values("ticker")
+
+
 def save_list():
     listed = read_list(requests.get(LIST_URL, headers=AGENT, timeout=30).text)
     if not 480 <= len(listed) <= 520:
         raise ValueError(f"The list has {len(listed)} companies instead of about 500")
+    others = pick_shares(fetch_shares())
+    others = others[~others["ticker"].isin(listed["ticker"])]
+    if len(others) < LEAST_OTHERS:
+        raise ValueError(f"Yahoo gave only {len(others)} more companies")
+    listed = pd.concat([listed, others], ignore_index=True)
     source.save_csv(listed, FOLDER / "tickers.csv", index=False)
     return listed
 
@@ -94,24 +140,53 @@ def load_list():
 # ---------------------------------------------------------------- companies: figures and statements
 
 
+class Pause:
+    """One wait for all threads after Yahoo refuses, because asking on makes it refuse for longer."""
+
+    def __init__(self, seconds=60):
+        self.seconds, self.until, self.lock = seconds, 0, threading.Lock()
+
+    def wait(self):
+        time.sleep(max(self.until - time.monotonic(), 0))
+
+    def start(self):
+        with self.lock:
+            if time.monotonic() >= self.until:
+                self.until = time.monotonic() + self.seconds
+                fetch_market.forget_login()
+
+
+refused = Pause()
+
+
+def is_complete(answer):
+    """Whether every part came. While Yahoo is busy it leaves out some, and a few companies really have no statements."""
+    return bool(answer["info"].get("sector")) and not any(answer[name].empty for name in TABLES if name != "quarterly_balance_sheet")
+
+
 def fetch_company(ticker):
     """Yahoo's answers about one company, or None. Never raises."""
-    for wait in (*WAITS, None):
+    answer, problem = None, ""
+    for attempt in range(ATTEMPTS):
+        refused.wait()
         try:
             stock = yf.Ticker(ticker)
             info = stock.info or {}
             if source.to_number(info.get("marketCap")) is None or info.get("currency") != INDIA.currency:
-                raise ValueError("no figures in rupees")
-            tables = {name: getattr(stock, name) for name in TABLES}
-            if tables["income_stmt"].empty and wait:
-                raise ValueError("no statements")
-            return {"info": info, "splits": stock.splits, **tables}
+                problem = "no figures in rupees"
+            else:
+                answer = {"info": info, "splits": stock.splits, **{name: getattr(stock, name) for name in TABLES}}
+            if attempt and (answer or problem) or answer and is_complete(answer):  # asked twice, or nothing is missing
+                break
+            time.sleep(WAITS[0])
+        except YFRateLimitError:
+            refused.start()
         except Exception as error:
-            if wait is None:
-                print(f"    {ticker} skipped: {type(error).__name__}: {error}", flush=True)
-                return None
-            time.sleep(wait)
-    return None
+            problem = f"{type(error).__name__}: {error}"
+            time.sleep(WAITS[min(attempt, len(WAITS) - 1)])
+    if answer is None:
+        print(f"    {ticker} skipped: {problem or 'Yahoo kept refusing'}", flush=True)
+    return answer
 
 
 def fetch_rates():
@@ -260,29 +335,100 @@ def tickers():
     return pd.read_csv(FOLDER / "stock_data.csv", keep_default_na=False, usecols=["ticker"])["ticker"].tolist()
 
 
-def save_prices():
-    wanted = tickers()
-    prices = source.fetch_prices(wanted, "2y", INDIA)
-    funds = source.fetch_prices(list(indian_markets.FUNDS), "1y", INDIA)
-    if prices.shape[1] < source.MIN_COVERAGE * len(wanted) or INDIA.benchmark not in funds:
-        return f"got prices for {prices.shape[1]} of {len(wanted)} stocks"
-    source.save_daily_prices(prices, FOLDER)
-    source.save_csv(funds, FOLDER / "fund_prices.csv", index=True)
-    source.save_price_returns(prices, FOLDER, INDIA)
-    source.save_monthly(wanted, FOLDER, INDIA)
+def fetch_bars_of(ticker, **span):
+    """One symbol's bars from Yahoo, or None. Never raises."""
+    for attempt in range(ATTEMPTS):
+        refused.wait()
+        try:
+            bars = yf.Ticker(ticker).history(**span, auto_adjust=False, actions=False)
+            if len(bars) or attempt:
+                return bars.rename(columns=str.lower).rename_axis("date").assign(ticker=ticker).reset_index() if len(bars) else None
+        except YFRateLimitError:
+            refused.start()
+        except Exception as error:
+            if attempt == ATTEMPTS - 1:
+                print(f"    {ticker} has no bars: {type(error).__name__}: {error}", flush=True)
+        time.sleep(WAITS[0] if attempt else 0)
     return None
 
 
-def save_volume():
-    wanted, frames = tickers(), []
-    for start in range(0, len(wanted), source.PRICE_BATCH_SIZE):
-        days = fetch_volume.download_days(wanted[start:start + source.PRICE_BATCH_SIZE], INDIA)
-        frames.append(fetch_volume.measure_all(days))
-        time.sleep(source.REQUEST_DELAY)
-    found = pd.concat(frames)
-    if len(found) < source.MIN_COVERAGE * len(wanted):
-        return f"got volume for {len(found)} of {len(wanted)} stocks"
-    source.save_csv(found.round(4), FOLDER / "volume.csv", index=True)
+def fetch_all_bars(symbols, **span):
+    """The bars of many symbols, one below the other, without those that failed."""
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        found = [bars for bars in pool.map(lambda ticker: fetch_bars_of(ticker, **span), symbols) if bars is not None]
+    return pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=["ticker"])
+
+
+def drop_wrong_days(bars):
+    """Leaves out days on which Yahoo's price is a multiple or a fraction of the price just before and after.
+
+    Its older Indian prices have days that miss an adjustment for a split, such as December 19 and 20, 2019 for the Nifty 50 fund.
+    A real jump or crash stays, because the days after it are at the new price.
+    """
+    bars = bars.sort_values(["ticker", "date"], ignore_index=True)
+    usual = bars.groupby("ticker")["close"].transform(lambda closes: closes.rolling(7, center=True, min_periods=4).median())
+    return bars[(bars["close"] / usual).between(1 / WRONG_DAY, WRONG_DAY)]
+
+
+def add_last_day(bars, snapshot):
+    """Yahoo's past prices can miss the latest day for hours, for two in five stocks on December 24, 2026. Its quotes have it."""
+    if not snapshot or snapshot["state"] == "REGULAR":
+        return bars
+    day = pd.Timestamp(market.session_date(snapshot))
+    quotes = pd.DataFrame([*market.stock_table(snapshot).to_dict("records"), *snapshot["funds"]]).rename(columns={"price": "close", "dayHigh": "high", "dayLow": "low"})
+    known = bars.groupby("ticker")["date"].max()
+    late = quotes[quotes["ticker"].isin(known.index[known < day])]
+    rows = late.assign(date=day, **{"adj close": late["close"]})[[*bars.columns]].dropna()
+    return pd.concat([bars, rows], ignore_index=True)
+
+
+def wide(bars, column):
+    """One column per ticker and one row per day."""
+    return bars.pivot(index="date", columns="ticker", values=column).sort_index().rename_axis(columns=None)
+
+
+def month_ends(closes):
+    """Ten years of month-end closes, without the month so far."""
+    now = pd.Timestamp.now(tz=INDIA.zone).tz_localize(None)
+    closes = closes[closes.index >= now - pd.DateOffset(years=10, months=3)]
+    monthly = closes.groupby(closes.index.to_period("M")).last()
+    monthly = monthly[monthly.index < now.to_period("M")]
+    return monthly.set_axis(monthly.index.to_timestamp("M").strftime("%Y-%m-%d")).rename_axis("date").round(3)
+
+
+def save_prices():
+    """Every daily price file, worked out from one download of each company's whole past."""
+    wanted = tickers()
+    bars = fetch_all_bars([*wanted, *indian_markets.NAMES], period="max", interval="1d")
+    if bars["ticker"].nunique() < source.MIN_COVERAGE * len(wanted) or INDIA.benchmark not in set(bars["ticker"]):
+        return f"got prices for {bars['ticker'].nunique()} of {len(wanted)} stocks"
+    bars["date"] = bars["date"].map(lambda moment: moment.tz_localize(None)).astype("datetime64[ns]").dt.normalize()
+    bars = bars.dropna(subset=["open", "high", "low", "close", "adj close"]).drop_duplicates(["ticker", "date"], keep="last")
+    bars = source.drop_unfinished_day(bars.set_index("date").sort_index(), INDIA).reset_index()
+    return write_prices(drop_wrong_days(add_last_day(bars, read_market())), wanted)
+
+
+def write_prices(bars, wanted):
+    listed = [ticker for ticker in wanted if ticker in set(bars["ticker"])]
+    own = bars[bars["ticker"].isin([*listed, *indian_markets.FUNDS])]
+    dated = lambda table: table.set_axis(table.index.strftime("%Y-%m-%d")).rename_axis("date")  # noqa: E731
+    adjusted, plain = wide(own, "adj close"), wide(own, "close")
+    recent = adjusted[listed].iloc[-2 * source.YEAR:].dropna(how="all").round(4)
+    source.save_daily_prices(dated(recent), FOLDER)
+    funds = adjusted[list(indian_markets.FUNDS)].iloc[-source.YEAR:]
+    source.save_csv(dated(funds).round(4), FOLDER / "fund_prices.csv", index=True)
+    # Without dividends, over the same days as the returns that price_signals.py measures
+    days = recent.index[-source.YEAR:]
+    days = days[days >= funds[INDIA.benchmark].dropna().index[0]]
+    returns = source.price_only(plain[listed].reindex(days).where(recent.loc[days].notna())).rename_axis("ticker")
+    source.save_csv(returns.round(6), FOLDER / "price_returns.csv", index=True)
+    for name, closes in (("monthly_prices", adjusted), ("monthly_closes", plain)):
+        month_ends(closes[[*listed, INDIA.benchmark]]).to_csv(FOLDER / f"{name}.csv.gz", compression={"method": "gzip", "mtime": 0})
+    five_years = own[own["date"] >= own["date"].max() - pd.DateOffset(years=5)].rename(columns=str.capitalize)
+    days_of = {ticker: rows.set_index("Date")[fetch_volume.FIELDS] for ticker, rows in five_years[five_years["Ticker"].isin(listed)].groupby("Ticker")}
+    source.save_csv(fetch_volume.measure_all(days_of).reindex(listed).rename_axis("ticker").round(4), FOLDER / "volume.csv", index=True)
+    times = bars["adj close"] / bars["close"]
+    fetch_bars.save(bars.assign(**{name: bars[name] * times for name in ("open", "high", "low", "close")}), FOLDER / price_bars.LOCAL_FILE.name)
     return None
 
 
@@ -303,33 +449,81 @@ def save_estimates():
     return None
 
 
-def drop_wrong_days(bars):
-    """Leaves out days on which Yahoo's price is a multiple or a fraction of the price just before and after.
-
-    Its older Indian prices have days that miss an adjustment for a split, such as December 19 and 20, 2019 for the Nifty 50 fund.
-    A real jump or crash stays, because the days after it are at the new price.
-    """
-    bars = bars.sort_values(["ticker", "date"], ignore_index=True)
-    usual = bars.groupby("ticker")["close"].transform(lambda closes: closes.rolling(7, center=True, min_periods=4).median())
-    return bars[(bars["close"] / usual).between(1 / WRONG_DAY, WRONG_DAY)]
-
-
 def save_bars():
+    """The bars of 15 minutes, for the charts of a day and of five days."""
     wanted = [*tickers(), *indian_markets.NAMES]
-    daily = fetch_bars.fetch_all(wanted, fetch_bars.DAILY)
-    intraday = fetch_bars.fetch_all(wanted, fetch_bars.INTRADAY)
-    if daily is None or intraday is None:
-        return "too few price bars"
-    daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
-    daily = source.drop_unfinished_day(daily.set_index("date").sort_index(), INDIA).reset_index()
-    daily = drop_wrong_days(daily)
-    fetch_bars.save(daily, FOLDER / price_bars.LOCAL_FILE.name)
-    intraday["date"] = pd.to_datetime(intraday["date"], utc=True)
-    fetch_bars.save(intraday, FOLDER / price_bars.LOCAL_INTRADAY.name)
+    bars = fetch_all_bars(wanted, period="60d", interval="15m")
+    if bars["ticker"].nunique() < source.MIN_COVERAGE * len(wanted):
+        return f"got bars of 15 minutes for {bars['ticker'].nunique()} of {len(wanted)} symbols"
+    bars = bars.dropna(subset=["open", "high", "low", "close"])
+    fetch_bars.save(bars.assign(date=pd.to_datetime(bars["date"], utc=True), volume=bars["volume"].fillna(0)), FOLDER / price_bars.LOCAL_INTRADAY.name)
     return None
 
 
-STEPS = {"companies": save_companies, "prices": save_prices, "volume": save_volume, "estimates": save_estimates, "bars": save_bars}
+# ---------------------------------------------------------------- prices during the day
+
+
+def state_of(rows, state):
+    """Yahoo calls the market closed at 3:30 PM, when its late prices are still from before the close."""
+    traded = countries.local(pd.Timestamp(pd.Series([row["time"] for row in rows]).median(), unit="s", tz="UTC"), INDIA)
+    return "REGULAR" if state != "REGULAR" and traded.time() < INDIA.closes else state
+
+
+def read_market(waits=WAITS, timeout=30):
+    """A snapshot of India's market as fetch_market.py makes them for the USA, without headlines. None if too few stocks answered."""
+    now = pd.Timestamp.now(tz="UTC")
+    known = pd.read_csv(FOLDER / "stock_data.csv", keep_default_na=False, usecols=["ticker", "company", "sector"])
+    quotes = fetch_market.fetch_quotes([*indian_markets.NAMES, *known["ticker"]], waits, timeout)
+    stocks = [
+        fetch_market.stock_row(row.ticker, row.company, row.sector, quotes[row.ticker], now)
+        for row in known.itertuples(index=False) if fetch_market.usable(quotes.get(row.ticker))
+    ]
+    if len(stocks) < source.MIN_COVERAGE * len(known) or not fetch_market.usable(quotes.get(INDIA.index)):
+        print(f"Got {len(stocks)} of {len(known)} stocks, which is too few to use.")
+        return None
+    index = quotes[INDIA.index]
+    return {
+        "country": INDIA.code, "taken": now.isoformat(timespec="seconds"),
+        "marketTime": pd.Timestamp(pd.Series([row["time"] for row in stocks]).median(), unit="s", tz="UTC").isoformat(timespec="seconds"),
+        "state": state_of(stocks, pd.Series([quotes[row["ticker"]].get("marketState") for row in stocks]).mode().iloc[0]),
+        "indexes": [{"symbol": INDIA.index, "name": INDIA.index_name, "price": index["regularMarketPrice"], "change": fetch_market.change_of(index), "line": []}],
+        "board": {symbol: fetch_market.board_row(quotes[symbol]) for symbol in indian_markets.NAMES if fetch_market.usable(quotes.get(symbol))},
+        "funds": [{"ticker": ticker, **fetch_market.board_row(quotes[ticker])} for ticker in indian_markets.FUNDS if fetch_market.usable(quotes.get(ticker))],
+        "stocks": stocks, "others": [], "sectors": [], **fetch_market.NO_NEWS,
+    }
+
+
+def save_live(waits=WAITS, timeout=30):
+    snapshot = read_market(waits, timeout)
+    if snapshot is None:
+        return "Yahoo didn't answer for enough stocks"
+    file = FOLDER / feed.LOCAL_FILE.name
+    temporary = file.with_suffix(".tmp")
+    temporary.write_bytes(feed.pack(snapshot))
+    os.replace(temporary, file)
+    print(f"{countries.local(snapshot['taken'], INDIA):%H:%M:%S} saved {len(snapshot['stocks'])} prices from {countries.local(snapshot['marketTime'], INDIA):%A %H:%M}", flush=True)
+    return None
+
+
+def watch():
+    """Saves new prices every minute, until the last ones of the day have come through."""
+    country_day = countries.local(pd.Timestamp.now(tz="UTC"), INDIA)
+    if not countries.trades_on(country_day.date(), INDIA):
+        return "the exchange is closed today"
+    last = pd.Timestamp.combine(country_day.date(), INDIA.closes).tz_localize(INDIA.zone) + pd.Timedelta(minutes=INDIA.delay + 5)
+    failures = 0
+    while pd.Timestamp.now(tz="UTC") < last:
+        started = time.monotonic()
+        if countries.local(pd.Timestamp.now(tz="UTC"), INDIA).time() >= INDIA.opens:
+            failures = failures + 1 if save_live(fetch_market.WATCH_WAITS, 15) else 0
+        if failures >= fetch_market.MOST_FAILURES:
+            return "too many failures in a row"
+        time.sleep(max(fetch_market.WATCH_EVERY - (time.monotonic() - started), 1) + 60 * min(failures, 10))
+    return None
+
+
+NOW = {"live": save_live, "watch": watch}  # only when asked for by name
+STEPS = {"companies": save_companies, "prices": save_prices, "estimates": save_estimates, "bars": save_bars}
 
 
 def main():
@@ -337,7 +531,7 @@ def main():
     chosen, failed = sys.argv[1:] or list(STEPS), False
     for name in chosen:
         print(f"== {name}", flush=True)
-        problem = STEPS[name]()
+        problem = (STEPS | NOW)[name]()
         if problem:
             print(f"NOT SAVED: {problem}. The old files were left alone.")
             failed = True

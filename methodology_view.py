@@ -5,6 +5,7 @@ import streamlit as st
 import countries
 import country_choice
 import indian_market_view
+import tool_data
 from forensic_view import draw_flag_methodology
 from portfolio_view import draw_portfolio_method
 from scans_view import draw_scans_method
@@ -57,13 +58,15 @@ the same test to every stock shown in the shortlist.
 def _draw_indian():
     """The page for India: the same scores and checks, but other stocks, sources and gaps."""
     with st.expander("Which stocks are covered", expanded=True):
-        st.markdown("""
-The list holds the companies of the Nifty 500, India's 500 largest listed companies. Together they make up
-about nine tenths of the value of the Indian stock market.
+        st.markdown(f"""
+The list holds about {len(tool_data.load("stocks")):,} companies on the National Stock Exchange: the 500 of the Nifty 500 index, which make up about
+nine tenths of the value of the Indian stock market, and the smaller ones whose shares really change hands, worth at least ₹5 lakh a day.
 
-- **Prices are from the National Stock Exchange** through Yahoo Finance, collected after the close. They don't move during the day.
+- **Prices are about 15 minutes late** while the exchange is open. They come from the National Stock Exchange through Yahoo Finance.
+- **Small companies are riskier to read.** Few people trade them, so one order can move the price, and more of their figures are missing.
+  The Index filter of the Screener keeps only the Nifty 500.
 - **Sectors** are Yahoo Finance's, or the index's own where Yahoo has none.
-- **Only today's members are here**, so companies that failed or were bought are missing. That is survivorship bias.
+- **Only today's companies are here**, so those that failed or were bought are missing. That is survivorship bias.
 - **Amounts are in rupees.** A lakh is 100,000, a crore is 10 million, and a lakh crore is a trillion. A few companies report in
   US dollars, such as Infosys. Their figures are converted at the exchange rate of the day they were collected.
         """)

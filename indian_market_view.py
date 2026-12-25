@@ -1,7 +1,7 @@
 """India's Market Dashboard, and the market block on Home for India.
 
-The USA's pages read a snapshot that is taken every few minutes. India has no snapshot, so everything here comes from
-the saved closes and says which day they are from. The lists and charts are the same ones as on the USA's pages.
+The prices are those of the newest snapshot that fetch_india.py has saved, about 15 minutes late. Without one that is newer
+than the saved closes, everything comes from the closes and says which day they are from.
 """
 
 import html
@@ -18,6 +18,7 @@ import market_today as market
 import markets_view
 import site_chart
 import stock_view
+import today_view as today
 import tool_data as data
 from market_groups import Group, Market
 
@@ -55,6 +56,7 @@ TABS = {
 }
 NAMES = {market.symbol: market.name for group in GROUPS.values() for market in group.markets}
 MOVERS, LONG = 5, 100
+LEAST_VALUE = 1000 * countries.CRORE  # a company has to be worth this much for the lists, or tiny ones would fill them
 VIEWS = ("Dashboard", "Big movers", "Sectors and industries", "Market health")
 LISTS = {"Gainers": ("return1d", False), "Losers": ("return1d", True), "Most traded": ("traded", False)}
 PERIODS = {"1 day": "return1d", "1 week": "return1w", "1 month": "return1m", "3 months": "return3m", "1 year": "return1y"}
@@ -78,8 +80,8 @@ def tab_of(symbol):
 
 def board():
     """{symbol: its last move} for every market in GROUPS that has prices."""
-    found = {}
-    for symbol in NAMES:
+    found = dict((today.latest() or {}).get("board") or {})
+    for symbol in [name for name in NAMES if name not in found]:
         bars = data.load_bars(symbol)
         if len(bars) and (move := last_move(bars["close"])):
             found[symbol] = move
@@ -95,7 +97,7 @@ def ranked(table, name, column="return1d", rows=None):
     else:
         key = column
         table = table[table[key] < 0 if ascending else table[key] > 0]
-    chosen = table.dropna(subset=[key]).sort_values(key, ascending=ascending, kind="stable")
+    chosen = table[table["marketCap"] >= LEAST_VALUE].dropna(subset=[key]).sort_values(key, ascending=ascending, kind="stable")
     return chosen.head(rows) if rows else chosen
 
 
@@ -176,13 +178,16 @@ def movers_html(table, name):
     return f'<ul class="md-list">{rows}</ul>' if rows else ""
 
 
-def hero_html(table, moves, day):
+def hero_html(table, moves, day, snapshot=None):
     up, flat, down = market.out_of_ten(table.assign(change=table["return1d"]))
     marks = [("md-u", "▲")] * up + [("md-f", "")] * flat + [("md-d", "▼")] * down
     dots = "".join(f'<i class="{kind}" style="--n: {n}">{arrow}</i>' for n, (kind, arrow) in enumerate(marks))
+    title, note = headline(table, moves, day), f"Closing prices of {day:%B} {day.day}, {day.year}."
+    if snapshot:
+        title, note = market.plain_title(snapshot, market.stock_table(snapshot), today.now()), market.freshness(snapshot, today.now())["detail"]
     return (
-        f'<div class="hero md-hero"><div><h1 class="finding">{headline(table, moves, day)}</h1>'
-        f"<p>Closing prices of {day:%B} {day.day}, {day.year}.</p></div>"
+        f'<div class="hero md-hero"><div><h1 class="finding">{title}</h1>'
+        f"<p>{note}</p></div>"
         f'<figure><div class="md-dots" aria-hidden="true">{dots}</div>'
         f"<figcaption>{up or 'None'} of every 10 stocks went up</figcaption></figure></div>"
     )
@@ -194,10 +199,10 @@ def _open(view, movers=None):
         st.session_state["in_movers"] = movers
 
 
-def draw_dashboard(colors, table, day):
+def draw_dashboard(colors, table, day, snapshot):
     dashboard_view.draw_styles(colors)
     with st.container(key="dashboard"):
-        st.html(hero_html(table, board(), day))
+        st.html(hero_html(table, board(), day, snapshot))
         with blocks.block("explorer"):
             draw_explorer("dashboard", colors, dashboard_view.CHART_HEIGHT)
         with st.container(key="md_below"):
@@ -209,9 +214,9 @@ def draw_dashboard(colors, table, day):
             st.markdown(METHOD)
 
 
-def draw_movers(table, day):
+def draw_movers(table, day, fresh):
     with blocks.block("movers"):
-        data.page_title("Big movers", f"Closing prices of {day:%B} {day.day}, {day.year}.")
+        data.page_title("Big movers", fresh or f"Closing prices of {day:%B} {day.day}, {day.year}.")
         pick, over = st.columns([4, 1], vertical_alignment="center")
         name = pick.segmented_control("List", list(LISTS), default="Gainers", required=True, label_visibility="collapsed", key="in_movers")
         period = over.selectbox("Period", list(PERIODS), label_visibility="collapsed", key="in_period") if name != "Most traded" else "1 day"
@@ -226,32 +231,38 @@ def draw_movers(table, day):
                 "Traded a day": st.column_config.NumberColumn(format="₹%,.0f cr", help="The average value of the shares traded in a day, over three months"),
             },
         )
-        st.caption(f"The {len(found)} at the top of the list. Click a stock to open its page.")
+        note = f"The {len(found)} at the top of the list, among companies worth {countries.money(LEAST_VALUE, countries.INDIA, 0)} or more. Click a stock to open its page."
+        st.caption(f"{note} Returns over a week or more run through {day:%B} {day.day}." if fresh and period != "1 day" else note)
 
 
 def draw_markets(colors):
     # As wide as the Dashboard in every view, so that the buttons stay in place
     st.html("<style>.block-container:has(.st-key-mk_views) {max-width: 1560px; padding-top: calc(var(--bar-full) + .9rem);}</style>")
     table = data.scan_table()
-    day = data.load("prices").index.max()
+    day, snapshot = data.load("prices").index.max(), today.latest()
+    if snapshot:
+        table, fresh = today.with_live_prices(table)
     with st.container(key="mk_views"):
         view = st.segmented_control("View", VIEWS, default=VIEWS[0], required=True, label_visibility="collapsed", key="in_view")
     if view == "Dashboard":
-        draw_dashboard(colors, table, day)
+        draw_dashboard(colors, table, day, snapshot)
     elif view == "Big movers":
-        draw_movers(table, day)
+        draw_movers(table, day, fresh if snapshot else None)
     elif view == "Market health":
         markets_view.draw_health(data.load("breadth"), colors, blocks.block("intro"))
     else:
         with blocks.block("intro"):
             data.page_title("Sectors and industries", "Which parts of the market lead, measured by their typical stock.")
         markets_view.draw_groups(table)
+    if snapshot:
+        today.watch_for_news(snapshot["taken"])
 
 
 METHOD = """
-- **Prices are closing prices.** They are collected after the exchange closes at 3:30 PM Indian time, so this page doesn't move during the day.
+- **Prices are about 15 minutes late** while the exchange is open, from 9:15 AM to 3:30 PM Indian time. The time above them says when they are from. After that they are closing prices.
 - **Indexes and sectors** are the exchanges' own numbers, without dividends. A company can be in more than one sector index.
 - **Gold** is one share of a fund that holds gold in India, so its price is in rupees.
-- **Out of every 10 stocks** is a rounded share of the 500 companies covered here.
+- **Out of every 10 stocks** is a rounded share of the Indian companies covered here.
+- **The lists of movers** leave out companies worth less than ₹1,000 crore, whose prices jump on very little trading.
 - **Everything comes from Yahoo Finance** and can be late or wrong.
 """

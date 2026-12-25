@@ -7,6 +7,7 @@ import streamlit as st
 
 import countries
 import country_choice
+import market_feed as feed
 import market_live
 import market_today as market
 import stock_view
@@ -27,14 +28,25 @@ LIST_NOTES = {
 # ---------------------------------------------------------------- data
 
 @st.cache_resource
-def _live():
-    """One copy for the whole app, however many people have it open."""
-    return market_live.LiveMarket()
+def _live(code):
+    """One copy for each country for the whole app, however many people have it open."""
+    country = countries.named(code)
+    if country is countries.US:
+        return market_live.LiveMarket()
+    # Only a file of its own, which isn't published
+    file = data.DATA_DIR / country.folder / feed.LOCAL_FILE.name
+    return market_live.LiveMarket(lambda: feed.read_local(file), lambda: None, country=country)
 
 
 def latest():
-    """The newest market snapshot, or None. It covers the USA only."""
-    return _live().current() if country_choice.current() is countries.US else None
+    """The newest market snapshot of the visitor's country, or None."""
+    country = country_choice.current()
+    snapshot = _live(country.code).current()
+    if snapshot is None or country is countries.US:
+        return snapshot
+    closes = data.load("prices").index
+    # Nothing takes India's on a schedule yet, so the saved closes can be the newer ones
+    return snapshot if not len(closes) or market.session_date(snapshot) >= closes[-1].date() else None
 
 
 def now():
@@ -239,16 +251,15 @@ def _last_close(ticker):
 
 def price_now(ticker):
     """A stock's price, its change today and how fresh they are in words, or None. For its own page."""
-    if countries.of(ticker) is countries.INDIA:
-        return _last_close(ticker)
     snapshot, row = latest(), quote(ticker)
     if row is None:
-        return None
+        return _last_close(ticker) if countries.of(ticker) is countries.INDIA else None
     state = market.freshness(snapshot, now())
     detail = state["detail"]
     if state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
-        traded = market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC"))
-        detail = f"Price from {market.clock(traded)} New York time, {market.age_text(now() - traded)}."
+        country = market.country_of(snapshot)
+        traded = countries.local(pd.Timestamp(row["time"], unit="s", tz="UTC"), country)
+        detail = f"Price from {market.clock(traded)} {country.city} time, {market.age_text(now() - traded)}."
     return row["price"], row["change"], detail
 
 

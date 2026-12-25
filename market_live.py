@@ -11,25 +11,26 @@ import time
 
 import pandas as pd
 
+import countries
 import market_feed as feed
-import market_today as market
 
 EVERY = 20  # seconds between looks at GitHub during trading hours, where a new snapshot appears every minute
 EVERY_CLOSED = 5 * 60
 
 
-def pace(now):
+def pace(now, country=countries.US):
     """Seconds between looks. The clock alone decides, as a look on a holiday costs next to nothing."""
-    now = market.as_new_york(now)
+    now = countries.local(now, country)
     minute = now.hour * 60 + now.minute
-    trading = now.day_of_week < 5 and 9 * 60 + 25 <= minute < 16 * 60 + 15
+    opens, closes = (moment.hour * 60 + moment.minute for moment in (country.opens, country.closes))
+    trading = now.day_of_week < 5 and opens - 5 <= minute < closes + 15 + country.delay
     return EVERY if trading else EVERY_CLOSED
 
 
 class LiveMarket:
-    def __init__(self, read_local=None, read_remote=None, clock=time.time):
+    def __init__(self, read_local=None, read_remote=None, clock=time.time, country=countries.US):
         self._read_local, self._read_remote = read_local or feed.read_local, read_remote or feed.read_remote
-        self._clock = clock
+        self._clock, self._country = clock, country
         self._busy = threading.Lock()
         self._shown = None
         self._next = 0
@@ -55,5 +56,5 @@ class LiveMarket:
 
     def update(self):
         now = self._clock()
-        self._next = now + pace(pd.Timestamp(now, unit="s", tz="UTC"))
+        self._next = now + pace(pd.Timestamp(now, unit="s", tz="UTC"), self._country)
         self._shown = feed.newest(self._shown, self._read_local(), self._read_remote())

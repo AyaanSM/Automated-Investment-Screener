@@ -10,12 +10,13 @@ Limits worth knowing
 """
 
 import re
-from datetime import time
 
 import pandas as pd
 
+import countries
+
 NEW_YORK = "America/New_York"
-OPENS, CLOSES = time(9, 30), time(16, 0)
+FIRST_UPDATE = pd.Timedelta(minutes=20)  # after the open
 LATE_AFTER = pd.Timedelta(minutes=10)  # updates come about every minute
 OLD_PRICE = pd.Timedelta(minutes=10)  # Yahoo gives some exchanges' prices about 15 minutes late
 LITTLE_CHANGED = 0.001
@@ -42,9 +43,14 @@ def as_new_york(moment):
     return pd.Timestamp(moment).tz_convert(NEW_YORK)
 
 
+def country_of(snapshot):
+    """The country whose market a snapshot shows. The USA's snapshots don't name theirs."""
+    return countries.named(snapshot.get("country"))
+
+
 def session_date(snapshot):
     """The trading day the prices belong to."""
-    return as_new_york(snapshot["marketTime"]).date()
+    return countries.local(snapshot["marketTime"], country_of(snapshot)).date()
 
 
 def is_open(snapshot, now):
@@ -52,8 +58,9 @@ def is_open(snapshot, now):
 
     Holidays and early closes come from Yahoo's own state in the snapshot, so no calendar is needed.
     """
-    now = as_new_york(now)
-    return snapshot["state"] == "REGULAR" and session_date(snapshot) == now.date() and OPENS <= now.time() < CLOSES
+    country = country_of(snapshot)
+    now = countries.local(now, country)
+    return snapshot["state"] == "REGULAR" and session_date(snapshot) == now.date() and country.opens <= now.time() < country.closes
 
 
 def age_text(age):
@@ -66,11 +73,12 @@ def age_text(age):
     return f"{hours} hours ago" if hours < 36 else f"{round(hours / 24)} days ago"
 
 
-def last_expected_session(now):
+def last_expected_session(now, country=countries.US):
     """The latest weekday whose trading day should be in the data. Holidays aren't known here."""
-    now = as_new_york(now)
+    now = countries.local(now, country)
     day = now.normalize()
-    if now.time() < time(9, 50):  # the first update after the open needs a little time
+    first = pd.Timestamp.combine(now.date(), country.opens) + FIRST_UPDATE + pd.Timedelta(minutes=country.delay)
+    if now.tz_localize(None) < first:
         day -= pd.Timedelta(days=1)
     while day.day_of_week > 4:
         day -= pd.Timedelta(days=1)
@@ -79,20 +87,22 @@ def last_expected_session(now):
 
 def freshness(snapshot, now):
     """How current the prices are: a label, a sentence and whether something looks wrong."""
-    now, taken = as_new_york(now), as_new_york(snapshot["taken"])
+    country = country_of(snapshot)
+    # Where every price is late, its own time is the honest one, and not the time it was collected
+    now, taken = countries.local(now, country), countries.local(snapshot["marketTime" if country.delay else "taken"], country)
     age, day = now - taken, session_date(snapshot)
     if is_open(snapshot, now):
-        late = age > LATE_AFTER
+        late = age > LATE_AFTER + pd.Timedelta(minutes=country.delay)
         label = "Market open"
-        detail = f"Prices from {clock(taken)} New York time, {age_text(age)}."
+        detail = f"Prices from {clock(taken)} {country.city} time, {age_text(age)}."
         if late:
             detail += " The next update is late."
         return {"label": label, "detail": detail, "late": late, "open": True}
     # One missing weekday is normal around a holiday. More than that means updates have stopped.
-    missed = len(pd.bdate_range(day, last_expected_session(now))) - 1
+    missed = len(pd.bdate_range(day, last_expected_session(now, country))) - 1
     partial = snapshot["state"] == "REGULAR"
     when = f"{pd.Timestamp(day):%A, %B} {day.day}"
-    detail = f"Prices from {when}, {clock(taken)} New York time, before the close." if partial else f"Closing prices from {when}."
+    detail = f"Prices from {when}, {clock(taken)} {country.city} time, before the close." if partial else f"Closing prices from {when}."
     if missed > 1:
         detail += " Newer prices haven't arrived."
     return {"label": "Market closed", "detail": detail, "late": missed > 1 or partial, "open": False}
@@ -107,7 +117,7 @@ def clock(moment):
 def stock_table(snapshot):
     """One row per stock, without those that haven't traded in the latest session."""
     table = pd.DataFrame(snapshot["stocks"])
-    traded = pd.to_datetime(table["time"], unit="s", utc=True).dt.tz_convert(NEW_YORK).dt.date
+    traded = pd.to_datetime(table["time"], unit="s", utc=True).dt.tz_convert(country_of(snapshot).zone).dt.date
     table = table[traded.eq(session_date(snapshot)) & table["change"].notna() & table["price"].gt(0)].copy()
     table["dollars"] = table["price"] * table["volume"]
     table["timesNormal"] = table["volume"] / table["averageVolume"].where(table["averageVolume"] > 0)
@@ -195,7 +205,7 @@ def sector_moves(snapshot):
 
 def summarize(snapshot, table, now):
     """The day in one headline and one sentence."""
-    index = next((item for item in snapshot["indexes"] if item["symbol"] == "^GSPC"), None)
+    index = next((item for item in snapshot["indexes"] if item["symbol"] == country_of(snapshot).index), None)
     counts, sectors = breadth(table), sector_moves(snapshot)
     live = is_open(snapshot, now)
     move = index["change"] if index else counts["median"]
@@ -223,12 +233,12 @@ def summarize(snapshot, table, now):
 def day_words(snapshot, now):
     """How to call the day of the prices: "today" or "on Thursday"."""
     day = session_date(snapshot)
-    return "today" if day == as_new_york(now).date() else f"on {pd.Timestamp(day):%A}"
+    return "today" if day == countries.local(now, country_of(snapshot)).date() else f"on {pd.Timestamp(day):%A}"
 
 
 def plain_title(snapshot, table, now):
     """What the market did, in words a child knows."""
-    index = next((item for item in snapshot["indexes"] if item["symbol"] == "^GSPC"), None)
+    index = next((item for item in snapshot["indexes"] if item["symbol"] == country_of(snapshot).index), None)
     move, when = index["change"] if index else breadth(table)["median"], day_words(snapshot, now)
     if is_open(snapshot, now):
         return "The market is almost flat today" if abs(move) < LITTLE_CHANGED else f"The market is {'up' if move > 0 else 'down'} today"

@@ -36,6 +36,7 @@ class Country(NamedTuple):
     filings: bool  # whether the regulator's filings are read: insider trades, named owners, links to reports
     tested_strategies: bool  # whether the strategies' records were measured on this market
     holidays: frozenset = frozenset()
+    delay: int = 0  # minutes that every price at Yahoo is late
 
 
 def _days(*texts):
@@ -51,7 +52,7 @@ INDIA = Country(
     "NIFTYBEES.NS", "Nifty 50 fund", "^NSEI", "Nifty 50", False, False,
     # Weekdays only. 2026 has just Christmas left. NSE's list for 2027 as reported by INDmoney and Angel One.
     _days("2026-12-25", "2027-01-26", "2027-03-10", "2027-03-22", "2027-03-26", "2027-04-14", "2027-04-15", "2027-04-19",
-          "2027-05-17", "2027-06-16", "2027-10-29"),
+          "2027-05-17", "2027-06-16", "2027-10-29"), 15,
 )
 COUNTRIES = {country.code: country for country in (US, INDIA)}
 

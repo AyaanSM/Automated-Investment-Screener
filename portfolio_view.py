@@ -468,7 +468,7 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
 
 def draw_portfolio_method():
     """The Portfolio page's section of the How it works page."""
-    covered = "about 1,200 US stocks and 105 popular funds" if country_choice.current() is countries.US else "500 Indian stocks and two funds"
+    covered = "about 1,200 US stocks and 105 popular funds" if country_choice.current() is countries.US else f"{len(data.load("stocks")):,} Indian stocks and two funds"
     with st.expander("How the Portfolio risk check works"):
         st.markdown(data.words(
             f"""
