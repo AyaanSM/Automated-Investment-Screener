@@ -37,7 +37,8 @@ _HTML = """
 </div>
 """
 _component = st.components.v2.component(
-    "offherd_search", html=_HTML, css=(FOLDER / "search.css").read_text(), js=(FOLDER / "search.js").read_text(),
+    "offherd_search", html=_HTML, css=(FOLDER / "search.css").read_text(),
+    js="\n".join((FOLDER / name).read_text() for name in ("page.js", "search.js")),
 )
 
 

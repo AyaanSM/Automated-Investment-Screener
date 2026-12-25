@@ -14,6 +14,7 @@ import blocks
 import portfolio_book as book
 import portfolio_engine as xray
 import portfolio_store as store
+import tables
 import ticker_picker
 
 DRAFT, EDITING = "portfolio_draft", "portfolio_editing"
@@ -326,7 +327,7 @@ def _preview(lots, problems, notes, names, place):
     if not lots:
         st.markdown("None of these lines could be used.")
         return
-    st.dataframe(
+    tables.draw(
         pd.DataFrame({
             "Ticker": [lot["ticker"] for lot in lots], "Name": [lot.get("name") or names.get(lot["ticker"], "") for lot in lots],
             "Quantity": [lot["shares"] for lot in lots], "Cost per share": pd.Series([lot["cost"] for lot in lots], dtype=float),

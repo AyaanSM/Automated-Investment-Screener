@@ -17,6 +17,7 @@ import browser_store
 import relative_returns as relative
 import scan_engine as scans
 import scan_library as library
+import tables
 import tool_data as data
 
 STARTER = "Return on equity > 15 AND Forward P/E < 20 AND Revenue growth > 5"
@@ -654,7 +655,7 @@ def draw_builder(table, saved):
             right.selectbox("Sort by", options, key="scan_sort")
             right.toggle("Smallest first", key="scan_ascending")
         with st.expander("Every metric you can use"):
-            st.dataframe(
+            tables.draw(
                 pd.DataFrame([
                     {"Metric": name, "Group": field.group, "Unit": field.unit or "number", "What it means": field.about,
                      "Also written": ", ".join(field.aliases), "Stocks with a value": int(table[field.column].notna().sum())}

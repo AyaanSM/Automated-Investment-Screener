@@ -154,6 +154,9 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 /* White on the bright green of dark mode is hard to read */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{color: {c["on_accent"]};}}
 
+/* A finger that moves up or down over a drawing scrolls the page. See search_box/page.js too. */
+.js-plotly-plot .plotly :is(.drag, .nsewdrag, svg) {{touch-action: pan-y !important;}}
+
 /* The line under every page */
 .st-key-footer {{align-items: center; padding-top: 1.5rem;}}
 
@@ -184,7 +187,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
   .st-key-full_menu {{display: grid; grid-template-columns: repeat(3, auto); gap: 1.6rem;}}
   .st-key-full_menu > div {{gap: .1rem;}}
 }}
-/* On a phone the bar has two rows, the logo with the menu and then the search. search_box/search.js sets data-scrolled
+/* On a phone the bar has two rows, the logo with the menu and then the search. search_box/page.js sets data-scrolled
    while someone reads on, and the first row then slides away until they scroll back up. */
 @media (max-width: 640px) {{
   :root {{--bar-full: 6.7rem;}}

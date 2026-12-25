@@ -1,0 +1,42 @@
+"""Every table of the site, so that all of them suit a phone as well as a computer.
+
+    tables.draw(frame, hide_index=True, column_config={...})    takes what st.dataframe takes
+
+A phone shows about 335 pixels of a table. As designed for a computer, the ticker, name and sector fill that, and the
+numbers people came for start off screen. So on a phone the name is narrower, what a company does and when it listed come last, and the
+table is low enough that a finger can still scroll the page past it. Nothing is left out.
+"""
+
+import streamlit as st
+
+TITLES = {"Company": 112, "Name": 112, "Fund": 130, "Strategy": 140, "Metric": 140}  # and their widths in pixels
+LAST = ("Sector", "Industry", "Kind", "First day")
+MOST_HEIGHT = 420  # pixels
+
+
+def on_phone():
+    """Whether the visitor's browser says it is on a phone. Tablets have the room for the normal tables."""
+    return "Mobi" in (st.context.headers.get("User-Agent") or "")
+
+
+def for_phone(columns, options, index=None):
+    """The same options for st.dataframe, changed to suit a phone. Picked cells still count from the same rows. index is
+    the name of the index, for a table that shows it."""
+    options = dict(options)
+    config = dict(options.get("column_config") or {})
+    for name in [*columns, index]:
+        if name in TITLES and isinstance(config.get(name) or {}, dict):
+            config[name] = {**(config.get(name) or st.column_config.Column()), "width": TITLES[name]}
+    order = options.get("column_order") or list(columns)
+    if order[0] not in LAST:  # a table about sectors keeps them in front
+        order = [name for name in order if name not in LAST] + [name for name in order if name in LAST]
+    options |= {"column_config": config, "column_order": order}
+    if isinstance(options.get("height"), int):
+        options["height"] = min(options["height"], MOST_HEIGHT)
+    return options
+
+
+def draw(table, **options):
+    if on_phone():
+        options = for_phone(list(table.columns), options, table.index.name)
+    return st.dataframe(table, **options)

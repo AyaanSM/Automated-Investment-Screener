@@ -6,6 +6,7 @@ import streamlit as st
 import blocks
 import price_signals as signals
 import site_chart
+import tables
 import tool_data as data
 from dashboard_view import draw_dashboard, draw_movers_view, draw_news_view
 
@@ -79,7 +80,7 @@ def draw_groups(table):
             data.missing("fetch_data.py")
             return
         groups = signals.group_strength(table, column)
-        st.dataframe(
+        tables.draw(
             pd.DataFrame({
                 by[:-1] if by == "Sectors" else "Industry": groups.index, "Stocks": groups["stocks"], "Strength": groups["strength"],
                 "1 month": groups["return1m"] * 100, "3 months": groups["return3m"] * 100, "1 year": groups["return1y"] * 100,
@@ -117,7 +118,7 @@ def price_list(prices, names, label):
         "1 year": change(signals.YEAR).to_numpy(),
         "Past year": [(prices[column].iloc[::5] / prices[column].dropna().iloc[0] * 100).dropna().round(1).tolist() for column in prices],
     }).sort_values("3 months", ascending=False)
-    st.dataframe(
+    tables.draw(
         rows, hide_index=True, row_height=36, height=36 * (len(rows) + 1) + 3,
         column_config={**percent_columns(["1 week", "1 month", "3 months", "1 year"]), "Past year": st.column_config.LineChartColumn(width=80, color="primary")},
     )

@@ -10,6 +10,7 @@ import streamlit as st
 
 import screener_engine as engine
 import stock_detail as detail
+import tables
 
 PARAM = "stock"
 NEIGHBORS = 8  # stocks listed as moving most closely with this one
@@ -212,4 +213,4 @@ def draw_clickable(table, key, styled=None, **options):
         if cells:
             open_stock(table["Ticker"].iloc[cells[0][0]])
 
-    st.dataframe(table if styled is None else styled, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", **options)
+    tables.draw(table if styled is None else styled, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", **options)

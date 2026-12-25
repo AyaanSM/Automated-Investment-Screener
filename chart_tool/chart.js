@@ -711,13 +711,17 @@ class ChartTool {
         const say = (name, value, color) => ({ title: { text: `${name} `, color }, value: { text: value, color } });
         const percent = change => (change === undefined ? 'n/a' : `${change >= 0 ? '+' : ''}${(100 * change).toFixed(1)}%`);
         const features = this.options.choose ? this.chart.getStyles().indicator.tooltip.features : [];
-        if (!rebase) {
-          return { name: '', calcParamsText: '', features, legends: tickers.map((ticker, i) => say(this.short(ticker), row[ticker] === undefined ? 'n/a' : `${written(row[ticker], digits)}${unit === '%' ? '%' : ''}`, compared[i])) };
-        }
         const own = this.bars[Math.min(crosshair.dataIndex ?? Infinity, this.bars.length - 1)], first = this.bars[this.compareFrom];
+        const narrow = this.root.classList.contains('narrow');
+        if (!rebase) {
+          const value = number => (number === undefined ? 'n/a' : `${written(number, digits)}${unit === '%' ? '%' : ''}`);
+          const values = tickers.map((ticker, i) => [this.short(ticker), value(row[ticker]), compared[i]]);
+          if (narrow) return this.writeUnder('compare', [[this.title(), value(own?.close), this.ownColor()], ...values]);
+          return { name: '', calcParamsText: '', features, legends: values.map(line => say(...line)) };
+        }
         const gains = [[this.title(), percent(own && first ? own.close / first.close - 1 : undefined), this.ownColor()],
           ...tickers.map((ticker, i) => [this.short(ticker), percent(row[`${ticker} change`]), compared[i]])];
-        const under = this.options.given && (gains.length > 5 || this.root.classList.contains('narrow')); // too many to write over the lines
+        const under = this.options.given && (gains.length > 5 || narrow); // too many to write over the lines
         if (under) return this.writeUnder('compare', gains);
         return { name: 'Since the left edge', calcParamsText: '', features, legends: gains.map(gain => say(...gain)) };
       },

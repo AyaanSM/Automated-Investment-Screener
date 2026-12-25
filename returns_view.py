@@ -6,6 +6,7 @@ import streamlit as st
 import blocks
 import price_signals as signals
 import site_chart
+import tables
 import tool_data as data
 
 MOST = 10
@@ -82,7 +83,7 @@ def draw_years(names, benchmark, focus, weights):
     years = years.iloc[::-1].dropna(how="all")
     current = monthly.index[-1]
     years.index = [f"{year} so far" if year == current.year and current.month < 12 else str(year) for year in years.index]
-    st.dataframe(
+    tables.draw(
         (years * 100).rename_axis("Year").reset_index(), hide_index=True, row_height=36, placeholder="n/a",
         column_config={name: st.column_config.NumberColumn(format="%+.1f%%") for name in years},
     )
@@ -167,7 +168,7 @@ def draw_returns_page(colors):
             "Name": results.index, "Return": results["return"] * 100, f"Against {benchmark}": gap * 100,
             "Yearly swings": results["volatility"] * 100, "Worst fall": results["worstFall"] * 100,
         }).sort_values("Return", ascending=False)
-        st.dataframe(shown, hide_index=True, row_height=36, column_config={
+        tables.draw(shown, hide_index=True, row_height=36, column_config={
             "Return": number(format="%+.1f%%", help="Over the whole period, dividends included"),
             f"Against {benchmark}": number(format="%+.1f%%", help="Percentage points ahead or behind"),
             "Yearly swings": number(format="%.1f%%", help="Volatility per year"),

@@ -13,6 +13,7 @@ import backtest_engine as backtest
 import blocks
 import site_chart
 import strategy_test
+import tables
 import technical_engine as technical
 import tool_data as data
 from settings import ABOUT_TESTED, PRESETS
@@ -103,7 +104,7 @@ def draw_table(metrics):
         "t-stat": metrics["tStatVsSPY"],
     })
     number = st.column_config.NumberColumn
-    st.dataframe(table, hide_index=True, placeholder="–", row_height=38, height=38 * (len(table) + 1) + 3, column_config={
+    tables.draw(table, hide_index=True, placeholder="–", row_height=38, height=38 * (len(table) + 1) + 3, column_config={
         "Strategy": st.column_config.TextColumn(width=190),
         "Kind": st.column_config.TextColumn(width=110, help="Fundamental goes by company figures, technical by price alone, mixed by both"),
         "Yearly return": number(format="%.1f%%", help="Average per year, dividends included"),

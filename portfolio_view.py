@@ -14,6 +14,7 @@ import portfolio_engine as xray
 import portfolio_store as store
 import site_chart
 import stock_view
+import tables
 import tool_data as data
 from screener_engine import flag_concentration_risk
 from today_view import REDRAW_EVERY
@@ -126,7 +127,7 @@ def _finish(figure, rows):
 
 def draw_pairs(returns, names, limit):
     pairs = flag_concentration_risk(returns.corr(), -1.1).head(CLOSEST_PAIRS)
-    st.dataframe(
+    tables.draw(
         pd.DataFrame({
             "First": [f"{t}, {names[t]}" for t in pairs["ticker_a"]],
             "Second": [f"{t}, {names[t]}" for t in pairs["ticker_b"]],
@@ -313,7 +314,7 @@ def draw_holdings(table, names, known, colors, down):
     styled = shown.style.map(tone, subset=signed).map(lambda _: f"color: {colors['accent']}; font-weight: 600", subset=["Ticker"])
     styled = styled.format({"Gain or loss": lambda gain: "" if pd.isna(gain) else dollars(gain, sign=True)} if "Gain or loss" in shown else {})
     number, text, key = st.column_config.NumberColumn, st.column_config.TextColumn, "portfolio_table"
-    st.dataframe(
+    tables.draw(
         styled, hide_index=True, key=key, on_select=lambda: _open_holding(key, list(table.index), known), selection_mode="single-cell",
         row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="",
         column_config={
