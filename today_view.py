@@ -1,4 +1,4 @@
-"""The Today view of the Market page, and a one-row market summary for other pages."""
+"""Today's prices: the shared snapshot, the parts the Market Dashboard is built from, and live prices for other pages."""
 
 import html
 
@@ -6,7 +6,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-import blocks
 import market_live
 import market_today as market
 import stock_view
@@ -255,51 +254,7 @@ def watch_for_news(shown):
         st.rerun()
 
 
-# ---------------------------------------------------------------- the page
-
-def draw_today(colors, intro):
-    """intro is the first block, which already holds the choice of view."""
-    snapshot = latest()
-    if snapshot is None:
-        with intro:
-            data.page_title("Today's market", "Prices haven't been collected yet.")
-            data.missing("fetch_market.py")
-        return
-    draw_styles(colors)
-    table, state = market.stock_table(snapshot), market.freshness(snapshot, now())
-    title, detail = market.summarize(snapshot, table, now())
-    with intro:
-        data.page_title(title, detail)
-        draw_freshness(state)
-        draw_tiles(snapshot)
-        draw_others(snapshot)
-        blocks.words([
-            ("S&P 500", "About 500 of the largest US companies, the usual measure of the market"),
-            ("Nasdaq", "Every stock on the Nasdaq exchange, with many technology companies"),
-            ("Dow 30", "Thirty large, well-known US companies"),
-            ("Fear gauge (VIX)", "How big the price swings are that traders expect over the next month. Higher means more nervous"),
-            ("10-year Treasury yield", "What the US government pays each year to borrow for ten years"),
-        ])
-    with blocks.block("movers", "Stocks on the move", "Which stocks changed most, and the news about them."):
-        draw_movers(snapshot, table)
-    left, right = st.columns(2)
-    with left, blocks.block("sectors", "Sectors", "Which kinds of companies rose or fell today.", fill=True):
-        draw_sectors(snapshot, colors)
-    with right, blocks.block("news", "In the news", fill=True):
-        if snapshot["headlines"]:
-            headline_items([(None, item) for item in snapshot["headlines"][:5]])
-        else:
-            st.caption("No recent headlines.")
-    left, right = st.columns(2)
-    with left, blocks.block("results", "Reporting results next", "Companies about to say how much they sold and earned.", fill=True):
-        draw_results(table)
-    with right, blocks.block("events", "Economic news ahead", "Reports that often move the whole market.", fill=True):
-        draw_events(snapshot)
-    with st.expander("How this page works"):
-        draw_market_method()
-        draw_last_check()
-    watch_for_news(snapshot["taken"])
-
+# ---------------------------------------------------------------- a summary for another page
 
 @st.fragment(run_every=REDRAW_EVERY)
 def draw_market_strip(colors):
@@ -316,9 +271,11 @@ def draw_market_strip(colors):
 
 @st.fragment(run_every=REDRAW_EVERY)
 def quote(ticker):
-    """The stock's line in the newest snapshot, or None."""
-    snapshot = latest()
-    row = next((row for row in snapshot["stocks"] if row["ticker"] == ticker), None) if snapshot else None
+    """The newest quote of a stock, a market on the dashboard or a fund, or None."""
+    snapshot = latest() or {}
+    row = snapshot.get("board", {}).get(ticker) or next(
+        (row for name in ("stocks", "funds") for row in snapshot.get(name, []) if row["ticker"] == ticker), None,
+    )
     return None if not row or row["price"] is None or row["change"] is None else row
 
 
