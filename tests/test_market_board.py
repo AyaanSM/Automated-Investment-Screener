@@ -16,7 +16,7 @@ def test_every_market_is_complete():
     symbols = [market.symbol for group in groups.GROUPS.values() for market in group.markets]
     assert len(symbols) == len(set(symbols))
     for market in groups.MARKETS.values():
-        assert market.name and market.kind in ("dollars", "number", "rate", "yield")
+        assert market.name and market.kind in ("dollars", "cents", "number", "rate", "yield")
         if market.icon.startswith("flag:"):
             assert (board.FLAGS / f"{market.icon[5:]}.svg").exists()
     assert len(groups.GROUPS["styles"].markets) == len(board.SIZES) * len(board.STYLES)
@@ -88,7 +88,8 @@ def test_every_market_has_one_tab():
 
 def test_the_chart_offers_every_market_and_comparison():
     offered = [choice for choices in explorer._choices().values() for choice in choices]
-    assert sorted(offered) == sorted([*groups.MARKETS, *explorer.TABS])
+    listed = [market.symbol for group in groups.GROUPS.values() for market in group.markets]
+    assert sorted(offered) == sorted([*listed, *explorer.TABS])
 
 
 def test_long_lists_have_a_button_for_phones():
@@ -96,3 +97,56 @@ def test_long_lists_have_a_button_for_phones():
     everything = {market.symbol: ROW for market in world.markets}
     assert f"Show all {len(world.markets)}" in board.table_html(world, everything, lines={})
     assert "mb-more" not in board.table_html(world, everything)
+
+
+def test_every_long_list_has_a_view_and_prices_to_chart():
+    import chart_symbols
+    import market_sections as sections
+
+    shown = [group for section in sections.SECTIONS.values() for tab in section.tabs.values() for group in tab.groups]
+    assert sorted(shown) == sorted([*groups.MORE, "sectors"])
+    for section in sections.SECTIONS.values():
+        for tab in section.tabs.values():
+            listed = [market.symbol for group in tab.groups for market in groups.markets(group)]
+            assert len(tab.compared) <= 4 and set(tab.compared) <= set(listed)
+    assert set(groups.MARKETS) <= set(chart_symbols.NAMES)
+    for pair in sections.DRIVERS.values():
+        assert {pair.first, pair.second} <= set(chart_symbols.NAMES)
+
+
+def test_rows_can_be_sorted_and_picked():
+    heads = [board.Head("1 month"), board.Head("1 year", extra=True)]
+    rows = [board.Row("X<", "A & B", "", "", (board.percent_cell(0.012), board.percent_cell(None)))]
+    html = board.rows_html(heads, rows, {"X<": "#123456"})
+    assert 'data-symbol="X&lt;"' in html and "A &amp; B" in html and "+1.2%" in html and "n/a" in html
+    assert 'data-value="0.012"' in html and 'data-value=""' in html and "--mb-line: #123456" in html
+    assert board.rows_html(heads, [], {}) == ""
+
+
+def test_best_and_weakest_skips_missing_markets():
+    import market_sections as sections
+
+    assert sections.best_and_weakest({"A": .1, "B": -.2, "C": 0.0, "D": None}) == "Best in the past month: A, +10.0%. Weakest: B, -20.0%."
+    assert sections.best_and_weakest({"A": .1, "B": None}) == ""
+
+
+def test_changes_need_a_close_from_around_that_day():
+    import market_history as history
+
+    days = pd.bdate_range("2025-12-01", "2026-12-24")
+    closes = pd.Series(range(100, 100 + len(days)), index=days, dtype=float)
+    found = history.measure(closes, days[-1])
+    assert found["day"] == closes.iloc[-1] / closes.iloc[-2] - 1
+    assert found["year_to_date"] == closes.iloc[-1] / closes[:"2025-12-31"].iloc[-1] - 1
+    assert found["year"] == closes.iloc[-1] / closes[:"2025-12-24"].iloc[-1] - 1
+    assert history.measure(closes[-30:], days[-1])["year"] is None  # it wasn't traded then
+    assert history.measure(closes[:-40], days[-1]) is None  # no recent price
+
+
+def test_old_addresses_lead_to_a_view_that_exists():
+    import markets_view as view
+
+    for name, (now, part) in view.OLD_VIEWS.items():
+        assert now in view.VIEWS and (part is None or part in view.VIEWS[now].parts), name
+    names = [part for shown in view.VIEWS.values() for part in shown.parts]
+    assert len(names) == len(set(names))

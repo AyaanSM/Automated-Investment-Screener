@@ -47,6 +47,9 @@ SOURCES = {
     "estimates": DATA_DIR / "estimates.csv",
     "about": DATA_DIR / "about.csv",
     "price_returns": DATA_DIR / "price_returns.csv",
+    "dividends": DATA_DIR / "dividends.csv",
+    "splits": DATA_DIR / "splits.csv",
+    "world_events": DATA_DIR / "world_events.csv",
     "universe": DATA_DIR.parent / "tickers.csv",
 }
 DATED = ("prices", "funds", "monthly", "monthly_closes", "breadth", "commodities", "fund_monthly")
