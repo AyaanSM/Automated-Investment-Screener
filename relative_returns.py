@@ -82,6 +82,20 @@ def _start_row(index, period):
     return int(before[-1]) if len(before) else None
 
 
+def price_only(closes):
+    """Each stock's change in price alone, over the periods on a stock's page. closes must leave dividends out.
+
+    With the same dates as the saved prices, the gap to the returns in against_market is what dividends added.
+    """
+    out, closes = pd.DataFrame(index=closes.columns), closes.ffill(limit=5)
+    for key in ("1m", "3m", "ytd", "1y"):
+        row = _start_row(closes.index, PERIODS[key])
+        returns = closes.iloc[-1] / closes.iloc[row] - 1 if row is not None else np.nan
+        out[f"price{PERIODS[key].column[6:]}"] = returns
+    out["price1y"] = out["price1y"].where(closes.iloc[-signals.YEAR:].count() >= signals.MIN_YEAR)
+    return out
+
+
 def against_market(prices, monthly, market):
     """(one row per ticker with each return and its gap to SPY, the Span of each period).
 

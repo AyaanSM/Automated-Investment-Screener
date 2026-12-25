@@ -30,6 +30,7 @@ import yfinance as yf
 from yfinance.exceptions import YFRateLimitError
 
 from price_signals import YEAR, breadth
+from relative_returns import price_only
 
 BASE_DIR = Path(__file__).resolve().parent
 TICKERS_FILE = BASE_DIR / "tickers.csv"
@@ -398,6 +399,32 @@ def save_daily_prices(prices):
     save_csv(counts.iloc[-YEAR:].round(4), DATA_DIR / "breadth.csv", index=True)
 
 
+def save_price_returns(prices):
+    """The change in price without dividends, over the same days as the returns that price_signals.py measures.
+
+    Those start where SPY's saved closes start, so call this after fund_prices.csv is saved.
+    """
+    days, tickers, frames = prices.index[-YEAR:], list(prices.columns), []
+    if (DATA_DIR / "fund_prices.csv").exists():
+        market = pd.read_csv(DATA_DIR / "fund_prices.csv", index_col="date")["SPY"].dropna()
+        days = days[days >= market.index[0]]
+    for start in range(0, len(tickers), PRICE_BATCH_SIZE):
+        frames.append(download_closes(tickers[start:start + PRICE_BATCH_SIZE], dividends=False, start=days[0]))
+        time.sleep(REQUEST_DELAY)
+    frames = [frame for frame in frames if not frame.empty]
+    if not frames or sum(frame.shape[1] for frame in frames) < MIN_COVERAGE * len(tickers):
+        print("Kept the old price returns: too few stocks answered")
+        return
+    closes = pd.concat(frames, axis=1)
+    closes.index = pd.to_datetime(closes.index).strftime("%Y-%m-%d")
+    closes = closes.reindex(days)
+    # A day that was missing in the other download is left out here too, so that both cover the same days.
+    closes = closes.where(prices.loc[days, closes.columns].notna())
+    returns = price_only(closes.set_axis(pd.to_datetime(days))).reindex([ticker for ticker in tickers if ticker in closes])
+    returns.index.name = "ticker"
+    save_csv(returns.round(6), DATA_DIR / "price_returns.csv", index=True)
+
+
 def save_commodities():
     commodities = fetch_commodities()
     if commodities.shape[1] >= MIN_COVERAGE * len(COMMODITIES):
@@ -409,6 +436,7 @@ def save_commodities():
 def save_market_files(prices, tickers):
     """Everything that is worked out from prices. prices holds two years."""
     save_daily_prices(prices)
+    save_price_returns(prices)
     for name, dividends in (("monthly_prices", True), ("monthly_closes", False)):
         monthly = fetch_monthly(tickers, dividends)
         if monthly.shape[1] >= MIN_COVERAGE * len(tickers):

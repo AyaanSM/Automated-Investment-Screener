@@ -155,6 +155,10 @@ Click a stock in any table, or search for it, to see its page of framed blocks, 
 - statements.py: every line of the statements, by year and by quarter, adjusted for splits (no UI, no network)
 - statement_tables.py: turns them into tables, growth rates, pros and cons, and multiples over time (no UI, no network)
 - fetch_statements.py: runs statements.py on every stock and writes data/statements.parquet
+- stock_facts.py: valuation, capital, returns and analyst estimates for the key number cards (no UI, no network)
+- fetch_estimates.py: analyst forecasts and chief executives from Yahoo, in data/estimates.csv
+- company_text.py and fetch_about.py: find each company's Wikipedia article and shorten its opening (CC BY-SA 4.0, credited on the page), in data/about.csv
+- company_news.py and fetch_news.py: headlines about each company from the GDELT Project, which has to be credited with a link. .github/workflows/company-news.yml publishes them to the "market-data" release every hour, and data/company_news.json.gz is a starting copy
 - stock_detail.py: score breakdown and correlations (no UI, no network)
 - company_page.py: draws the page, with stock_view.py for the score and overlap sections
 - tests/test_stock_detail.py and tests/test_statements.py: run with pytest
