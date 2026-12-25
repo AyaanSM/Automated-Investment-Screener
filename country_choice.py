@@ -1,7 +1,7 @@
 """Which country's market the visitor is looking at. countries.py has what differs between them.
 
-resolve() runs once at the start of every page, and everything else asks current(). A link decides first: a stock in the
-address belongs to one country, and ?country=in names one. Otherwise it is the last pick, which stays in the visitor's
+resolve() runs once at the start of every page, and everything else asks current(). A link decides first: a stock or an
+investor in the address belongs to one country, and ?country=in names one. Otherwise it is the last pick, which stays in the visitor's
 browser for the next visit. It is kept in a cookie, because that is known before the page is drawn. What browser_store.py
 keeps arrives later, and the page would first be drawn for the wrong country.
 
@@ -14,6 +14,7 @@ from pathlib import Path
 import streamlit as st
 
 import countries
+import investor_list
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 PARAM, KEY, PICKER, COOKIE = "country", "country", "country_picker", "offherd_country"
@@ -42,6 +43,8 @@ def _from_address():
     """The country a link asks for, or None."""
     if ticker := st.query_params.get("stock"):
         return countries.of(ticker)
+    if code := investor_list.country_of(st.query_params.get("investor")):
+        return countries.named(code)
     return countries.named(st.query_params[PARAM]) if PARAM in st.query_params else None
 
 

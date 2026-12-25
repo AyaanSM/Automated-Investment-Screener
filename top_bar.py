@@ -13,6 +13,8 @@ import streamlit as st
 import account
 import countries
 import country_choice
+import investor_list
+import option_strategies
 import search_box
 import stock_view
 import tool_data
@@ -40,6 +42,8 @@ MENU = {  # everything else
     "Find stocks": [
         Item("Build your own", "edit_note", "Screener", {"view": "build"}),
         Item("Scan match", "join_inner", "Screener", {"view": "match"}),
+        Item("Smart Money", "account_balance", "Smart Money"),
+        Item("Option strategies", "call_split", "Strategies", {"kind": "options"}),
         Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),
         Item("Results and filings", "description", "Results and filings"),
@@ -56,12 +60,20 @@ MENU = {  # everything else
 ITEMS = [*MAIN, *(item for items in MENU.values() for item in items)]
 
 
+def other_names():
+    """More words that find an investor or an option strategy, by (kind, key)."""
+    return {**{("investor", key): words for key, words in investor_list.other_names().items()},
+            **{("option", key): item.also for key, item in option_strategies.STRATEGIES.items()}}
+
+
 def search_options(companies):
-    """What the search finds: tools first, then ready-made screens, then stocks. Maps each choice to its label."""
+    """What the search finds: tools first, then investors, option strategies, ready-made screens and stocks. Maps each choice to its label."""
     tools = {("tool", item.name): item.name for item in ITEMS if country_choice.has(item.page)}
     screens = {("screen", key): scan.name for key, scan in tool_data.screens().items()}
     stocks = {("stock", ticker): f"{countries.short(ticker)}, {companies[ticker]}" for ticker in sorted(companies)}
-    return {**tools, **screens, **stocks}
+    investors = {("investor", key): label for key, label in investor_list.labels(country_choice.current().code).items()}
+    options = {("option", key): item.name for key, item in option_strategies.STRATEGIES.items()}
+    return {**tools, **investors, **options, **screens, **stocks}
 
 
 # One copy for everyone: Streamlit keeps what the search was drawn with for as long as a visit lasts.
@@ -85,6 +97,10 @@ def _go_to_found(pages):
     kind, name = st.session_state.pop("open_found", (None, None))
     if kind == "screen":
         st.switch_page(pages["Screener"], query_params={"scan": name})
+    if kind == "investor":
+        st.switch_page(pages["Smart Money"], query_params={"investor": name})
+    if kind == "option":
+        st.switch_page(pages["Strategies"], query_params={"kind": "options", "strategy": name})
     if kind == "tool":
         item = next(item for item in ITEMS if item.name == name)
         st.switch_page(pages[item.page], query_params=item.params)
@@ -108,7 +124,7 @@ def draw_top_bar(stocks, pages, current):
         with st.container(key="logo"):
             st.page_link(pages["Home"], label=BRAND)
         with st.container(key="search"):
-            search_box.draw(labels, on_found=lambda: _open_found(labels))
+            search_box.draw(labels, on_found=lambda: _open_found(labels), also=other_names())
         with st.container(key="main_pages", horizontal=True):
             for item in MAIN:
                 with st.container(key="open_page" if pages[item.page] is current else f"page_{item.page}", width="content"):

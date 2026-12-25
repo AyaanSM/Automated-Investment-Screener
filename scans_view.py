@@ -251,6 +251,7 @@ def draw_gallery(table, matches, saved):
         if not wanted:
             name, investor = _choose_gallery(saved)
         _choose_scope()
+        data.link_to("Smart Money", "Or see what Buffett, Ackman and others own" if country_choice.current().filings else "Or see what Jhunjhunwala, Kedia and others own", ":material/account_balance:")
     if wanted:
         _draw_search(wanted, matches)
     elif name == SAVED:

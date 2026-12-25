@@ -51,6 +51,7 @@ from privacy_view import draw_privacy
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE
+from smart_money_view import draw_smart_money
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
@@ -250,6 +251,10 @@ def owners_page():
     draw_owners()
 
 
+def smart_money_page():
+    draw_smart_money(COLORS)
+
+
 def filings_page():
     draw_filings_page()
 
@@ -287,6 +292,7 @@ PAGES = {
     "Returns": st.Page(returns_page, title="Returns", url_path="returns"),
     "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
     "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
+    "Smart Money": st.Page(smart_money_page, title="Smart Money", url_path="smart-money"),
     "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
     "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),

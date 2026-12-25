@@ -67,6 +67,7 @@ TOOLS = {
         "Market": "What moved, and which groups lead",
         "Results and filings": "Who reports next, and what was disclosed",
         "Owners": "Insider trades and big investors",
+        "Smart Money": "What well-known investors own and buy",
         "New listings": "Companies that just joined the market",
     },
     "Find stocks": {
