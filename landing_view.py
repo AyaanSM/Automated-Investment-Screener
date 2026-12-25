@@ -22,6 +22,11 @@ import tool_data
 from forensic_view import load_flags
 from settings import BRAND, PRESETS, TAGLINE, preset_rules
 
+# Short names, so that every group of market_board.py fits in one row of tabs.
+MARKET_TABS = {
+    "us": "US markets", "sectors": "Sectors", "bonds": "Bonds", "world": "World", "currencies": "Currencies",
+    "commodities": "Commodities", "yields": "Interest rates", "styles": "Styles",
+}
 TOP_PICKS = 3
 MOVERS = 5
 # Shown until the visitor adds their own, with the word Example beside it.
@@ -71,7 +76,7 @@ TOOLS = {
 
 
 def draw_style(c):
-    c = {**c, "loss": c.get("loss") or ("#f0938a" if c["surface"] != "#ffffff" else "#b3261e")}
+    c = {**c, "loss": market_board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]}
     st.html(f"""
 <style>
 .st-key-landing {{gap: 1.6rem;}}
@@ -177,7 +182,8 @@ def heading(title, lead, tag=""):
 def draw_market(colors):
     """The day's prices in tabs and nothing else. market_board.py draws each group."""
     with st.container(key="block_market"):
-        for tab, group in zip(st.tabs(list(market_board.GROUPS.values()), key="market_group"), market_board.GROUPS):
+        tabs = st.tabs([MARKET_TABS.get(key, title) for key, title in market_board.GROUPS.items()], key="market_group")
+        for tab, group in zip(tabs, market_board.GROUPS):
             with tab:
                 market_board.draw_group(group, colors)
 
