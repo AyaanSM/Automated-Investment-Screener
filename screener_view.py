@@ -29,13 +29,13 @@ import tool_data
 from forensic_view import draw_red_flags, flag_labels
 from look import svg_image
 from settings import (
-    CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, GROWTH_OFF, KINDS, PE_OFF, PRESETS, ROE_OFF, TECHNICAL,
+    CORRELATION_LIMIT, CORRELATION_STOCKS, DE_OFF, DEFAULT_PRESET, FUNDAMENTAL, GROWTH_OFF, KINDS, PE_OFF, PRESETS, ROE_OFF,
 )
 from usage import count_event
 
 OPTIONS = "Options"  # the third kind of strategy, which picks no stocks
 FLAG_STOCKS = 20  # how many of the top stocks the Red flags view opens with
-CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key not in ("about", "kind", "rank_by")]
+CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key not in ("about", "kind", "rank_by", "shortlist")]
 WEIGHTS = {"w_val": "Value", "w_qual": "Quality", "w_growth": "Growth", "w_risk": "Low risk"}
 VIEWS = ["Valuation", "Diversification", "Red flags"]
 COLUMNS = ("Forward P/E", "Return on equity", "Operating margin", "Revenue growth")
@@ -116,7 +116,7 @@ def run_screen(stocks):
     }
     weights = [state[key] for key in WEIGHTS]
     ranked = universe = engine.compute_composite_score(stocks, *weights)
-    rank_by = PRESETS[state["preset"]]["rank_by"]
+    rank_by, shortlist = PRESETS[state["preset"]]["rank_by"], PRESETS[state["preset"]]["shortlist"]
     if rank_by:
         ranked = engine.rank_by_figure(ranked, rank_by)
     if not state["small"]:
@@ -125,9 +125,12 @@ def run_screen(stocks):
         ranked = ranked[ranked["sector"].isin(state["sectors"])]
     if state["tickers"]:
         ranked = ranked[ranked["ticker"].isin(state["tickers"])]
-    return Screen(
-        state["preset"], filters, weights, universe, ranked, engine.apply_hard_filters(ranked, **filters)
-    )
+    passing = engine.apply_hard_filters(ranked, **filters)
+    if shortlist:
+        figure, count = shortlist
+        first = engine.rank_by_figure(passing, figure) if figure else engine.compute_composite_score(passing, *weights)
+        passing = passing[passing["ticker"].isin(first["ticker"].head(count))]
+    return Screen(state["preset"], filters, weights, universe, ranked, passing)
 
 
 # ---------------------------------------------------------------- strategy and rules
@@ -140,6 +143,16 @@ def draw_style(c):
 .st-key-strategy_kind [role="radiogroup"], .st-key-strategy_kind [data-testid="stButtonGroup"] > div {{width: 100%;}}
 .st-key-strategy_kind button {{flex: 1; min-height: 3rem;}}
 .st-key-strategy_kind button p {{font-size: var(--text); font-weight: 500;}}
+
+/* The best of each kind */
+.best p {{margin: 0; line-height: 1.5; color: {c["muted"]};}}
+.best p b {{color: {c["ink"]}; font-weight: 500;}}
+.best .kind {{color: {c["accent"]}; font-weight: 600;}}
+.best h3 {{font-size: var(--block-title); font-weight: 600; margin: .1rem 0 .3rem; padding: 0;}}
+.best table {{width: 100%; margin: .8rem 0; border-collapse: collapse; font-size: var(--table); font-variant-numeric: tabular-nums;}}
+.best td, .best th {{border: 0; border-bottom: 1px solid {c["line"]}; padding: .4rem 0; text-align: right; font-weight: 400; color: {c["muted"]};}}
+.best td:first-child {{text-align: left;}}
+.best td b {{color: {c["ink"]}; font-weight: 600;}}
 
 /* Who it suits: two panels side by side */
 .suits {{display: grid; grid-template-columns: 1fr 1fr; gap: .8rem;}}
@@ -312,6 +325,55 @@ def draw_record(record, c):
         tool_data.link_to("Backtest", f"See all {len(record['holdings'])} strategies we tested", ":material/arrow_forward:")
 
 
+def wait_words(row):
+    """The longest time without a new lead over the S&P 500, such as "5.3 years"."""
+    return f"{row['longestBehind'] / 12:.1f} years"
+
+
+def best_of_each(metrics):
+    """{kind: strategy}, the best by the rule in docs/strategy-test-rules-3.md, which a test holds settings.PRESETS to."""
+    return {kind: next(name for name, rules in PRESETS.items() if rules["kind"] == kind and name in metrics.index) for kind in KINDS}
+
+
+def draw_best(record):
+    """The three strategies with the most evidence behind them, with what each one costs in patience."""
+    if not record:
+        return
+    metrics, since = record["metrics"], record["values"].index[0]
+    market, checks = metrics.loc[backtest.BENCHMARK], list(strategy_test.CHECKS)
+    with blocks.block(
+        "best", f"The best of the {len(record['holdings'])} strategies we tested",
+        "One of each kind, chosen by rules we wrote down before testing. They can lose money, and each had years behind the S&P 500.",
+    ):
+        for column, (kind, name) in zip(st.columns(len(KINDS)), best_of_each(metrics).items()):
+            row = metrics.loc[name]
+            count = sum(bool(row[check]) for check in checks)
+            facts = [
+                (f"A year since {since.year}", f"{row['cagr']:.1%}", f"{market['cagr']:.1%}"),
+                (f"A year, 2012 to {since.year}", f"{backtest_view.after_missing(row):.1%}", f"{market['earlyReturn']:.1%}"),
+                ("Worst fall", f"{-row['longDrawdown']:.0%}", f"{-market['longDrawdown']:.0%}"),
+            ]
+            with column, st.container(border=True, key=f"best_{kind.lower()}", height="stretch"):
+                st.html(
+                    f'<div class="best"><p class="kind">{kind}</p><h3>{html.escape(name)}</h3><p>{html.escape(PRESETS[name]["about"])}</p>'
+                    f'<table><tr><td></td><th>Strategy</th><th>S&amp;P 500</th></tr>'
+                    + "".join(f"<tr><td>{label}</td><td><b>{own}</b></td><td>{other}</td></tr>" for label, own, other in facts)
+                    + f'</table><p>Went up to <b>{wait_words(row)}</b> without getting further ahead of the S&amp;P 500. '
+                    f'Passed <b>{"all " if count == len(checks) else ""}{count}{"" if count == len(checks) else f" of {len(checks)}"} checks</b>.</p></div>'
+                )
+                st.button(
+                    "Showing below" if st.session_state["preset"] == name else "See its record and stocks", key=f"best_open_{kind.lower()}",
+                    on_click=start_with, args=(name,), disabled=st.session_state["preset"] == name, width="stretch",
+                )
+        also = [name for name in record["holdings"] if metrics.loc[name, "passed"] and name not in PRESETS]
+        more = "".join(f" {name} passed every check too: {backtest_view.about_strategy(name)[0].lower()}{backtest_view.about_strategy(name)[1:]}" for name in also)
+        st.caption(
+            f"A test on past data after trading costs, not real trades. Luck could explain every lead here, and past results don't predict future returns. "
+            f"The 2012 to {since.year} figures are lowered to allow for companies missing from free data.{more}"
+        )
+        tool_data.link_to("Backtest", "See the checks and every result", ":material/arrow_forward:")
+
+
 def draw_suits(row, market):
     """The same test in the terms each kind of investor plans with."""
     held, year = backtest_view.TOP_N, 4  # stocks owned, and times a year it chooses again
@@ -329,6 +391,7 @@ def draw_suits(row, market):
         ("How often you trade", "4 times a year"),
         ("Stocks swapped each time", f"About {swapped} of {held}"),
         ("Worst stretch for $10,000", f"Fell to ${lowest:,.0f}"),
+        ("Longest wait to get further ahead", wait_words(row)),
     ], "The average holding is sold within a year, and US tax is usually higher on those gains. A retirement account such as an IRA avoids that."
        if quick else "The average holding stays for more than a year, which keeps taxes and costs down.")
     + panel("If you invest professionally", [
@@ -394,6 +457,9 @@ def draw_rules(stocks):
         if rank_by:
             with st.popover(f"Ranked by {FIGURES[rank_by][0].lower()}", key="rule_rank", icon=":material/sort:"):
                 st.markdown(f"{FIGURES[rank_by][2]}.")
+                shortlist = PRESETS[state["preset"]]["shortlist"]
+                if shortlist:
+                    st.markdown(f"Only the {shortlist[1]} stocks with the best {FIGURES[shortlist[0]][0].lower()} are ranked.")
                 st.caption("This strategy goes by one figure. To mix several, pick a strategy with score weights, such as Balanced GARP.")
         else:
             with st.popover("Score weights", key="rule_weights", icon=":material/tune:"):
@@ -760,7 +826,7 @@ def draw_list(passing, prices, preset):
         shown = ranked["rankedBy"] * (100 if "%%" in pattern else 1)
         lead[name] = (shown, number(format=pattern, width=130, help=meaning))
         words, score = [(name, meaning)], f"How the stock's {name.lower()} ranks against the most-traded stocks, from 0 to 100. Higher is better"
-    columns = PRICE_COLUMNS if PRESETS[preset]["kind"] == TECHNICAL else COLUMNS
+    columns = COLUMNS if PRESETS[preset]["kind"] == FUNDAMENTAL else PRICE_COLUMNS
     twins = pd.Series(find_twins(ranked.index.tolist(), prices, LISTED_TWINS), index=ranked.index)
     extra = {"Moves with": (twins, text(
         width=190, help=f"Stocks in this list whose daily returns correlate above {CORRELATION_LIMIT}. "
@@ -846,6 +912,7 @@ def draw_screener(stocks, prices, c):
                    else f"Pick a kind, then a strategy. We tested these rules on US stocks only, so they have no track record for {country.name}."),
             )
             draw_strategies(record)
+        draw_best(record)
         passing = screen.passing
         top = passing["ticker"].head(CORRELATION_STOCKS).tolist()
         matrix = engine.compute_correlation_matrix(prices, top)

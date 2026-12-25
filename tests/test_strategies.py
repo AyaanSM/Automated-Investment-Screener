@@ -59,7 +59,7 @@ def test_every_check_is_needed_to_pass():
 
 def test_saved_results_are_for_the_current_rules():
     """Fails when a strategy was changed in settings.py and fetch_backtest_data.py wasn't run again."""
-    rules = settings.tested_rules() | technical.RULES
+    rules = settings.tested_rules() | technical.RULES | {name: {"blend": parts} for name, parts in settings.BLENDS.items()}
     saved = {name: json.loads(text) for name, text in RESULTS["rules"].items() if text != "null" and isinstance(text, str)}
     assert saved == json.loads(json.dumps(rules))
 
@@ -69,22 +69,44 @@ def test_every_strategy_can_be_drawn(name):
     assert set(settings.PRESETS[name]) == set(settings.PRESETS[settings.DEFAULT_PRESET])
 
 
-def test_the_app_offers_the_best_of_each_kind():
-    """The rule in docs/strategy-test-rules-2.md: all that passed, then the best of the rest until there are four."""
+def test_the_best_of_each_kind_comes_first():
+    """The rule in docs/strategy-test-rules-3.md. The rest passed at least three checks or were asked for by name."""
     asked_for = {"Balanced GARP", "Deep Value", "Quality Compounder", "Defensive / Low Beta"}
     for kind in settings.KINDS:
-        tested = RESULTS[RESULTS["kind"] == kind].copy()
-        tested["count"] = tested[list(strategy_test.CHECKS)].astype(int).sum(axis=1)
-        tested["third"] = tested["costlyReturn"] - tested["allowance"].clip(lower=0)
-        best = tested.sort_values(["count", "third"], ascending=False).index[: max(4, int(tested["passed"].sum()))]
+        tested = RESULTS[RESULTS["kind"] == kind]
         offered = [name for name, rules in settings.PRESETS.items() if rules["kind"] == kind]
-        assert offered[: len(best)] == list(best)
-        assert set(offered[len(best):]) <= asked_for
+        assert offered[0] == strategy_test.best_first(tested)[0]
+        checks = tested[list(strategy_test.CHECKS)].astype(int).sum(axis=1)
+        assert (checks[[name for name in offered if name not in asked_for]] >= 3).all()
+        others = checks.drop(offered)
+        assert set(others[others >= 3].index) <= set(settings.BLENDS)
+
+
+def test_a_blend_gives_each_part_the_same_money():
+    days = pd.bdate_range("2024-01-01", periods=4)
+    prices = pd.DataFrame({"A": [1.0, 1, 2, 2], "B": [1.0] * 4, "C": [1.0] * 4}, days)
+    values, _ = backtest.simulate({days[0]: ["A", "B", "A", "C"]}, prices, pd.Series(0.0, days), 0, 1.0)
+    assert values.iloc[-1] == pytest.approx(1.5)  # A was chosen by both parts, so it holds half the money
+
+
+def test_a_shortlist_comes_before_the_ranking():
+    stocks = pd.DataFrame({
+        "ticker": list("ABCD"), "sector": "Energy", "marketCap": 100.0, "freeCashflow": [9.0, 8.0, 1.0, -5.0], "halfTrend": [0.1, 0.3, 0.9, 2.0],
+    }).reindex(columns=["ticker", "sector", "marketCap", "freeCashflow", "halfTrend", "forwardPE", "pegRatio", "priceToBook", "returnOnEquity",
+                        "operatingMargins", "revenueGrowth", "beta", "debtToEquity"])
+    off = {**dict.fromkeys(engine.FILTERS), "require_positive_fcf": True}
+    assert engine.run_strategy(stocks, off, (1, 1, 1, 1), "halfTrend", ("fcfYield", 2))["ticker"].tolist() == ["B", "A"]
+
+
+def test_time_behind_the_market():
+    months = pd.date_range("2020-01-31", periods=6, freq="ME")
+    assert strategy_test.longest_behind(pd.Series([1, 2, 1.5, 1.9, 2.5, 2.4], months), pd.Series(1.0, months)) == 2
 
 
 def test_every_tested_strategy_is_described():
     names = set(RESULTS.index) - {backtest.BENCHMARK, backtest.UNIVERSE}
     assert names == set(settings.ABOUT_TESTED) | set(settings.PRESETS)
+    assert not set(settings.ABOUT_TESTED) & set(settings.PRESETS)
 
 
 def walk(days=600, stocks=30):

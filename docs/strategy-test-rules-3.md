@@ -61,3 +61,53 @@ For the three chosen strategies, whatever they show, the page or this file repor
 - The new mixes are made from strategies already known to have done well since 2017. Only the fifth check is fresh for them.
 - The general history of these years was known to whoever wrote this list.
 - Taxes are left out.
+
+---
+
+## Results
+
+Added after the tests, on 2026-12-25. Nothing above this line was changed. Thirty-one strategies have now been tried, and three passed all
+five checks.
+
+| The best of its kind | Checks | Since 2017 | 2012 to 2017, less the allowance | Sharpe since 2011 | Worst fall | t-stat since 2011 |
+|---|---|---|---|---|---|---|
+| Fundamental: **Quality Leaders** | 5 of 5 | 15.6% | 15.8% | 0.80 | 34% | 0.9 |
+| Technical: **Six-Month Trend** | 4 of 5 | 20.2% | 14.0% | 0.72 | 38% | 0.9 |
+| Combined: **Cash on the Rise** | 5 of 5 | 19.6% | 15.3% | 0.86 | 38% | 1.3 |
+| SPY | | 14.3% | 14.8% | 0.80 | 34% | |
+
+Returns are per year. Three Ways also passed all five, with 18.4% since 2017, a Sharpe ratio of 0.84 and a t-statistic of 1.5. The other
+new ones did not: Half and Half passed 4, Quality on the Rise 2, Balanced Trend 1 and Quality for Less none.
+
+- **Six-Month Trend failed the fresh check.** It no longer counts as having beaten the S&P 500, although it did after the second round.
+- **No t-statistic comes near 3,** so luck can explain every lead.
+
+### Looked at more closely
+
+These did not decide anything. All are from December 2011 to December 2026, when SPY returned 14.4% a year.
+
+| | Quality Leaders | Six-Month Trend | Cash on the Rise |
+|---|---|---|---|
+| With 10, 20, 30 and 50 stocks | 16.0, 16.0, 14.8, 14.8% | 19.3, 18.4, 16.5, 16.2% | 18.9, 18.4, 17.7, 17.0% |
+| Without its five best stocks | 13.5%, behind SPY | 14.4%, level with SPY | 17.2% |
+| Longest time without getting further ahead of SPY | 64 months | 44 months | 70 months |
+| Worst three years against SPY, a year | -3.6 points | -4.6 points | -6.8 points |
+| Three-year stretches that ended ahead | 67% | 80% | 68% |
+
+Real funds that follow the same ideas, from their first day to December 24, 2026, against SPY over the same days:
+
+| Fund | Idea | Since | Fund, a year | SPY, a year |
+|---|---|---|---|---|
+| QUAL | Quality | July 2013 | 13.2% | 13.5% |
+| SPHQ | Quality | December 2005 | 9.8% | 10.8% |
+| MTUM | Trend | April 2013 | 14.3% | 14.1% |
+| SPMO | Trend | October 2015 | 17.0% | 14.2% |
+| COWZ | Cash | December 2016 | 12.9% | 14.4% |
+
+They charge fees, and none follows our exact rules.
+
+### What the app shows, decided after the results
+
+The best of each kind comes first. Low-Debt Quality, Smooth Trend and Calm Stocks passed one check each and are now only on the Backtest
+page, and none of the new strategies that failed was added. Three Ways is named beside the best three, because it means owning three
+lists at once.
