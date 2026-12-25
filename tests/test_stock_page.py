@@ -142,8 +142,8 @@ def test_the_table_of_estimates():
 def test_price_targets_and_ratings():
     row = expected(targetLow=40.0, targetMean=60.0, targetHigh=75.0, targetAnalysts=12, buys=3, sells=1)
     lines = rows_of(panels._targets(stock(), row))
-    assert lines[1:5] == [["Highest", "$75.00", "+50.0%"], ["Average", "$60.00", "+20.0%"], ["Lowest", "$40.00", "-20.0%"], ["Price today", "$50.00", ""]]
-    assert lines[6:] == [["Buy", "3", "75%"], ["Hold", "0", "0%"], ["Sell", "1", "25%"]]
+    assert lines[2:6] == [["Highest", "$75.00", "+50.0%"], ["Average", "$60.00", "+20.0%"], ["Lowest", "$40.00", "-20.0%"], ["Price today", "$50.00", ""]]
+    assert lines[8:] == [["Buy", "3", "75%"], ["Hold", "0", "0%"], ["Sell", "1", "25%"]]
     assert panels._targets(stock(), expected()) == ""
 
 
