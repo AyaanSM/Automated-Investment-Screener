@@ -16,12 +16,10 @@ import pandas as pd
 
 from statements import LATEST, QUARTER, YEAR
 
-MONEY, PERCENT, PER_SHARE, DAYS, SHARES = "money", "percent", "per share", "days", "shares"
+MONEY, PERCENT, PER_SHARE, DAYS, SHARES, TIMES = "money", "percent", "per share", "days", "shares", "times"
 REPORT_LAG = 45  # days from a period's end until most companies have reported it
 MOST_PE = 200  # a multiple above this only says that profit was close to zero
 FEW_YEARS = 3
-
-
 EQUITY_RETURN = "Return on equity"
 
 
@@ -32,6 +30,7 @@ class Row(NamedTuple):
     strong: bool = False
     parts: tuple = ()  # rows shown when this one is opened
     about: str = ""
+    group: str = ""  # rows can be shown one group at a time
 
 
 class Table(NamedTuple):
@@ -247,35 +246,6 @@ def cash_table(frame, sector):
     )
     notes = ["Free cash flow is left out, because customer money distorts it for financial companies."] if financial else []
     return Table(_columns(frame), rows, notes)
-
-
-def ratio_table(frame):
-    lines, basis, _ = earnings(frame)
-    sales, cost = lines["sales"], frame["costOfSales"].where(frame["costOfSales"] > 0)
-    if basis == "bank":
-        rows = _rows(
-            Row("ROE %", _over(frame["netIncome"], frame["equity"]), PERCENT, strong=True),
-            Row("Return on assets %", _over(frame["netIncome"], frame["assets"]), PERCENT),
-            Row("Equity to assets %", _over(frame["equity"], frame["assets"]), PERCENT),
-            Row("Loans to deposits %", _over(frame["loans"], frame["deposits"]), PERCENT),
-        )
-        return Table(_columns(frame), rows, [])
-    debtors = _over(frame["receivables"], sales) * 365
-    inventory = _over(frame["inventory"], cost) * 365
-    payables = _over(frame["payables"], cost) * 365
-    # A company without inventory still has a cycle. One without a cost of sales has none that can be measured.
-    cycle = debtors + inventory.fillna(0) - payables
-    rows = _rows(
-        Row("Debtor Days", debtors, DAYS, about="Days of sales that customers still owe"),
-        Row("Inventory Days", inventory, DAYS, about="Days that products wait before they are sold"),
-        Row("Days Payable", payables, DAYS, about="Days the company takes to pay suppliers"),
-        Row("Cash Conversion Cycle", cycle, DAYS, strong=True, about="Days between paying suppliers and being paid by customers. Below zero, customers pay first"),
-        Row("Working Capital Days", _over(frame["currentAssets"] - frame["currentLiabilities"], sales) * 365, DAYS,
-            about="Money tied up in running the business, in days of sales"),
-        Row("ROCE %", _over(lines["ebit"], frame["equity"] + frame["debt"]), PERCENT, strong=True,
-            about="Yearly operating profit as a share of all the money put in, by owners and lenders"),
-    )
-    return Table(_columns(frame), rows, [])
 
 
 def share_table(periods):

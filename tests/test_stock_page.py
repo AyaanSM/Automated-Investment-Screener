@@ -108,6 +108,21 @@ def test_returns_over_time_and_by_year():
     assert facts.calendar_years(monthly, "NEW", "SPY").empty
 
 
+def test_what_an_investment_became():
+    found = {"1Y": (0.1, 0.12, 0.08), "3Y": (0.1, 0.2, 0.1), "5Y": (0.1, 0.2, np.nan), "10Y": (np.nan, np.nan, 0.1)}
+    assert facts.longest(found) == (3, 0.2, 0.1)
+    assert facts.grown(0.2, 3, 10_000) == pytest.approx(17_280)
+    assert facts.longest(dict.fromkeys(found, (np.nan,) * 3)) is None
+
+
+def test_deepest_fall():
+    ends = pd.date_range("2024-01-31", periods=6, freq="ME")
+    fall, high, low = facts.deepest_fall(pd.Series([100.0, 120, 90, 130, 91, 140], index=ends))
+    assert fall == pytest.approx(-0.3) and (high, low) == (ends[3], ends[4])
+    assert facts.deepest_fall(pd.Series([1.0, 2, 3], index=ends[:3])) is None
+    assert facts.deepest_fall(pd.Series([np.nan], index=ends[:1])) is None
+
+
 def test_reading_estimates():
     row = fetch_estimates.parse("X", {
         "assetProfile": {"companyOfficers": [{"name": "Mr. Old  Boss", "title": "Former CEO"}, {"name": "Ms. Ann  Lee", "title": "President & CEO"}]},
