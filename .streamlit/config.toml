@@ -3,8 +3,8 @@ toolbarMode = "viewer" # no developer buttons on top of the app's own bar
 
 # Follows each visitor's light or dark system setting. They can change it in the menu at the top right.
 [theme]
-font = "Hanken Grotesk:https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap, sans-serif"
-baseFontSize = 15
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseFontSize = 16
 headingFont = "Bricolage Grotesque:https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap, sans-serif"
 baseRadius = "12px"
 buttonRadius = "12px"
@@ -14,9 +14,9 @@ showWidgetBorder = true
 base = "light"
 primaryColor = "#0b6b4f"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f6f7f7"
-textColor = "#202124"
-borderColor = "#e3e6e8"
+secondaryBackgroundColor = "#f4f7f5"
+textColor = "#1c211f"
+borderColor = "#dbe2de"
 dataframeBorderColor = "#eceeef"
 dataframeHeaderBackgroundColor = "#ffffff"
 

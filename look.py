@@ -1,7 +1,8 @@
 """The look every page shares: one accent color, the logo and the styles.
 
-White, ink and gray carry the app, and green is the only highlight. The dark panel is the only large
-dark area, and "glow" is the same green made readable on it.
+A soft tinted page holds white blocks, one for each topic, so that it is clear where a topic ends. Ink and
+gray carry the text, and green marks what can be clicked. The blocks are drawn by blocks.py. The dark panel
+is the only large dark area, and "glow" is the same green made readable on it.
 """
 
 import base64
@@ -9,14 +10,14 @@ import html
 
 LIGHT = {
     "accent": "#0b6b4f", "heat": "#0b6b4f", "zone": "rgba(11, 107, 79, 0.06)", "surface": "#ffffff",
-    "panel": "#f3f5f4", "ink": "#202124", "muted": "#5f6670", "line": "#e3e6e8", "faded": "#c3c8cc",
-    "hero": "#0a2b21", "page": "#eaeef5", "stripe": "#f8f8fc", "stripe2": "#f2f1f8", "rule": "#dbe4f0", "edge": "#cbcbcb", "soft": "#7f8b95",
+    "panel": "#f1f4f2", "ink": "#1c211f", "muted": "#4c5652", "line": "#dbe2de", "faded": "#c3c8cc",
+    "hero": "#0a2b21", "page": "#eaf0ec", "stripe": "#f6f9f7", "stripe2": "#edf3ef", "rule": "#d8e1dc", "edge": "#b4bfb9", "soft": "#5c6762",
     "bars": "#c5dfd6", "good": "#7de8ca", "bad": "#f3b4b4", "shadow": "rgba(29, 41, 63, .24)", "tint": "#e9f4ef", "on_accent": "#ffffff",
 }
 DARK = {
     "accent": "#4cc79b", "heat": "#1c7d5d", "zone": "rgba(76, 199, 155, 0.10)", "surface": "#16181a",
-    "panel": "#212427", "ink": "#eceeee", "muted": "#a0a6ab", "line": "#34383b", "faded": "#5b6166",
-    "hero": "#0f3529", "page": "#0d0f10", "stripe": "#1c1f22", "stripe2": "#23272a", "rule": "#33383d", "edge": "#454b50", "soft": "#8d949a",
+    "panel": "#212427", "ink": "#eceeee", "muted": "#b4bbb8", "line": "#34383b", "faded": "#5b6166",
+    "hero": "#0f3529", "page": "#0b0f0d", "stripe": "#1c1f22", "stripe2": "#23272a", "rule": "#33383d", "edge": "#566059", "soft": "#a3aba7",
     "bars": "#25493c", "good": "#2f7d63", "bad": "#7f4747", "shadow": "transparent", "tint": "#1b2f28", "on_accent": "#0a2b21",
 }
 ON_HERO = {"glow": "#5fe0ad", "hero_text": "#ffffff", "hero_muted": "#b9cfc6", "herd": "#46695c"}
@@ -49,7 +50,24 @@ def style(c):
     return f"""
 <style>
 .block-container {{max-width: 1240px; padding: 6.8rem 2.5rem 5rem;}}
-h1, h2, h3, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
+/* The headline font is for the logo and page titles. Everything else is Inter, which stays clear when small. */
+h1, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
+h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
+
+/* Blocks: every topic on its own white card. The page is tinted once it has one. */
+[data-testid="stMain"]:has([class*="st-key-block_"]) {{background: {c["page"]};}}
+[class*="st-key-block_"] {{background: {c["surface"]}; border: 1px solid {c["line"]}; border-radius: 16px; padding: 1.5rem;}}
+.block-title {{font-size: 1.5rem; font-weight: 600; line-height: 1.25; margin: 0; padding: 0; color: {c["ink"]};}}
+.block-note {{color: {c["muted"]}; font-size: 1rem; line-height: 1.55; margin: .3rem 0 0; max-width: 46em;}}
+[data-testid="stElementContainer"]:has(> * > .block-anchor) {{position: absolute;}}
+.block-head, .block-anchor {{scroll-margin-top: 6rem;}}
+
+/* What a term means, in plain words */
+.words summary {{cursor: pointer; width: fit-content; color: {c["accent"]}; font-weight: 600; padding: .35rem 0;}}
+.words summary:hover {{text-decoration: underline;}}
+.words dl {{display: grid; grid-template-columns: minmax(8rem, 15rem) 1fr; gap: .55rem 1.5rem; margin: .5rem 0 0; line-height: 1.5;}}
+.words dt {{font-weight: 600; color: {c["ink"]};}}
+.words dd {{margin: 0; color: {c["muted"]};}}
 
 /* The bar across the top of every page. Streamlit's own bar keeps only its settings menu. */
 [data-testid="stHeader"] {{background: transparent; height: 4.8rem;}}
@@ -117,6 +135,17 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 
 [data-testid="stMarkdownContainer"] a {{color: {c["accent"]};}}
 
+/* Buttons. type="primary" is the main one, at most one in each block. type="tertiary" and page links read as links. */
+[data-testid^="stBaseButton-"]:not(.st-key-top_bar *) p, [data-testid="stPopoverButton"]:not(.st-key-top_bar *) p,
+[data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) p {{font-size: 1rem;}}
+[data-testid="stMain"] :is(input, textarea):not(.st-key-top_bar *) {{font-size: 1rem;}}
+[data-testid="stMain"] :is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-secondary"]) p {{font-weight: 600;}}
+[data-testid="stMain"] [data-testid="stBaseButton-secondary"], [data-testid="stPopoverButton"]:not(.st-key-top_bar *) {{border-color: {c["edge"]};}}
+[data-testid="stMain"] [data-testid="stBaseButton-secondary"]:hover {{border-color: {c["accent"]}; background: {c["tint"]};}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"], [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) :is(a, p) {{color: {c["accent"]};}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"] p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) p {{font-weight: 600;}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"]:hover p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *):hover p {{text-decoration: underline;}}
+
 /* White on the bright green of dark mode is hard to read */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{color: {c["on_accent"]};}}
 
@@ -125,8 +154,8 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 .pixel {{position: absolute; width: 1px; height: 1px; opacity: 0;}}
 
 [data-testid="stMetricLabel"] {{color: {c["muted"]};}}
-[data-testid="stMetricValue"] {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.9rem;
-  font-weight: 700; letter-spacing: -.02em;}}
+[data-testid="stMetricValue"] {{font-size: 1.9rem; font-weight: 600; letter-spacing: -.02em;}}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{color: {c["muted"]}; font-size: .94rem; line-height: 1.5; opacity: 1;}}
 [data-testid="stVerticalBlock"].st-key-kpis {{padding: 1.1rem 1.5rem;}}
 
 /* Tabs as plain words with a line under the open one */
@@ -155,6 +184,9 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
   .st-key-menu > div {{width: 10.2rem;}}
   .st-key-kpis [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
   .st-key-kpis [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
+  [class*="st-key-block_"] {{padding: 1.25rem 1.1rem;}}
+  .words dl {{grid-template-columns: 1fr; gap: 0;}}
+  .words dd {{margin-bottom: .7rem;}}
   .hero {{padding: 1.5rem 1.3rem; border-radius: 18px;}}
   [data-testid="stTabs"] [role="tablist"] {{gap: 1.2rem;}}
 }}
