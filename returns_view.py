@@ -1,17 +1,16 @@
 """The Returns page: stocks and funds against a benchmark, and an index built from them."""
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
 import price_signals as signals
+import site_chart
 import tool_data as data
 
 MOST = 10
 START = {"AAPL": None, "MSFT": None, "GOOGL": None}
-DAILY = {"3 months": signals.QUARTER, "6 months": signals.HALF, "1 year": signals.YEAR}
-MONTHLY = {"3 years": 3, "5 years": 5, "10 years": 10}
+PERIODS = {"3 months": 3, "6 months": 6, "1 year": 12, "3 years": 36, "5 years": 60, "10 years": 120, "20 years": 240}
 INDEX_NAME = "Your index"
 EQUAL, SIZE, OWN = "Same amount in each", "By company size", "My own weights"
 BENCHMARKS = {
@@ -38,44 +37,17 @@ def write_holdings(tickers, weights=None):
     return ",".join(f"{t}:{weights[t]:g}" if weights else t for t in tickers)
 
 
-@st.cache_data(show_spinner=False)
-def _joined(modified):
-    stocks, funds = data.load("prices"), data.load("funds")
-    months, fund_months = data.load("monthly"), data.load("fund_monthly")
-    daily = stocks.join(funds, how="inner", rsuffix="_fund")
-    monthly = months.join(fund_months.drop(columns=[c for c in fund_months if c in months]), how="left") if len(fund_months) else months
-    return daily, monthly
-
-
-def price_window(names, period):
-    """(prices of the names, periods per year) for the chosen stretch."""
-    daily, monthly = _joined(tuple(data._modified(n) for n in ("prices", "funds", "monthly", "fund_monthly")))
-    source, rows, per_year = (daily, DAILY[period] + 1, signals.YEAR) if period in DAILY else (monthly, 12 * MONTHLY[period] + 1, 12)
-    return source[[name for name in dict.fromkeys(names) if name in source]].iloc[-rows:], per_year
+def price_window(names, period, load=data.load_bars):
+    """Daily closes of the names, dividends included, for the chosen stretch up to the last close."""
+    closes = {name: load(name) for name in dict.fromkeys(names)}
+    table = pd.DataFrame({name: bars["close"] for name, bars in closes.items() if len(bars)})
+    return table[table.index >= table.index[-1] - pd.DateOffset(months=PERIODS[period])] if len(table) else table
 
 
 def draw_lines(values, focus, benchmark, colors):
-    """One line in the accent color, the benchmark dotted, the rest gray. Every line is named at its end."""
-    figure = go.Figure()
-    order = [name for name in values if name not in (focus, benchmark)] + [benchmark, focus]
-    for name in dict.fromkeys(order):
-        color = colors["accent"] if name == focus else colors["ink"] if name == benchmark else colors["faded"]
-        figure.add_scatter(
-            x=values.index, y=values[name], name=name, mode="lines", hovertemplate="%{y:.0f}",
-            line={"width": 3 if name == focus else 2, "color": color, "dash": "dot" if name == benchmark else "solid"},
-        )
-    data.plain_layout(figure, colors, 420)
-    low, high = values.min().min(), values.max().max()
-    gap, place = (high - low) * 0.055, None
-    for name, end in values.iloc[-1].sort_values().items():
-        place = end if place is None else max(end, place + gap)  # keeps close names apart
-        figure.add_annotation(
-            x=1.005, xref="paper", y=place, text=f"<b>{name}</b>" if name == focus else name, showarrow=False, xanchor="left",
-            font={"size": 12, "color": colors["ink"] if name in (focus, benchmark) else colors["muted"]},
-        )
-    figure.update_layout(showlegend=False, margin={"r": 84, "t": 12, "b": 10, "l": 10})
-    figure.update_yaxes(range=[low - gap, max(high, place) + gap])
-    st.plotly_chart(figure, key="return_lines")
+    """The main line first, then the benchmark, then the rest."""
+    order = dict.fromkeys([focus, benchmark, *values])
+    site_chart.lines(values[list(order)], colors, "return_lines", height=440)
 
 
 def own_weights(tickers):
@@ -99,7 +71,8 @@ def own_weights(tickers):
 
 
 def draw_years(names, benchmark, focus, weights):
-    _, monthly = _joined(tuple(data._modified(n) for n in ("prices", "funds", "monthly", "fund_monthly")))
+    stocks, funds = data.load("monthly"), data.load("fund_monthly")
+    monthly = stocks.join(funds.drop(columns=[c for c in funds if c in stocks]), how="left") if len(funds) else stocks
     chosen = monthly[[name for name in dict.fromkeys([*names, benchmark]) if name in monthly]]
     years = signals.yearly_table(chosen)
     if weights:
@@ -141,11 +114,11 @@ def draw_returns_page(colors):
             format_func=lambda t: f"{t}, {names[t]}", placeholder="Search ticker or name",
         )
         benchmark = against_box.selectbox("Compare with", list(BENCHMARKS), key="return_benchmark", format_func=BENCHMARKS.get)
-        period = st.segmented_control("Period", [*DAILY, *MONTHLY], default="1 year", required=True, key="return_period", label_visibility="collapsed")
+        period = st.segmented_control("Period", list(PERIODS), default="1 year", required=True, key="return_period", label_visibility="collapsed")
     if not tickers:
         st.info("Pick at least one stock or fund to start.")
         return
-    prices, per_year = price_window([*tickers, benchmark], period)
+    prices = price_window([*tickers, benchmark], period)
     long_enough = [t for t in prices if prices[t].notna().sum() >= 0.9 * len(prices) and prices[t].iloc[:3].notna().any()]
     held = [t for t in tickers if t in long_enough]
     left_out = [t for t in tickers if t not in long_enough]
@@ -179,7 +152,7 @@ def draw_returns_page(colors):
 
     choices = [name for name in values if name != benchmark] or [benchmark]
     default = INDEX_NAME if INDEX_NAME in choices else choices[0]
-    results = signals.performance(values, per_year)
+    results = signals.performance(values)
     gap = results["return"] - results.at[benchmark, "return"]
     result = blocks.block("result")
     if default != benchmark:
@@ -209,6 +182,4 @@ def draw_returns_page(colors):
     note = "The index buys on the first day and never trades again. " if INDEX_NAME in values else ""
     if method == SIZE:
         note += "It uses today's company sizes, which favors past winners. "
-    if period in MONTHLY:
-        note += "Longer periods use month-end prices, so the worst fall misses drops within a month. "
     st.caption(note + "You picked these knowing how they did, so beating the market here proves little. This page's address keeps your list.")
