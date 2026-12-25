@@ -34,8 +34,28 @@ PRESETS = {
 DEFAULT_PRESET = next(iter(PRESETS))
 
 
-def preset_rules():
-    """The presets in the form the engines expect: filters as decimals, None for switched off."""
+def _rules(value=0, quality=0, growth=0, risk=0, trend=0, roe=ROE_OFF, sales=GROWTH_OFF, fcf=True):
+    return {
+        "max_pe": PE_OFF, "max_de": DE_OFF, "min_roe": roe, "min_growth": sales, "fcf": fcf,
+        "w_val": value, "w_qual": quality, "w_growth": growth, "w_risk": risk, "w_trend": trend,
+    }
+
+
+# The new strategies in docs/strategy-test-rules.md, fixed before they were tested. Don't tune them to the results.
+CANDIDATES = {
+    "Trend": _rules(trend=100, fcf=False),
+    "Quality and trend": _rules(quality=50, trend=50),
+    "Value and trend": _rules(value=50, trend=50),
+    "Quality and value": _rules(quality=50, value=50),
+    "Steady trend": _rules(risk=50, trend=50, fcf=False),
+    "All five": _rules(20, 20, 20, 20, 20, fcf=False),
+    "Growing winners": _rules(trend=100, roe=15, sales=10),
+    "Quality only": _rules(quality=100),
+}
+
+
+def preset_rules(presets=None):
+    """Presets in the form the engines expect: filters as decimals, None for switched off."""
     return {
         name: {
             "filters": {
@@ -45,7 +65,7 @@ def preset_rules():
                 "min_rev_growth": None if rules["min_growth"] == GROWTH_OFF else rules["min_growth"] / 100,
                 "require_positive_fcf": rules["fcf"],
             },
-            "weights": (rules["w_val"], rules["w_qual"], rules["w_growth"], rules["w_risk"]),
+            "weights": tuple(rules.get(key, 0) for key in ("w_val", "w_qual", "w_growth", "w_risk", "w_trend")),
         }
-        for name, rules in PRESETS.items()
+        for name, rules in (PRESETS if presets is None else presets).items()
     }
