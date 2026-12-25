@@ -13,10 +13,12 @@ import backtest_engine as backtest
 import backtest_view
 import forensic_checks as forensic
 import market_board
+import market_groups
 import portfolio_engine as xray
 import portfolio_view
 import scan_library as library
 import screener_engine as engine
+import site_chart
 import today_view
 import tool_data
 from forensic_view import load_flags
@@ -27,6 +29,15 @@ MARKET_TABS = {
     "us": "US markets", "sectors": "Sectors", "bonds": "Bonds", "world": "World", "currencies": "Currencies",
     "commodities": "Commodities", "yields": "Interest rates", "styles": "Styles",
 }
+# The lines each tab's chart starts with, at most four so that they can be told apart. The fear gauge and Bitcoin would
+# flatten the rest, and the yen is quoted the other way around, so they are only in the tables.
+CHART_LINES = {
+    "us": ["^GSPC", "^DJI", "^NDX", "^RUT"], "sectors": ["XLK", "XLF", "XLV", "XLE"], "bonds": ["GOVT", "TIP", "LQD", "HYG"],
+    "world": ["EFA", "EEM", "EWJ", "MCHI"], "currencies": ["EURUSD=X", "GBPUSD=X"], "commodities": ["GC=F", "CL=F", "NG=F"],
+    "styles": ["IVW", "IVE", "IJH", "IJR"],
+}
+STYLE_LABELS = {"IVW": "Large growth", "IVE": "Large value", "IJH": "Medium", "IJR": "Small"}
+CHART_HEIGHT = 340
 TOP_PICKS = 3
 MOVERS = 5
 # Shown until the visitor adds their own, with the word Example beside it.
@@ -179,13 +190,35 @@ def heading(title, lead, tag=""):
 
 # ---------------------------------------------------------------- the market
 
+@st.fragment
 def draw_market(colors):
-    """The day's prices in tabs and nothing else. market_board.py draws each group."""
+    """The day's prices in tabs, with a chart, and nothing else. Only the open tab is drawn."""
     with st.container(key="block_market"):
-        tabs = st.tabs([MARKET_TABS.get(key, title) for key, title in market_board.GROUPS.items()], key="market_group")
+        tabs = st.tabs(
+            [MARKET_TABS.get(key, title) for key, title in market_board.GROUPS.items()], key="market_group", on_change="rerun",
+        )
         for tab, group in zip(tabs, market_board.GROUPS):
-            with tab:
+            if not tab.open:
+                continue
+            table, chart = tab.columns([1, 1.45], gap="large")
+            with table:
                 market_board.draw_group(group, colors)
+            with chart:
+                draw_market_chart(group, colors)
+
+
+def draw_market_chart(group, colors):
+    key = f"home_{group}"
+    if group == "yields":  # the change of a rate in percent of itself misleads, so one rate is drawn as it is
+        site_chart.stock("^TNX", colors, key, height=CHART_HEIGHT, store=key, start={"type": "line", "range": "1Y", "indicators": []})
+        return
+    lines = st.session_state.get(f"{key}_lines") or CHART_LINES.get(group)
+    if lines:
+        labels = {symbol: market.name for symbol, market in market_groups.MARKETS.items() if group != "styles"}
+        site_chart.compare(
+            lines, colors, key, height=CHART_HEIGHT, labels=labels or STYLE_LABELS,
+            change=lambda symbols: st.session_state.update({f"{key}_lines": symbols}),
+        )
 
 
 # ---------------------------------------------------------------- the portfolio
