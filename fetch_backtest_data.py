@@ -34,7 +34,8 @@ import requests
 import point_in_time as pit
 import screener_engine as screener
 import strategy_test
-from settings import CANDIDATES, PRESETS, preset_rules
+import technical_engine as technical
+from settings import FUNDAMENTAL, MIXED, TECHNICAL, tested_rules
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -235,7 +236,7 @@ def snapshots_for(job):
 
 def save_results(snapshots, closes, coverage):
     """Run every strategy and save what the app shows. The prices and past figures behind it stay in .cache/."""
-    strategies = preset_rules({**CANDIDATES, **PRESETS})
+    strategies = tested_rules()
     values, holdings, results = strategy_test.run_tests(snapshots, closes, coverage, strategies)
     DATA_DIR.mkdir(exist_ok=True)
     gzip = {"method": "gzip", "mtime": 0}  # identical data gives an identical file
@@ -243,7 +244,12 @@ def save_results(snapshots, closes, coverage):
     values.map("{:.5f}".format).to_csv(DATA_DIR / "strategy_values.csv.gz", compression=gzip)
     results.index.name = "name"
     # The rules are saved too, so that a test can tell when they were changed and not run again.
-    results["rules"] = [json.dumps(strategies.get(name)) for name in results.index]
+    tested = technical.RULES | strategies
+    results["rules"] = [json.dumps(tested.get(name)) for name in results.index]
+    results["kind"] = [
+        TECHNICAL if name in technical.RULES else None if name not in strategies
+        else MIXED if strategies[name]["weights"][-1] else FUNDAMENTAL for name in results.index
+    ]
     results.round(5).to_csv(DATA_DIR / "strategy_results.csv")
     pd.DataFrame([
         {"name": name, "date": f"{date:%Y-%m-%d}", "tickers": " ".join(picks)}
@@ -260,8 +266,9 @@ def main():
     spy = load_prices(BENCHMARK)
     bill = load_prices(TBILL)
     equal = load_prices(strategy_test.EQUAL_FUND)
-    if spy is None or bill is None or equal is None:
-        print("NOT SAVED: no SPY, equal-weight fund or Treasury bill prices.")
+    funds = {name: load_prices(name) for name in technical.FUNDS}
+    if spy is None or bill is None or equal is None or None in funds.values():
+        print("NOT SAVED: no SPY, fund or Treasury bill prices.")
         return 1
     days = spy[1].index
     # Every month end, not only quarters, so that the tests can also trade a month or two later.
@@ -359,6 +366,8 @@ def main():
     closes = pd.DataFrame({t: prices[t][1] for t in held})
     closes[BENCHMARK] = spy[1]
     closes[strategy_test.EQUAL_FUND] = equal[1]
+    for name, fund in funds.items():
+        closes[name] = fund[1]
     closes = closes.reindex(days[days >= dates[0]])
     # The bill yield is annual and in percent; the previous day's yield is earned today.
     daily = (1 + bill[1] / 100) ** (1 / 252) - 1

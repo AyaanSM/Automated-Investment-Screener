@@ -143,6 +143,35 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk, w_trend=0):
     ).reset_index(drop=True)
 
 
+# Strategies that go by one figure instead of the score. True means that the highest number comes first.
+# The last four come from technical_engine.measure, joined to the stocks beforehand.
+FIGURES = {
+    "fcfYield": True, "revenueGrowth": True, "trailingPE": False,
+    "yearTrend": True, "halfTrend": True, "smoothTrend": True, "volatility": False,
+}
+
+
+def rank_by_figure(df, figure):
+    """Sort by one figure, kept as rankedBy, and make compositeScore its 0-100 rank. Stocks without it are left out.
+
+    A P/E at or below zero means a loss, so it counts as missing.
+    """
+    values = fcf_yield(df) if figure == "fcfYield" else df[figure].astype(float)
+    if figure == "trailingPE":
+        values = values.where(values > 0)
+    values = values.dropna().sort_values(ascending=not FIGURES[figure], kind="stable")
+    score = _percentile(values, FIGURES[figure]).round(1)
+    return df.loc[values.index].assign(rankedBy=values, compositeScore=score).reset_index(drop=True)
+
+
+def run_strategy(df, filters, weights, rank_by=None):
+    """The stocks that pass a strategy's rules, best first, from its entry in settings.preset_rules."""
+    ranked = compute_composite_score(df, *weights)
+    if rank_by:
+        ranked = rank_by_figure(ranked, rank_by)
+    return apply_hard_filters(ranked, **filters)
+
+
 def compute_correlation_matrix(prices_df, top_tickers):
     """Pairwise correlation of daily returns. Tickers with too little price history are left out."""
     available = [

@@ -14,6 +14,7 @@ import backtest_engine as backtest
 import screener_engine as engine
 import settings
 import strategy_test
+import technical_engine as technical
 
 RESULTS = pd.read_csv(ROOT / "data" / "strategy_results.csv", index_col="name")
 
@@ -58,7 +59,7 @@ def test_every_check_is_needed_to_pass():
 
 def test_saved_results_are_for_the_current_rules():
     """Fails when a strategy was changed in settings.py and fetch_backtest_data.py wasn't run again."""
-    rules = settings.preset_rules({**settings.CANDIDATES, **settings.PRESETS})
+    rules = settings.tested_rules() | technical.RULES
     saved = {name: json.loads(text) for name, text in RESULTS["rules"].items() if text != "null" and isinstance(text, str)}
     assert saved == json.loads(json.dumps(rules))
 
@@ -66,3 +67,75 @@ def test_saved_results_are_for_the_current_rules():
 @pytest.mark.parametrize("name", settings.PRESETS)
 def test_every_strategy_can_be_drawn(name):
     assert set(settings.PRESETS[name]) == set(settings.PRESETS[settings.DEFAULT_PRESET])
+
+
+def test_the_app_offers_the_best_of_each_kind():
+    """The rule in docs/strategy-test-rules-2.md: all that passed, then the best of the rest until there are four."""
+    asked_for = {"Balanced GARP", "Deep Value", "Quality Compounder", "Defensive / Low Beta"}
+    for kind in settings.KINDS:
+        tested = RESULTS[RESULTS["kind"] == kind].copy()
+        tested["count"] = tested[list(strategy_test.CHECKS)].astype(int).sum(axis=1)
+        tested["third"] = tested["costlyReturn"] - tested["allowance"].clip(lower=0)
+        best = tested.sort_values(["count", "third"], ascending=False).index[: max(4, int(tested["passed"].sum()))]
+        offered = [name for name, rules in settings.PRESETS.items() if rules["kind"] == kind]
+        assert offered[: len(best)] == list(best)
+        assert set(offered[len(best):]) <= asked_for
+
+
+def test_every_tested_strategy_is_described():
+    names = set(RESULTS.index) - {backtest.BENCHMARK, backtest.UNIVERSE}
+    assert names == set(settings.ABOUT_TESTED) | set(settings.PRESETS)
+
+
+def walk(days=600, stocks=30):
+    steps = np.random.default_rng(3).normal(0.0005, 0.02, (days, stocks))
+    return pd.DataFrame(np.exp(steps.cumsum(axis=0)), pd.bdate_range("2023-01-02", periods=days), [f"S{i}" for i in range(stocks)])
+
+
+def test_a_technical_choice_never_uses_later_prices():
+    prices = walk()
+    prices[technical.MARKET], prices["cash"] = prices["S0"], 0.0
+    ends = pd.Series(prices.index, prices.index).groupby(prices.index.to_period("M")).last()
+    members = [ticker for ticker in prices if ticker.startswith("S") and ticker != technical.MARKET]
+    snapshots = pd.concat(pd.DataFrame({"date": f"{end:%Y-%m-%d}", "ticker": members}) for end in ends[14:20])
+    for name in ("Six-Month Trend", "Trend with a Brake"):
+        picks = strategy_test.technical_picks(name, snapshots, prices, ends.iloc[14])
+        date = sorted(picks)[1]
+        later = prices.copy()
+        later.loc[later.index > date] = later.loc[later.index > date] * np.random.default_rng(4).uniform(0.2, 5, len(prices.columns))
+        assert strategy_test.technical_picks(name, snapshots, later, ends.iloc[14])[date] == picks[date]
+
+
+@pytest.mark.parametrize("name", [name for name, rules in settings.PRESETS.items() if rules["kind"] == settings.TECHNICAL])
+def test_the_app_ranks_like_the_test(name):
+    measured = technical.measure(walk())
+    rules = technical.RULES[name]
+    assert settings.PRESETS[name]["rank_by"] == rules["by"]
+    assert engine.FIGURES[rules["by"]] == rules["highest"]
+    stocks = measured.rename_axis("ticker").reset_index()
+    assert engine.rank_by_figure(stocks, rules["by"])["ticker"].tolist() == technical.rank(measured, name)
+
+
+def test_market_switch_and_strongest_market():
+    days = pd.bdate_range("2024-01-01", periods=300)
+    rising, falling = pd.Series(np.linspace(1, 2, 300), days), pd.Series(np.linspace(2, 1, 300), days)
+    cash = pd.Series(0.0001, days)
+    for market, abroad, switch, strongest in (
+        (rising, falling, ["SPY"], ["SPY"]), (rising, rising * rising, ["SPY"], ["EFA"]), (falling, rising, [], ["AGG"]),
+    ):
+        funds = pd.DataFrame({"SPY": market, "EFA": abroad, "AGG": 1.0})
+        assert technical.choose_funds("Market Switch", funds, cash) == switch
+        assert technical.choose_funds("Strongest Market", funds, cash) == strongest
+
+
+def test_waiting_trades_later():
+    prices = pd.DataFrame({"A": np.arange(1.0, 21)}, pd.bdate_range("2024-01-01", periods=20))
+    cash = pd.Series(0.0, prices.index)
+    values, _ = backtest.simulate({prices.index[0]: ["A"]}, prices, cash, 0, 1.0, wait=5)
+    assert values.index[0] == prices.index[6]
+    assert values.iloc[-1] == pytest.approx(20 / 7)
+
+
+def test_low_pe_leaves_out_losses():
+    stocks = pd.DataFrame({"ticker": list("ABC"), "trailingPE": [10.0, -3.0, 5.0]})
+    assert engine.rank_by_figure(stocks, "trailingPE")["ticker"].tolist() == ["C", "A"]

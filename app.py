@@ -15,14 +15,18 @@ import fresh_code
 if fresh_code.forget_changed_modules():
     st.cache_data.clear()
     st.cache_resource.clear()
-    # This very file may be the old one, kept in memory while another visitor has the app open.
+    # This very file may be the old one, kept in memory while another visitor has the app open. The new one runs in
+    # its place. st.rerun would do that too, but this early it forgets which page was asked for and opens Home.
     fresh_code.forget_app()
-    st.rerun()
+    exec(compile(Path(__file__).read_text(encoding="utf-8"), __file__, "exec"))
+    st.stop()
 
 import blocks
 import look
+import screener_engine
 import screener_view
 import stock_view
+import technical_engine
 import tool_data
 from backtest_view import draw_backtest
 from calculators_view import draw_calculators
@@ -67,7 +71,11 @@ st.html(look.style(COLORS))
 def load_stocks(modified):
     stocks = pd.read_csv(STOCKS_FILE, keep_default_na=False, na_values=[""])
     listed = tool_data.load("universe").drop_duplicates("ticker").set_index("ticker")["source"]
-    return stocks.assign(indexes=stocks["ticker"].map(listed))
+    # The technical strategies rank by these. A day on which few stocks have a price is a half-loaded one.
+    prices = load_prices(modified[-1])
+    measured = technical_engine.measure(prices.dropna(thresh=prices.shape[1] // 2))
+    figures = measured[[name for name in measured if name in screener_engine.FIGURES]].rename_axis("ticker").reset_index()
+    return stocks.assign(indexes=stocks["ticker"].map(listed)).merge(figures, on="ticker", how="left")
 
 
 @st.cache_data(show_spinner=False)
@@ -77,7 +85,7 @@ def load_prices(modified):
 
 def load_data():
     try:
-        stocks = load_stocks((STOCKS_FILE.stat().st_mtime_ns, UNIVERSE_FILE.stat().st_mtime_ns))
+        stocks = load_stocks(tuple(path.stat().st_mtime_ns for path in (STOCKS_FILE, UNIVERSE_FILE, PRICES_FILE)))
         prices = load_prices(PRICES_FILE.stat().st_mtime_ns)
     except FileNotFoundError:
         st.info(
