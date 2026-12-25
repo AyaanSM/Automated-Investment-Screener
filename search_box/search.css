@@ -1,0 +1,32 @@
+.search {position: relative; font-family: var(--st-font); color: var(--st-text-color);}
+.search [hidden] {display: none !important;}
+.field {display: flex; align-items: center; gap: .55rem; height: 2.95rem; padding: 0 .9rem; box-sizing: border-box;
+  border-radius: 12px; border: 1px solid transparent; background: var(--st-secondary-background-color); cursor: text;}
+.field:hover {border-color: var(--st-border-color);}
+.field:focus-within {border-color: var(--st-primary-color); box-shadow: 0 0 0 1px var(--st-primary-color);}
+.field svg {flex: none; width: 1.15rem; height: 1.15rem; opacity: .7;}
+input {flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit;
+  font: inherit; font-size: 1.08rem; text-overflow: ellipsis;}
+input::placeholder {color: inherit; opacity: .72;}
+
+.panel {position: absolute; top: calc(100% + .45rem); left: 0; width: 100%; min-width: 23rem; box-sizing: border-box; padding: .45rem;
+  max-height: calc(100vh - 6rem); overflow-y: auto; background: var(--st-background-color); border: 1px solid var(--st-border-color); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .16);}
+.head {display: flex; justify-content: space-between; align-items: center; padding: .3rem .65rem .35rem;
+  font-size: 1rem; font-weight: 600;}
+.head button {font: inherit; color: var(--st-primary-color); background: none; border: 0; padding: .2rem .3rem; border-radius: 6px; cursor: pointer;}
+.head button:hover {text-decoration: underline;}
+ul {list-style: none; margin: 0; padding: 0;}
+li {display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .6rem .65rem;
+  border-radius: 9px; font-size: 1.05rem; line-height: 1.35; cursor: pointer;}
+li[aria-selected="true"] {background: var(--st-secondary-background-color);}
+li span {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+li small {flex: none; font-size: .92rem; opacity: .75;}
+.nothing {margin: 0; padding: .6rem .65rem; font-size: 1rem; line-height: 1.5;}
+
+/* On a phone the box is narrow, so the list takes the width of the screen */
+@media (max-width: 640px) {
+  .field {padding: 0 .7rem; gap: .4rem;}
+  .panel {position: fixed; top: 4.6rem; left: .8rem; right: .8rem; width: auto; min-width: 0;}
+  li {padding: .7rem .65rem;}
+}

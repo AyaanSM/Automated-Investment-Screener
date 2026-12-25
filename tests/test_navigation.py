@@ -1,12 +1,14 @@
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import landing_view
 import scan_library
 import screener_view
+import search_box
 import top_bar
 
 
@@ -35,6 +37,19 @@ def test_search_covers_tools_screens_and_stocks():
     assert any(kind == "screen" for kind, _ in options)
     assert list(options)[-2:] == [("stock", "AAPL"), ("stock", "MSFT")]
     assert options["stock", "AAPL"] == "AAPL, Apple Inc."
+
+
+def test_search_takes_only_what_it_offered(monkeypatch):
+    labels = top_bar.search_options({"AAPL": "Apple Inc."})
+    assert {kind for kind, _ in labels} == set(search_box.KINDS)
+
+    def pick(found):
+        monkeypatch.setattr(search_box.st, "session_state", {search_box.KEY: SimpleNamespace(found=found)})
+        return search_box.picked(labels)
+
+    assert pick(["stock", "AAPL"]) == ("stock", "AAPL")
+    for wrong in (["stock", "NOPE"], ["stock", ["AAPL"]], ["stock"], "stock", None):
+        assert pick(wrong) is None
 
 
 def test_landing_page_screens_exist():
