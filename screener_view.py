@@ -147,11 +147,12 @@ def draw_style(c):
 /* The best of each kind */
 .best p {{margin: 0; line-height: 1.5; color: {c["muted"]};}}
 .best p b {{color: {c["ink"]}; font-weight: 500;}}
+.best .about {{min-height: 4.5em;}}
 .best .kind {{color: {c["accent"]}; font-weight: 600;}}
 .best h3 {{font-size: var(--block-title); font-weight: 600; margin: .1rem 0 .3rem; padding: 0;}}
 .best table {{width: 100%; margin: .8rem 0; border-collapse: collapse; font-size: var(--table); font-variant-numeric: tabular-nums;}}
-.best td, .best th {{border: 0; border-bottom: 1px solid {c["line"]}; padding: .4rem 0; text-align: right; font-weight: 400; color: {c["muted"]};}}
-.best td:first-child {{text-align: left;}}
+.best td, .best th {{border: 0; border-bottom: 1px solid {c["line"]}; padding: .4rem 0 .4rem .7rem; text-align: right; white-space: nowrap; font-weight: 400; color: {c["muted"]};}}
+.best td:first-child {{text-align: left; padding-left: 0; white-space: normal;}}
 .best td b {{color: {c["ink"]}; font-weight: 600;}}
 
 /* Who it suits: two panels side by side */
@@ -213,8 +214,11 @@ def draw_style(c):
   .record {{grid-template-columns: 1fr; padding: 1.5rem 1.3rem;}}
   .st-key-preset [role="radiogroup"] > div:nth-child(n+2) {{grid-column: span 6;}}
   .suits {{grid-template-columns: 1fr;}}
+  .best .about {{min-height: 0;}}
 }}
 @media (max-width: 640px) {{
+  .st-key-strategy_kind button {{padding: 0 .2rem; min-width: 0;}}
+  .st-key-strategy_kind button p {{font-size: var(--table);}}
   .st-key-preset [role="radiogroup"] > div:not(:first-child) [data-testid="stRadioCaption"] {{display: none;}}
   .st-key-preset [role="radiogroup"] {{gap: .5rem;}}
   .st-key-preset [role="radiogroup"] > div {{padding: .7rem .75rem;}}
@@ -349,13 +353,13 @@ def draw_best(record):
             row = metrics.loc[name]
             count = sum(bool(row[check]) for check in checks)
             facts = [
-                (f"A year since {since.year}", f"{row['cagr']:.1%}", f"{market['cagr']:.1%}"),
-                (f"A year, 2012 to {since.year}", f"{backtest_view.after_missing(row):.1%}", f"{market['earlyReturn']:.1%}"),
+                (f"Return a year since {since.year}", f"{row['cagr']:.1%}", f"{market['cagr']:.1%}"),
+                (f"Return a year, 2012–{since.year % 100}", f"{backtest_view.after_missing(row):.1%}", f"{market['earlyReturn']:.1%}"),
                 ("Worst fall", f"{-row['longDrawdown']:.0%}", f"{-market['longDrawdown']:.0%}"),
             ]
             with column, st.container(border=True, key=f"best_{kind.lower()}", height="stretch"):
                 st.html(
-                    f'<div class="best"><p class="kind">{kind}</p><h3>{html.escape(name)}</h3><p>{html.escape(PRESETS[name]["about"])}</p>'
+                    f'<div class="best"><p class="kind">{kind}</p><h3>{html.escape(name)}</h3><p class="about">{html.escape(PRESETS[name]["about"])}</p>'
                     f'<table><tr><td></td><th>Strategy</th><th>S&amp;P 500</th></tr>'
                     + "".join(f"<tr><td>{label}</td><td><b>{own}</b></td><td>{other}</td></tr>" for label, own, other in facts)
                     + f'</table><p>Went up to <b>{wait_words(row)}</b> without getting further ahead of the S&amp;P 500. '
@@ -908,11 +912,12 @@ def draw_screener(stocks, prices, c):
         with blocks.block("intro"):
             tool_data.page_title(
                 "Strategies", f"A strategy checks {len(screen.ranked):,} stocks against a few rules and puts the best first. "
-                + ("Pick a kind, then a strategy. See how it would have done, then look through its stocks." if country.tested_strategies
+                + ("Start with one of the best three, or pick another. See how it would have done, then look through its stocks." if country.tested_strategies
                    else f"Pick a kind, then a strategy. We tested these rules on US stocks only, so they have no track record for {country.name}."),
             )
-            draw_strategies(record)
         draw_best(record)
+        with blocks.block("kinds", "Every strategy we offer"):
+            draw_strategies(record)
         passing = screen.passing
         top = passing["ticker"].head(CORRELATION_STOCKS).tolist()
         matrix = engine.compute_correlation_matrix(prices, top)

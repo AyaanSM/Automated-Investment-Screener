@@ -65,7 +65,8 @@ def describe(metrics, names):
     winners = [name for name in names if metrics.loc[name, "passed"]]
     if not winners:
         return f"None of the {len(names)} strategies beat the S&P 500 in every check."
-    listed = " and ".join(plain_name(name) for name in winners)
+    *others, last = [plain_name(name) for name in winners]
+    listed = f"{', '.join(others)} and {last}" if others else last
     text = f"{len(winners)} of {len(names)} strategies beat the S&P 500 in every check: {listed}."
     if (metrics.loc[winners, "tStatVsSPY"] < LUCK_LIMIT).any():
         text += " The lead is small enough that luck could explain it."
