@@ -1,0 +1,28 @@
+name: Try the smart money reports
+on:
+  push:
+    branches: [claude/project-thread-nho2w4]
+    paths: [.github/workflows/smart-money-try.yml, fetch_smart_money.py]
+permissions:
+  contents: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python fetch_smart_money.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/smart_money*
+          git diff --cached --quiet || git commit -m "Add the holdings of well-known investors"
+          git pull --rebase
+          git push

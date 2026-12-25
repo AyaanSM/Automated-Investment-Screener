@@ -42,6 +42,12 @@ def test_values_in_thousands_become_dollars():
     assert smart.in_dollars(right, DAY)["value"].tolist() == [2000]
 
 
+def test_an_addition_that_repeats_the_list_counts_once():
+    table = pd.DataFrame([("1", "", False, "Apple", 6, 6.0), ("1", "", False, "Apple", 4, 4.0), ("1", "", True, "Apple", 10, 10.0), ("1", "put", True, "Apple", 3, 3.0), ("2", "", True, "Nvidia", 5, 5.0)],
+                         columns=["cusip", "kind", "added", "name", "shares", "value"])
+    assert sorted(fetch.once(table)["shares"]) == [3, 5, 10]
+
+
 def settled(*reports):
     """reports are (investor, period, lines)."""
     table = pd.concat([part.assign(investor=who, period=period) for who, period, part in reports], ignore_index=True)
@@ -63,6 +69,11 @@ def test_a_slip_in_one_report_is_corrected():
     right = lines(("2", "NVDA", "Nvidia", "", 10, 1000.0))
     out = settled(*((who, "now", right) for who in "abc"), ("d", "now", lines(("2", "NVDA", "Nvidia", "", 300, 3000.0))))
     assert out["shares"].tolist() == [10, 10, 10, 30]
+
+
+def test_a_symbol_that_moved_to_another_company_is_dropped():
+    old = lines(("9", "NVDA", "Old company", "", 10, 7.3))  # $0.73 a share against $100
+    assert settled(*((who, "now", old) for who in "abc"))["ticker"].tolist() == ["", "", ""]
 
 
 def test_what_happened_to_each_holding():

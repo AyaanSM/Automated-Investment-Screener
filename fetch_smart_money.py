@@ -77,17 +77,24 @@ def holdings(cik, accession):
     return pd.concat(tables, ignore_index=True)
 
 
+def once(lines):
+    """One line per security, without what an added report only repeats."""
+    lines = lines.groupby(["cusip", "kind", "added"], as_index=False).agg({"name": "first", "shares": "sum", "value": "sum"})
+    kept = history.without_repeats(lines.assign(cik=0, period=0, cusip=lines["cusip"] + lines["kind"])).index
+    return lines.loc[kept].drop(columns="added")
+
+
 def collect(investor):
     """{quarter: (date filed, lines)} for one investor, across the companies it reported under."""
     sent = pd.concat([reports(cik) for cik in investor.ciks], ignore_index=True)
     sent = sent[sent["period"].isin(sorted(sent["period"].unique())[-QUARTERS:])]
-    sent = sent[sent["accession"].isin(history.reports_that_count(sent))]
+    sent = sent.assign(added=sent["accession"].map(history.reports_that_count(sent))).dropna(subset=["added"])
     out = {}
     for period, group in sent.groupby("period"):
         # A new company counts instead of the old one, not on top of it
         group = group[group["cik"].eq(next(cik for cik in investor.ciks if cik in set(group["cik"])))]
-        lines = pd.concat([holdings(row.cik, row.accession) for row in group.itertuples()], ignore_index=True)
-        out[period] = (group["filed"].max(), lines)
+        lines = pd.concat([holdings(row.cik, row.accession).assign(added=bool(row.added)) for row in group.itertuples()], ignore_index=True)
+        out[period] = (group["filed"].max(), once(lines))
     return out
 
 

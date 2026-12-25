@@ -43,12 +43,14 @@ def settle(lines, closes):
     # The price most reports agree on. Alone, a report can only be checked against the stock's own price.
     usual = price.groupby(same).transform("median").where(price.groupby(same).transform("count") >= history.FEW_REPORTS)
     close = pd.Series([closes[period].get(ticker, np.nan) for period, ticker in zip(lines["period"], lines["ticker"])], index=lines.index, dtype=float)
-    splits = pd.Series([history.split_since(then, now) or 1.0 for then, now in zip(usual.fillna(price), close)], index=lines.index)
+    splits = pd.Series([history.split_since(then, now) for then, now in zip(usual.fillna(price), close)], index=lines.index, dtype=float)
+    other = usual.notna() & close.notna() & splits.isna()  # a symbol that has gone to another company since
+    splits = splits.fillna(1.0)
     expected = usual.fillna(close * splits)
     # A price far from everybody else's comes from a wrong number of shares far more often than from a wrong value
     wrong = np.abs(np.log(price / expected)) > np.log(np.where(usual.notna(), history.SAME_PRICE, 2 * history.SAME_PRICE))  # a spin-off moves the close
     shares = lines["shares"].where(~wrong, lines["value"] / expected)
-    return lines.assign(shares=(shares * splits).round())
+    return lines.assign(shares=(shares * splits).round(), ticker=lines["ticker"].mask(other, ""))
 
 
 def compare(now, before):
