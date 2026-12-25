@@ -8,9 +8,12 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
+import browser_store
 import portfolio_engine as xray
+import today_view
 import tool_data as data
 from funds_engine import FACTS as FUND_FACTS
+from market_today import session_date
 from screener_engine import flag_concentration_risk
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -42,6 +45,48 @@ def name_list(names):
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
+SAVED = "portfolio"  # its name in the visitor's browser
+MOST_TEXT = 20_000
+
+
+def restore():
+    """Bring back the portfolio this browser kept, unless the visitor already typed something. Call it before the form."""
+    saved = browser_store.read(SAVED, {})
+    if st.session_state.get("portfolio_restored") or not browser_store.is_ready(SAVED):
+        return
+    st.session_state["portfolio_restored"] = True
+    if (st.session_state.get("xray_text") or "").strip() or not isinstance(saved, dict):
+        return
+    if isinstance(saved.get("text"), str) and saved.get("unit") in UNITS:
+        st.session_state["xray_text"], st.session_state["xray_unit"] = saved["text"][:MOST_TEXT], saved["unit"]
+
+
+def remember():
+    """Keep what was typed in the visitor's browser. The example isn't theirs, so it isn't kept."""
+    text = (st.session_state.get("xray_text") or "").strip()
+    if text != EXAMPLE:
+        browser_store.write(SAVED, {"text": text, "unit": st.session_state.get("xray_unit") or "Shares"})
+
+
+def fund_table():
+    """load_funds with the files as they are now."""
+    return load_funds(tuple(file.stat().st_mtime_ns for file in (FUNDS_FILE, FUND_HOLDINGS_FILE, FUND_PRICES_FILE)))
+
+
+def quotes(fund_prices):
+    """The newest price and today's change of every stock and fund. A fund whose newest price is older than the
+    stocks' has no change, because yesterday's would be passed off as today's."""
+    snapshot = today_view.latest()
+    table = pd.DataFrame({"price": fund_prices.ffill().iloc[-1], "change": fund_prices.iloc[-1] / fund_prices.iloc[-2] - 1})
+    if snapshot is None:
+        return table
+    if fund_prices.index[-1].date() != pd.Timestamp(session_date(snapshot)).date():
+        table["change"] = float("nan")
+    live = pd.DataFrame([*snapshot["stocks"], *snapshot.get("funds", [])]).set_index("ticker")[["price", "change"]]
+    live = live.dropna(subset="price").astype(float)
+    return pd.concat([live, table[~table.index.isin(live.index)]])
+
+
 def use_example():
     st.session_state["xray_text"] = EXAMPLE
     st.session_state["xray_unit"] = "Percent"
@@ -66,17 +111,18 @@ def draw_input(on_run):
 def _draw_form(on_run):
     with st.form("xray", border=False):
         text = st.text_area(
-            "Your holdings, one per line", key="xray_text", height=190, max_chars=20_000,
-            placeholder="AAPL 10\nMSFT 5\nVOO 12.5\nEli Lilly 3",
+            "Your holdings, one per line", key="xray_text", height=190, max_chars=MOST_TEXT,
+            placeholder="AAPL 10 @ 150\nMSFT 5\nVOO 12.5\nEli Lilly 3",
+            help="Add @ and the price you paid for each share to see your total gain or loss on the home page.",
         )
         unit = st.segmented_control(
             "The numbers are", list(UNITS), default="Shares", key="xray_unit", required=True,
             help="A $ or % sign on a line wins over this. Leave the numbers out to weigh everything equally.",
         )
         run, example, _ = st.columns([1.3, 1.3, 4])
-        run.form_submit_button("X-ray my portfolio", type="primary", width="stretch", on_click=on_run)
+        run.form_submit_button("X-ray my portfolio", type="primary", width="stretch", on_click=lambda: (remember(), on_run()))
         example.form_submit_button("Try an example", width="stretch", on_click=use_example)
-    st.caption("Your holdings are used only to draw this page. Offherd doesn't save them or send them to anyone.")
+    st.caption("Your holdings stay in this browser, so they're here on your next visit. Offherd doesn't keep a copy or send them to anyone.")
     return text or "", UNITS[unit]
 
 
@@ -248,6 +294,7 @@ def draw_ideas(risk, prices, candidates, crowded, held):
 
 def draw_portfolio(stocks, prices, passing, limit, colors, on_run):
     """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
+    restore()
     with blocks.block("intro"):
         data.page_title("Portfolio", "Enter what you own to see which holdings are the same bet, and what could balance them.")
         text, unit = draw_input(on_run)
