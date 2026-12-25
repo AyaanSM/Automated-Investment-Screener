@@ -70,8 +70,8 @@ def _choose_scope(place=st):
     place.segmented_control(
         "Stocks to look through", [CORE, EVERYTHING], key="sc_scope", required=True, on_change=_remember_scope, label_visibility="collapsed",
         format_func=lambda name: f"{name} ({core if name == CORE else len(whole):,})",
-        help="The most-traded stocks include every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30. The others are "
-             "smaller, trade less and have more gaps in their figures.",
+        help="The most-traded stocks include every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30. The rest are "
+             "smaller companies, which trade less and have more gaps in their figures, and foreign ones such as Toyota and Shell.",
     )
 
 

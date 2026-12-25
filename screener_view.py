@@ -364,7 +364,7 @@ def draw_rules(stocks):
             st.toggle("S&P 500 companies only", key="sp500")
             small = int((~engine.in_core(stocks)).sum())
             if small and not state["sp500"]:
-                st.toggle(f"Include {small:,} smaller companies", key="small", help="They trade less and have more gaps in their figures. No strategy here was tested on them.")
+                st.toggle(f"Include {small:,} smaller and foreign companies", key="small", help="Most trade less and have more gaps in their figures. No strategy here was tested on them.")
             st.multiselect("Sectors", sorted(stocks["sector"].unique()), key="sectors", placeholder="All sectors")
             names = stocks.set_index("ticker")["company"].to_dict()
             st.multiselect(
@@ -745,8 +745,9 @@ def draw_list(passing, prices, preset):
         extra = {"Red flags": (pd.Series(list(flags), index=ranked.index), text(
             width=150, help="Accounting warning signs in the company's SEC filings. See Red flags below.",
         )), **extra}
+    everyone = table if st.session_state["small"] else tool_data.core_table()
     scans_view.draw_found(
-        table, table.loc[ranked.index], columns, "Score", False, "strategy", order=-place, lead=lead, extra=extra,
+        everyone, table.loc[ranked.index], columns, "Score", False, "strategy", order=-place, lead=lead, extra=extra,
         words=[
             ("Score", score), *words,
             ("Red flags", "Warning signs in the company's own reports to the SEC"),

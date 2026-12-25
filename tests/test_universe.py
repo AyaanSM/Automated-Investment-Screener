@@ -134,3 +134,10 @@ def test_shell_companies_outside_the_core_are_left_out(monkeypatch):
     monkeypatch.setattr(fetch_data, "core_of", lambda tickers: ["OLD"])
     stocks = pd.DataFrame({"ticker": ["OLD", "SPAC", "SHOP"], "industry": ["Shell Companies", "Shell Companies", None]})
     assert fetch_data.without_shells(stocks)["ticker"].tolist() == ["OLD", "SHOP"]
+
+
+def test_impossible_ratios_of_tiny_companies_are_left_blank():
+    info = {"marketCap": 1e6, "currentPrice": 0.5, "trailingPE": 0.01, "forwardPE": 12.0, "dividendRate": 90.0}
+    row = fetch_data.parse_info("X", info)
+    assert row["trailingPE"] is None and row["forwardPE"] == 12 and row["dividendYield"] is None
+    assert fetch_data.parse_info("X", info | {"trailingPE": -3.0})["trailingPE"] == -3  # a loss is real

@@ -19,8 +19,8 @@ It has two parts.
 - **The core** is every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
   1,200 with the most-traded other US companies. Most traded means average daily volume over three
   months times share price.
-- **The other 3,900 or so** are smaller or less traded. About 1,400 of them are foreign companies whose shares
-  trade in New York.
+- **The other 3,900 or so** are smaller companies, and about 1,400 foreign ones whose shares trade in New York,
+  from tiny ones to giants such as Toyota and Shell.
 
 What is different for the companies outside the core:
 
@@ -29,7 +29,7 @@ What is different for the companies outside the core:
 - **They have more gaps.** Many have no analyst estimates, and most foreign ones don't file the reports that the
   yearly figures come from.
 - **Their prices are slower**, about every 5 minutes while the market is open.
-- **They are riskier.** Many are losing money, and some trade so little that a small order moves the price.
+- **Many are riskier.** About a third lose money, and some trade so little that a small order moves the price.
 
 About the list as a whole:
 
