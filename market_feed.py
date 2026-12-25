@@ -15,6 +15,8 @@ LOCAL_FILE = Path(__file__).resolve().parent / "data" / "market_today.json.gz"
 REMOTE_FILE = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/market_today.json.gz"
 TIMEOUT = 6
 REMOTE_INDIA = REMOTE_FILE.replace("market_today", "market_today_in")
+LOCAL_OPTIONS = LOCAL_FILE.with_name("option_activity.json.gz")  # unusual options, which have their own unpack in option_activity.py
+REMOTE_OPTIONS = REMOTE_FILE.replace("market_today", "option_activity")
 NEEDED = {"taken", "marketTime", "state", "indexes", "sectors", "others", "stocks", "events"}
 
 
@@ -30,14 +32,14 @@ def pack(snapshot):
     return gzip.compress(json.dumps(snapshot, separators=(",", ":"), allow_nan=False).encode(), mtime=0)
 
 
-def read_local(path=LOCAL_FILE):
+def read_local(path=LOCAL_FILE, unpack=unpack):
     try:
         return unpack(Path(path).read_bytes())
     except (OSError, ValueError, EOFError):
         return None
 
 
-def read_remote(url=REMOTE_FILE):
+def read_remote(url=REMOTE_FILE, unpack=unpack):
     try:
         with urllib.request.urlopen(url, timeout=TIMEOUT) as answer:
             return unpack(answer.read())
