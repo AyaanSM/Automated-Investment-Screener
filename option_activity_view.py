@@ -17,7 +17,7 @@ import tool_data as data
 
 TITLE, SLUG = "Unusual options", "unusual-options"
 ABOUT = "Option contracts that traded more in one day than were open before it, and which stocks they are about."
-REBUILT = ("We put this day together later from each contract's daily trades, with a stricter test. It lists about 6 in 10 of the unusual contracts, "
+REBUILT = ("We put this day together later from each contract's daily trades, with a stricter test. It lists at most about 6 in 10 of the unusual contracts, "
            "so its totals are lower than those of days we recorded ourselves.")
 TOP, FIRST = 10, 50  # stocks in the summary, and contracts before all of them are asked for
 SHARES, FUNDS = "Stocks", "Funds"
