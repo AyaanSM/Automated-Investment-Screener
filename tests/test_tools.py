@@ -217,3 +217,37 @@ def test_a_price_file_that_disappeared_is_fetched_again(monkeypatch, tmp_path):
     look.clear = lambda: None
     monkeypatch.setattr(tool_data, "_bars_file", look)
     assert tool_data.load_bars("AAPL").empty and next(found, "used") == "used"
+
+
+def test_a_list_can_mix_stocks_funds_and_unknown_names():
+    rows = tool_data.rows_of(["VOO", "MSFT", "MYFUND"])
+    assert list(rows.index) == list(rows["ticker"]) == ["VOO", "MSFT", "MYFUND"]
+    assert rows["sector"].tolist()[:2] == ["Fund", "Information Technology"] and pd.isna(rows.at["MYFUND", "sector"])
+    # A fund has returns but no company figures, and no rank among the stocks
+    assert abs(rows.at["VOO", "vsMarket1y"]) < 0.01 and pd.notna(rows.at["VOO", "volatility"])
+    assert rows.loc["VOO", ["marketCap", "forwardPE", "strength"]].isna().all()
+    known = tool_data.scan_table()
+    assert rows.at["MSFT", "forwardPE"] == known.at["MSFT", "forwardPE"] and list(rows.columns) == list(known.columns)
+
+
+def test_own_list_tabs_leave_out_only_what_has_no_figures():
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        import streamlit as st
+
+        import scans_view
+        import tool_data as data
+
+        rows = data.rows_of(["VOO", "MSFT", "JPM", "MYFUND"])
+        scans_view.draw_own(rows, "mine", lambda left: st.write("overview " + " ".join(left)), data.load("prices").join(data.load("funds"), suffixes=("", "_fund")))
+
+    app = AppTest.from_function(page, default_timeout=60).run()
+    assert not app.exception and app.markdown[0].value == "overview VOO MSFT JPM MYFUND"
+    for name, shown in (("Valuation", ["MSFT", "JPM"]), ("Returns", ["VOO", "MSFT", "JPM"]), ("Charts", ["VOO", "MSFT", "JPM"])):
+        app.session_state["sc_columns_mine"] = name
+        app.run()
+        assert not app.exception and app.dataframe[0].value["Ticker"].tolist() == shown
+    app.session_state["sc_columns_mine"], app.session_state["sc_sector_mine"] = "Overview", ["Financials", "Not a sector"]
+    app.run()
+    assert not app.exception and app.markdown[0].value == "overview JPM"
