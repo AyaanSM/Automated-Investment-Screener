@@ -174,6 +174,7 @@ def draw_style(c):
 }}
 @media (max-width: 640px) {{
   .block-container:has(.st-key-landing) {{padding: calc(var(--bar-full) + .6rem) .7rem 1.5rem;}}
+  .st-key-landing .page-title {{font-size: clamp(1.2rem, 6vw, var(--page-title));}} /* one line */
   .st-key-landing {{gap: .6rem;}}
   .st-key-landing [class*="st-key-block_"] {{padding: .85rem .9rem;}}
   .st-key-landing::before {{height: 9rem;}}
