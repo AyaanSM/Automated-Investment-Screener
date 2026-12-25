@@ -54,13 +54,43 @@ HEAD = [("Symbol", 0), ("Quantity", 300), ("Price", 500), ("Value", 700)]
 
 
 def test_says_what_it_left_out():
-    lots, problems, _ = read(words(
+    lots, problems, notes = read(words(
         HEAD, [("AAPL", 0), ("10", 300), ("$345.00", 500), ("$3,450.00", 700)], [("ZZZQ", 0), ("4", 300), ("$10.00", 500), ("$40.00", 700)],
         [("MSFT", 0), ("-5", 300), ("$466.00", 500), ("-$2,330.00", 700)], [("KO", 0), ("7", 300), ("$94.00", 500), ("$658.00", 700)],
         [("Total", 0), ("$4,108.00", 700)],
     ))
-    assert [lot["ticker"] for lot in lots] == ["AAPL", "KO"]
-    assert [what for what, _ in problems] == ["ZZZQ", "MSFT"]
+    assert [lot["ticker"] for lot in lots] == ["AAPL", "ZZZQ", "KO"]
+    assert lots[1] == {"ticker": "ZZZQ", "shares": 4, "cost": None, "date": None, "price": 10, "name": "ZZZQ", "kind": "Stock"}
+    assert "no prices for ZZZQ" in notes[0]
+    assert [what for what, _ in problems] == ["MSFT"]
+
+
+def indian(name, shares, cost, latest):
+    """A holding as an Indian broker's app shows it, on three lines, with a day's change glued to the price."""
+    return [
+        [("INVESTED", 0), (f"{shares * cost // 100000}," + f"{shares * cost % 100000:05}"[:2] + "," + f"{shares * cost % 1000:03}", 160), ("-1,00,000", 600)],
+        [(name, 0), ("(-5.00%)", 600)], [(f"{shares}", 40), ("•", 110), ("AVG", 140), (f"{cost}.00", 200), ("LTP", 500), (f"{latest}.00(-1.00%)", 560)],
+    ]
+
+
+def test_reads_an_indian_app():
+    names = {"TCS.NS": "Tata Consultancy Services", "ITC.NS": "ITC", "TITAN.NS": "Titan Company"}
+    rows = [("TCS", 300, 3000, 3300), ("ITC", 4000, 400, 420), ("MADEUPCO", 700, 900, 950), ("TITAN", 100, 3500, 3600)]
+
+    def screen(chosen):
+        out = [("NIFTY", 0, 0, 80, 24, 95), ("20000.00", 0, 34, 110, 58, 95)]
+        for at, row in enumerate(chosen):
+            out += [(text, left, top // 60 * 36 + 200 + at * 170, right, top // 60 * 36 + 224 + at * 170, sure) for text, left, top, right, _, sure in words(*indian(*row))]
+        return out
+
+    pictures = [screen(rows[:3]) + [("INVESTED", 0, 710, 112, 734, 95), ("3,50,000", 160, 710, 272, 734, 95)], screen(rows[1:])]
+    lots, problems, notes = picture.read_pictures(pictures, names, {"TCS.NS": 3300, "ITC.NS": 420, "TITAN.NS": 3600}, ".NS")
+    assert [(lot["ticker"], lot["shares"], lot["cost"]) for lot in lots] == [
+        ("TCS.NS", 300, 3000), ("ITC.NS", 4000, 400), ("MADEUPCO", 700, 900), ("TITAN.NS", 100, 3500),
+    ]
+    assert lots[2]["price"] == 950 and not problems and "MADEUPCO" in notes[0]
+    with pytest.raises(picture.NothingFound, match="Indian"):  # the US side must not take rupees for dollars
+        picture.read_pictures(pictures, {"ITC": "Another company"}, {"ITC": 5})
 
 
 def test_options_are_not_shares():

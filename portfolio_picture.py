@@ -2,7 +2,7 @@
 
 No Streamlit, no network and no file access, so Stage 2 can import it as is. picture_reader.py supplies the words.
 
-    lots, problems, notes = read_pictures(pictures, names, prices)
+    lots, problems, notes = read_pictures(pictures, names, prices, suffix)
 
 Every broker lays its list out differently, so nothing here knows a broker by name:
 1. Tickers and company names we cover mark the holdings, and the empty space between them divides the picture into
@@ -12,7 +12,7 @@ Every broker lays its list out differently, so nothing here knows a broker by na
 
 Limits: a reader can mistake a digit, so nothing is saved before the visitor has checked it. A quantity that can't be
 found is left empty and never guessed. One worked out from our own latest price, because the picture shows only a
-value, is named in the notes. Numbers are read in the US style, 1,234.56.
+value, is named in the notes. Numbers are read in the US and the Indian style, 1,234,567.89 and 12,34,567.89.
 """
 
 import math
@@ -34,13 +34,18 @@ _HEADINGS = {
     "value": ("marketvalue", "mktvalue", "mktval", "currentvalue", "totalvalue", "value", "equity", "marketval", "currentbalance", "balance", "amount"),
 }
 _EITHER_COST = {"cost", "costbasis"}  # headings that some brokers use for one share and others for all of them
-_NUMBER = re.compile(r"[~≈]?[+\-(]*\$?[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?%?\)?")
-_AMOUNT = r"\$?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
+_NUMBER = re.compile(r"[~≈]?[+\-(]*[$₹]?[+-]?(?:\d{1,3}(?:,\d{2,3})*,\d{3}|\d+)?(?:\.\d+)?%?\)?")
+_AMOUNT = r"[$₹]?((?:\d{1,3}(?:,\d{2,3})*,\d{3}|\d+)(?:\.\d+)?|\.\d+)"
 _SHARES = (
     re.compile(_AMOUNT + r"\s*(?:shares?|shrs?|shs?|units?|qty)\b", re.I), re.compile(r"\b(?:qty|quantity|shares|units)\b[\s:.]*" + _AMOUNT + r"(?!\S*%)", re.I),
 )
 _AT = re.compile(_AMOUNT + r"\s*(?:@|\bat\b|x|×)\s*" + _AMOUNT, re.I)
 _COST = re.compile(r"\b(?:avg|average|cost|paid|bought at)\b[^\d$%]{0,24}" + _AMOUNT, re.I)
+_BEFORE_COST = re.compile(r"(?:^|\s)" + _AMOUNT + r"\s*[^\w\s$₹%]{0,3}\s*\b(?:avg|average)\b", re.I)  # "25 • AVG 100.50"
+_LATEST = re.compile(r"\b(?:ltp|cmp|last price|market price)\b[^\d%]{0,4}" + _AMOUNT, re.I)
+_GLUED = re.compile(r"([$₹]?[\d,]*\d\.\d+)(\([+-]?[\d.]+%\))")  # a price and its change, read as one word
+_INDIAN = re.compile(r"\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d+)?|\d{1,2},\d{2},\d{3}(?:\.\d+)?")
+_LABELS = {"INVESTED", "TOTAL", "CASH", "HOME", "STOCKS", "ETFS", "FUNDS", "OPTIONS", "CRYPTO", "VALUE", "PRICE", "SHARES", "QTY", "AVG", "LTP"}
 _OPTION = re.compile(r"\b(?:call|put|calls|puts)\b|\d{1,2}/\d{1,2}(?:/\d{2,4})?\s+\$?[\d.]+\s*[CP]\b", re.I)
 _SUMMARY = re.compile(r"\b(?:total|subtotal|stocks|etfs|funds|equities|account|options|crypto)\b", re.I)
 _ENDINGS = {"inc", "corp", "corporation", "co", "company", "ltd", "plc", "incorporated", "limited", "the", "com", "nv", "sa", "ag", "group", "holdings"}
@@ -55,10 +60,10 @@ class NothingFound(ValueError):
 
 def _number(word):
     """(value, signed, percent), or None if the word isn't a number."""
-    text = word.text.strip("*;:").replace("\u2212", "-").replace("\u2013", "-")
+    text = word.text.strip("*;:•·").rstrip("+=-").replace("\u2212", "-").replace("\u2013", "-")
     if not re.search(r"\d", text) or not _NUMBER.fullmatch(text):
         return None
-    signed = text.lstrip("~≈$")[:1] in ("+", "-", "(")
+    signed = text.lstrip("~≈$₹")[:1] in ("+", "-", "(")
     return float(re.sub(r"[^\d.]", "", text)), signed, "%" in text
 
 
@@ -72,8 +77,8 @@ def _plain(text):
 class _Names:
     """Finds the ticker that a piece of text stands for."""
 
-    def __init__(self, names):
-        self.names, self.whole, self.starts = names, {}, {}
+    def __init__(self, names, suffix=""):
+        self.names, self.suffix, self.whole, self.starts = names, suffix, {}, {}
         for ticker, name in names.items():
             words = _plain(str(name))
             self.whole.setdefault(words, set()).add(ticker)
@@ -94,6 +99,8 @@ class _Names:
         for written in tries:
             for spelled in (written, written.translate(_ALIKE)):
                 ticker = book.clean_ticker(spelled) if spelled == spelled.upper() and re.search("[A-Z]", spelled) else None
+                if self.suffix and spelled + self.suffix in self.names:
+                    return spelled + self.suffix
                 if ticker in self.names:
                     return ticker
         return None
@@ -301,7 +308,7 @@ def _read_block(block, columns, height, ours):
     text = "\n".join(_text(line) for line in lines)
     known = _by_heading(block, columns, height) if columns else {}
     number = lambda field: _number(known[field][0]) if field in known else None
-    out = {"shares": None, "cost": None, "date": book.read_date(known["date"][0].text) if "date" in known else None, "how": None, "short": False, "either": None}
+    out = {"shares": None, "cost": None, "date": book.read_date(known["date"][0].text) if "date" in known else None, "how": None, "short": False, "either": None, "price": None}
 
     if read := number("shares"):
         out["shares"], out["short"] = read[0], known["shares"][0].text.lstrip()[:1] in ("-", "(", "\u2212", "\u2013")
@@ -323,6 +330,17 @@ def _read_block(block, columns, height, ours):
             spare.remove(used)
     price, value = number("price"), number("value")
     price, value = price and price[0], value and value[0]
+    if not price and (match := _LATEST.search(text)):
+        price = _amount(match[1])
+    if not out["shares"] and out["cost"]:
+        # Quantity x cost = what was invested
+        others = [other for other in spare if other != price]
+        out["shares"] = next((one for one in others for two in others if one != two and _same(one * out["cost"], two)), None)
+        if not out["shares"] and (match := _BEFORE_COST.search(text)):
+            out["shares"], out["how"] = _amount(match[1]), "check"
+        if out["shares"] in spare:
+            spare.remove(out["shares"])
+    out["price"] = price
     if not price and ours:
         # The day's gain can lose its sign and look like a price. It is a percentage of the value that is shown too.
         shares_of = [read[0] / 100 for word in block if (read := _number(word)) and read[2] and read[0]]
@@ -377,6 +395,17 @@ def _pick(marks, block, prices):
     return (fits or tickers)[0]
 
 
+def _unglued(words):
+    out = []
+    for word in words:
+        if match := _GLUED.fullmatch(word.text):
+            middle = word.left + (word.right - word.left) * len(match[1]) / len(word.text)
+            out += [word._replace(text=match[1], right=middle), word._replace(text=match[2], left=middle)]
+        else:
+            out.append(word)
+    return out
+
+
 def _settle_costs(found):
     """A column named only "Cost" holds the cost of one share or of all of them. Over all rows, the truth is closer to the prices."""
     unsure = [read for _, read in found if read["either"] and all(read["either"])]
@@ -385,9 +414,18 @@ def _settle_costs(found):
         read["cost"] = read["either"][far[1] < far[0]]
 
 
+def _stranger(block, edge, height, repeated):
+    """The ticker of a row that looks like the others but isn't in our data. A word that many rows share is a label."""
+    for word in block:
+        text = word.text.rstrip("*")
+        if abs(word.left - edge) < 1.2 * height and re.fullmatch(r"[A-Z][A-Z0-9.&-]{1,11}|Cash", text) and text not in repeated:
+            return word
+    return None
+
+
 def _read_picture(words, find, prices):
     """(holdings, left out) of one picture. holdings are (ticker, what _read_block found)."""
-    words = [Word(*word) for word in words]
+    words = _unglued([Word(*word) for word in words])
     words = [word for word in words if word.sure >= 20 and word.right > word.left and word.bottom > word.top]
     height = _median([word.bottom - word.top for word in words], 1.0) * 1.25  # a line, with room for letters that hang below it
     columns, top = _find_columns(words, height)
@@ -400,16 +438,22 @@ def _read_picture(words, find, prices):
     middles = sorted(_middle(word) for word, *_ in marks)
     last = middles[-1]
     row = _median([below - above for above, below in zip(middles, middles[1:]) if below - above > height], 3 * height)
+    written = [word.text for word in body]
+    repeated = _LABELS - {"CASH"} | {text for text in set(written) if text.isupper() and written.count(text) > 2}
     found, left_out, above = [], [], None
     for block in _blocks(body, marks, height):
         own = [mark for mark in marks if mark[0] in block]
         text = _text([word for line in _lines(block, height) for word in line])
         if not own:
             # A row that looks like the others and has a ticker of its own is a holding we don't know
-            stranger = next((
-                word for word in block if abs(word.left - edge) < 1.2 * height and re.fullmatch(r"[A-Z][A-Z.]{1,5}\*{0,2}|Cash|CASH", word.text)
-            ), None)
-            if stranger and _middle(stranger) > first and any(_number(word) for word in block):
+            stranger = _stranger(block, edge, height, repeated)
+            read = _read_block(block, columns, height, None) if stranger else None
+            whole = read and read["shares"] and read["price"] and not read["short"] and not _OPTION.search(text)
+            if whole and not (find.misread(stranger.text) or find.company_like(text)) and stranger.text.lower() != "cash":
+                above = stranger.text.rstrip("*")
+                found.append((above, {**read, "custom": True}))
+                continue
+            if stranger and not find.company_like(text) and _middle(stranger) > first and any(_number(word) for word in block):
                 cash = stranger.text.lower() == "cash"
                 left_out.append((stranger.text, "you can add it under Custom holdings" if cash else "not in our data"))
                 continue
@@ -450,13 +494,22 @@ def _listed(tickers):
     return ", ".join(tickers[:MOST_SHOWN]) + (f" and {more} more" if more > 0 else "")
 
 
-def read_pictures(pictures, names, prices):
+def _is_indian(pictures):
+    text = [word[0] for words in pictures for word in words]
+    return sum(bool(_INDIAN.fullmatch(word.lstrip("+-₹("))) for word in text) >= 2 or bool({"NIFTY", "SENSEX"} & set(text))
+
+
+def read_pictures(pictures, names, prices, suffix=""):
     """(lots, problems, notes), like portfolio_book.read_csv, but a lot's shares are None where none could be read.
 
     pictures holds the words of each picture as (text, left, top, right, bottom, confidence). names maps every known
-    ticker to its name, and prices to its latest price. Raises NothingFound if there are no holdings.
+    ticker to its name, and prices to its latest price. suffix is what our tickers end in and pictures leave out, such as
+    .NS for India. A holding that isn't in our data becomes a custom one if the picture shows its price. Raises NothingFound
+    if there are no holdings.
     """
-    find = _Names(names)
+    if not suffix and _is_indian(pictures):  # some tickers mean another company in the USA, and rupees aren't dollars
+        raise NothingFound("This looks like an Indian portfolio. We only cover stocks and funds listed in the USA, so we can't add it.")
+    find = _Names(names, suffix)
     prices = {ticker: float(price) for ticker, price in prices.items() if price and price > 0}
     found, problems, before = [], [], []
     for words in pictures:
@@ -473,9 +526,20 @@ def read_pictures(pictures, names, prices):
         raise NothingFound(
             "We couldn't find any holdings in this picture. It should show your list of holdings, with tickers or company names and the number of shares."
         )
-    lots = [{"ticker": ticker, "shares": book.amount(read["shares"]), "cost": book.amount(read["cost"]), "date": read["date"]} for ticker, read in found]
+    lots = []
+    for ticker, read in found:
+        lot = {"ticker": ticker, "shares": book.amount(read["shares"]), "cost": book.amount(read["cost"]), "date": read["date"]}
+        lots.append({**lot, "price": read["price"], "name": ticker, "kind": "Stock"} if read.get("custom") else lot)
+    short = lambda ticker: ticker.removesuffix(suffix) if suffix else ticker
+    problems = [(short(what), reason) for what, reason in problems]
+    found = [(short(ticker), read) for ticker, read in found]
     notes = []
-    if empty := [lot["ticker"] for lot in lots if not lot["shares"]]:
+    if custom := [ticker for ticker, read in found if read.get("custom")]:
+        notes.append(
+            f"We have no prices for {_listed(custom)}, so {'it' if len(custom) == 1 else 'they'} will be added as custom, at the price in your picture. "
+            "That price won't update by itself. If a ticker was misread, remove the line and add the right one."
+        )
+    if empty := [ticker for ticker, read in found if not read["shares"]]:
         notes.append(f"We couldn't read how many shares you have of {_listed(empty)}. You can type that in the next step.")
     if odd := [ticker for ticker, read in found if read["how"] == "check"]:
         notes.append(f"Check the quantity of {_listed(odd)}. The numbers in your picture don't add up.")
