@@ -59,7 +59,7 @@ def test_search_takes_only_what_it_offered(monkeypatch):
 
 
 def test_landing_page_screens_exist():
-    assert set(landing_view.POPULAR_SCREENS) <= set(scan_library.SCANS)
+    assert {*landing_view.POPULAR_SCREENS, *landing_view.SPARE_SCREENS} <= set(scan_library.LISTED)
 
 
 def test_the_page_script_names_parts_that_exist():

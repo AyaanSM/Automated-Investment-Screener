@@ -38,7 +38,7 @@ MOVERS = 5
 # says so. Maps keys of scan_library.SCANS to a description without investing terms. If a screen's rules change
 # there, change its words here.
 POPULAR_SCREENS = {
-    "fast-growers": "Sales and profit up 20% or more",
+    "fast-growers": "Sales and profit rising fast",
     "reasonable-growth": "Growing, profitable, fair price",
     "covered-dividends": "Pay 3% or more, and can afford it",
     "strongest-stocks": "Rose more than 90% of stocks",
@@ -48,7 +48,7 @@ POPULAR_SCREENS = {
 # For a country without the figures that some of the above need
 SPARE_SCREENS = {
     "pullback": "In an uptrend, after a short dip",
-    "high-on-volume": "New highs with heavy trading",
+    "volume-surge": "Rising while many shares trade",
     "high-returns": "Earn a lot on the money put in",
 }
 # The strategies in a few words. One without an entry shows its longer description from settings.py.

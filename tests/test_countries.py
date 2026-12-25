@@ -91,6 +91,7 @@ def test_screens_for_india_have_their_own_size_limits():
     limit = re.compile(r"Market cap [<>]=? ([\d.]+)")
     pairs = [(limit.search(ours[key].query), limit.search(theirs[key].query)) for key in ours]
     pairs = [(float(a[1]), float(b[1])) for a, b in pairs if a]
+    assert "2500" in theirs["classic-value"].query and "Market cap" not in ours["classic-value"].query  # stricter rules for India
     assert pairs and all(b == pytest.approx(5000 * a) for a, b in pairs)  # $1 billion marks about the same place as 5,000 crore
 
 

@@ -35,7 +35,7 @@ us-fundamental-screener/
 ├── top_bar.py              # Logo, search, main pages and the More menu, or one Menu on phones
 ├── look.py                 # Colors and styles every page shares
 ├── scans_view.py           # The Screener page: ready-made screens and your own
-├── scan_library.py         # The ready-made screens, their kinds and the sets for each type of investor
+├── scan_library.py         # The ready-made screens, their kinds and which of them the page lists
 ├── screener_view.py        # The Strategies page
 ├── landing_view.py         # Landing page, the first thing visitors see
 ├── screener_engine.py      # Pure quantitative filtering, scoring & correlation logic
@@ -195,7 +195,7 @@ Scans, Markets, Compare, Owners, Filings and Calculators
 
 Pages beside the screener, reached from the bar at the top.
 
-- Screener: 90 ready-made screens in six kinds (fundamental, technical, against the market, risk and balance, smart money, and quality checks), with a starting set for individual investors, fund managers, hedge funds and large investors. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
+- Screener: 17 ready-made screens (13 for India) in three kinds (fundamental, technical and warnings), beside well-known investors and unusual options. How they were chosen from 90 is in docs/screen-tests.md. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side.
 - Charts: a full charting tool. Bars from 15 minutes to a month, six chart types, 21 indicators with your own settings, 12 drawing tools, comparison with up to four other stocks, dollar, percent and log scales, and saving as a picture. Drawings and settings stay in the visitor's browser. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
@@ -213,7 +213,7 @@ Pages beside the screener, reached from the bar at the top.
 
 Files
 
-- scan_library.py: the ready-made screens. Add one by adding an entry
+- scan_library.py: the ready-made screens. Add one by adding an entry, and list it by adding its key to KINDS
 - volume_signals.py: volume records, opening gaps and breakouts, from data saved by fetch_volume.py
 - relative_returns.py: returns against SPY, how stocks behave when it falls, and how often a lead repeats
 - scan_engine.py, price_signals.py, long_term.py, ownership_engine.py, filings_engine.py, valuation.py: the math (no UI, no network)

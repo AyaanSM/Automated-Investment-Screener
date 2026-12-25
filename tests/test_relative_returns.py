@@ -117,24 +117,20 @@ def test_repeat_rate_sees_lasting_leads():
     assert relative.repeat_rate(monthly, 0) is None
 
 
-def test_every_screen_has_a_collection():
-    grouped = library.by_collection()
-    assert sorted(key for keys in grouped.values() for key in keys) == sorted(scans.SCANS)
-    assert all(grouped.values())
+def test_every_screen_is_valid_and_has_a_tab():
     names = [scan.name for scan in scans.SCANS.values()]
     assert len(set(names)) == len(names)
-    assert all(scan.warning == (scan.group == library.WARNINGS) for scan in scans.SCANS.values())
+    assert all(scan.group in library.COLLECTIONS and scan.warning == (scan.group == library.WARNINGS) for scan in scans.SCANS.values())
+    tabs = {kind.slug for kind in library.KINDS.values()} | {library.INVESTOR_TAB}
+    assert {library.tab_of(key) for key in scans.SCANS} == tabs >= set(library.OLD_TABS.values())
+    assert not tabs & set(library.OLD_TABS)
 
 
-def test_every_collection_has_one_kind_and_every_set_is_known():
-    placed = [name for kind in library.KINDS.values() for name in kind.collections]
-    assert sorted(placed) == sorted(library.COLLECTIONS)
-    for name, kind in library.KINDS.items():
-        assert len(kind.featured) == 4
-        assert {library.kind_of(library.SCANS[key].group) for key in kind.featured} == {name}
-    for investor in library.INVESTORS.values():
-        assert len(set(investor.screens)) == len(investor.screens)
-        assert set(investor.screens) <= set(library.SCANS)
-        assert {"Fundamental", "Technical"} <= {library.kind_of(library.SCANS[key].group) for key in investor.screens}
-    for entries in (library.KINDS, library.INVESTORS):
-        assert len({entry.slug for entry in entries.values()}) == len(entries)
+def test_each_listed_screen_is_on_one_tab():
+    assert len(set(library.LISTED)) == len(library.LISTED) == 17
+    assert set(library.LISTED) < set(library.SCANS)
+    for kind in library.KINDS.values():
+        assert len(kind.screens) >= library.FIRST_SHOWN
+        assert {library.tab_of(key) for key in kind.screens} == {kind.slug}
+    assert {library.tab_of(key) for key in library.INVESTOR_SCREENS} == {library.INVESTOR_TAB}
+
