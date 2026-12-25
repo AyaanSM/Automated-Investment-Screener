@@ -94,6 +94,20 @@ def test_price_only_uses_the_same_days_as_the_other_returns():
     assert np.isnan(out.at["NEW", "price1y"]) and out.at["NEW", "price1m"] == 0
 
 
+def test_returns_over_time_and_by_year():
+    ends = pd.date_range("2022-12-31", "2026-11-30", freq="ME")
+    closes = pd.Series(100.0, index=ends)
+    row = pd.Series({"price": 133.1, "return1m": 0.02, "return3y": 0.11})
+    out = facts.returns(row, pd.Series({"price1m": 0.01}), closes, {"1m": 0.03, "3y": 0.12}, TODAY)
+    assert out["1M"] == (0.01, 0.02, 0.03)
+    assert out["3Y"][0] == pytest.approx(0.1, abs=1e-3) and out["3Y"][1:] == (0.11, 0.12)
+    assert np.isnan(out["5Y"]).all()  # no prices that far back
+    monthly = pd.DataFrame({"A": np.arange(1.0, 49), "SPY": 10.0}, index=ends)
+    years = facts.calendar_years(monthly, "A", "SPY")
+    assert list(years.index) == [2023, 2024, 2025] and years.at[2023, "stock"] == 12 and years.at[2025, "market"] == 0
+    assert facts.calendar_years(monthly, "NEW", "SPY").empty
+
+
 def test_reading_estimates():
     row = fetch_estimates.parse("X", {
         "assetProfile": {"companyOfficers": [{"name": "Mr. Old  Boss", "title": "Former CEO"}, {"name": "Ms. Ann  Lee", "title": "President & CEO"}]},

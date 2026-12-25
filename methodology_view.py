@@ -81,7 +81,9 @@ Click any row in a table, or use the search at the top of every page. The page h
   come from Yahoo Finance, reach two years ahead and are often too hopeful. Analysts leave out one-off costs, so the
   two P/E columns aren't measured in quite the same way. EV / EBITDA has no free forecast.
 - **Enterprise value** isn't shown for banks and insurers, because debt and cash are what they trade in.
-- **Performance returns** use the same days for both rows, so the gap between them is what dividends added.
+- **Historical returns** use the same days for the price and dividend rows, so the gap between them is what dividends
+  added. The S&P 500 row is the SPY fund with its dividends. Returns of 3 years and longer are averages per year. Year by
+  year goes from one December's last close to the next, with dividends, and leaves out the year a stock was first listed.
 - **Quarterly results, Profit & Loss, Balance Sheet and Cash Flows** come from SEC filings, restated where the company
   restated them. Years after a merger or spin-off may not compare with the years before. A figure filed under an
   unusual label is left blank, not guessed. Annual reports leave out the fourth quarter, so it is the year less the

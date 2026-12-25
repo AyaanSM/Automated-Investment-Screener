@@ -115,7 +115,8 @@ def draw_score(pillars, metrics, sector):
     })
     bar = st.column_config.ProgressColumn
     number = st.column_config.NumberColumn
-    st.dataframe(table, hide_index=True, row_height=36, column_config={
+    left, right = st.columns([1, 1.6])
+    left.dataframe(table, hide_index=True, row_height=32, column_config={
         "Pillar score": bar(min_value=0, max_value=100, format="%.0f", color="primary"),
         "Your weight": number(format="%.0f%%"),
         "Points added": number(
@@ -134,7 +135,7 @@ def draw_score(pillars, metrics, sector):
         "Percentile": metrics["percentile"],
         "Better is": ["Lower" if METRICS[name][2] else "Higher" for name in metrics["metric"]],
     })
-    st.dataframe(parts, hide_index=True, row_height=36, placeholder="n/a", column_config={
+    right.dataframe(parts, hide_index=True, row_height=32, placeholder="n/a", column_config={
         "Percentile": bar(
             min_value=0, max_value=100, format="%.0f", color="primary",
             help="Rank against every stock in the universe, where 100 is best.",
