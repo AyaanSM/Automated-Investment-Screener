@@ -16,6 +16,7 @@ HOLDING_COLUMNS = ["investor", "ticker", "name", "kind", "shares", "value", "sha
 QUARTER_COLUMNS = ["investor", "quarter", "filed", "value", "positions"]
 STOCK, PUT, CALL = "", "put", "call"
 KEPT, KEPT_SOLD = 400, 100  # holdings per investor in the file, the largest first
+SAME_COMPANY = {"GOOG": "GOOGL"}  # two kinds of share with nearly the same price, of which the app has one
 SAME = 0.005  # a change in shares smaller than this is none
 PICKY = 150  # an investor with more stocks than this isn't choosing single companies, so the shared lists leave them out
 BIG_BET = 0.05
@@ -32,12 +33,22 @@ def in_dollars(lines, closes):
     return lines.assign(value=lines["value"] * (history.THOUSANDS if thousands else 1))
 
 
-def in_todays_shares(lines, closes):
-    """The same lines with shares counted after the splits since then."""
-    stock = lines[lines["shares"] > 0]
-    prices = (stock["value"] / stock["shares"]).groupby(stock["ticker"]).median()
-    splits = {ticker: history.split_since(price, closes.get(ticker, np.nan)) or 1.0 for ticker, price in prices.items() if ticker}
-    return lines.assign(shares=lines["shares"] * lines["ticker"].map(splits).astype(float).fillna(1.0))
+def settle(lines, closes):
+    """Every investor's lines, in dollars and in today's shares, without the slips in single reports.
+
+    lines also has investor, period and cusip. closes maps a period to {ticker: price}, in today's shares."""
+    lines = pd.concat([in_dollars(part, closes[period]) for (_, period), part in lines.groupby(["investor", "period"], sort=False)], ignore_index=True)
+    price = (lines["value"] / lines["shares"]).where(lambda p: p > 0)
+    same = [lines["cusip"], lines["period"]]
+    # The price most reports agree on. Alone, a report can only be checked against the stock's own price.
+    usual = price.groupby(same).transform("median").where(price.groupby(same).transform("count") >= history.FEW_REPORTS)
+    close = pd.Series([closes[period].get(ticker, np.nan) for period, ticker in zip(lines["period"], lines["ticker"])], index=lines.index, dtype=float)
+    splits = pd.Series([history.split_since(then, now) or 1.0 for then, now in zip(usual.fillna(price), close)], index=lines.index)
+    expected = usual.fillna(close * splits)
+    # A price far from everybody else's comes from a wrong number of shares far more often than from a wrong value
+    wrong = np.abs(np.log(price / expected)) > np.log(history.SAME_PRICE)
+    shares = lines["shares"].where(~wrong, lines["value"] / expected)
+    return lines.assign(shares=(shares * splits).round())
 
 
 def compare(now, before):

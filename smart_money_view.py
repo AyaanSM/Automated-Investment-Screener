@@ -163,7 +163,7 @@ def _day(text, short=False):
 
 def _named(table, stocks):
     """Names of the first few holdings, as people say them."""
-    names = [stocks.at[ticker, "company"] if ticker in stocks.index else name for ticker, name in zip(table["ticker"], table["name"])]
+    names = _company(table, stocks).tolist()
     rest = len(names) - NAMED
     return ", ".join(names[:NAMED]) + (f" and {rest:,} more" if rest > 0 else "")
 
@@ -176,7 +176,8 @@ def _since(tickers, quarter, stocks):
 
 
 def _company(table, stocks):
-    return table["ticker"].map(stocks["company"]).fillna(table["name"])
+    funds = data.load("fund_list")
+    return table["ticker"].map(stocks["company"]).fillna(table["ticker"].map(dict(zip(funds["ticker"], funds["name"])))).fillna(table["name"])
 
 
 def _money_column(help=None):

@@ -24,7 +24,7 @@ from investor_list import INVESTORS
 DATA_DIR = sec_filings.BASE_DIR / "data"
 HOLDINGS_FILE, QUARTERS_FILE = DATA_DIR / "smart_money.parquet", DATA_DIR / "smart_money_quarters.csv"
 FILINGS_URL = "https://data.sec.gov/submissions/CIK{:010d}.json"
-FOLDER = institutions.SITE + "/Archives/edgar/data/{}/{}/"
+REPORT_URL = institutions.SITE + "/Archives/edgar/data/{}/{}/{}.txt"  # everything that was sent, in one file
 QUARTERS = 4
 AT_ONCE = 3  # investors. The SEC allows 10 requests a second
 FAILS_FILES = 24  # a year of lists, two a month, which name nearly every security
@@ -39,8 +39,10 @@ def reports(cik):
     return found.assign(amendment=[amendment_type(cik, row.accession) if row.kind == history.AMENDED else "" for row in found.itertuples()])
 
 
-def folder(cik, accession):
-    return FOLDER.format(cik, accession.replace("-", ""))
+def parts(cik, accession):
+    """The XML documents in one report: the cover page and the information table."""
+    text = institutions.download(REPORT_URL.format(cik, accession.replace("-", ""), accession)).decode("utf8", "replace")
+    return [part.strip() for part in re.findall(r"<XML>(.*?)</XML>", text, re.DOTALL | re.IGNORECASE)]
 
 
 def _plain(xml):
@@ -52,7 +54,8 @@ def _plain(xml):
 
 
 def amendment_type(cik, accession):
-    return (_plain(institutions.download(folder(cik, accession) + "primary_doc.xml")).findtext(".//amendmentType") or "").upper().strip()
+    """What an amendment does, as its cover page says."""
+    return next((kind.strip().upper() for part in parts(cik, accession) if (kind := _plain(part).findtext(".//amendmentType"))), "")
 
 
 def read_lines(xml):
@@ -68,9 +71,10 @@ def read_lines(xml):
 
 
 def holdings(cik, accession):
-    place = folder(cik, accession)
-    names = [name for name in dict.fromkeys(re.findall(r'href="[^"]*/([^"/]+\.xml)"', institutions.download(place).decode("utf8", "replace"))) if name != "primary_doc.xml"]
-    return pd.concat([read_lines(institutions.download(place + name)) for name in names], ignore_index=True)
+    tables = [read_lines(part) for part in parts(cik, accession) if "infoTable" in part]
+    if not tables:
+        raise ValueError(f"no information table in {accession}")
+    return pd.concat(tables, ignore_index=True)
 
 
 def collect(investor):
@@ -89,42 +93,46 @@ def collect(investor):
 
 def label(lines, ours, symbols):
     """Adds our ticker, or the symbol in the name for a security that the app has no page for."""
+    names = lines["name"].map(history.tidy).str.replace("S&p", "S&P")
+    names = names.groupby(lines["cusip"]).transform(lambda same: same.mode()[0])  # one spelling for everybody
     symbol = lines["cusip"].map(symbols)
-    names = lines["name"].map(history.tidy)
-    return lines.assign(ticker=lines["cusip"].map(ours).fillna(""), name=names.where(symbol.isna(), names + " (" + symbol.fillna("") + ")"))
+    ticker = lines["cusip"].map(ours).fillna("")
+    return lines.assign(ticker=ticker.replace(smart_money.SAME_COMPANY), name=names.where(symbol.isna(), names + " (" + symbol.fillna("") + ")"))
 
 
 def main():
-    stocks = pd.read_csv(DATA_DIR / "stock_data.csv", keep_default_na=False, na_values=[""], usecols=["ticker"])["ticker"]
+    known = pd.concat(pd.read_csv(DATA_DIR / name, keep_default_na=False, na_values=[""], usecols=["ticker"])["ticker"] for name in ("stock_data.csv", "funds.csv"))
     closes = pd.read_csv(DATA_DIR / "monthly_closes.csv.gz", index_col="date", parse_dates=["date"])
     fails = institutions.read_fails(institutions.links(institutions.FAILS_PAGE)[:FAILS_FILES])
-    ours = history.symbols_of(fails, stocks)
+    ours = history.symbols_of(fails, [*known, *smart_money.SAME_COMPANY])
     symbols = fails.sort_values("date").drop_duplicates("cusip", keep="last").set_index("cusip")["symbol"].to_dict()
 
     def read(key):
-        """(the holdings, a row per quarter) of one investor, or None if a report can't be read."""
+        """One investor's reports, or None if they can't be read."""
         try:
-            found, ready, rows = collect(INVESTORS[key]), {}, []
-            for period, (filed, lines) in sorted(found.items()):
-                day = closes[:period].iloc[-1].dropna().to_dict()
-                lines = smart_money.in_dollars(label(lines, ours, symbols), day)
-                ready[period] = smart_money.in_todays_shares(lines, day)
-                own = lines[lines["kind"].eq(smart_money.STOCK)]
-                rows.append((key, period, filed, own["value"].sum(), own["cusip"].nunique()))
-            last = max(ready)
-            before = f"{pd.Timestamp(last) - pd.offsets.QuarterEnd():%Y-%m-%d}"
-            print(f"{INVESTORS[key].name}: {last}, ${rows[-1][3] / 1e9:,.2f}B in {rows[-1][4]:,} stocks", flush=True)
-            return smart_money.compare(ready[last], ready.get(before)).assign(investor=key), rows
+            return collect(INVESTORS[key])
         except Exception as error:  # one investor's odd report must not cost all the others
             print(f"{INVESTORS[key].name}: {type(error).__name__} {str(error)[:120]}", flush=True)
             return None
 
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        results = dict(zip(INVESTORS, pool.map(read, INVESTORS)))
-    failed = [key for key, found in results.items() if found is None]
-    tables, quarters = [found[0] for found in results.values() if found], [row for found in results.values() if found for row in found[1]]
+        found = dict(zip(INVESTORS, pool.map(read, INVESTORS)))
+    failed = [key for key, reports_of in found.items() if reports_of is None]
     if len(failed) > len(INVESTORS) / 5:
         sys.exit("Too many reports failed, so the old files stay.")
+    filed = {(key, period): day for key, reports_of in found.items() if reports_of for period, (day, _) in reports_of.items()}
+    lines = pd.concat([lines.assign(investor=key, period=period) for key, reports_of in found.items() if reports_of for period, (_, lines) in reports_of.items()], ignore_index=True)
+    lines = smart_money.settle(label(lines, ours, symbols), {period: closes[:period].iloc[-1].dropna().to_dict() for period in lines["period"].unique()})
+
+    tables, quarters = [], []
+    for key, own in lines.groupby("investor", sort=False):
+        ready = dict(list(own.groupby("period")))
+        for period, part in ready.items():
+            stock = part[part["kind"].eq(smart_money.STOCK)]
+            quarters.append((key, period, filed[key, period], stock["value"].sum(), stock["cusip"].nunique()))
+        last = max(ready)
+        tables.append(smart_money.compare(ready[last], ready.get(f"{pd.Timestamp(last) - pd.offsets.QuarterEnd():%Y-%m-%d}")).assign(investor=key))
+        print(f"{INVESTORS[key].name}: {last}, ${quarters[-1][3] / 1e9:,.2f}B in {quarters[-1][4]:,} stocks", flush=True)
     table = pd.concat(tables, ignore_index=True)[smart_money.HOLDING_COLUMNS]
     totals = pd.DataFrame(quarters, columns=smart_money.QUARTER_COLUMNS)
     if failed and HOLDINGS_FILE.exists():  # they keep what was collected last time

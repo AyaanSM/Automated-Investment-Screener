@@ -42,15 +42,27 @@ def test_values_in_thousands_become_dollars():
     assert smart.in_dollars(right, DAY)["value"].tolist() == [2000]
 
 
+def settled(*reports):
+    """reports are (investor, period, lines)."""
+    table = pd.concat([part.assign(investor=who, period=period) for who, period, part in reports], ignore_index=True)
+    return smart.settle(table, {"then": DAY, "now": DAY})
+
+
 def test_a_report_without_known_stocks_is_left_alone():
     table = lines(("1", "", "Something", "", 10, 2000.0)).astype({"ticker": "str"})
-    assert smart.in_todays_shares(smart.in_dollars(table, DAY), DAY)["shares"].tolist() == [10]
+    assert settled(("a", "now", table))["shares"].tolist() == [10]
 
 
 def test_a_split_is_not_a_purchase():
-    before = smart.in_todays_shares(lines(("2", "NVDA", "Nvidia", "", 10, 10_000.0)), DAY)  # $1,000 a share, before a split of 10 for 1
-    out = smart.compare(lines(("2", "NVDA", "Nvidia", "", 100, 12_000.0)), before)
-    assert smart.action(out).tolist() == [smart.HELD]
+    out = settled(("a", "then", lines(("2", "NVDA", "Nvidia", "", 10, 10_000.0))), ("a", "now", lines(("2", "NVDA", "Nvidia", "", 100, 10_000.0))))  # 10 for 1
+    then, now = (out[out["period"].eq(period)] for period in ("then", "now"))
+    assert smart.action(smart.compare(now, then)).tolist() == [smart.HELD]
+
+
+def test_a_slip_in_one_report_is_corrected():
+    right = lines(("2", "NVDA", "Nvidia", "", 10, 1000.0))
+    out = settled(*((who, "now", right) for who in "abc"), ("d", "now", lines(("2", "NVDA", "Nvidia", "", 300, 3000.0))))
+    assert out["shares"].tolist() == [10, 10, 10, 30]
 
 
 def test_what_happened_to_each_holding():
