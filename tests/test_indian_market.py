@@ -168,11 +168,42 @@ def test_every_price_file_comes_from_one_download(tmp_path, monkeypatch):
     days = pd.bdate_range(end="2026-12-24", periods=700)
     bars = pd.concat([history(ticker, days) for ticker in ("A.NS", "NIFTYBEES.NS", "GOLDBEES.NS")], ignore_index=True)
     bars.loc[bars["ticker"].eq("A.NS") & bars["date"].lt("2026-06-01"), "adj close"] = 5.0  # it has paid a dividend since
-    monkeypatch.setattr(fetch_india, "FOLDER", tmp_path)
+    folder = tmp_path / "in"
+    folder.mkdir()
+    monkeypatch.setattr(fetch_india, "FOLDER", folder)
     assert fetch_india.write_prices(bars, ["A.NS", "FAILED.NS"]) is None
-    read = lambda name, index="date": pd.read_csv(tmp_path / name, index_col=index)  # noqa: E731
+    read = lambda name, index="date": pd.read_csv(folder / name, index_col=index)  # noqa: E731
     assert list(read("prices.csv")) == ["A.NS"] and read("prices.csv")["A.NS"].iloc[[0, -1]].tolist() == [5, 10]
     assert read("monthly_prices.csv.gz")["A.NS"].iloc[0] == 5 and read("monthly_closes.csv.gz")["A.NS"].iloc[0] == 10
     assert read("price_returns.csv", "ticker").loc["A.NS", "price1y"] == 0 and list(read("volume.csv", "ticker").index) == ["A.NS"]
-    chart = price_bars.read(str(tmp_path / "price_history.parquet"), "A.NS", "Asia/Kolkata")
+    chart = price_bars.read(str(tmp_path / "price_history_in.parquet"), "A.NS", "Asia/Kolkata")
     assert len(chart) == 700 and chart["open"].iloc[0] == pytest.approx(5)
+
+
+# ---------------------------------------------------------------- publishing
+
+def test_the_published_snapshot_has_a_name_of_its_own(tmp_path, monkeypatch):
+    sent = []
+    (tmp_path / "market_today.json.gz").write_bytes(b"prices")
+    monkeypatch.setattr(fetch_india, "FOLDER", tmp_path)
+    monkeypatch.setattr(fetch_india.fetch_market, "publish", lambda file: sent.append((Path(file).name, Path(file).read_bytes())))
+    monkeypatch.setattr(fetch_india, "save_live", lambda waits, timeout: None)
+    assert fetch_india.publish_live() is None and sent == [("market_today_in.json.gz", b"prices")]
+    monkeypatch.setattr(fetch_india, "publish", lambda: 1 / 0)
+    assert "ZeroDivisionError" in fetch_india.publish_live()  # one bad minute doesn't end the day
+
+
+def test_the_watch_ends_without_an_error_on_a_holiday(monkeypatch):
+    monkeypatch.setattr(fetch_india.countries, "trades_on", lambda day, country: False)
+    monkeypatch.setattr(fetch_india, "publish_live", lambda: pytest.fail("nothing trades today"))
+    assert fetch_india.watch() is None
+
+
+def test_indian_price_bars_come_from_their_own_published_file():
+    import tool_data
+    looked = []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tool_data, "_bars_file", lambda local: looked.append(local.name))
+        tool_data.load_bars("TCS.NS")
+        tool_data.load_bars("^NSEI", within_day=True)
+    assert looked == ["price_history_in.parquet", "intraday_history_in.parquet"]

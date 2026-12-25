@@ -28,7 +28,7 @@ def pick_stock(table, key):
     first = DEFAULT_STOCKS[country_choice.current().code]
     ticker = st.selectbox(
         "Start from a stock", sorted(table.index), index=sorted(table.index).index(first) if first in table.index else 0,
-        key=country_choice.stored(key), format_func=data.name_of(table),
+        key=country_choice.stored(key), format_func=data.name_of(),
     )
     return ticker, table.loc[ticker]
 

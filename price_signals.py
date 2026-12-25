@@ -8,6 +8,8 @@ broker shows.
 import numpy as np
 import pandas as pd
 
+from screener_engine import rank_against
+
 WEEK, MONTH, QUARTER, HALF, YEAR = 5, 21, 63, 126, 252
 BIG_MOVE = 0.04  # a one-day move that usually takes heavy buying or selling
 RSI_DAYS = 14
@@ -39,11 +41,14 @@ def _days_since(happened):
     return pd.Series(position, index=happened.columns, dtype=float)
 
 
-def measure(prices, market):
-    """One row per ticker. market is the benchmark's closes. All returns are decimals."""
+def measure(prices, market, core=None):
+    """One row per ticker. market is the benchmark's closes. All returns are decimals.
+
+    core is the tickers that strength is ranked against. Without it, every stock counts.
+    """
     if market.notna().any():  # start both on the same day, so returns against the market cover the same dates
         prices = prices[prices.index >= market.first_valid_index()]
-    prices = prices.ffill(limit=5)
+    prices = prices.ffill(limit=5).copy()  # in one block, which is many times faster with thousands of columns
     last = prices.iloc[-1]
     year = prices.iloc[-YEAR:]
     long_enough = year.count() >= MIN_YEAR
@@ -73,19 +78,21 @@ def measure(prices, market):
     market = market.reindex(prices.index).ffill().to_frame("market")
     for name, days in (("3m", QUARTER), ("6m", HALF), ("1y", YEAR)):
         out[f"vsMarket{name}"] = out[f"return{name}"] - _return_over(market, days).iloc[0]
-    # Strength: how the stock's returns rank, with the latest quarter counting double.
+    # Strength: how the stock's returns rank among the core, with the latest quarter counting double.
     blend = 2 * out["return3m"] + out["return6m"] + out["return1y"]
-    out["strength"] = blend.rank(pct=True) * 100
+    out["strength"] = rank_against(blend, blend.index.isin(blend.index if core is None else core)) * 100
     out.index.name = "ticker"
     return out
 
 
-def add_sector_gap(signals, sectors):
-    """Return minus the median return of the stock's own sector."""
+def add_sector_gap(signals, sectors, core=None):
+    """Return minus the median return of the core stocks in the stock's own sector."""
     out = signals.copy()
+    sectors = sectors.reindex(out.index)
+    counted = out.index.isin(out.index if core is None else core)
     for name in ("3m", "1y"):
-        median = out.groupby(sectors.reindex(out.index))[f"return{name}"].transform("median")
-        out[f"vsSector{name}"] = out[f"return{name}"] - median
+        medians = out[counted].groupby(sectors[counted])[f"return{name}"].median()
+        out[f"vsSector{name}"] = out[f"return{name}"] - sectors.map(medians)
     return out
 
 

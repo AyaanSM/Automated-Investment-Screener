@@ -88,7 +88,7 @@ def draw_funds(colors):
         kind = kind_box.selectbox("Kind", KINDS, key="fund_kind", label_visibility="collapsed")
         ticker = stock_box.selectbox(
             "Funds that hold", held, index=None, key="fund_stock", label_visibility="collapsed",
-            placeholder="Find funds that hold a stock", format_func=lambda t: f"{t}, {stocks.at[t, 'company']}",
+            placeholder="Find funds that hold a stock", format_func=data.name_of(),
         )
     chosen = table if kind == KINDS[0] else table[table["kind"].eq(kind)]
     with blocks.block("list", "The funds", "Click a fund to see inside it."):

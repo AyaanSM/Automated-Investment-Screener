@@ -86,7 +86,7 @@ def splits(known):
 def dividends(known):
     """Payments of the coming DAYS. Yahoo gives the day a dividend is paid, not the last day to buy the stock for it."""
     found, now = quotes.fetch_quotes(list(known)), pd.Timestamp.now(tz="UTC").normalize()
-    if len(found) < source.MIN_COVERAGE * len(known):
+    if not source.enough(found, list(known)):
         return None
     rows = []
     for ticker, quote in found.items():

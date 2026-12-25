@@ -1,4 +1,4 @@
-# Screener universe: 1200 US-listed stocks, built by build_universe.py on 2026-12-24.
+# Stocks covered: 5145 on US exchanges, built by build_universe.py on 2026-12-25.
 # Lines that start with # are ignored by fetch_data.py.
 # TO REFRESH: python build_universe.py (about once a quarter), then python fetch_data.py
 # TO USE YOUR OWN LIST: replace the rows below the header and rerun: python fetch_data.py
@@ -8,1201 +8,5146 @@
 ticker,company,sector,source
 A,Agilent Technologies,Health Care,S&P 500
 AA,Alcoa,,S&P MidCap 400
+AACG,ATA Creativity Global,,Listed
+AADX,Applied Aerospace & Defense,,Listed
 AAL,American Airlines Group,,S&P MidCap 400
+AAME,Atlantic American,,Listed
+AAMI,Acadian Asset Management,,Listed
 AAOI,Applied Optoelectronics,,Most traded
 AAON,AAON,,S&P MidCap 400
+AAP,Advance Auto Parts,,Listed
+AAPG,Ascentage Pharma Group Internat,,Listed
 AAPL,Apple Inc.,Information Technology,S&P 500; Nasdaq-100; Dow 30
+AARD,Aardvark Therapeutics,,Listed
+AASE,Agassi Sports Entertainment,,Listed
+AAT,American Assets Trust,,Listed
+AAUC,Allied Gold,,Listed
+ABAT,American Battery Technology,,Listed
 ABBV,AbbVie,Health Care,S&P 500
+ABCB,Ameris Bancorp,,Listed
+ABCL,AbCellera Biologics,,Listed
+ABEO,Abeona Therapeutics,,Listed
+ABEV,Ambev S.A.,,Listed
+ABG,Asbury Automotive Group,,Listed
+ABLV,Able View Global,,Listed
+ABM,ABM Industries,,Listed
 ABNB,Airbnb,Consumer Discretionary,S&P 500; Nasdaq-100
+ABOS,Acumen Pharmaceuticals,,Listed
+ABR,Arbor Realty Trust,,Listed
+ABSI,Absci,,Listed
 ABT,Abbott Laboratories,Health Care,S&P 500
+ABTC,American Bitcoin,,Listed
+ABTS,Abits Group,,Listed
+ABUS,Arbutus Biopharma,,Listed
+ABVC,ABVC BioPharma,,Listed
+ABVX,ABIVAX Société Anonyme,,Listed
+ABX,Abacus Global Management,,Listed
+ACAD,Acadia Pharmaceuticals,,Listed
+ACB,Aurora Cannabis,,Listed
+ACCL,Acco Group Holdings,,Listed
+ACCO,Acco Brands,,Listed
+ACCS,ACCESS Newswire,,Listed
+ACCV,Accelevation Holdings,,Listed
+ACDC,ProFrac Holding,,Listed
+ACEL,Accel Entertainment,,Listed
+ACET,Adicet Bio,,Listed
+ACFN,Acorn Energy,,Listed
 ACGL,Arch Capital Group,Financials,S&P 500
 ACHC,Acadia Healthcare Company,,Most traded
 ACHR,Archer Aviation,,Most traded
 ACI,Albertsons Companies,,S&P MidCap 400
+ACIC,American Coastal Insurance,,Listed
+ACIU,AC Immune SA,,Listed
+ACIW,ACI Worldwide,,Listed
+ACLS,Axcelis Technologies,,Listed
 ACM,AECOM,,S&P MidCap 400
+ACMR,ACM Research,,Listed
 ACN,Accenture,Information Technology,S&P 500
+ACNB,ACNB,,Listed
+ACNT,Ascent Industries Co.,,Listed
+ACOG,Alpha Cognition Inc. Common Stock,,Listed
+ACON,Aclarion,,Listed
+ACR,ACRES Commercial Realty,,Listed
+ACRE,Ares Commercial Real Estate,,Listed
+ACRS,Aclaris Therapeutics,,Listed
+ACRV,Acrivon Therapeutics,,Listed
+ACT,Enact Holdings,,Listed
+ACTG,Acacia Research,,Listed
+ACTU,"Actuate Therapeutics, Inc. Common stock",,Listed
+ACU,Acme United,,Listed
+ACXP,Acurx Pharmaceuticals,,Listed
+AD,Array Digital Infrastructure,,Listed
+ADAG,Adagene,,Listed
+ADAM,Adamas Trust,,Listed
 ADBE,Adobe Inc.,Information Technology,S&P 500; Nasdaq-100
 ADC,Agree Realty,,S&P MidCap 400
+ADCT,ADC Therapeutics SA,,Listed
+ADEA,Adeia,,Listed
+ADGM,Adagio Medical Holdings,,Listed
 ADI,Analog Devices,Information Technology,S&P 500; Nasdaq-100
+ADIG,ADI Global Distribution,,Listed
 ADM,Archer Daniels Midland,Consumer Staples,S&P 500
+ADMA,ADMA Biologics,,Listed
+ADNT,Adient,,Listed
 ADP,Automatic Data Processing,Industrials,S&P 500; Nasdaq-100
 ADPT,Adaptive Biotechnologies,,Most traded
+ADRX,ADARx Pharmaceuticals,,Listed
+ADSE,ADS-TEC Energy,,Listed
 ADSK,Autodesk,Information Technology,S&P 500; Nasdaq-100
 ADT,ADT,,Most traded
+ADTN,ADTRAN Holdings,,Listed
+ADUR,Aduro Clean Technologies,,Listed
+ADUS,Addus HomeCare,,Listed
+ADV,Advantage Solutions,,Listed
+ADVB,Advanced Biomed,,Listed
+ADXN,Addex Therapeutics,,Listed
+AEBI,Aebi Schmidt Holding AG,,Listed
+AEC,Anfield Energy,,Listed
 AEE,Ameren,Utilities,S&P 500
+AEG,Aegon,,Listed
+AEHL,Antelope Enterprise Holdings,,Listed
 AEHR,Aehr Test Systems,,Most traded
+AEI,Alset,,Listed
 AEIS,Advanced Energy Industries,,S&P MidCap 400
+AEM,Agnico Eagle Mines,,Listed
+AEMD,Aethlon Medical,,Listed
+AENT,Alliance Entertainment Holding,,Listed
 AEO,American Eagle Outfitters,,Most traded
+AEON,AEON Biopharma,,Listed
 AEP,American Electric Power,Utilities,S&P 500; Nasdaq-100
+AER,AerCap Holdings N.V.,,Listed
+AERO,"Grupo Aeromexico, S.A.B. de C.V",,Listed
+AERT,Aeries Technology,,Listed
+AESI,Atlas Energy Solutions,,Listed
+AETR,Aetherion Technologies,,Listed
+AEVA,Aeva Technologies,,Listed
+AEYE,AudioEye,,Listed
+AFCG,Advanced Flower Capital,,Listed
 AFG,American Financial Group,,S&P MidCap 400
 AFL,Aflac,Financials,S&P 500
+AFRI,Forafric Global,,Listed
 AFRM,Affirm Holdings,,Most traded
+AFYA,Afya,,Listed
+AG,First Majestic Silver,,Listed
+AGBK,Agi,,Listed
+AGCC,Agencia Comercial Spirits,,Listed
 AGCO,AGCO,,S&P MidCap 400
+AGEN,Agenus,,Listed
+AGI,Alamos Gold,,Listed
+AGIG,Abundia Global Impact Group,,Listed
+AGIO,Agios Pharmaceuticals,,Listed
+AGL,agilon health,,Listed
 AGLT,Agility Robotics,,Most traded
+AGM,Federal Agricultural Mortgage,,Listed
+AGMB,AgomAb Therapeutics NV,,Listed
+AGMH,AGM Group Holdings,,Listed
 AGNC,AGNC Investment,,S&P MidCap 400
+AGNT,AGNT,,Listed
+AGO,Assured Guaranty,,Listed
+AGPU,Axe Compute,,Listed
+AGRO,Adecoagro S.A.,,Listed
+AGRZ,Agroz,,Listed
 AGX,Argan,,Most traded
+AGXI,Ace Green Holdings,,Listed
+AGYS,Agilysys,,Listed
+AHCO,AdaptHealth,,Listed
+AHG,Akso Health Group,,Listed
+AHMA,Ambitions Enterprise Management Co. L.L.C,,Listed
 AHR,American Healthcare REIT,,S&P MidCap 400
+AHRT,AH REALTY TRUST,,Listed
+AI,C3.ai,,Listed
+AIAI,AIAI Holdings,,Listed
+AIB,AIB Data Centers,,Listed
+AIBZ,Bitzero Holdings,,Listed
+AIDX,20/20 Biolabs,,Listed
+AIFA,All In FutureTech Alliance,,Listed
+AIFC,AI Financial,,Listed
+AIFF,Firefly Neuroscience,,Listed
+AIFU,AIFU,,Listed
 AIG,American International Group,Financials,S&P 500
+AII,American Integrity Insurance Group,,Listed
+AIIO,Robo.ai,,Listed
+AIIR,AIR Global,,Listed
+AIM,AIM ImmunoTech,,Listed
+AIMD,Ainos,,Listed
+AIN,Albany Innovative Materials,,Listed
+AIOK,AI OKTO,,Listed
+AIOS,AIOS Tech,,Listed
+AIOT,PowerFleet,,Listed
+AIP,Arteris,,Listed
+AIR,AAR,,Listed
+AIRE,reAlpha Tech,,Listed
+AIRG,Airgain,,Listed
+AIRI,Air Industries Group,,Listed
+AIRJ,AirJoule Technologies,,Listed
+AIRO,AIRO Group Holdings,,Listed
+AIRS,AirSculpt Technologies,,Listed
+AIRT,Air T,,Listed
+AISP,Airship AI Holdings,,Listed
 AIT,Applied Industrial Technologies,,S&P MidCap 400
+AIV,Apartment Investment and Management,,Listed
+AIXI,Xiao-I,,Listed
 AIZ,Assurant,Financials,S&P 500
 AJG,Arthur J. Gallagher & Co.,Financials,S&P 500
+AKA,a.k.a. Brands Holding,,Listed
 AKAM,Akamai Technologies,Information Technology,S&P 500
+AKAN,Akanda,,Listed
+AKBA,Akebia Therapeutics,,Listed
+AKO-B,Embotelladora Andina S.A.,,Listed
+AKR,Acadia Realty Trust,,Listed
+AKTS,Aktis Oncology,,Listed
+AKTX,Akari Therapeutics,,Listed
 ALAB,Astera Labs,,Nasdaq-100
+ALAR,Alarum Technologies,,Listed
 ALB,Albemarle Corporation,Materials,S&P 500
+ALC,Alcon,,Listed
+ALCO,Alico,,Listed
+ALDX,Aldeyra Therapeutics,,Listed
+ALEC,Alector,,Listed
+ALG,Alamo Group,,Listed
 ALGM,Allegro MicroSystems,,S&P MidCap 400
 ALGN,Align Technology,Health Care,S&P 500
+ALGS,Aligos Therapeutics,,Listed
+ALGT,Allegiant Travel,,Listed
+ALH,Alliance Laundry Holdings,,Listed
+ALHC,Alignment Healthcare,,Listed
+ALIT,Alight,,Listed
 ALK,Alaska Air Group,,S&P MidCap 400
+ALKS,Alkermes,,Listed
+ALKT,Alkami Technology,,Listed
 ALL,Allstate,Financials,S&P 500
 ALLE,Allegion,Industrials,S&P 500
+ALLO,Allogene Therapeutics,,Listed
+ALLR,Allarity Therapeutics,,Listed
+ALLT,Allot,,Listed
 ALLY,Ally Financial,,S&P MidCap 400
+ALM,Almonty Industries,,Listed
+ALMR,Alamar Biosciences,,Listed
+ALMS,Alumis,,Listed
+ALMU,Aeluma,,Listed
+ALNT,Allient,,Listed
 ALNY,Alnylam Pharmaceuticals,,Most traded
+ALOY,REalloys,,Listed
+ALP,Alpha Compute,,Listed
+ALPS,Alps Group,,Listed
+ALRM,Alarm.com Holdings,,Listed
+ALRS,Alerus Financial,,Listed
 ALSN,Allison Transmission Holdings,,S&P MidCap 400
+ALT,Altimmune,,Listed
+ALTG,Alta Equipment Group,,Listed
+ALTI,AlTi Global,,Listed
+ALTO,Alto Ingredients,,Listed
 ALV,Autoliv,,S&P MidCap 400
+ALVO,Alvotech,,Listed
+ALX,Alexander's,,Listed
+ALXO,ALX Oncology Holdings,,Listed
+ALZN,Alzamend Neuro,,Listed
 AM,Antero Midstream,,S&P MidCap 400
+AMAL,Amalgamated Financial,,Listed
 AMAT,Applied Materials,Information Technology,S&P 500; Nasdaq-100
+AMBA,Ambarella,,Listed
+AMBO,Ambow Education Holding Ltd. Am,,Listed
+AMBP,Ardagh Metal Packaging S.A.,,Listed
+AMBQ,Ambiq Micro,,Listed
+AMBR,Amber International Holding,,Listed
 AMC,AMC Entertainment Holdings,,Most traded
+AMCI,AMC Robotics,,Listed
 AMCR,Amcor,Materials,S&P 500
+AMCX,AMC Global Media,,Listed
 AMD,Advanced Micro Devices,Information Technology,S&P 500; Nasdaq-100
 AME,Ametek,Industrials,S&P 500
 AMG,Affiliated Managers Group,,S&P MidCap 400
 AMGN,Amgen,Health Care,S&P 500; Nasdaq-100; Dow 30
 AMH,American Homes 4 Rent,,S&P MidCap 400
+AMIX,Autonomix Medical,,Listed
 AMKR,Amkor Technology,,S&P MidCap 400
+AMLX,Amylyx Pharmaceuticals,,Listed
+AMN,AMN Healthcare Services,,Listed
+AMOD,Alpha Modus Holdings,,Listed
 AMP,Ameriprise Financial,Financials,S&P 500
+AMPG,AmpliTech Group,,Listed
+AMPH,Amphastar Pharmaceuticals,,Listed
+AMPL,Amplitude,,Listed
+AMPX,Amprius Technologies,,Listed
+AMPY,Amplify Energy,,Listed
+AMR,Alpha Metallurgical Resources,,Listed
+AMRC,Ameresco,,Listed
+AMRN,Amarin Corporation,,Listed
+AMRO,Amaero,,Listed
 AMRX,Amneal Pharmaceuticals,,Most traded
+AMRZ,Amrize,,Listed
+AMS,American Shared Hospital Services,,Listed
+AMSC,American Superconductor,,Listed
+AMSF,AMERISAFE,,Listed
+AMSS,AMASS Brands,,Listed
+AMST,Amesite,,Listed
 AMT,American Tower,Real Estate,S&P 500
+AMTB,Amerant Bancorp,,Listed
+AMTD,AMTD IDEA Group,,Listed
+AMTM,Amentum Holdings,,Listed
+AMTX,Aemetis,,Listed
+AMWL,American Well,,Listed
+AMX,"América Móvil, S.A.B. de C.V.",,Listed
 AMZN,Amazon,Consumer Discretionary,S&P 500; Nasdaq-100; Dow 30
 AN,AutoNation,,S&P MidCap 400
+ANAB,AnaptysBio,,Listed
+ANDE,The Andersons,,Listed
+ANDG,Andersen Group,,Listed
 ANET,Arista Networks,Information Technology,S&P 500
 ANF,Abercrombie & Fitch Co.,,S&P MidCap 400
+ANGH,Anghami,,Listed
+ANGI,Angi,,Listed
+ANGO,AngioDynamics,,Listed
+ANGX,Angel Studios,,Listed
+ANIK,Anika Therapeutics,,Listed
+ANIP,ANI Pharmaceuticals,,Listed
+ANIX,Anixa Biosciences,,Listed
+ANL,Adlai Nortye Group,,Listed
+ANNA,AleAnna,,Listed
+ANNX,Annexon,,Listed
+ANPA,Rich Sparkle Holdings,,Listed
+ANRO,Alto Neuroscience,,Listed
 ANT,"Anthropic, PBC",,Nasdaq-100
+ANTA,Antalpha Platform Holding Compa,,Listed
+ANTX,AN2 Therapeutics,,Listed
+ANVS,Annovis Bio,,Listed
+AOMC,American Ocean Minerals Corpora,,Listed
+AOMR,Angel Oak Mortgage REIT,,Listed
 AON,Aon plc,Financials,S&P 500
+AORT,Artivion,,Listed
 AOS,A. O. Smith,Industrials,S&P 500
+AOSL,Alpha and Omega Semiconductor,,Listed
+AOUT,American Outdoor Brands,,Listed
+AP,Ampco-Pittsburgh,,Listed
 APA,APA Corporation,Energy,S&P 500
+APAM,Artisan Partners Asset Management,,Listed
+APC,ARKO Petroleum,,Listed
 APD,Air Products,Materials,S&P 500
+APEI,American Public Education,,Listed
 APG,APi Group,,S&P MidCap 400
 APH,Amphenol,Information Technology,S&P 500
+API,Agora,,Listed
 APLD,Applied Digital,,Most traded
+APLE,Apple Hospitality REIT,,Listed
+APLM,Apollomics,,Listed
+APMD,Apnimed,,Listed
 APO,Apollo Global Management,Financials,S&P 500
+APOG,Apogee Enterprises,,Listed
 APP,AppLovin,Communication Services,S&P 500; Nasdaq-100
 APPF,AppFolio,,S&P MidCap 400
+APPN,Appian,,Listed
+APPS,Digital Turbine,,Listed
+APRE,Aprea Therapeutics,,Listed
+APT,Alpha Pro Tech,,Listed
 APTV,Aptiv,Consumer Discretionary,S&P 500
+APUS,Apimeds Pharmaceuticals US,,Listed
+APVO,Aptevo Therapeutics,,Listed
+APWC,Asia Pacific Wire & Cable Corporation,,Listed
+APXC,Apex Critical Metals,,Listed
+APYX,Apyx Medical,,Listed
+AQB,AquaBounty Technologies,,Listed
+AQMS,Aqua Metals,,Listed
+AQN,Algonquin Power & Utilities,,Listed
+AQST,Aquestive Therapeutics,,Listed
 AR,Antero Resources,,S&P MidCap 400
+ARAI,Arrive AI,,Listed
+ARAY,Accuray,,Listed
+ARBB,ARB IOT Group,,Listed
+ARBE,Arbe Robotics,,Listed
+ARBK,Argo Blockchain,,Listed
+ARCB,ArcBest,,Listed
 ARCC,Ares Capital,,Most traded
+ARCO,Arcos Dorados Holdings,,Listed
+ARCT,Arcturus Therapeutics Holdings,,Listed
+ARDT,Ardent Health,,Listed
+ARDX,Ardelyx,,Listed
 ARE,Alexandria Real Estate Equities,,Most traded
+AREC,American Resources,,Listed
 ARES,Ares Management,Financials,S&P 500
+ARGX,argenx SE,,Listed
+ARHS,Arhaus,,Listed
+ARIS,Aris Mining,,Listed
+ARKO,Arko,,Listed
+ARKR,Ark Restaurants,,Listed
+ARLO,Arlo Technologies,,Listed
+ARLP,Alliance Resource Partners,,Listed
 ARM,Arm Holdings,,Nasdaq-100
 ARMK,Aramark,,S&P MidCap 400
+ARMP,Armata Pharmaceuticals,,Listed
+AROC,Archrock,,Listed
+AROW,Arrow Financial,,Listed
+ARQ,Arq,,Listed
+ARQQ,Arqit Quantum,,Listed
 ARQT,Arcutis Biotherapeutics,,Most traded
+ARR,ARMOUR Residential REIT,,Listed
+ARRY,Array Technologies,,Listed
+ARTL,Artelo Biosciences,,Listed
+ARTNA,Artesian Resources,,Listed
+ARTV,Artiva Biotherapeutics,,Listed
+ARTW,Art's-Way Manufacturing Co.,,Listed
+ARVN,Arvinas,,Listed
 ARW,Arrow Electronics,,S&P MidCap 400
 ARWR,Arrowhead Pharmaceuticals,,S&P MidCap 400
+ARX,Accelerant Holdings,,Listed
 ARXS,Arxis,,Most traded
+AS,Amer Sports,,Listed
+ASAN,Asana,,Listed
 ASB,Associated Banc-Corp,,S&P MidCap 400
+ASBH,"American Savings Bank, National Association",,Listed
+ASBP,Aspire-Lakewood Holdings,,Listed
+ASC,Ardmore Shipping,,Listed
 ASH,Ashland,,S&P MidCap 400
+ASIC,Ategrity Specialty Insurance Co,,Listed
+ASIX,AdvanSix,,Listed
+ASLE,AerSale,,Listed
+ASM,Avino Silver & Gold Mines,,Listed
+ASMB,Assembly Biosciences,,Listed
 ASML,ASML Holding N.V.,,Nasdaq-100
+ASND,Ascendis Pharma A/S,,Listed
 ASO,Academy Sports and Outdoors,,Most traded
+ASPE,Aspen Neuroscience,,Listed
+ASPI,ASP Isotopes,,Listed
+ASPN,Aspen Aerogels,,Listed
+ASR,"Grupo Aeroportuario del Sureste, S. A. B. de C. V.",,Listed
+ASRV,AmeriServ Financial,,Listed
 ASST,Strive,,Most traded
+ASTC,Astrotech,,Listed
+ASTE,Astec Industries,,Listed
+ASTH,Astrana Health,,Listed
+ASTL,Algoma Steel Group,,Listed
 ASTS,AST SpaceMobile,,Most traded
+ASUR,Asure Software,,Listed
+ASX,ASE Technology Holding Co.,,Listed
+ASYS,Amtech Systems,,Listed
+ATAT,Atour Lifestyle Holdings,,Listed
+ATCX,Atlas Critical Minerals,,Listed
+ATEC,Alphatec Holdings,,Listed
 ATEN,A10 Networks,,Most traded
+ATER,Aterian,,Listed
+ATEX,Anterix,,Listed
+ATGL,Alpha Technology Group,,Listed
+ATHE,Alterity Therapeutics,,Listed
+ATHM,Autohome,,Listed
+ATHR,Aether Holdings,,Listed
 ATI,ATI,,S&P MidCap 400
+ATLC,Atlanticus Holdings,,Listed
+ATLO,Ames National,,Listed
+ATLX,Atlas Lithium,,Listed
+ATMU,Atmus Filtration Technologies,,Listed
+ATNI,ATN International,,Listed
+ATNM,Actinium Pharmaceuticals,,Listed
 ATO,Atmos Energy,Utilities,S&P 500
+ATOM,Atomera,,Listed
+ATOS,Atossa Therapeutics,,Listed
+ATPC,Agape ATP,,Listed
 ATR,AptarGroup,,S&P MidCap 400
+ATRA,Atara Biotherapeutics,,Listed
+ATRC,AtriCure,,Listed
+ATRO,Astronics,,Listed
+ATS,ATS,,Listed
+ATTO,Attovia Therapeutics,,Listed
+ATTT,Atlas Trinity Tech,,Listed
+ATXG,Addentax Group,,Listed
+ATYR,aTyr Pharma,,Listed
+AU,AngloGold Ashanti,,Listed
+AUB,Atlantic Union Bankshares,,Listed
+AUBN,Auburn National Bancorporation,,Listed
+AUC,ATIF Holdings,,Listed
+AUDC,AudioCodes,,Listed
+AUGO,Aura Minerals,,Listed
+AUID,authID,,Listed
+AUNA,Auna SA,,Listed
+AUPH,Aurinia Pharmaceuticals,,Listed
 AUR,Aurora Innovation,,Most traded
+AURA,Aura Biosciences,,Listed
+AURE,Aurelion,,Listed
+AUST,Austin Gold,,Listed
+AUTL,Autolus Therapeutics,,Listed
+AUUD,Auddia,,Listed
+AUXX,Gold X2 Mining,,Listed
+AVA,Avista,,Listed
+AVAH,Aveanna Healthcare Holdings,,Listed
+AVAT,Avalanche Treasury,,Listed
 AVAV,AeroVironment,,S&P MidCap 400
+AVBC,Avidia Bancorp,,Listed
+AVBH,Avidbank Holdings,,Listed
+AVBP,ArriVent BioPharma,,Listed
+AVD,American Vanguard,,Listed
+AVEX,AEVEX,,Listed
 AVGO,Broadcom,Information Technology,S&P 500; Nasdaq-100
+AVIR,Atea Pharmaceuticals,,Listed
+AVLN,Avalyn Pharma,,Listed
 AVNT,Avient,,S&P MidCap 400
+AVNW,Aviat Networks,,Listed
+AVO,Mission Produce,,Listed
+AVPT,AvePoint,,Listed
+AVR,Anteris Technologies Global,,Listed
+AVRX,Avere Therapeutics,,Listed
 AVT,Avnet,,S&P MidCap 400
 AVTR,Avantor,,S&P MidCap 400
+AVTX,Avalo Therapeutics,,Listed
+AVX,Avax One Technology,,Listed
+AVXL,Anavex Life Sciences,,Listed
 AVY,Avery Dennison,Materials,S&P 500
+AVZO,Avenzo Therapeutics,,Listed
 AWI,Armstrong World Industries,,Most traded
 AWK,American Water Works,Utilities,S&P 500
+AWR,American States Water,,Listed
+AWRE,Aware,,Listed
+AWX,Avalon Holdings,,Listed
+AX,Axos Financial,,Listed
+AXG,Solowin Holdings,,Listed
 AXGN,Axogen,,Most traded
+AXIL,AXIL Brands,,Listed
+AXNX,Axonex AI Group,,Listed
 AXON,Axon Enterprise,Industrials,S&P 500; Nasdaq-100
 AXP,American Express,Financials,S&P 500; Dow 30
+AXR,AMREP,,Listed
+AXS,AXIS Capital Holdings,,Listed
 AXSM,Axsome Therapeutics,,Most traded
 AXTA,Axalta Coating Systems,,S&P MidCap 400
 AXTI,AXT,,Most traded
+AYA,Aya Gold & Silver,,Listed
 AYI,Acuity,,S&P MidCap 400
+AYTU,Aytu BioPharma,,Listed
+AZ,A2Z Cust2Mate Solutions,,Listed
+AZI,Autozi Internet Technology (Global),,Listed
+AZIO,Azio AI Holdings,,Listed
+AZN,AstraZeneca,,Listed
 AZO,AutoZone,Consumer Discretionary,S&P 500
+AZR,Azora Therapeutics,,Listed
+AZTA,Azenta,,Listed
+AZTR,Azitra,,Listed
+AZUL,Azul S.A.,,Listed
+AZZ,AZZ,,Listed
+B,Barrick Mining,,Listed
 BA,Boeing,Industrials,S&P 500; Dow 30
+BABA,Alibaba Group Holding,,Listed
 BAC,Bank of America,Financials,S&P 500
+BAER,Bridger Aerospace Group Holdings,,Listed
+BAFN,BayFirst Financial,,Listed
 BAH,Booz Allen Hamilton Holding,,S&P MidCap 400
+BAK,Braskem S.A.,,Listed
 BALL,Ball Corporation,Materials,S&P 500
+BALY,Bally's,,Listed
+BAM,Brookfield Asset Management,,Listed
+BANC,Banc of California,,Listed
+BAND,Bandwidth,,Listed
+BANF,BancFirst,,Listed
+BANL,CBL International,,Listed
+BANR,Banner,,Listed
+BAOS,Baosheng Media Group Holdings,,Listed
+BAP,Credicorp,,Listed
+BARK,BARK,,Listed
+BATL,Battalion Oil,,Listed
+BATRK,Atlanta Braves Holdings,,Listed
 BAX,Baxter International,Health Care,S&P 500
+BB,BlackBerry,,Listed
+BBAI,BigBear.ai Holdings,,Listed
+BBAR,Banco BBVA Argentina S.A.,,Listed
+BBCI,Bradbury Capital,,Listed
+BBCP,Concrete Pumping Holdings,,Listed
+BBD,Banco Bradesco S.A.,,Listed
+BBDC,Barings BDC,,Listed
+BBGI,Beasley Broadcast Group,,Listed
 BBIO,BridgeBio Pharma,,Most traded
+BBLG,Bone Biologics,,Listed
+BBNX,Beta Bionics,,Listed
+BBOT,BridgeBio Oncology Therapeutics,,Listed
+BBSI,Barrett Business Services,,Listed
+BBT,Beacon Financial,,Listed
+BBTX,Bambusa Therapeutics,,Listed
+BBUC,Brookfield Business,,Listed
+BBVA,"Banco Bilbao Vizcaya Argentaria, S.A.",,Listed
+BBW,Build-A-Bear Workshop,,Listed
 BBWI,Bath & Body Works,,S&P MidCap 400
 BBY,Best Buy,Consumer Discretionary,S&P 500
 BC,Brunswick,,S&P MidCap 400
+BCAL,California BanCorp,,Listed
+BCAX,Bicara Therapeutics,,Listed
+BCBP,BCB Bancorp,,Listed
+BCC,Boise Cascade,,Listed
+BCDA,BioCardia,,Listed
+BCE,BCE,,Listed
+BCG,Binah Capital Group,,Listed
+BCH,Banco de Chile,,Listed
+BCHT,Birchtech,,Listed
+BCIC,BCP Investment,,Listed
+BCML,BayCom,,Listed
 BCO,The Brink's,,S&P MidCap 400
+BCPC,Balchem,,Listed
+BCRX,BioCryst Pharmaceuticals,,Listed
+BCS,Barclays,,Listed
+BCSF,Bain Capital Specialty Finance,,Listed
+BCTX,BriaCell Therapeutics,,Listed
+BCYC,Bicycle Therapeutics,,Listed
+BDAI,Biddance AI Systems,,Listed
 BDC,Belden,,S&P MidCap 400
+BDMD,Baird Medical Investment Holdings,,Listed
+BDN,Brandywine Realty Trust,,Listed
+BDRX,Biodexa Pharmaceuticals,,Listed
+BDSX,Biodesix,,Listed
+BDTX,Black Diamond Therapeutics,,Listed
 BDX,Becton Dickinson,Health Care,S&P 500
 BE,Bloom Energy,Industrials,S&P 500
+BEAM,Beam Therapeutics,,Listed
+BEAT,HeartBeam,,Listed
+BEEM,Beam Global,,Listed
+BEEP,Mobile Infrastructure,,Listed
+BEKE,KE Holdings,,Listed
+BELFB,Bel Fuse,,Listed
 BEN,Franklin Resources,Financials,S&P 500
+BENF,Beneficient,,Listed
+BEP,Brookfield Renewable Partners,,Listed
 BEPC,Brookfield Renewable,,Most traded
+BESS,Bimergen Energy,,Listed
+BETA,BETA Technologies,,Listed
+BETR,Better Home & Finance Holding,,Listed
 BF-B,Brown–Forman,Consumer Staples,S&P 500
+BFAM,Bright Horizons Family Solutions,,Listed
+BFC,Bank First,,Listed
+BFH,Bread Financial Holdings,,Listed
+BFLY,Butterfly Network,,Listed
+BFRG,Bullfrog AI Holdings,,Listed
+BFRI,Biofrontera,,Listed
+BFS,Saul Centers,,Listed
+BFST,Business First Bancshares,,Listed
 BG,Bunge Global,Consumer Staples,S&P 500
+BGC,BGC Group,,Listed
+BGDE,Big Digital Energy,,Listed
+BGIN,Bgin Blockchain,,Listed
+BGL,Blue Gold,,Listed
+BGLC,BioNexus Gene Lab,,Listed
+BGM,BGM Group,,Listed
+BGMS,Bio Green Med Solution,,Listed
+BGS,B&G Foods,,Listed
+BGSF,BGSF,,Listed
+BGSI,Boyd Group Services,,Listed
+BH,Biglari Holdings,,Listed
+BHB,Bar Harbor Bankshares,,Listed
+BHC,Bausch Health Companies,,Listed
+BHE,Benchmark Electronics,,Listed
 BHF,Brighthouse Financial,,S&P MidCap 400
+BHM,Bluerock Homes Trust,,Listed
+BHP,BHP Group,,Listed
+BHR,Braemar Hotels & Resorts,,Listed
+BHRB,Burke & Herbert Financial Services,,Listed
+BHST,BioHarvest Sciences Inc. Common Stock,,Listed
+BHVN,Biohaven,,Listed
+BIAF,bioAffinity Technologies,,Listed
+BIDU,Baidu,,Listed
 BIIB,Biogen,Health Care,S&P 500
+BILI,Bilibili,,Listed
 BILL,BILL Holdings,,S&P MidCap 400
 BIO,Bio-Rad Laboratories,,S&P MidCap 400
+BIOA,BioAge Labs,,Listed
+BIOT,Instinct Bio Technical Company Holdings,,Listed
+BIOX,Bioceres Crop Solutions,,Listed
+BIP,Brookfield Infrastructure Partners,,Listed
+BIRD,Smartbird,,Listed
+BIRK,Birkenstock Holding,,Listed
+BIVI,BioVie,,Listed
+BIYA,Baiya International Group,,Listed
 BJ,BJ's Wholesale Club Holdings,,S&P MidCap 400
+BJDX,Bluejay Diagnostics,,Listed
+BJRI,BJ's Restaurants,,Listed
 BKD,Brookdale Senior Living,,Most traded
+BKE,The Buckle,,Listed
+BKKT,Bakkt,,Listed
 BKNG,Booking Holdings,Consumer Discretionary,S&P 500; Nasdaq-100
 BKR,Baker Hughes,Energy,S&P 500; Nasdaq-100
+BKSY,BlackSky Technology,,Listed
+BKTI,BK Technologies,,Listed
+BKU,BankUnited,,Listed
+BKV,BKV,,Listed
+BKYI,BIO-key International,,Listed
+BL,BlackLine,,Listed
+BLBD,Blue Bird,,Listed
+BLCO,Bausch + Lomb,,Listed
+BLDP,Ballard Power Systems,,Listed
 BLDR,Builders FirstSource,,Most traded
+BLIN,Bridgeline Digital,,Listed
+BLIV,BeLive Holdings,,Listed
 BLK,BlackRock,Financials,S&P 500
+BLKB,Blackbaud,,Listed
 BLLN,BillionToOne,,Most traded
+BLMN,Bloomin' Brands,,Listed
+BLND,Blend Labs,,Listed
+BLNE,Beeline Holdings,,Listed
+BLNK,Blink Energy Co.,,Listed
+BLRX,BioLineRx,,Listed
+BLSH,Bullish,,Listed
+BLSM,BlossomHill Therapeutics,,Listed
+BLTE,Belite Bio,,Listed
+BLZE,Backblaze,,Listed
+BMA,Banco Macro S.A.,,Listed
+BMBL,Bumble,,Listed
+BMEA,Biomea Fusion,,Listed
+BMGL,Basel Medical Group,,Listed
+BMHL,Bluemount Holdings,,Listed
 BMI,Badger Meter,,Most traded
+BMM,Blue Moon Metals,,Listed
+BMMX,Black Mammoth Metals,,Listed
 BMNR,Bitmine Immersion Technologies,,Most traded
+BMO,Bank of Montreal,,Listed
+BMR,Beamr Imaging,,Listed
+BMRA,Biomerica,,Listed
+BMRC,Bank of Marin Bancorp,,Listed
 BMRN,BioMarin Pharmaceutical,,S&P MidCap 400
 BMY,Bristol Myers Squibb,Health Care,S&P 500
+BN,Brookfield Corporation,,Listed
+BNAI,Brand Engagement Network,,Listed
+BNC,BNB Standard,,Listed
+BNED,Barnes & Noble Education,,Listed
+BNGO,Bionano Genomics,,Listed
+BNKK,Bonk,,Listed
+BNL,Broadstone Net Lease,,Listed
+BNR,Burning Rock Biotech,,Listed
+BNS,The Bank of Nova Scotia,,Listed
+BNTC,Benitec Biopharma,,Listed
+BNTX,BioNTech SE,,Listed
 BNY,BNY Mellon,Financials,S&P 500
+BOBS,Bob's Discount Furniture,,Listed
+BOC,Boston Omaha,,Listed
+BODI,The Beachbody Company,,Listed
+BOF,BranchOut Food,,Listed
+BOH,Bank of Hawaii,,Listed
+BOKF,BOK Financial,,Listed
+BOLD,Serapha Bio,,Listed
+BOLT,Bolt Biotherapeutics,,Listed
+BON,Bon Natural Life,,Listed
+BOOM,DMC Global,,Listed
 BOOT,Boot Barn Holdings,,Most traded
+BORR,Borr Drilling,,Listed
+BOSC,B.O.S. Better Online Solutions,,Listed
+BOTJ,Bank of the James Financial Group,,Listed
 BOX,Box,,Most traded
+BOXL,Boxlight,,Listed
+BP,BP p.l.c.,,Listed
 BPOP,Popular,,Most traded
+BPRN,Princeton Bancorp,,Listed
+BQ,Boqii Holding,,Listed
 BR,Broadridge Financial Solutions,Industrials,S&P 500
+BRAG,Bragg Gaming Group,,Listed
+BRAI,Braiin,,Listed
+BRBI,BRBI BR Partners S.A.,,Listed
 BRBR,BellRing Brands,,Most traded
+BRBS,Blue Ridge Bankshares,,Listed
+BRC,Brady,,Listed
+BRCB,Black Rock Coffee Bar,,Listed
+BRCC,BRC,,Listed
+BRFH,Barfresh Food Group,,Listed
+BRIA,BrilliA,,Listed
+BRID,Bridgford Foods,,Listed
 BRK-B,Berkshire Hathaway,Financials,S&P 500
 BRKR,Bruker,,S&P MidCap 400
+BRLS,Borealis Foods,,Listed
+BRLT,Brilliant Earth Group,,Listed
+BRN,Barnwell Industries,,Listed
+BRNX,BrenX,,Listed
 BRO,Brown & Brown,Financials,S&P 500
 BROS,Dutch Bros,,S&P MidCap 400
+BRSL,Brightstar Lottery,,Listed
+BRSP,BrightSpire Capital,,Listed
+BRT,BRT Apartments,,Listed
+BRTX,BioRestorative Therapies,,Listed
+BRUN,Boost Run,,Listed
+BRVE,Braveheart Bio,,Listed
 BRX,Brixmor Property Group,,S&P MidCap 400
 BRZE,Braze,,Most traded
+BSAC,Banco Santander-Chile,,Listed
+BSBK,Bogota Financial,,Listed
+BSBR,Banco Santander (Brasil) S.A.,,Listed
+BSEM,BioStem Technologies,,Listed
+BSET,Bassett Furniture Industries,,Listed
+BSIN,Big Sky Industrial,,Listed
+BSM,Black Stone Minerals,,Listed
+BSP,Bending Spoons S.p.A.,,Listed
+BSRR,Sierra Bancorp,,Listed
+BSVN,Bank7,,Listed
 BSX,Boston Scientific,Health Care,S&P 500
 BSY,Bentley Systems,,S&P MidCap 400
+BTBD,BT Brands,,Listed
+BTBT,Bit Digital,,Listed
+BTCS,BTCS,,Listed
+BTCT,BTC Digital,,Listed
+BTDR,Bitdeer Technologies Group,,Listed
+BTE,Baytex Energy,,Listed
+BTG,B2Gold,,Listed
+BTGO,BitGo Holdings,,Listed
+BTI,British American Tobacco p.l.c.,,Listed
+BTLN,Brightline Interactive,,Listed
+BTMD,biote,,Listed
+BTOC,Armlogi Holding,,Listed
+BTQ,BTQ Technologies,,Listed
 BTSG,BrightSpring Health Services,,S&P MidCap 400
+BTTC,Black Titan,,Listed
+BTU,Peabody Energy,,Listed
+BUD,Anheuser-Busch InBev SA/NV,,Listed
+BUDA,Buda Juice,,Listed
+BULL,Webull,,Listed
+BUR,Burford Capital,,Listed
 BURL,Burlington Stores,,S&P MidCap 400
+BUSE,First Busey,,Listed
+BUUU,BUUU Group,,Listed
+BV,BrightView Holdings,,Listed
+BVC,BitVentures,,Listed
+BVFL,BV Financial,,Listed
+BVN,Compañía de Minas Buenaventura S.A.A.,,Listed
+BVS,Bioventus,,Listed
+BW,Babcock & Wilcox Enterprises,,Listed
 BWA,BorgWarner,,S&P MidCap 400
+BWAY,BrainsWay,,Listed
+BWB,Bridgewater Bancshares,,Listed
+BWEN,Broadwind,,Listed
+BWFG,Bankwell Financial Group,,Listed
+BWIN,The Baldwin Insurance Group,,Listed
+BWLP,BW LPG,,Listed
+BWMX,"Betterware de México, S.A.P.I. de C.V.",,Listed
 BWXT,BWX Technologies,,S&P MidCap 400
 BX,Blackstone Inc.,Financials,S&P 500
+BXBL,Boxabl,,Listed
+BXC,BlueLinx Holdings,,Listed
+BXDC,Blackstone Digital Infrastructure Trust,,Listed
+BXMT,Blackstone Mortgage Trust,,Listed
 BXP,"BXP, Inc.",Real Estate,S&P 500
+BY,Byline Bancorp,,Listed
+BYAH,Park Ha Biological Technology Co.,,Listed
 BYD,Boyd Gaming,,S&P MidCap 400
+BYFC,Broadway Financial,,Listed
+BYND,Beyond Meat,,Listed
+BYRN,Byrna Technologies,,Listed
+BYSI,BeyondSpring,,Listed
+BZ,Kanzhun,,Listed
+BZAI,Blaize Holdings,,Listed
+BZFD,BuzzFeed,,Listed
+BZUN,Baozun,,Listed
 C,Citigroup,Financials,S&P 500
+CAAP,Corporación América Airports S.A.,,Listed
+CAAS,China Automotive Systems,,Listed
+CABA,Cabaletta Bio,,Listed
+CABO,Cable One,,Listed
+CABR,Caring Brands,,Listed
+CAC,Camden National,,Listed
+CACC,Credit Acceptance,,Listed
 CACI,CACI International,,S&P MidCap 400
+CADL,Candel Therapeutics,,Listed
+CAE,CAE,,Listed
 CAG,Conagra Brands,,Most traded
 CAH,Cardinal Health,Health Care,S&P 500
 CAI,Caris Life Sciences,,Most traded
 CAKE,The Cheesecake Factory,,Most traded
+CAL,Caleres,,Listed
+CALC,CalciMedica,,Listed
 CALM,Cal-Maine Foods,,Most traded
+CALX,Calix,,Listed
+CALY,Callaway Golf,,Listed
+CAMP,CAMP4 THERAPEUTICS,,Listed
+CAMT,Camtek,,Listed
+CAN,Canaan,,Listed
+CANF,Can-Fite BioPharma,,Listed
+CANG,Cango,,Listed
+CAPL,CrossAmerica Partners LP,,Listed
+CAPR,Capricor Therapeutics,,Listed
+CAPS,Capstone Holding,,Listed
 CAR,Avis Budget Group,,S&P MidCap 400
+CARE,Carter Bankshares,,Listed
+CARG,CarGurus,,Listed
+CARL,Carlsmed,,Listed
 CARR,Carrier Global,Industrials,S&P 500
+CARS,Cars.com,,Listed
 CART,Maplebear,,S&P MidCap 400
+CASH,Pathward Financial,,Listed
+CASK,Sempreon,,Listed
+CASS,Cass Information Systems,,Listed
+CAST,FreeCast,,Listed
 CASY,Casey's,Consumer Staples,S&P 500
 CAT,Caterpillar Inc.,Industrials,S&P 500; Dow 30
+CATO,The Cato,,Listed
+CATX,Perspective Therapeutics,,Listed
+CATY,Cathay General Bancorp,,Listed
 CAVA,CAVA Group,,S&P MidCap 400
 CB,Chubb Limited,Financials,S&P 500
+CBAN,Colony Bankcorp,,Listed
+CBAT,CBAK Energy Technology,,Listed
+CBC,Central Bancompany,,Listed
+CBFV,CB Financial Services,,Listed
+CBIO,Crescent Biopharma,,Listed
+CBK,Commercial Bancgroup,,Listed
+CBL,CBL & Associates Properties,,Listed
+CBLL,CeriBell,,Listed
+CBNA,Chain Bridge Bancorp,,Listed
+CBNK,Capital Bancorp,,Listed
 CBOE,Cboe Global Markets,Financials,S&P 500
 CBRE,CBRE Group,Real Estate,S&P 500
+CBRL,Cracker Barrel Old Country Store,,Listed
 CBRS,Cerebras Systems,,Most traded
 CBSH,Commerce Bancshares,,S&P MidCap 400
 CBT,Cabot,,S&P MidCap 400
+CBU,Community Financial System,,Listed
+CBUS,Cibus,,Listed
+CC,The Chemours,,Listed
+CCAP,Crescent Capital BDC,,Listed
+CCB,Coastal Financial,,Listed
+CCBG,Capital City Bank Group,,Listed
 CCC,CCC Intelligent Solutions Holdings,,Most traded
+CCCC,C4 Therapeutics,,Listed
+CCEC,Capital Clean Energy Carriers,,Listed
+CCEL,Cryo-Cell International,,Listed
 CCEP,Coca-Cola Europacific Partners,,Nasdaq-100
+CCG,Cheche Group,,Listed
 CCI,Crown Castle,Real Estate,S&P 500
+CCJ,Cameco,,Listed
 CCK,Crown Holdings,,S&P MidCap 400
 CCL,Carnival Corporation,Consumer Discretionary,S&P 500
+CCLD,CareCloud,,Listed
+CCM,Concord Medical Services Holdings,,Listed
+CCNE,CNB Financial,,Listed
+CCOI,Cogent Communications Holdings,,Listed
+CCS,Century Communities,,Listed
+CCSI,Consensus Cloud Solutions,,Listed
+CCTG,CCSC Technology International Holdings,,Listed
+CD,Chaince Digital Holdings,,Listed
 CDE,Coeur Mining,,S&P MidCap 400
+CDIO,Cardio Diagnostics Holdings,,Listed
+CDLR,Cadeler,,Listed
+CDLX,Cardlytics,,Listed
 CDNA,CareDx,,Most traded
+CDNL,Cardinal Infrastructure Group,,Listed
 CDNS,Cadence Design Systems,Information Technology,S&P 500; Nasdaq-100
 CDP,COPT Defense Properties,,S&P MidCap 400
+CDRE,Cadre Holdings,,Listed
+CDRO,"Codere Online Luxembourg, S.A.",,Listed
+CDT,CDT Equity,,Listed
+CDTG,CDT Environmental Technology Investment Holdings,,Listed
 CDW,CDW Corporation,Information Technology,S&P 500
+CDXS,Codexis,,Listed
+CDZI,Cadiz,,Listed
 CE,Celanese,,Most traded
 CEG,Constellation Energy,Utilities,S&P 500; Nasdaq-100
 CELC,Celcuity,,Most traded
 CELH,Celsius Holdings,,S&P MidCap 400
+CELU,Celularity,,Listed
+CELZ,Creative Medical Technology Holdings,,Listed
+CENN,Cenntro,,Listed
+CENTA,Central Garden & Pet,,Listed
+CENX,Century Aluminum,,Listed
+CEPL,Capstone Energy+,,Listed
+CEPU,Central Puerto S.A.,,Listed
+CERS,Cerus,,Listed
+CERT,Certara,,Listed
+CETX,Cemtrex,,Listed
+CETY,Clean Energy Technologies,,Listed
+CEVA,CEVA,,Listed
 CF,CF Industries,Materials,S&P 500
+CFBK,CF Bankshares,,Listed
+CFFI,C&F Financial,,Listed
+CFFN,Capitol Federal Financial,,Listed
 CFG,Citizens Financial Group,Financials,S&P 500
 CFR,,,S&P MidCap 400
 CG,The Carlyle Group,,S&P MidCap 400
+CGAU,Centerra Gold,,Listed
+CGBD,Carlyle Secured Lending,,Listed
+CGC,Canopy Growth,,Listed
+CGEM,Cullinan Therapeutics,,Listed
+CGEN,Compugen,,Listed
+CGNT,Cognyte Software,,Listed
 CGNX,Cognex,,S&P MidCap 400
 CGON,CG Oncology,,Most traded
+CGTL,Creative Global Technology Holdings,,Listed
+CGTX,Cognition Therapeutics,,Listed
+CHA,Chagee Holdings,,Listed
+CHAI,Core AI Holdings,,Listed
+CHCI,Comstock Holding Companies,,Listed
+CHCO,City Holding,,Listed
+CHCT,Community Healthcare Trust,,Listed
 CHD,Church & Dwight,Consumer Staples,S&P 500
 CHDN,Churchill Downs,,S&P MidCap 400
 CHE,Chemed,,S&P MidCap 400
+CHEF,The Chefs' Warehouse,,Listed
+CHGA,Change Agents,,Listed
+CHGG,Chegg,,Listed
 CHH,Choice Hotels International,,S&P MidCap 400
+CHKP,Check Point Software Technologies,,Listed
+CHMG,Chemung Financial,,Listed
+CHMI,Cherry Hill Mortgage Investment,,Listed
+CHNR,China Natural Resources,,Listed
+CHOW,ChowChow Cloud International Holdings,,Listed
+CHPT,ChargePoint Holdings,,Listed
+CHR,Cheer Holding,,Listed
 CHRD,Chord Energy,,S&P MidCap 400
+CHRN,ChronoScale Holdings,,Listed
+CHRS,Coherus Oncology,,Listed
 CHRW,C.H. Robinson,Industrials,S&P 500
+CHSN,Chanson International Holding,,Listed
+CHT,Chunghwa Telecom Co.,,Listed
 CHTR,Charter Communications,Communication Services,S&P 500
+CHWM,Chilwa Minerals,,Listed
 CHWY,Chewy,,S&P MidCap 400
 CHYM,Chime Financial,,S&P MidCap 400
 CI,Cigna,Health Care,S&P 500
+CIA,Citizens,,Listed
+CIB,Grupo Cibest S.A.,,Listed
 CIEN,Ciena,Information Technology,S&P 500
 CIFR,Cipher Digital,,Most traded
+CIG,Companhia Energética de Minas Gerais - CEMIG,,Listed
+CIGI,Colliers International Group,,Listed
+CIGL,Concorde International Group,,Listed
+CIIT,Tianci International,,Listed
+CIM,Chimera Investment,,Listed
 CINF,Cincinnati Financial,Financials,S&P 500
+CING,Cingulate,,Listed
+CINT,CI&T,,Listed
+CION,CION Investment,,Listed
+CIRC,Circle8 Group,,Listed
+CISO,CISO Global,,Listed
+CISS,C3is,,Listed
+CITR,CitroTech,,Listed
+CIVB,Civista Bancshares,,Listed
+CIX,CompX International,,Listed
+CJMB,Callan JMB,,Listed
+CKX,CKX Lands,,Listed
 CL,Colgate-Palmolive,Consumer Staples,S&P 500
+CLAR,Clarus,,Listed
+CLB,Core Laboratories,,Listed
+CLBK,Columbia Financial,,Listed
+CLBT,Cellebrite DI,,Listed
+CLDI,Calidi Biotherapeutics,,Listed
+CLDT,Chatham Lodging Trust,,Listed
+CLDX,Celldex Therapeutics,,Listed
 CLF,Cleveland-Cliffs,,S&P MidCap 400
+CLFD,Clearfield,,Listed
 CLH,Clean Harbors,,S&P MidCap 400
+CLIK,Click Holdings,,Listed
+CLIR,ClearSign Technologies,,Listed
+CLLS,Cellectis S.A.,,Listed
+CLMB,Climb Global Solutions,,Listed
+CLMT,Calumet,,Listed
+CLNE,Clean Energy Fuels,,Listed
+CLNN,Clene,,Listed
+CLOV,Clover Health Investments,,Listed
+CLPR,Clipper Realty,,Listed
+CLPS,CLPS Incorporation,,Listed
+CLPT,ClearPoint Neuro,,Listed
+CLRB,Cellectar Biosciences,,Listed
+CLRO,ClearOne,,Listed
+CLS,Celestica,,Listed
 CLSK,CleanSpark,,Most traded
+CLST,Catalyst Bancorp,,Listed
+CLVT,Clarivate,,Listed
+CLW,Clearwater Paper,,Listed
+CLWT,Euro Tech Holdings Company,,Listed
 CLX,Clorox,Consumer Staples,S&P 500
+CLYD,Clywedog Therapeutics Holdings,,Listed
+CLYM,Climb Bio,,Listed
+CM,Canadian Imperial Bank of Commerce,,Listed
+CMBT,Cmb.Tech NV,,Listed
 CMC,Commercial Metals,,S&P MidCap 400
+CMCL,Caledonia Mining Corporation,,Listed
+CMCM,Cheetah Mobile,,Listed
+CMCO,Columbus McKinnon,,Listed
 CMCSA,Comcast,Communication Services,S&P 500; Nasdaq-100
+CMCT,Creative Media & Community Trust,,Listed
+CMDB,Costamare Bulkers Holdings,,Listed
 CME,CME Group,Financials,S&P 500
 CMG,Chipotle Mexican Grill,Consumer Discretionary,S&P 500
 CMI,Cummins,Industrials,S&P 500
+CMMB,Chemomab Therapeutics,,Listed
+CMND,Clearmind Medicine,,Listed
+CMP,Compass Minerals International,,Listed
+CMPR,Cimpress,,Listed
+CMPS,COMPASS Pathways,,Listed
+CMPX,Compass Therapeutics,,Listed
+CMRC,Commerce.com,,Listed
+CMRE,Costamare,,Listed
 CMS,CMS Energy,Utilities,S&P 500
+CMT,Core Molding Technologies,,Listed
+CMTG,Claros Mortgage Trust,,Listed
+CMTL,Comtech Telecommunications,,Listed
+CMTV,Community Bancorp,,Listed
+CNA,CNA Financial,,Listed
 CNC,Centene Corporation,Health Care,S&P 500
+CNCK,Coincheck Group N.V.,,Listed
+CNDT,Conduent,,Listed
+CNET,ZW Data Action Technologies,,Listed
+CNEY,CN Energy Group.,,Listed
+CNF,CNFinance Holdings,,Listed
 CNH,CNH Industrial N.V.,,S&P MidCap 400
+CNI,Canadian National Railway,,Listed
 CNK,Cinemark Holdings,,Most traded
+CNL,Collective Mining,,Listed
 CNM,Core & Main,,S&P MidCap 400
+CNMD,CONMED,,Listed
+CNNE,Cannae Holdings,,Listed
 CNO,CNO Financial Group,,S&P MidCap 400
+CNOB,ConnectOne Bancorp,,Listed
 CNP,CenterPoint Energy,Utilities,S&P 500
+CNQ,Canadian Natural Resources,,Listed
+CNR,Core Natural Resources,,Listed
+CNS,Cohen & Steers,,Listed
+CNSP,CNS Pharmaceuticals,,Listed
+CNSY,Cerenome,,Listed
+CNTB,Connect Biopharma Holdings,,Listed
+CNTN,Canton Strategic Holdings,,Listed
+CNTX,Context Therapeutics,,Listed
+CNTY,Century Casinos,,Listed
+CNVS,Cineverse,,Listed
 CNX,CNX Resources,,S&P MidCap 400
+CNXC,Concentrix,,Listed
+CNXN,PC Connection,,Listed
+CNXU,Conexeu Sciences,,Listed
+COAG,Hemab Therapeutics Holdings,,Listed
+COCH,Envoy Medical,,Listed
 COCO,The Vita Coco Company,,Most traded
+COCP,Cocrystal Pharma,,Listed
+CODA,Coda Octopus Group,,Listed
+CODI,Compass Diversified,,Listed
+CODX,Co-Diagnostics,,Listed
+COE,51Talk Online Education Group,,Listed
 COF,Capital One,Financials,S&P 500
+COFS,ChoiceOne Financial Services,,Listed
 COGT,Cogent Biosciences,,Most traded
+COHN,Cohen & Company,,Listed
 COHR,Coherent Corp.,Information Technology,S&P 500
+COHU,Cohu,,Listed
 COIN,Coinbase,Financials,S&P 500
 COKE,Coca-Cola Consolidated,,S&P MidCap 400
 COLB,Columbia Banking System,,S&P MidCap 400
 COLD,Americold Realty Trust,,Most traded
+COLL,Collegium Pharmaceutical,,Listed
 COLM,Columbia Sportswear,,S&P MidCap 400
 COMP,Compass,,Most traded
+CON,Concentra Group Holdings Parent,,Listed
 COO,Cooper Companies (The),Health Care,S&P 500
+COOK,Traeger,,Listed
+COOT,Australian Oilseeds Holdings,,Listed
 COP,ConocoPhillips,Energy,S&P 500
+COPR,Idaho Copper,,Listed
 COR,Cencora,Health Care,S&P 500
 CORT,Corcept Therapeutics,,S&P MidCap 400
 CORZ,Core Scientific,,Most traded
+COSM,Cosmos Health,,Listed
+COSO,CoastalSouth Bancshares,,Listed
 COST,Costco,Consumer Staples,S&P 500; Nasdaq-100
+COTY,Coty,,Listed
+COUR,Coursera,,Listed
+COYA,Coya Therapeutics,,Listed
+CP,Canadian Pacific Kansas City,,Listed
+CPA,"Copa Holdings, S.A.",,Listed
+CPAC,Cementos Pacasmayo S.A.A.,,Listed
 CPAY,Corpay,Financials,S&P 500
 CPB,The Campbell's,,Most traded
+CPBI,Central Plains Bancshares,,Listed
+CPF,Central Pacific Financial,,Listed
+CPHC,Canterbury Park Holding,,Listed
+CPHI,China Pharma Holdings,,Listed
+CPIX,Cumberland Pharmaceuticals,,Listed
+CPK,Chesapeake Utilities,,Listed
 CPNG,Coupang,,Most traded
+CPOP,Pop Culture Group Co.,,Listed
+CPRI,Capri Holdings,,Listed
 CPRT,Copart,Industrials,S&P 500; Nasdaq-100
+CPS,Cooper-Standard Holdings,,Listed
+CPSH,CPS Technologies,,Listed
 CPT,Camden Property Trust,Real Estate,S&P 500
+CQP,Cheniere Energy Partners,,Listed
 CR,Crane,,S&P MidCap 400
+CRAI,CRA International,,Listed
 CRBG,Corebridge Financial,,S&P MidCap 400
+CRBP,Corbus Pharmaceuticals Holdings,,Listed
+CRBU,Caribou Biosciences,,Listed
+CRC,California Resources,,Listed
 CRCL,Circle Internet Group,,Most traded
+CRCT,Cricut,,Listed
+CRD-A,Crawford &,,Listed
+CRDF,Cardiff Oncology,,Listed
+CRDL,Cardiol Therapeutics,,Listed
 CRDO,Credo Technology Group Holding,,Most traded
+CRE,Cre8 Enterprise,,Listed
+CRESY,"Cresud Sociedad Anónima, Comercial, Inmobiliaria, Financiera y Agropecuaria",,Listed
+CREX,Creative Realities,,Listed
+CRGO,Freightos,,Listed
 CRGY,Crescent Energy,,Most traded
 CRH,CRH plc,Materials,S&P 500
+CRI,Carter's,,Listed
+CRIS,Curis,,Listed
+CRK,Comstock Resources,,Listed
 CRL,Charles River Laboratories,Health Care,S&P 500
 CRM,Salesforce,Information Technology,S&P 500; Dow 30
+CRMD,CorMedix,,Listed
+CRML,Critical Metals,,Listed
+CRMN,Skyline Builders Group Holding,,Listed
+CRNC,Cerence,,Listed
+CRNT,Ceragon Networks,,Listed
+CRON,Cronos Group,,Listed
 CROX,Crocs,,S&P MidCap 400
 CRS,Carpenter Technology,,S&P MidCap 400
+CRSP,CRISPR Therapeutics AG,,Listed
+CRSR,Corsair Gaming,,Listed
+CRT,Cross Timbers Royalty Trust,,Listed
+CRTO,Criteo S.A.,,Listed
 CRUS,Cirrus Logic,,S&P MidCap 400
+CRVL,CorVel,,Listed
+CRVO,CervoMed,,Listed
+CRVS,Corvus Pharmaceuticals,,Listed
 CRWD,CrowdStrike,Information Technology,S&P 500; Nasdaq-100
+CRWS,Crown Crafts,,Listed
 CRWV,CoreWeave,,Most traded
+CSAI,Cloudastructure,,Listed
+CSBR,Champions Oncology,,Listed
 CSCO,Cisco,Information Technology,S&P 500; Nasdaq-100; Dow 30
 CSGP,CoStar Group,Real Estate,S&P 500
+CSHR,CoinShares,,Listed
+CSIQ,Canadian Solar,,Listed
 CSL,Carlisle Companies,,S&P MidCap 400
+CSPI,CSP,,Listed
+CSQ,Calamos Strategic Total Return Fund,,Listed
+CSQR,Csquare,,Listed
+CSR,Centerspace,,Listed
+CSTE,Caesarstone,,Listed
+CSTL,Castle Biosciences,,Listed
+CSTM,Constellium SE,,Listed
+CSV,Carriage Services,,Listed
+CSW,CSW Industrials,,Listed
+CSWC,Capital Southwest,,Listed
 CSX,CSX Corporation,Industrials,S&P 500; Nasdaq-100
 CTAS,Cintas,Industrials,S&P 500; Nasdaq-100
+CTBI,Community Trust Bancorp,,Listed
+CTEV,Claritev,,Listed
+CTGO,Contango Silver & Gold,,Listed
+CTKB,Cytek Biosciences,,Listed
+CTM,Castellum,,Listed
+CTMX,CytomX Therapeutics,,Listed
+CTNM,Contineum Therapeutics,,Listed
+CTNT,Cheetah Net Supply Chain Service,,Listed
+CTO,CTO Realty Growth,,Listed
+CTOR,Citius Oncology,,Listed
+CTOS,Custom Truck One Source,,Listed
 CTRE,CareTrust REIT,,S&P MidCap 400
 CTRI,Centuri Holdings,,Most traded
+CTRM,Castor Maritime,,Listed
+CTRN,Citi Trends,,Listed
+CTS,CTS,,Listed
 CTSH,Cognizant,Information Technology,S&P 500
+CTSO,Cytosorbents,,Listed
 CTVA,Corteva,,S&P MidCap 400
-CUBE,CubeSmart,,S&P MidCap 400
+CTW,CTW,,Listed
+CTXR,Citius Pharmaceuticals,,Listed
+CTY,City Therapeutics,,Listed
+CUBE,,,S&P MidCap 400
+CUBI,Customers Bancorp,,Listed
+CUE,Cue Biopharma,,Listed
+CULP,Culp,,Listed
+CUPR,Cuprina Holdings (Cayman),,Listed
+CURB,Curbline Properties,,Listed
+CURI,CuriosityStream,,Listed
+CURR,CURRENC Group,,Listed
+CURV,Torrid Holdings,,Listed
+CURX,Curanex Pharmaceuticals,,Listed
+CUVL,Clinuvel Pharmaceuticals,,Listed
 CUZ,Cousins Properties,,S&P MidCap 400
+CV,CapsoVision,,Listed
+CVBF,CVB Financial,,Listed
 CVCO,Cavco Industries,,Most traded
+CVE,Cenovus Energy,,Listed
+CVEO,Civeo,,Listed
+CVGI,Commercial Vehicle Group,,Listed
+CVI,CVR Energy,,Listed
+CVKD,Cadrenal Therapeutics,,Listed
+CVLG,Covenant Logistics Group,,Listed
 CVLT,Commvault Systems,,S&P MidCap 400
+CVM,CEL-SCI,,Listed
 CVNA,Carvana,Consumer Discretionary,S&P 500
+CVR,Chicago Rivet & Machine Co.,,Listed
+CVRX,CVRx,,Listed
 CVS,CVS Health,Health Care,S&P 500
+CVSA,Covista,,Listed
+CVU,CPI Aerostructures,,Listed
+CVV,CVD Equipment,,Listed
 CVX,Chevron Corporation,Energy,S&P 500; Dow 30
 CW,Curtiss-Wright,,S&P MidCap 400
+CWBC,Community West Bancshares,,Listed
+CWCO,Consolidated Water Co.,,Listed
+CWD,CaliberCos,,Listed
+CWEN,Clearway Energy,,Listed
+CWH,Camping World Holdings,,Listed
+CWK,Cushman & Wakefield,,Listed
+CWST,Casella Waste Systems,,Listed
+CWT,Watermark Utilities,,Listed
+CX,"CEMEX, S.A.B. de C.V.",,Listed
+CXAI,CXApp,,Listed
+CXDO,Crexendo,,Listed
+CXM,Sprinklr,,Listed
 CXT,"Crane NXT, Co.",,S&P MidCap 400
+CXW,CoreCivic,,Listed
+CYAB,Cyabra,,Listed
+CYCU,Cycurion,,Listed
+CYH,Community Health Systems,,Listed
+CYN,Cyngn,,Listed
+CYPH,Cypherpunk Technologies,,Listed
+CYRX,Cryoport,,Listed
 CYTK,Cytokinetics,,S&P MidCap 400
+CZFS,Citizens Financial Services,,Listed
+CZNC,Citizens & Northern,,Listed
 CZR,Caesars Entertainment,,Most traded
+CZWI,Citizens Community Bancorp,,Listed
+CZZL,Cizzle Brands,,Listed
 D,Dominion Energy,Utilities,S&P 500
+DAC,Danaos,,Listed
+DAIC,CID HoldCo,,Listed
+DAIO,Data I/O,,Listed
+DAKT,Daktronics,,Listed
 DAL,Delta Air Lines,Industrials,S&P 500
+DAN,Dana,,Listed
+DAO,Youdao,,Listed
 DAR,Darling Ingredients,,S&P MidCap 400
+DARE,Daré Bioscience,,Listed
 DASH,DoorDash,Consumer Discretionary,S&P 500; Nasdaq-100
+DAVA,Endava,,Listed
 DAVE,Dave,,Most traded
+DAVI,Davion Healthcare,,Listed
+DB,Deutsche Bank Aktiengesellschaft,,Listed
+DBD,Diebold Nixdorf,,Listed
+DBGI,Digital Brands Group,,Listed
+DBI,Designer Brands,,Listed
+DBVT,DBV Technologies S.A.,,Listed
 DBX,Dropbox,,S&P MidCap 400
+DC,Dakota Gold,,Listed
+DCBO,Docebo,,Listed
+DCGO,DocGo,,Listed
+DCH,Dauch,,Listed
 DCI,Donaldson Company,,S&P MidCap 400
+DCM,DeFiCapital Markets,,Listed
+DCO,Ducommun,,Listed
+DCOM,Dime Commercial Bancshares,,Listed
+DCOY,Decoy Therapeutics,,Listed
+DCTH,Delcath Systems,,Listed
+DCX,Digital Currency X Technology,,Listed
 DD,DuPont,Industrials,S&P 500
+DDC,DDC Enterprise,,Listed
+DDD,3D Systems,,Listed
+DDI,DoubleDown Interactive Co.,,Listed
+DDL,Dingdong (Cayman),,Listed
 DDOG,Datadog,Information Technology,S&P 500; Nasdaq-100
 DE,Deere & Company,Industrials,S&P 500
+DEA,Easterly Government Properties,,Listed
+DEC,Diversified Energy,,Listed
 DECK,Deckers Brands,Consumer Discretionary,S&P 500
+DEFT,DeFi Technologies,,Listed
+DEI,Douglas Emmett,,Listed
 DELL,Dell Technologies,Information Technology,S&P 500
+DEO,Diageo,,Listed
+DERM,Journey Medical,,Listed
+DETX,Liberty Defense Holdings,,Listed
+DFDV,DeFi Development,,Listed
+DFH,Dream Finders Homes,,Listed
+DFIN,Donnelley Financial Solutions,,Listed
+DFLI,Dragonfly Energy Holdings,,Listed
+DFNS,T3 Defense,,Listed
+DFSC,DEFSEC Technologies,,Listed
 DFTX,Definium Therapeutics,,Most traded
 DG,Dollar General,Consumer Staples,S&P 500
+DGICA,Donegal Group,,Listed
+DGII,Digi International,,Listed
+DGNX,Diginex,,Listed
 DGX,Quest Diagnostics,Health Care,S&P 500
+DGXX,Digi Power X,,Listed
+DH,Definitive Healthcare,,Listed
+DHC,Diversified Healthcare Trust,,Listed
 DHI,D. R. Horton,Consumer Discretionary,S&P 500
 DHR,Danaher Corporation,Health Care,S&P 500
+DHT,DHT Holdings,,Listed
+DHX,DHI Group,,Listed
+DIBS,1stdibs.Com,,Listed
+DIN,Dine Brands Global,,Listed
 DINO,HF Sinclair,,S&P MidCap 400
+DIOD,Diodes,,Listed
 DIS,Walt Disney Company (The),Communication Services,S&P 500; Dow 30
+DIT,AMCON Distributing,,Listed
+DJCO,Daily Journal,,Listed
+DJT,Trump Media & Technology Group,,Listed
 DK,Delek US Holdings,,Most traded
+DKI,Darkiris,,Listed
+DKL,"Delek Logistics Partners, LP",,Listed
 DKNG,DraftKings,,Most traded
 DKS,DICK'S Sporting Goods,,S&P MidCap 400
 DLB,Dolby Laboratories,,S&P MidCap 400
+DLHC,DLH Holdings,,Listed
+DLNG,Dynagas LNG Partners LP,,Listed
+DLO,DLocal,,Listed
+DLPN,Dolphin Entertainment,,Listed
 DLR,Digital Realty,Real Estate,S&P 500
+DLTH,Duluth Holdings,,Listed
 DLTR,Dollar Tree,Consumer Staples,S&P 500
+DLX,Deluxe,,Listed
+DLXY,Delixy Holdings,,Listed
+DMAC,DiaMedica Therapeutics,,Listed
+DMC,Del Monte,,Listed
+DMLP,Dorchester Minerals,,Listed
+DMRA,Damora Therapeutics,,Listed
+DMRC,Digimarc,,Listed
+DNA,Ginkgo Bioworks Holdings,,Listed
+DNLI,Denali Therapeutics,,Listed
+DNN,Denison Mines,,Listed
+DNOW,DNOW,,Listed
 DNTH,Dianthus Therapeutics,,Most traded
+DNUT,Krispy Kreme,,Listed
 DOC,Healthpeak Properties,Real Estate,S&P 500
 DOCN,DigitalOcean Holdings,,S&P MidCap 400
 DOCS,Doximity,,S&P MidCap 400
 DOCU,DocuSign,,S&P MidCap 400
+DOGZ,Dogness (International),,Listed
+DOLE,Dole,,Listed
+DOMH,Dominari Holdings,,Listed
+DOO,BRP,,Listed
+DORM,Dorman Products,,Listed
+DOUG,Douglas Elliman,,Listed
 DOV,Dover Corporation,Industrials,S&P 500
 DOW,Dow Inc.,Materials,S&P 500
+DOX,Amdocs,,Listed
+DOYU,DouYu International Holdings,,Listed
+DPC,DPC Holdings,,Listed
+DPRO,Draganfly,,Listed
 DPZ,Domino's,Consumer Discretionary,S&P 500
+DQ,Daqo New Energy,,Listed
+DRD,DRDGOLD,,Listed
+DRH,DiamondRock Hospitality,,Listed
 DRI,Darden Restaurants,Consumer Discretionary,S&P 500
+DRIO,DarioHealth,,Listed
+DRK,DarkHorse Technologies,,Listed
+DRS,Leonardo DRS,,Listed
+DRTS,Alpha Tau Medical,,Listed
+DRUG,Bright Minds Biosciences,,Listed
+DRVN,Driven Brands Holdings,,Listed
+DSC,DSC Holdings,,Listed
+DSGN,Design Therapeutics,,Listed
+DSGX,The Descartes Systems Group,,Listed
+DSP,Viant Technology,,Listed
+DSWL,Deswell Industries,,Listed
+DSX,Diana Shipping,,Listed
+DSY,Big Tree Cloud Holdings,,Listed
 DT,Dynatrace,,S&P MidCap 400
+DTCX,Datacentrex,,Listed
 DTE,DTE Energy,Utilities,S&P 500
+DTI,Drilling Tools International,,Listed
+DTIL,Precision BioSciences,,Listed
 DTM,DT Midstream,,S&P MidCap 400
+DTSS,Datasea Intelligent Technology,,Listed
+DTST,Data Storage,,Listed
 DUK,Duke Energy,Utilities,S&P 500
+DUKR,DUKE Robotics,,Listed
+DUO,Fangdd Network Group,,Listed
 DUOL,Duolingo,,S&P MidCap 400
+DUOT,Duos Technologies Group,,Listed
 DVA,DaVita,Health Care,S&P 500
 DVN,Devon Energy,Energy,S&P 500
+DWSN,Dawson Geophysical,,Listed
+DWTX,Dogwood Therapeutics,,Listed
 DX,Dynex Capital,,Most traded
+DXC,DXC Technology,,Listed
 DXCM,Dexcom,Health Care,S&P 500
+DXF,Eason Technology,,Listed
+DXLG,Destination XL Group,,Listed
+DXPE,DXP Enterprises,,Listed
+DXR,Daxor,,Listed
+DXST,Decent Holding,,Listed
 DY,Dycom Industries,,S&P MidCap 400
+DYAI,Dyadic International,,Listed
+DYN,Dyne Therapeutics,,Listed
+E,Eni S.p.A.,,Listed
+EAF,GrafTech International,,Listed
+EARN,Ellington Credit,,Listed
 EAT,Brinker International,,S&P MidCap 400
 EBAY,eBay Inc.,Consumer Discretionary,S&P 500
+EBC,Eastern Bankshares,,Listed
+EBF,Ennis,,Listed
+EBON,Ebang International Holdings,,Listed
+EBS,Emergent BioSolutions,,Listed
+EC,Ecopetrol S.A.,,Listed
+ECBK,ECB Bancorp,,Listed
 ECG,Everus Construction Group,,Most traded
 ECHO,EchoStar,Communication Services,S&P 500
 ECL,Ecolab,Materials,S&P 500
+ECO,Okeanis Eco Tankers,,Listed
+ECOR,electroCore,,Listed
+ECPG,Encore Capital Group,,Listed
+ECVT,Ecovyst,,Listed
+ECX,ECARX Holdings,,Listed
 ED,Consolidated Edison,Utilities,S&P 500
+EDBL,Edible Garden AG,,Listed
+EDHL,Everbright Digital Holding,,Listed
+EDIT,Editas Medicine,,Listed
+EDRY,EuroDry,,Listed
+EDSA,Edesa Biotech,,Listed
+EDTK,Skillful Craftsman Education Technology,,Listed
+EDU,New Oriental Education & Technology Group,,Listed
+EDUC,Educational Development,,Listed
+EDVA,Endovia Health Sciences,,Listed
+EE,Excelerate Energy,,Listed
 EEFT,Euronet Worldwide,,S&P MidCap 400
+EEIQ,EpicQuest Education Group International,,Listed
+EFC,Ellington Financial,,Listed
+EFOI,Energy Focus,,Listed
+EFOR,Everforth,,Listed
+EFSC,Enterprise Financial Services,,Listed
+EFSI,Eagle Financial Services,,Listed
 EFX,Equifax,Industrials,S&P 500
+EFXT,Enerflex,,Listed
 EG,Everest Group,Financials,S&P 500
+EGAN,eGain,,Listed
+EGBN,Eagle Bancorp,,Listed
+EGG,Enigmatig,,Listed
+EGHT,8x8,,Listed
+EGO,Eldorado Gold,,Listed
 EGP,EastGroup Properties,,S&P MidCap 400
+EGY,VAALCO Energy,,Listed
+EH,EHang Holdings,,Listed
 EHC,Encompass Health,,S&P MidCap 400
+EHGO,Eshallgo International,,Listed
+EHLD,Euroholdings,,Listed
+EHTH,eHealth,,Listed
+EIG,Employers Holdings,,Listed
+EIKN,Eikon Therapeutics,,Listed
 EIX,Edison International,Utilities,S&P 500
+EJH,E-Home Household Service Holdings,,Listed
 EL,Estée Lauder Companies (The),Consumer Staples,S&P 500
+ELA,Envela,,Listed
+ELAB,PMGC Holdings,,Listed
 ELAN,Elanco Animal Health,,S&P MidCap 400
+ELBM,Electra Battery Materials,,Listed
+ELDN,Eledon Pharmaceuticals,,Listed
+ELE,Elemental Royalty,,Listed
 ELF,e.l.f. Beauty,,S&P MidCap 400
+ELLO,Ellomay Capital,,Listed
+ELMD,Electromed,,Listed
+ELMT,The Elmet Group Co.,,Listed
+ELOG,Eastern International,,Listed
+ELOX,Eloxx Pharmaceuticals,,Listed
+ELPC,Companhia Paranaense de Energia,,Listed
+ELPW,Elong Power Holding,,Listed
+ELRY,Elroy Air,,Listed
 ELS,Equity LifeStyle Properties,,S&P MidCap 400
+ELTK,Eltek,,Listed
+ELTX,Elicio Therapeutics,,Listed
+ELUT,Elutia,,Listed
 ELV,Elevance Health,Health Care,S&P 500
+ELVA,Electrovaya,,Listed
+ELVN,Enliven Therapeutics,,Listed
+ELVR,Elevra Lithium,,Listed
+ELWT,Elauwit Connection,,Listed
+EMA,Emera,,Listed
+EMAT,Evolution Metals & Technologies,,Listed
+EMBC,Embecta,,Listed
+EMBJ,Embraer S.A.,,Listed
 EME,Emcor,Industrials,S&P 500
+EML,The Eastern,,Listed
 EMN,Eastman Chemical,,Most traded
+EMPD,Empery Digital,,Listed
 EMR,Emerson Electric,Industrials,S&P 500
+ENB,Enbridge,,Listed
+ENGN,enGene Therapeutics,,Listed
+ENGS,Energys Group,,Listed
+ENHA,Enhanced Group,,Listed
+ENIC,Enel Chile S.A.,,Listed
+ENLT,Enlight Renewable Energy,,Listed
+ENLV,Enlivex,,Listed
+ENOV,Enovis,,Listed
 ENPH,Enphase Energy,,Most traded
+ENR,Energizer Holdings,,Listed
+ENRD,Einride AB (publ),,Listed
 ENS,EnerSys,,S&P MidCap 400
+ENSC,Ensysce Biosciences,,Listed
 ENSG,The Ensign Group,,S&P MidCap 400
+ENTA,Enanta Pharmaceuticals,,Listed
 ENTG,Entegris,,S&P MidCap 400
+ENTX,Entera Bio,,Listed
+ENVA,Enova International,,Listed
+ENVB,Enveric Biosciences,,Listed
+ENVX,Enovix,,Listed
+EOCN,Eocene,,Listed
 EOG,EOG Resources,Energy,S&P 500
+EOLS,Evolus,,Listed
+EONR,EON Resources,,Listed
+EOSE,Eos Energy Enterprises,,Listed
+EP,Empire Petroleum,,Listed
+EPAC,Enerpac Tool Group,,Listed
 EPAM,EPAM Systems,,Most traded
+EPC,Edgewell Personal Care,,Listed
 EPD,Enterprise Products Partners,,Most traded
+EPM,Evolution Petroleum,,Listed
+EPOW,E-Power,,Listed
 EPR,EPR Properties,,S&P MidCap 400
 EPRT,Essential Properties Realty Trust,,Most traded
+EPRX,Eupraxia Pharmaceuticals,,Listed
+EPSM,Epsium Enterprise,,Listed
+EPSN,Epsilon Energy,,Listed
+EQ,Equillium,,Listed
+EQBK,Equity Bancshares,,Listed
 EQH,Equitable Holdings,,S&P MidCap 400
 EQIX,Equinix,Real Estate,S&P 500
+EQNR,Equinor ASA,,Listed
+EQPT,EquipmentShare.com,,Listed
 EQT,EQT Corporation,Energy,S&P 500
+EQX,Equinox Gold,,Listed
 ERAS,Erasca,,Most traded
+ERIC,Telefonaktiebolaget LM Ericsson (publ),,Listed
 ERIE,Erie Indemnity,Financials,S&P 500
+ERII,Energy Recovery,,Listed
+ERNA,Ernexa Therapeutics,,Listed
+ERO,Ero Copper,,Listed
+EROC,ERock,,Listed
+EROK,EagleRock Land LLC,,Listed
 ES,Eversource Energy,Utilities,S&P 500
 ESAB,ESAB,,S&P MidCap 400
+ESCA,Escalade,,Listed
+ESE,ESCO Technologies,,Listed
+ESEA,Euroseas,,Listed
 ESI,Element Solutions,,Most traded
+ESLA,Estrella Immunopharma,,Listed
+ESLT,Elbit Systems,,Listed
 ESNT,Essent Group,,S&P MidCap 400
+ESOA,Energy Services of America,,Listed
+ESP,Espey Mfg. & Electronics,,Listed
+ESQ,Esquire Financial Holdings,,Listed
+ESRT,Empire State Realty Trust,,Listed
 ESS,Essex Property Trust,Real Estate,S&P 500
+ESTA,Establishment Labs Holdings,,Listed
 ESTC,Elastic N.V.,,Most traded
+ESYN,EnerSyn Global,,Listed
+ETD,Ethan Allen Interiors,,Listed
 ETN,Eaton Corporation,Industrials,S&P 500
+ETON,Eton Pharmaceuticals,,Listed
+ETOR,eToro Group,,Listed
 ETR,Entergy,Utilities,S&P 500
+ETRA,Electra Therapeutics,,Listed
+ETS,Elite Express Holding,,Listed
 ETSY,Etsy,,Most traded
+EU,enCore Energy,,Listed
+EUDA,EUDA Health Holdings,,Listed
+EVAX,Evaxion A/S,,Listed
+EVC,Entravision Communications,,Listed
+EVCM,EverCommerce,,Listed
+EVER,EverQuote,,Listed
+EVEX,Eve Holding,,Listed
+EVGN,Evogene,,Listed
+EVGO,EVgo,,Listed
+EVH,Evolent Health,,Listed
+EVI,EVI Industries,,Listed
+EVLV,Evolv Technologies Holdings,,Listed
+EVMN,Evommune,,Listed
+EVO,Evotec SE,,Listed
 EVR,Evercore,,S&P MidCap 400
 EVRG,Evergy,Utilities,S&P 500
+EVRL,Everli Global Holdings,,Listed
+EVTC,EVERTEC,,Listed
+EVTL,Vertical Aerospace,,Listed
 EW,Edwards Lifesciences,Health Care,S&P 500
 EWBC,East West Bancorp,,S&P MidCap 400
+EWTX,Edgewise Therapeutics,,Listed
 EXC,Exelon,Utilities,S&P 500; Nasdaq-100
 EXE,Expand Energy,Energy,S&P 500
 EXEL,Exelixis,,S&P MidCap 400
+EXFY,Expensify,,Listed
+EXK,Endeavour Silver,,Listed
 EXLS,ExlService Holdings,,S&P MidCap 400
+EXOD,Exodus Movement,,Listed
+EXOZ,eXoZymes,,Listed
 EXP,Eagle Materials,,S&P MidCap 400
 EXPD,Expeditors International,Industrials,S&P 500
 EXPE,Expedia Group,Consumer Discretionary,S&P 500
 EXPO,Exponent,,S&P MidCap 400
 EXR,Extra Space Storage,Real Estate,S&P 500
+EXTR,Extreme Networks,,Listed
+EXYN,Exyn Technologies,,Listed
+EYE,National Vision Holdings,,Listed
+EYPT,EyePoint,,Listed
+EZGO,EZGO Technologies,,Listed
+EZPW,EZCORP,,Listed
 F,Ford Motor Company,Consumer Discretionary,S&P 500
+FA,First Advantage,,Listed
+FABC,Fabric.AI,,Listed
+FAC,Factorial Energy,,Listed
 FAF,First American Financial,,S&P MidCap 400
+FAMI,Farmmi,,Listed
 FANG,Diamondback Energy,Energy,S&P 500; Nasdaq-100
 FAST,Fastenal,Industrials,S&P 500; Nasdaq-100
+FATE,Fate Therapeutics,,Listed
+FATN,FatPipe,,Listed
+FBDT,First Breach,,Listed
+FBGL,FBS Global,,Listed
 FBIN,Fortune Brands Innovations,,S&P MidCap 400
+FBIO,Fortress Biotech,,Listed
+FBIZ,First Business Financial Services,,Listed
+FBK,FB Financial,,Listed
+FBLA,FB Bancorp,,Listed
+FBLG,FibroBiologics,,Listed
+FBNC,First Bancorp,,Listed
+FBP,First BanCorp.,,Listed
+FBRT,Franklin BSP Realty Trust,,Listed
+FBYD,Falcon's Beyond Global,,Listed
+FC,Franklin Covey Co.,,Listed
+FCAP,First Capital,,Listed
+FCBC,First Community Bankshares,,Listed
+FCBM,First Carolina Financial Services,,Listed
+FCCO,First Community,,Listed
+FCDH,Forcendra Holding,,Listed
+FCEL,FuelCell Energy,,Listed
+FCF,First Commonwealth Financial,,Listed
 FCFS,FirstCash Holdings,,S&P MidCap 400
+FCHL,Fitness Champs Holdings,,Listed
 FCN,FTI Consulting,,S&P MidCap 400
 FCNCA,First Citizens BancShares,,Most traded
+FCPT,Four Corners Property Trust,,Listed
+FCUV,Focus Universal,,Listed
 FCX,Freeport-McMoRan,Materials,S&P 500
+FDBC,Fidelity D & D Bancorp,,Listed
+FDMT,4D Molecular Therapeutics,,Listed
 FDS,FactSet,Financials,S&P 500
+FDSB,Fifth District Bancorp,,Listed
+FDUS,Fidus Investment,,Listed
+FDVS,Foodverse Holding,,Listed
 FDX,FedEx,Industrials,S&P 500
 FDXF,FedEx Freight,Industrials,S&P 500
 FE,FirstEnergy,Utilities,S&P 500
+FEAM,5E Advanced Materials,,Listed
+FEBO,Fenbo Holdings,,Listed
+FEDU,Four Seasons Education (Cayman),,Listed
+FEIM,Frequency Electronics,,Listed
+FELE,Franklin Electric Co.,,Listed
+FEMY,Femasys,,Listed
+FENC,Fennec Pharmaceuticals,,Listed
+FENG,Phoenix New Media,,Listed
 FER,Ferrovial N.V.,,Nasdaq-100
 FERG,Ferguson Enterprises,Industrials,S&P 500
+FET,Forum Energy Technologies,,Listed
+FF,FutureFuel,,Listed
+FFAI,Faraday Future Intelligent Electric,,Listed
+FFBC,First Financial Bancorp.,,Listed
 FFIN,First Financial Bankshares,,S&P MidCap 400
 FFIV,"F5, Inc.",Information Technology,S&P 500
+FFR,FF EAI Robotics Ecosystem,,Listed
+FFTT,Masonglory,,Listed
+FG,F&G Annuities & Life,,Listed
+FGBI,First Guaranty Bancshares,,Listed
+FGC,FG Communities Holdings,,Listed
+FGI,FGI Industries,,Listed
+FGL,Founder Group,,Listed
 FHB,First Hawaiian,,Most traded
 FHI,Federated Hermes,,S&P MidCap 400
 FHN,First Horizon,,S&P MidCap 400
+FHTX,Foghorn Therapeutics,,Listed
+FIBK,First Interstate BancSystem,,Listed
 FICO,Fair Isaac,Information Technology,S&P 500
+FIEE,FiEE,,Listed
 FIG,Figma,,Most traded
+FIGR,Figure Technology Solutions,,Listed
 FIGS,FIGS,,Most traded
+FINV,FinVolution Group,,Listed
+FINW,FinWise Bancorp,,Listed
+FIP,FTAI Infrastructure,,Listed
+FIRY,Firy,,Listed
 FIS,Fidelity National Information Services,Financials,S&P 500
+FISI,Financial Institutions,,Listed
+FISN,Deep Fission,,Listed
 FISV,Fiserv,Financials,S&P 500
 FITB,Fifth Third Bancorp,Financials,S&P 500
 FIVE,Five Below,,S&P MidCap 400
+FIVN,Five9,,Listed
 FIX,Comfort Systems USA,Industrials,S&P 500
+FIZZ,National Beverage,,Listed
+FJET,Starfighters Space,,Listed
+FKWL,Franklin Wireless,,Listed
+FLD,Fold Holdings,,Listed
 FLEX,Flex Ltd.,Information Technology,S&P 500
 FLG,"Flagstar Bank, National Association",,S&P MidCap 400
+FLGT,Fulgent Genetics,,Listed
+FLL,Full House Resorts,,Listed
+FLNA,Filana Therapeutics,,Listed
+FLNC,Fluence Energy,,Listed
+FLNG,FLEX LNG,,Listed
+FLNT,Fluent,,Listed
+FLO,Flowers Foods,,Listed
+FLOC,Flowco Holdings,,Listed
 FLR,Fluor,,S&P MidCap 400
 FLS,Flowserve,,S&P MidCap 400
+FLUT,Flutter Entertainment,,Listed
+FLUX,Flux Power Holdings,,Listed
+FLWS,1-800-FLOWERS.COM,,Listed
+FLX,BingEx,,Listed
+FLXS,Flexsteel Industries,,Listed
 FLY,Firefly Aerospace,,Most traded
+FLYE,Fly-E Group,,Listed
+FLYW,Flywire,,Listed
+FLYX,flyExclusive,,Listed
+FMAO,Farmers & Merchants Bancorp,,Listed
+FMBH,First Mid Bancshares,,Listed
+FMBM,F & M Bank,,Listed
+FMC,FMC,,Listed
+FMFC,Kandal M Venture,,Listed
+FMNB,Farmers National Banc,,Listed
+FMND,Formind Group,,Listed
+FMS,Fresenius Medical Care AG,,Listed
+FMST,Foremost Clean Energy,,Listed
+FMX,"Fomento Económico Mexicano, S.A.B. de C.V.",,Listed
 FN,Fabrinet,,S&P MidCap 400
 FNB,F.N.B.,,S&P MidCap 400
 FND,Floor & Decor Holdings,,S&P MidCap 400
 FNF,Fidelity National Financial,,S&P MidCap 400
+FNKO,Funko,,Listed
+FNLC,The First Bancorp,,Listed
+FNRN,First Northern Community Bancorp,,Listed
+FNUC,Frontier Nuclear and Minerals,,Listed
+FNV,Franco-Nevada,,Listed
+FNWB,First Northwest Bancorp,,Listed
+FNWD,Finward Bancorp,,Listed
+FOA,Finance of America Companies,,Listed
+FOCL,EDAP TMS S.A.,,Listed
+FOFO,Hang Feng Technology Innovation Co.,,Listed
+FOIL,Londian Wason New Energy Tech,,Listed
+FOR,Forestar Group,,Listed
 FORM,FormFactor,,S&P MidCap 400
+FORR,Forrester Research,,Listed
+FORTY,Formula Systems (1985),,Listed
+FOSL,Fossil Group,,Listed
 FOUR,Shift4 Payments,,S&P MidCap 400
 FOXA,Fox Corporation (Class A),Communication Services,S&P 500
+FOXF,Fox Factory Holding,,Listed
+FOXX,Foxx Development Holdings,,Listed
+FPH,"Five Point Holdings, LLC",,Listed
+FPI,Farmland Partners,,Listed
 FPS,Forgent Power Solutions,,Most traded
 FR,First Industrial Realty Trust,,S&P MidCap 400
+FRAF,Franklin Financial Services,,Listed
+FRBA,First Bank,,Listed
+FRBT,Forbright,,Listed
+FRD,Friedman Industries,,Listed
+FRGT,Freight Technologies,,Listed
+FRHC,Freedom Holdings,,Listed
+FRME,First Merchants,,Listed
+FRMI,Fermi,,Listed
+FRMM,Forum Markets,,Listed
+FRNM,Freenome,,Listed
+FRO,Frontline,,Listed
 FROG,JFrog,,Most traded
+FRPH,FRP Holdings,,Listed
+FRPT,Freshpet,,Listed
+FRSH,Freshworks,,Listed
+FRST,Primis Financial,,Listed
+FRSX,Foresight Autonomous Holdings,,Listed
 FRT,Federal Realty Investment Trust,Real Estate,S&P 500
+FRTT,Fort Technology,,Listed
 FRVO,Fervo Energy,,Most traded
+FSBC,Five Star Bancorp,,Listed
+FSBW,FS Bancorp,,Listed
+FSI,Flexible Solutions International,,Listed
+FSK,FS KKR Capital,,Listed
 FSLR,First Solar,Information Technology,S&P 500
 FSLY,Fastly,,Most traded
+FSM,Fortuna Mining,,Listed
+FSP,Franklin Street Properties,,Listed
+FSS,Federal Signal,,Listed
+FSTR,L.B. Foster,,Listed
+FSUN,FirstSun Capital Bancorp,,Listed
+FSV,FirstService,,Listed
 FTAI,FTAI Aviation,,Most traded
+FTCI,FTC Solar,,Listed
+FTDR,Frontdoor,,Listed
+FTEK,Fuel Tech,,Listed
+FTFT,Future FinTech Group,,Listed
+FTH,Faeth Therapeutics,,Listed
 FTI,TechnipFMC,,S&P MidCap 400
+FTK,Flotek Industries,,Listed
+FTLF,FitLife Brands,,Listed
 FTNT,Fortinet,Information Technology,S&P 500; Nasdaq-100
+FTRE,Fortrea Holdings,,Listed
+FTS,Fortis,,Listed
 FTV,Fortive,Industrials,S&P 500
+FTW,Presidio Production,,Listed
+FUBO,FuboTV,,Listed
+FUFU,BitFuFu,,Listed
+FUL,H.B. Fuller,,Listed
+FULT,Fulton Financial,,Listed
+FUN,Six Flags Entertainment,,Listed
+FUNC,First United,,Listed
+FURY,Fury Gold Mines,,Listed
+FUSB,First US Bancshares,,Listed
+FUSE,Fusemachines,,Listed
+FUTU,Futu Holdings,,Listed
+FVCB,FVCBankcorp,,Listed
+FVR,FrontView REIT,,Listed
+FVRR,Fiverr International,,Listed
+FWDI,Forward Industries,,Listed
 FWONK,Formula One Group,,Most traded
+FWRD,Forward Air,,Listed
+FWRG,First Watch Restaurant Group,,Listed
+FXHO,UTime,,Listed
+FXNC,First National,,Listed
 G,Genpact,,S&P MidCap 400
+GABC,German American Bancorp,,Listed
+GAIA,Gaia,,Listed
+GALT,Galectin Therapeutics,,Listed
+GAME,GameSquare Holdings,,Listed
+GANX,Gain Therapeutics,,Listed
 GAP,The Gap,,S&P MidCap 400
+GASS,StealthGas,,Listed
 GATX,GATX,,S&P MidCap 400
+GAU,Galiano Gold,,Listed
+GAUZ,Gauzy,,Listed
+GBC,Georgia Banking Company,,Listed
 GBCI,Glacier Bancorp,,S&P MidCap 400
+GBDC,Golub Capital BDC,,Listed
+GBFH,GBank Financial Holdings,,Listed
+GBLI,"Global Indemnity Group, LLC",,Listed
+GBR,New Concept Energy,,Listed
+GBX,The Greenbrier Companies,,Listed
+GCBC,Greene Bancorp,,Listed
+GCL,GCL Global Holdings,,Listed
+GCMG,GCM Grosvenor,,Listed
+GCO,Genesco,,Listed
+GCT,GigaCloud Technology,,Listed
+GCTS,GCT Semiconductor Holding,,Listed
 GD,General Dynamics,Industrials,S&P 500
+GDC,GD Culture Group,,Listed
 GDDY,GoDaddy,Information Technology,S&P 500
+GDEV,GDEV,,Listed
+GDHG,Golden Heaven Group Holdings,,Listed
+GDOT,Green Dot,,Listed
+GDRX,GoodRx Holdings,,Listed
+GDS,GDS Holdings,,Listed
+GDTC,CytoMed Therapeutics,,Listed
+GDYN,Grid Dynamics Holdings,,Listed
 GE,GE Aerospace,Industrials,S&P 500
+GECC,Great Elm Capital,,Listed
 GEF,Greif,,S&P MidCap 400
+GEG,Great Elm Group,,Listed
 GEHC,GE HealthCare,Health Care,S&P 500; Nasdaq-100
+GEL,Genesis Energy,,Listed
+GELS,Gelteq,,Listed
+GEMI,Gemini Space Station,,Listed
 GEN,Gen Digital,Information Technology,S&P 500
+GENB,Generate Biomedicines,,Listed
+GENC,Gencor Industries,,Listed
+GENI,Genius Sports,,Listed
+GENK,GEN Restaurant Group,,Listed
 GEO,The GEO Group,,Most traded
+GEOS,Geospace Technologies,,Listed
+GERN,Geron,,Listed
 GEV,GE Vernova,Industrials,S&P 500
+GEVO,Gevo,,Listed
+GFAI,Guardforce AI Co.,,Listed
+GFF,Griffon,,Listed
+GFI,Gold Fields,,Listed
+GFL,GFL Environmental,,Listed
+GFR,Greenfire Resources,,Listed
 GFS,GLOBALFOUNDRIES,,Most traded
+GFUZ,General Fusion Group,,Listed
+GGAL,Grupo Financiero Galicia S.A.,,Listed
+GGB,Gerdau S.A.,,Listed
 GGG,Graco,,S&P MidCap 400
+GGR,Gogoro,,Listed
 GH,Guardant Health,,Most traded
-GHC,Graham Holdings,,S&P MidCap 400
+GHC,,,S&P MidCap 400
+GHG,GreenTree Hospitality Group,,Listed
+GHI,Greystone Housing Impact Investors LP,,Listed
+GHM,Graham,,Listed
+GHRS,GH Research,,Listed
+GIB,CGI,,Listed
+GIBO,GIBO Holdings,,Listed
+GIC,Global Industrial,,Listed
+GIFT,Giftify,,Listed
+GIGM,GigaMedia,,Listed
+GIII,G-III Apparel Group,,Listed
+GIL,Gildan Activewear,,Listed
 GILD,Gilead Sciences,Health Care,S&P 500; Nasdaq-100
+GILT,Gilat Satellite Networks,,Listed
+GIPR,Generation Income Properties,,Listed
 GIS,General Mills,Consumer Staples,S&P 500
+GITS,Global Interactive Technologies,,Listed
+GIXI,Gix Internet,,Listed
 GKOS,Glaukos,,S&P MidCap 400
 GL,Globe Life,Financials,S&P 500
+GLAD,Gladstone Capital,,Listed
+GLAS,Glass House Brands,,Listed
+GLBE,Global-E Online,,Listed
+GLBS,Globus Maritime,,Listed
+GLDG,GoldMining,,Listed
+GLE,Global Engine Group Holding,,Listed
+GLIBK,Liberty Capital,,Listed
+GLND,Greenland Energy,,Listed
+GLNG,Golar LNG,,Listed
+GLOB,Globant S.A.,,Listed
+GLOO,Gloo Holdings,,Listed
+GLP,Global Partners LP,,Listed
 GLPI,Gaming and Leisure Properties,,S&P MidCap 400
+GLRE,Greenlight Capital Re,,Listed
+GLSI,Greenwich LifeSciences,,Listed
+GLUE,Monte Rosa Therapeutics,,Listed
 GLW,Corning Inc.,Information Technology,S&P 500
+GLXG,Galaxy Payroll Group,,Listed
 GLXY,Galaxy Digital,,Most traded
 GM,General Motors,Consumer Discretionary,S&P 500; Nasdaq-100
+GMAB,Genmab A/S,,Listed
 GME,GameStop,,S&P MidCap 400
 GMED,Globus Medical,,S&P MidCap 400
+GMEX,GMEX Robotics,,Listed
+GMHS,Gamehaus Holdings,,Listed
+GMM,Global Mofy AI,,Listed
+GMRS,GMR Solutions,,Listed
+GMTL,Guardian Metal Resources,,Listed
+GNE,Genie Energy,,Listed
+GNK,Genco Shipping & Trading,,Listed
+GNL,Global Net Lease,,Listed
+GNLN,Greenlane Holdings,,Listed
+GNLX,Genelux,,Listed
+GNPX,Genprex,,Listed
 GNRC,Generac,Industrials,S&P 500
+GNS,Genius Group,,Listed
+GNSS,Genasys,,Listed
 GNTX,Gentex,,S&P MidCap 400
+GNW,Genworth Financial,,Listed
+GO,Grocery Outlet Holding,,Listed
+GOAI,Eva Live,,Listed
+GOGO,Gogo,,Listed
+GOLD,Gold.com,,Listed
+GOLF,Acushnet Holdings,,Listed
+GOOD,Gladstone Commercial,,Listed
 GOOGL,Alphabet Inc. (Class A),Communication Services,S&P 500; Nasdaq-100; Dow 30
+GOOS,Canada Goose Holdings,,Listed
+GORO,Goldgroup Mining,,Listed
+GOSS,Gossamer Bio,,Listed
+GOTU,Gaotu Techedu,,Listed
+GOVX,GeoVax Labs,,Listed
+GOW,GOWell Energy Technology,,Listed
+GP,GreenPower Motor Company,,Listed
 GPC,Genuine Parts Company,Consumer Discretionary,S&P 500
+GPCR,Structure Therapeutics,,Listed
+GPGI,GPGI,,Listed
+GPI,Group 1 Automotive,,Listed
 GPK,Graphic Packaging Holding,,S&P MidCap 400
 GPN,Global Payments,Financials,S&P 500
+GPOR,Gulfport Energy,,Listed
+GPRE,Green Plains,,Listed
+GPRK,GeoPark,,Listed
+GPRO,GoPro,,Listed
+GPUS,Hyperscale Data,,Listed
+GRAB,Grab Holdings,,Listed
 GRAL,GRAIL,,Most traded
+GRAN,Grande Group,,Listed
+GRBK,Green Brick Partners,,Listed
+GRC,The Gorman-Rupp,,Listed
+GRCE,Grace Therapeutics,,Listed
+GRDN,Guardian Pharmacy Services,,Listed
+GRDX,GridAI Power,,Listed
+GRFS,"Grifols, S.A.",,Listed
+GRI,GRI Bio,,Listed
+GRML,Greenland Mines,,Listed
 GRMN,Garmin,Consumer Discretionary,S&P 500
+GRND,Grindr,,Listed
+GRNQ,Greenpro Capital,,Listed
+GRNT,Granite Ridge Resources,,Listed
+GRO,Brazil Potash,,Listed
+GROV,Grove Collaborative Holdings,,Listed
+GROW,U.S. Global Investors,,Listed
+GROY,Gold Royalty,,Listed
+GRPN,Groupon,,Listed
+GRRR,Gorilla Technology Group,,Listed
+GRSD,Grandstand,,Listed
+GRVY,Gravity Co.,,Listed
+GRWG,GrowGeneration,,Listed
 GS,Goldman Sachs,Financials,S&P 500; Dow 30
 GSAT,Globalstar,,Most traded
+GSBC,Great Southern Bancorp,,Listed
+GSBD,Goldman Sachs BDC,,Listed
+GSHD,Goosehead Insurance,,Listed
+GSIT,GSI Technology,,Listed
+GSIW,Garden Stage,,Listed
+GSK,GSK,,Listed
+GSL,Global Ship Lease,,Listed
+GSUN,Golden Sun Technology Group,,Listed
+GT,The Goodyear Tire & Rubber,,Listed
+GTBP,GT Biopharma,,Listed
+GTE,Gran Tierra Energy,,Listed
+GTEC,Greenland Technologies Holding,,Listed
+GTES,Gates Industrial Corporation,,Listed
+GTIM,Good Times Restaurants,,Listed
 GTLB,GitLab,,Most traded
+GTM,ZoomInfo Technologies,,Listed
+GTN,Gray Media,,Listed
+GTX,Garrett Motion,,Listed
+GTY,Getty Realty,,Listed
+GUER,Guerrilla RF,,Listed
+GUNN,Gunnison Copper,,Listed
+GURE,Gulf Resources,,Listed
+GUTS,Fractyl Health,,Listed
 GVA,Granite Construction,,Most traded
+GVAI,Goodvision AI Holding,,Listed
+GVH,Globavend Holdings,,Listed
+GWAV,Greenwave Technology Solutions,,Listed
 GWRE,Guidewire Software,,S&P MidCap 400
+GWRS,Global Water Resources,,Listed
 GWW,W. W. Grainger,Industrials,S&P 500
+GXAI,Gaxos.ai,,Listed
 GXO,GXO Logistics,,S&P MidCap 400
+GYGY,Game Your Game,,Listed
+GYRE,Gyre Therapeutics,,Listed
+GYRO,"Gyrodyne, LLC",,Listed
 H,Hyatt Hotels,,S&P MidCap 400
 HAE,Haemonetics,,S&P MidCap 400
+HAFC,Hanmi Financial,,Listed
+HAFN,Hafnia,,Listed
+HAIN,The Hain Celestial Group,,Listed
 HAL,Halliburton,Energy,S&P 500
 HALO,Halozyme Therapeutics,,S&P MidCap 400
+HAO,Haoxi Health Technology,,Listed
+HAPN,Happen,,Listed
 HAS,Hasbro,Consumer Discretionary,S&P 500
+HASI,HA Sustainable Infrastructure Capital,,Listed
+HAWK,HawkEye 360,,Listed
+HAYW,Hayward Holdings,,Listed
 HBAN,Huntington Bancshares,Financials,S&P 500
+HBB,Hamilton Beach Brands Holding,,Listed
+HBCP,Home Bancorp,,Listed
+HBIO,Harvard Bioscience,,Listed
+HBM,Hudbay Minerals,,Listed
+HBNB,Hotel101 Global Holdings,,Listed
+HBNC,Horizon Bancorp,,Listed
+HBT,HBT Financial,,Listed
 HCA,HCA Healthcare,Health Care,S&P 500
+HCAI,Huachen AI Parking Management Technology Holding Co.,,Listed
+HCAT,Health Catalyst,,Listed
+HCC,Warrior Met Coal,,Listed
+HCI,HCI Group,,Listed
+HCKT,The Hackett Group,,Listed
+HCM,HUTCHMED (China),,Listed
+HCSG,Healthcare Services Group,,Listed
+HCWB,HCW Biologics,,Listed
 HD,Home Depot (The),Consumer Discretionary,S&P 500; Dow 30
+HDB,HDFC Bank,,Listed
+HDL,Super Hi International Holding,,Listed
+HDRN,Hadron Energy,,Listed
+HDSN,Hudson Technologies,,Listed
+HE,Hawaiian Electric Industries,,Listed
 HEI,HEICO,,Most traded
+HELE,Helen of Troy,,Listed
+HELP,Helus Pharma,,Listed
+HEPS,D-Market Elektronik Hizmetler ve Ticaret A.S.,,Listed
+HERE,Here Group,,Listed
 HESM,Hess Midstream LP,,Most traded
+HFBL,"Home Federal Bancorp, Inc. of Louisiana",,Listed
+HFFG,HF Foods Group,,Listed
+HFWA,Heritage Financial,,Listed
+HG,Hamilton Insurance Group,,Listed
+HGBL,Heritage Global,,Listed
+HGTY,Hagerty,,Listed
 HGV,Hilton Grand Vacations,,S&P MidCap 400
+HHH,Howard Hughes Holdings,,Listed
+HHS,Harte Hanks,,Listed
+HIFS,Hingham Institution for Savings,,Listed
 HIG,Hartford (The),Financials,S&P 500
+HIHO,Highway Holdings,,Listed
 HII,Huntington Ingalls Industries,Industrials,S&P 500
 HIMS,Hims & Hers Health,,S&P MidCap 400
+HIMX,Himax Technologies,,Listed
+HIND,Vyome Holdings,,Listed
+HIPO,Hippo Holdings,,Listed
+HIT,Health In Tech,,Listed
+HITI,High Tide,,Listed
+HIVE,HIVE Digital Technologies,,Listed
+HIW,Highwoods Properties,,Listed
+HKD,AMTD Digital,,Listed
+HKPD,Cellyan Biotechnology Co.,,Listed
 HL,Hecla Mining,,S&P MidCap 400
+HLF,Herbalife,,Listed
 HLI,Houlihan Lokey,,S&P MidCap 400
+HLIO,Helios Technologies,,Listed
+HLIT,Harmonic,,Listed
+HLLY,Holley,,Listed
+HLMN,Hillman Solutions,,Listed
+HLN,Haleon,,Listed
 HLNE,Hamilton Lane,,S&P MidCap 400
+HLP,Hongli Group,,Listed
 HLT,Hilton Worldwide,Consumer Discretionary,S&P 500; Nasdaq-100
+HMC,Honda Motor Co.,,Listed
+HMH,HMH Holding,,Listed
+HMN,Horace Mann Educators,,Listed
+HMR,Heidmar Maritime Holdings,,Listed
+HMY,Harmony Gold Mining Company,,Listed
 HNGE,Hinge Health,,Most traded
+HNI,HNI,,Listed
+HNNA,Hennessy Advisors,,Listed
+HNRG,Hallador Energy,,Listed
+HNST,The Honest Company,,Listed
+HNVR,Hanover Bancorp,,Listed
+HOFT,Hooker Furnishings,,Listed
 HOG,Harley-Davidson,,S&P MidCap 400
+HOLO,MicroCloud Hologram,,Listed
 HOMB,Home BancShares,,S&P MidCap 400
 HON,Honeywell Technologies,Industrials,S&P 500; Nasdaq-100; Dow 30
 HONA,Honeywell Aerospace,Industrials,S&P 500; Nasdaq-100
 HOOD,Robinhood Markets,Financials,S&P 500
+HOPE,Hope Bancorp,,Listed
+HOS,Hornbeck Offshore Services,,Listed
+HOST,Host Digital,,Listed
+HOUR,Hour Loop,,Listed
+HOV,Hovnanian Enterprises,,Listed
+HOVR,New Horizon Aircraft,,Listed
+HOWL,Werewolf Therapeutics,,Listed
+HP,Helmerich & Payne,,Listed
+HPAI,Helport AI,,Listed
 HPE,Hewlett Packard Enterprise,Information Technology,S&P 500
+HPK,HighPeak Energy,,Listed
+HPP,Hudson Pacific Properties,,Listed
 HPQ,HP Inc.,Information Technology,S&P 500
+HQ,Horizon Quantum Holdings,,Listed
+HQI,HireQuest,,Listed
 HQY,HealthEquity,,S&P MidCap 400
 HR,Healthcare Realty Trust,,S&P MidCap 400
 HRB,H&R Block,,S&P MidCap 400
 HRI,Herc Holdings,,Most traded
 HRL,Hormel Foods,Consumer Staples,S&P 500
+HRMY,Harmony Biosciences Holdings,,Listed
+HROW,Harrow,,Listed
+HRTG,Heritage Insurance Holdings,,Listed
+HRTX,Heron Therapeutics,,Listed
+HRZN,Horizon Technology Finance,,Listed
+HSAI,Hesai Group,,Listed
+HSBC,HSBC Holdings,,Listed
+HSCS,HeartSciences,,Listed
+HSDT,Solana,,Listed
+HSHP,Himalaya Shipping,,Listed
 HSIC,Henry Schein,Health Care,S&P 500
+HSLV,Highlander Silver,,Listed
 HST,Host Hotels & Resorts,Real Estate,S&P 500
+HSTM,HealthStream,,Listed
 HSY,Hershey Company (The),Consumer Staples,S&P 500
+HTB,HomeTrust Bancshares,,Listed
+HTCO,High-Trend International Group,,Listed
+HTCR,HeartCore Enterprises,,Listed
 HTFL,Heartflow,,Most traded
+HTGC,Hercules Capital,,Listed
+HTH,Hilltop Holdings,,Listed
+HTHT,H World Group,,Listed
+HTLD,Heartland Express,,Listed
+HTLM,HomesToLife,,Listed
+HTO,H2O America,,Listed
+HTOO,Fusion Fuel Green,,Listed
+HTT,High Templar Tech,,Listed
+HTZ,Hertz Global Holdings,,Listed
 HUBB,Hubbell Incorporated,Industrials,S&P 500
+HUBC,HUB Cyber Security,,Listed
+HUBG,Hub Group,,Listed
 HUBS,HubSpot,,S&P MidCap 400
+HUCK,Huckleberry.ai,,Listed
+HUDI,Huadi International Group Co.,,Listed
+HUHU,HUHUTECH International Group,,Listed
+HUIZ,Huize Holding,,Listed
 HUM,Humana,Health Care,S&P 500
+HUMA,Humacyte,,Listed
+HUN,Huntsman,,Listed
+HURA,TuHURA Biosciences,,Listed
+HURC,Hurco Companies,,Listed
+HURN,Huron Consulting Group,,Listed
 HUT,Hut 8,,Most traded
+HUYA,HUYA,,Listed
+HVT,Haverty Furniture Companies,,Listed
+HWBK,Hawthorn Bancshares,,Listed
 HWC,Hancock Whitney,,S&P MidCap 400
+HWKN,Hawkins,,Listed
 HWM,Howmet Aerospace,Industrials,S&P 500
+HXHX,Haoxin Holdings,,Listed
 HXL,Hexcel,,S&P MidCap 400
+HY,Hyster-Yale,,Listed
+HYFM,Hydrofarm Holdings Group,,Listed
+HYFT,MindWalk Holdings,,Listed
+HYLN,Hyliion Holdings,,Listed
+HYMC,Hycroft Mining Holding,,Listed
+HYNE,Hoyne Bancorp,,Listed
+HYPD,Hyperion DeFi,,Listed
+HYPR,Hyperfine,,Listed
 HZN,Bright Horizon Energy,,S&P MidCap 400
+IA,Innovative Solutions and Support,,Listed
+IAG,IAMGOLD,,Listed
+IAM,Iambic Therapeutics,,Listed
+IART,Integra LifeSciences Holdings,,Listed
+IAUX,i-80 Gold,,Listed
+IBEX,IBEX,,Listed
+IBG,Innovation Beverage Group,,Listed
+IBIO,iBio,,Listed
 IBKR,Interactive Brokers,Financials,S&P 500
 IBM,IBM,Information Technology,S&P 500; Dow 30
+IBN,ICICI Bank,,Listed
 IBOC,,,S&P MidCap 400
 IBP,Installed Building Products,,Most traded
+IBRX,ImmunityBio,,Listed
+IBTA,Ibotta,,Listed
+ICCC,ImmuCell,,Listed
+ICCM,IceCure Medical,,Listed
 ICE,Intercontinental Exchange,Financials,S&P 500
+ICFI,ICF International,,Listed
+ICG,Intchains Group,,Listed
+ICHR,Ichor Holdings,,Listed
+ICLR,ICON Public Limited,,Listed
+ICMB,Investcorp Credit Management BDC,,Listed
+ICON,Icon Energy,,Listed
+ICU,SeaStar Medical Holding,,Listed
+ICUI,ICU Medical,,Listed
 IDA,IDACORP,,S&P MidCap 400
+IDAI,T Stamp,,Listed
 IDCC,InterDigital,,S&P MidCap 400
+IDN,Intellicheck,,Listed
+IDR,Idaho Strategic Resources,,Listed
+IDT,IDT,,Listed
+IDXG,Interpace Biosciences,,Listed
 IDXX,Idexx Laboratories,Health Care,S&P 500; Nasdaq-100
+IDYA,IDEAYA Biosciences,,Listed
+IE,Ivanhoe Electric,,Listed
+IEP,Icahn Enterprises,,Listed
 IESC,IES Holdings,,S&P MidCap 400
 IEX,IDEX Corporation,Industrials,S&P 500
+IFBD,Infobird Co.,,Listed
 IFF,International Flavors & Fragrances,Materials,S&P 500
+IFRX,InflaRx N.V.,,Listed
+IFS,Intercorp Financial Services,,Listed
+IGC,IGC Pharma,,Listed
+IGIC,International General Insurance Holdings,,Listed
+IH,iHuman,,Listed
+IHG,InterContinental Hotels Group,,Listed
+IHRT,iHeartMedia,,Listed
+IHS,IHS Holding,,Listed
+IHT,InnSuites Hospitality Trust,,Listed
+III,Information Services Group,,Listed
+IIIN,Insteel Industries,,Listed
+IIIV,i3 Verticals,,Listed
+IIPR,Innovative Industrial Properties,,Listed
+IKT,Inhibikase Therapeutics,,Listed
+ILAG,Intelligent Living Application Group,,Listed
 ILMN,"Illumina, Inc.",Health Care,S&P 500
+ILPT,Industrial Logistics Properties Trust,,Listed
+IMA,ImageneBio,,Listed
+IMAX,IMAX,,Listed
+IMC,IMC Rare Earths,,Listed
+IMCC,IM Cannabis,,Listed
+IMCR,Immunocore Holdings,,Listed
+IMDX,Insight Molecular Diagnostics,,Listed
+IMKTA,Ingles Markets,,Listed
+IMMP,Immutep,,Listed
+IMMR,Immersion,,Listed
+IMMX,Immix Biopharma,,Listed
+IMNM,Immunome,,Listed
+IMNN,Imunon,,Listed
+IMO,Imperial Oil,,Listed
+IMOS,ChipMOS TECHNOLOGIES,,Listed
+IMPP,Imperial Petroleum,,Listed
+IMRN,Immuron,,Listed
+IMRX,Immuneering,,Listed
+IMSR,Terrestrial Energy,,Listed
+IMTE,Integrated Media Technology,,Listed
+IMTX,Immatics N.V.,,Listed
+IMUX,Immunic,,Listed
+IMVT,Immunovant,,Listed
+IMXI,International Money Express,,Listed
+INAB,IN8bio,,Listed
+INBK,First Internet Bancorp,,Listed
+INBS,Intelligent Bio Solutions,,Listed
+INBX,Inhibrx Biosciences,,Listed
+INCR,InterCure,,Listed
 INCY,Incyte,Health Care,S&P 500
+INDB,Independent Bank,,Listed
+INDI,indie Semiconductor,,Listed
+INDO,Indonesia Energy Corporation,,Listed
+INDP,Indaptus Therapeutics,,Listed
+INEO,INNEOVA Holdings,,Listed
 INFQ,Infleqtion,,Most traded
+INFU,InfuSystem Holdings,,Listed
+INFY,Infosys,,Listed
+ING,ING Groep N.V.,,Listed
 INGM,Ingram Micro Holding,,Most traded
+INGN,Inogen,,Listed
 INGR,Ingredion,,S&P MidCap 400
+INHD,Inno Holdings,,Listed
+INIO,Innio N.V.,,Listed
+INKT,MiNK Therapeutics,,Listed
+INLF,INLIF,,Listed
+INLX,Intellinetics,,Listed
+INMB,INmune Bio,,Listed
+INMD,InMode,,Listed
+INN,Summit Hotel Properties,,Listed
+INNV,InnovAge Holding,,Listed
+INO,Inovio Pharmaceuticals,,Listed
+INOD,Innodata,,Listed
+INR,Infinity Natural Resources,,Listed
+INSE,Inspired Entertainment,,Listed
+INSG,Inseego,,Listed
 INSM,Insmed,,Most traded
+INSP,Inspire Medical Systems,,Listed
 INSW,International Seaways,,Most traded
+INTA,Intapp,,Listed
 INTC,Intel,Information Technology,S&P 500; Nasdaq-100
+INTG,The InterGroup,,Listed
+INTJ,Intelligent Group,,Listed
+INTR,Inter & Co,,Listed
+INTS,Intensity Therapeutics,,Listed
+INTT,InTest,,Listed
 INTU,Intuit,Information Technology,S&P 500; Nasdaq-100
+INTZ,Intrusion,,Listed
+INUV,Inuvo,,Listed
+INVA,Innoviva,,Listed
+INVE,INVE Technologies,,Listed
 INVH,Invitation Homes,Real Estate,S&P 500
+INVX,Innovex International,,Listed
+INVZ,Innoviz Technologies,,Listed
+IOND,Ionic Digital,,Listed
 IONQ,IonQ,,Most traded
+IONR,ioneer,,Listed
 IONS,Ionis Pharmaceuticals,,Most traded
+IOR,Income Opportunity Realty Investors,,Listed
+IOSP,Innospec,,Listed
 IOT,Samsara,,Most traded
+IOTR,iOThree,,Listed
 IOVA,Iovance Biotherapeutics,,Most traded
 IP,International Paper,Materials,S&P 500
+IPAR,Interparfums,,Listed
+IPDN,Professional Diversity Network,,Listed
 IPGP,IPG Photonics,,S&P MidCap 400
+IPHA,Innate Pharma S.A.,,Listed
+IPI,Intrepid Potash,,Listed
+IPM,Intelligent Protection Management,,Listed
+IPSC,Century Therapeutics,,Listed
+IPST,IP Strategy Holdings,,Listed
+IPW,iPower,,Listed
+IPWR,Ideal Power,,Listed
+IPX,IperionX,,Listed
+IQ,iQIYI,,Listed
+IQMX,IQM Quantum Computers Oyj,,Listed
+IQST,iQSTEL,,Listed
 IQV,IQVIA,Health Care,S&P 500
 IR,Ingersoll Rand,Industrials,S&P 500
+IRD,Opus Genetics,,Listed
+IRDM,Iridium Communications,,Listed
+IREN,IREN,,Listed
+IRIX,IRIDEX,,Listed
+IRLA,IRulya Therapeutics,,Listed
 IRM,Iron Mountain,Real Estate,S&P 500
+IRMD,IRADIMED,,Listed
 IRON,Disc Medicine,,Most traded
+IRS,IRSA Inversiones y Representaciones Sociedad Anónima,,Listed
 IRT,Independence Realty Trust,,S&P MidCap 400
 IRTC,iRhythm Holdings,,Most traded
+IRWD,Ironwood Pharmaceuticals,,Listed
+ISBA,Isabella Bank,,Listed
+ISOU,IsoEnergy,,Listed
+ISPC,iSpecimen,,Listed
+ISPR,Ispire Technology,,Listed
 ISRG,Intuitive Surgical,Health Care,S&P 500; Nasdaq-100
+ISTR,Investar Holding,,Listed
 IT,Gartner,Information Technology,S&P 500
+ITG,ITG,,Listed
+ITIC,Investors Title,,Listed
+ITOC,iTonic Holdings,,Listed
+ITP,IT Tech Packaging,,Listed
+ITRG,Integra Resources,,Listed
+ITRI,Itron,,Listed
+ITRN,Ituran Location and Control,,Listed
 ITT,ITT,,S&P MidCap 400
+ITUB,Itaú Unibanco Holding S.A.,,Listed
 ITW,Illinois Tool Works,Industrials,S&P 500
+IVA,Inventiva S.A.,,Listed
+IVDA,Iveda Solutions,,Listed
+IVF,INVO Fertility,,Listed
+IVR,Invesco Mortgage Capital,,Listed
+IVT,InvenTrust Properties,,Listed
+IVVD,Invivyd,,Listed
 IVZ,Invesco,Financials,S&P 500
+IX,ORIX,,Listed
+IXHL,Incannex Healthcare,,Listed
+IZEA,IZEA Worldwide,,Listed
+IZM,ICZOOM Group,,Listed
 J,Jacobs Solutions,Industrials,S&P 500
+JACK,Jack in the Box,,Listed
+JAGU,Jaguar Uranium,,Listed
+JAGX,Jaguar Health,,Listed
+JAKK,JAKKS Pacific,,Listed
 JAN,Janus Living,,Most traded
+JANX,Janux Therapeutics,,Listed
 JAZZ,Jazz Pharmaceuticals,,S&P MidCap 400
+JBGS,JBG SMITH Properties,,Listed
 JBHT,J.B. Hunt,Industrials,S&P 500
+JBI,Janus International Group,,Listed
+JBIO,Jade Biosciences,,Listed
 JBL,Jabil,Information Technology,S&P 500
 JBLU,JetBlue Airways,,Most traded
+JBS,JBS N.V.,,Listed
+JBSS,John B. Sanfilippo & Son,,Listed
+JBTM,JBT Marel,,Listed
+JCAP,Jefferson Capital,,Listed
 JCI,Johnson Controls,Industrials,S&P 500
+JCSE,JE Cleantech Holdings,,Listed
+JCTC,Jewett-Cameron Trading Company,,Listed
+JD,JD.com,,Listed
+JDZG,JIADE,,Listed
 JEF,Jefferies Financial Group,,S&P MidCap 400
+JELD,JELD-WEN Holding,,Listed
+JEM,707 Cayman Holdings,,Listed
+JF,J and Friends Holdings,,Listed
+JFIN,Jiayin Group,,Listed
+JFU,9F,,Listed
+JG,Aurora Mobile,,Listed
+JHS,John Hancock Income Securities Trust,,Listed
 JHX,James Hardie Industries,,S&P MidCap 400
+JILL,J.Jill,,Listed
+JJSF,J&J Snack Foods,,Listed
 JKHY,Jack Henry & Associates,Financials,S&P 500
+JKS,Jinko Holdings,,Listed
+JL,J-Long Group,,Listed
+JLHL,Julong Holding,,Listed
 JLL,Jones Lang LaSalle,,S&P MidCap 400
+JMIA,Jumia Technologies AG,,Listed
+JMKE,Jersey Mike's Subs,,Listed
+JMSB,John Marshall Bancorp,,Listed
 JNJ,Johnson & Johnson,Health Care,S&P 500; Dow 30
+JOB,GEE Group,,Listed
 JOBY,Joby Aviation,,Most traded
+JOE,The St. Joe,,Listed
+JOUT,Johnson Outdoors,,Listed
+JOYY,JOYY,,Listed
 JPM,JPMorgan Chase,Financials,S&P 500; Dow 30
+JRSH,Jerash Holdings (US),,Listed
+JRVR,James River Group Holdings,,Listed
+JSPR,Jasper Therapeutics,,Listed
+JTAI,Jet.AI,,Listed
+JUNS,Jupiter Neurosciences,,Listed
+JVA,Coffee Holding Co.,,Listed
+JWEL,Jowell Global,,Listed
+JXG,JX Luxventure Group,,Listed
 JXN,Jackson Financial,,Most traded
+JYD,Jayud Global Logistics,,Listed
+JYNT,The Joint,,Listed
+JZ,Jianzhi Education Technology Group Company,,Listed
+JZXN,Jiuzi Holdings,,Listed
+KAI,Kadant,,Listed
+KALA,KALA BIO,,Listed
+KALU,Kaiser Aluminum,,Listed
+KAPA,Kairos Pharma,,Listed
+KARD,Kardigan,,Listed
+KARO,Karooooo,,Listed
+KB,KB Financial Group,,Listed
+KBDC,Kayne Anderson BDC,,Listed
 KBH,KB Home,,S&P MidCap 400
 KBR,KBR,,Most traded
+KBSX,FST,,Listed
+KC,Kingsoft Cloud Holdings,,Listed
 KD,Kyndryl Holdings,,S&P MidCap 400
+KDK,Kodiak AI,,Listed
 KDP,Keurig Dr Pepper,Consumer Staples,S&P 500; Nasdaq-100
+KE,Kimball Electronics,,Listed
+KEEL,Keel Infrastructure,,Listed
+KELYA,Kelly Services,,Listed
+KEP,Korea Electric Power,,Listed
+KEQU,Kewaunee Scientific,,Listed
 KEX,Kirby,,S&P MidCap 400
 KEY,KeyCorp,Financials,S&P 500
 KEYS,Keysight Technologies,Information Technology,S&P 500
+KFFB,Kentucky First Federal Bancorp,,Listed
+KFRC,Kforce,,Listed
+KFY,Korn Ferry,,Listed
+KG,Kestrel Group,,Listed
+KGC,Kinross Gold,,Listed
+KGEI,Kolibri Global Energy,,Listed
 KGS,Kodiak Gas Services,,Most traded
 KHC,Kraft Heinz,Consumer Staples,S&P 500
+KIDS,OrthoPediatrics,,Listed
+KIDZ,KIDZ AI,,Listed
 KIM,Kimco Realty,Real Estate,S&P 500
+KINS,Kingstone Companies,,Listed
+KITT,Nauticus Robotics,,Listed
 KKR,KKR & Co.,Financials,S&P 500
 KLAC,KLA Corporation,Information Technology,S&P 500; Nasdaq-100
+KLAR,Klarna Group,,Listed
+KLC,KinderCare Learning Companies,,Listed
+KLIC,Kulicke and Soffa Industries,,Listed
+KLRA,Kailera Therapeutics,,Listed
+KLRS,Kalaris Therapeutics,,Listed
+KLTR,Kaltura,,Listed
+KLXE,KLX Energy Services Holdings,,Listed
 KMB,Kimberly-Clark,Consumer Staples,S&P 500; Nasdaq-100
+KMDA,Kamada,,Listed
 KMI,Kinder Morgan,Energy,S&P 500
+KMPR,Kemper,,Listed
+KMRK,K-TECH Solutions Company,,Listed
+KMT,Kennametal,,Listed
+KMTS,Kestra Medical Technologies,,Listed
 KMX,CarMax,,Most traded
+KN,Knowles,,Listed
+KNDI,Kandi Technologies Group,,Listed
 KNF,Knife River,,S&P MidCap 400
+KNOP,KNOT Offshore Partners LP,,Listed
 KNSA,Kiniksa Pharmaceuticals International,,Most traded
 KNSL,Kinsale Capital Group,,S&P MidCap 400
 KNTK,Kinetik Holdings,,Most traded
 KNX,Knight-Swift Transportation Holdings,,S&P MidCap 400
 KO,Coca-Cola Company (The),Consumer Staples,S&P 500; Dow 30
 KOD,Kodiak Sciences,,Most traded
+KODK,Eastman Kodak,,Listed
+KOP,Koppers Holdings,,Listed
+KOPN,Kopin,,Listed
+KOS,Kosmos Energy,,Listed
+KOSS,Koss,,Listed
+KPLT,Katapult Holdings,,Listed
+KPRX,Kiora Pharmaceuticals,,Listed
 KR,Kroger,Consumer Staples,S&P 500
 KRC,Kilroy Realty,,S&P MidCap 400
+KREF,KKR Real Estate Finance Trust,,Listed
 KRG,Kite Realty Group Trust,,S&P MidCap 400
+KRKR,36Kr Holdings,,Listed
+KRMD,KORU Medical Systems,,Listed
 KRMN,Karman Holdings,,Most traded
+KRNT,Kornit Digital,,Listed
+KRNY,Kearny Financial,,Listed
+KRO,Kronos Worldwide,,Listed
+KROS,Keros Therapeutics,,Listed
+KRP,"Kimbell Royalty Partners, LP",,Listed
+KRRO,Korro Bio,,Listed
+KRSA,Korsana Biosciences,,Listed
+KRT,Karat Packaging,,Listed
+KRUS,Kura Sushi USA,,Listed
 KRYS,Krystal Biotech,,S&P MidCap 400
+KSCP,Knightscope,,Listed
+KSPI,Joint Stock Company Kaspi.kz,,Listed
 KSS,Kohl's,,Most traded
+KT,KT,,Listed
+KTB,Kontoor Brands,,Listed
+KTCC,Key Tronic,,Listed
 KTOS,Kratos Defense & Security Solutions,,S&P MidCap 400
+KTTA,Pasithea Therapeutics,,Listed
+KULR,KULR Technology Group,,Listed
+KURA,Kura Oncology,,Listed
+KUST,Kustom Entertainment,,Listed
+KVHI,KVH Industries,,Listed
 KVYO,Klaviyo,,Most traded
+KWR,Quaker Chemical,,Listed
+KWY,Kingsway,,Listed
+KXIN,Kaixin Holdings,,Listed
+KYIV,Kyivstar Group,,Listed
 KYMR,Kymera Therapeutics,,Most traded
+KYNB,Kyntra Bio,,Listed
+KYTX,Kyverna Therapeutics,,Listed
+KZIA,Kazia Therapeutics,,Listed
 L,Loews Corporation,Financials,S&P 500
+LABT,Lakewood-Amedex Biotherapeutics,,Listed
+LAC,Lithium Americas,,Listed
 LAD,Lithia Motors,,S&P MidCap 400
+LADR,Ladder Capital,,Listed
+LAES,SEALSQ,,Listed
+LAKE,Lakeland Industries,,Listed
 LAMR,Lamar Advertising,,S&P MidCap 400
+LAND,Gladstone Land,,Listed
+LANV,Lanvin Group Holdings,,Listed
+LAR,Lithium Argentina AG,,Listed
+LARK,Landmark Bancorp,,Listed
+LASE,LASE,,Listed
+LASR,nLIGHT,,Listed
+LAUR,Laureate Education,,Listed
+LAW,CS Disco,,Listed
+LAZ,Lazard,,Listed
+LB,LandBridge,,Listed
+LBGJ,Li Bang International Corporation,,Listed
+LBRT,Liberty Energy,,Listed
+LBRX,LB Pharmaceuticals,,Listed
+LBTYA,Liberty Global,,Listed
+LCFY,Locafy,,Listed
+LCID,Lucid Group,,Listed
+LCII,LCI Industries,,Listed
+LCLN,Lincoln International,,Listed
+LCNB,LCNB,,Listed
+LCTX,Lineage Cell Therapeutics,,Listed
+LCU,Lion Copper,,Listed
+LCUT,Lifetime Brands,,Listed
+LDI,loanDepot,,Listed
 LDOS,Leidos,Industrials,S&P 500
+LE,Lands' End,,Listed
 LEA,Lear,,S&P MidCap 400
 LECO,Lincoln Electric Holdings,,S&P MidCap 400
+LEDS,SemiLEDs,,Listed
+LEE,Lee Enterprises,,Listed
+LEGH,Legacy Housing,,Listed
+LEGN,Legend Biotech,,Listed
 LEN,Lennar,Consumer Discretionary,S&P 500
+LENZ,LENZ Therapeutics,,Listed
 LEU,Centrus Energy,,Most traded
 LEVI,Levi Strauss & Co.,,Most traded
+LEXX,Lexaria Bioscience,,Listed
+LFCR,Lifecore Biomedical,,Listed
+LFMD,LifeMD,,Listed
+LFS,Leifras Co.,,Listed
 LFST,LifeStance Health Group,,Most traded
+LFT,Lument Finance Trust,,Listed
+LFTO,Liftoff Mobile,,Listed
 LFUS,Littelfuse,,S&P MidCap 400
+LFVN,LifeVantage,,Listed
+LFWD,Lifeward,,Listed
+LGCL,Lucas GC,,Listed
+LGCY,Legacy Education,,Listed
+LGHL,Lion Group Holding,,Listed
+LGIH,LGI Homes,,Listed
+LGL,The LGL Group,,Listed
+LGN,Legence,,Listed
 LGND,Ligand Pharmaceuticals,,Most traded
+LGO,Largo,,Listed
+LGPS,LogProstyle,,Listed
+LGVN,Longeveron,,Listed
 LH,Labcorp,Health Care,S&P 500
+LHAI,Linkhome Holdings,,Listed
+LHSW,Lianhe Sowell International Group,,Listed
 LHX,L3Harris,Industrials,S&P 500
+LI,Li Auto,,Listed
+LICN,Lichen International,,Listed
+LIDR,AEye,,Listed
+LIEN,Chicago Atlantic BDC,,Listed
+LIF,Life360,,Listed
 LIFE,Ethos Technologies,,Most traded
 LII,Lennox International,Industrials,S&P 500
+LILAK,Liberty Latin America,,Listed
+LIME,Neutron Holdings,,Listed
+LIMN,Liminatus Pharma,,Listed
 LIN,Linde plc,Materials,S&P 500; Nasdaq-100
+LINC,Lincoln Educational Services,,Listed
 LIND,Lindblad Expeditions Holdings,,Most traded
+LINE,Lineage,,Listed
+LINK,Interlink Electronics,,Listed
+LION,Lionsgate Studios,,Listed
+LIQT,LiqTech International,,Listed
+LITB,LightInTheBox Holding Co.,,Listed
 LITE,Lumentum,Information Technology,S&P 500; Nasdaq-100
+LITS,Lite Strategy,,Listed
+LIVE,Live Ventures,,Listed
 LIVN,LivaNova,,S&P MidCap 400
+LKFN,Lakeland Financial,,Listed
+LKFT,Lakefront Biotherapeutics NV,,Listed
 LKQ,LKQ,,Most traded
 LLY,Lilly (Eli),Health Care,S&P 500
+LLYVK,Liberty Live Holdings,,Listed
+LMAT,LeMaitre Vascular,,Listed
+LMB,Limbach Holdings,,Listed
+LMND,Lemonade,,Listed
+LMNR,Limoneira,,Listed
+LMRI,Lumexa Imaging Holdings,,Listed
 LMT,Lockheed Martin,Industrials,S&P 500
 LNC,Lincoln National,,Most traded
 LNG,Cheniere Energy,Energy,S&P 500
+LNKS,Linkers Industries,,Listed
+LNN,Lindsay,,Listed
+LNSR,LENSAR,,Listed
 LNT,Alliant Energy,Utilities,S&P 500
 LNTH,Lantheus Holdings,,S&P MidCap 400
+LNZA,LanzaTech Global,,Listed
+LOAN,Manhattan Bridge Capital,,Listed
 LOAR,Loar Holdings,,Most traded
+LOB,Live Oak Bancshares,,Listed
+LOBO,Lobo Technologies,,Listed
+LOCL,Local Bounti,,Listed
+LOCO,El Pollo Loco Holdings,,Listed
+LODE,Comstock,,Listed
 LOGI,Logitech International S.A.,,Most traded
+LOMA,Loma Negra Compañía Industrial Argentina Sociedad Anónima,,Listed
+LONA,LeonaBio,,Listed
+LOOP,Loop Industries,,Listed
 LOPE,Grand Canyon Education,,S&P MidCap 400
+LOT,Lotus Technology,,Listed
+LOVE,The Lovesac,,Listed
 LOW,Lowe's,Consumer Discretionary,S&P 500
+LPA,Logistic Properties of the Americas,,Listed
+LPCN,Lipocine,,Listed
+LPG,Dorian LPG,,Listed
+LPL,LG Display Co.,,Listed
 LPLA,LPL Financial Holdings,,Most traded
+LPTH,LightPath Technologies,,Listed
 LPX,Louisiana-Pacific,,S&P MidCap 400
 LQDA,Liquidia,,Most traded
+LQDT,Liquidity Services,,Listed
 LRCX,Lam Research,Information Technology,S&P 500; Nasdaq-100
+LRE,Lead Real Estate Co.,,Listed
+LRMR,Larimar Therapeutics,,Listed
 LRN,Stride,,Most traded
+LSAK,Lesaka Technologies,,Listed
+LSBK,Lake Shore Bancorp,,Listed
 LSCC,Lattice Semiconductor,,S&P MidCap 400
+LSE,Leishen Energy Holding Co.,,Listed
+LSF,Laird Superfood,,Listed
+LSPD,Lightspeed Commerce,,Listed
+LSTA,Lisata Therapeutics,,Listed
 LSTR,Landstar System,,S&P MidCap 400
+LTBR,Lightbridge,,Listed
+LTC,LTC Properties,,Listed
+LTGO,Latigo Biotherapeutics,,Listed
 LTH,Life Time Group Holdings,,S&P MidCap 400
+LTM,LATAM Airlines Group S.A.,,Listed
+LTRN,Lantern Pharma,,Listed
+LTRX,Lantronix,,Listed
+LU,Lufax Holding,,Listed
+LUCD,Lucid Diagnostics,,Listed
+LUCK,Lucky Strike Entertainment,,Listed
+LUCY,Lucyd,,Listed
+LUD,Luda Technology Group,,Listed
 LULU,Lululemon Athletica,Consumer Discretionary,S&P 500
 LUMN,Lumen Technologies,,Most traded
+LUNG,Pulmonx,,Listed
 LUNR,Intuitive Machines,,Most traded
 LUV,Southwest Airlines,Industrials,S&P 500
+LUXE,LuxExperience B.V.,,Listed
+LVLU,Lulu's Fashion Lounge Holdings,,Listed
+LVO,LiveOne,,Listed
 LVS,Las Vegas Sands,Consumer Discretionary,S&P 500
+LVWR,LiveWire Group,,Listed
 LW,Lamb Weston Holdings,,Most traded
+LWAY,Lifeway Foods,,Listed
+LWLG,Lightwave Logic,,Listed
+LX,LexinFintech Holdings,,Listed
+LXEH,Lixiang Education Holding Co.,,Listed
+LXEO,Lexeo Therapeutics,,Listed
+LXRX,Lexicon Pharmaceuticals,,Listed
+LXU,LSB Industries,,Listed
 LYB,LyondellBasell,Materials,S&P 500
+LYCA,Lycia Therapeutics,,Listed
+LYEL,Lyell Immunopharma,,Listed
 LYFT,Lyft,,Most traded
+LYG,Lloyds Banking Group,,Listed
+LYNX,Lyntris,,Listed
+LYTS,LSI Industries,,Listed
 LYV,Live Nation Entertainment,Communication Services,S&P 500
+LZ,LegalZoom.com,,Listed
+LZB,La-Z-Boy,,Listed
+LZM,Lifezone Metals,,Listed
+LZMH,LZ Technology Holdings,,Listed
 M,Macy's,,S&P MidCap 400
 MA,Mastercard,Financials,S&P 500
 MAA,Mid-America Apartment Communities,Real Estate,S&P 500
+MAAS,Maase,,Listed
 MAC,The Macerich,,Most traded
+MAGN,Magnera,,Listed
+MAIA,MAIA Biotechnology,,Listed
+MAIN,Main Street Capital,,Listed
 MAIR,Madison Air Solutions,,Most traded
-MANE,Veradermics,,Most traded
+MAKO,Mako Mining,,Listed
+MAMA,Mama's Creations,,Listed
+MAMO,Massimo Group,,Listed
+MAN,ManpowerGroup,,Listed
+MANE,,,Most traded
 MANH,Manhattan Associates,,S&P MidCap 400
+MANU,Manchester,,Listed
 MAR,Marriott International,Consumer Discretionary,S&P 500; Nasdaq-100
 MARA,MARA Holdings,,Most traded
+MARPS,Marine Petroleum Trust,,Listed
 MAS,Masco,Industrials,S&P 500
+MASK,3 E Network Technology Group,,Listed
+MASS,908 Devices,,Listed
 MAT,Mattel,,S&P MidCap 400
+MATH,Metalpha Technology Holding,,Listed
+MATV,Mativ Holdings,,Listed
+MATW,Matthews International,,Listed
+MATX,Matson,,Listed
+MAX,MediaAlpha,,Listed
+MAYS,J.W. Mays,,Listed
+MAZE,Maze Therapeutics,,Listed
+MB,MasterBeef Group,,Listed
+MBAI,MBody AI,,Listed
+MBBC,Marathon Bancorp,,Listed
+MBC,MasterBrand,,Listed
 MBGL,Mobility Global,,Most traded
+MBI,MBIA,,Listed
+MBIN,Merchants Bancorp,,Listed
+MBIO,Mustang Bio,,Listed
+MBLY,Mobileye Global,,Listed
+MBOT,Microbot Medical,,Listed
+MBRX,Moleculin Biotech,,Listed
+MBUU,Malibu Boats,,Listed
+MBWM,Mercantile Bank,,Listed
+MBX,MBX Biosciences,,Listed
+MC,Moelis &,,Listed
+MCB,Metropolitan Bank Holding,,Listed
+MCBS,MetroCity Bankshares,,Listed
 MCD,McDonald's,Consumer Discretionary,S&P 500; Dow 30
+MCFT,MasterCraft Boat Holdings,,Listed
+MCHB,Mechanics Bancorp,,Listed
 MCHP,Microchip Technology,Information Technology,S&P 500
+MCHX,Marchex,,Listed
 MCK,McKesson,Health Care,S&P 500
 MCO,Moody's Corporation,Financials,S&P 500
+MCRB,Seres Therapeutics,,Listed
+MCRI,Monarch Casino & Resort,,Listed
+MCRP,Micropolis AI Robotics,,Listed
+MCS,The Marcus,,Listed
+MD,Pediatrix Medical Group,,Listed
+MDA,MDA Space,,Listed
+MDAI,Spectral AI,,Listed
 MDB,MongoDB,,Most traded
+MDBH,"MDB Capital Holdings, LLC",,Listed
+MDCX,Medicus Pharma,,Listed
 MDGL,Madrigal Pharmaceuticals,,Most traded
+MDIA,MediaCo Holding,,Listed
 MDLN,Medline,,Nasdaq-100
 MDLZ,Mondelez International,Consumer Staples,S&P 500; Nasdaq-100
+MDRN,Modern Mining Technology,,Listed
+MDRR,Medalist Diversified,,Listed
 MDT,Medtronic,Health Care,S&P 500
+MDU,MDU Resources Group,,Listed
+MDWD,MediWound,,Listed
+MDXG,MiMedx Group,,Listed
+MDXH,MDxHealth SA,,Listed
+MEC,Mayville Engineering Company,,Listed
+MED,Medifast,,Listed
 MEDP,Medpace Holdings,,S&P MidCap 400
+MEDS,DataMEDS AI,,Listed
+MEGL,Magic Empire Global,,Listed
+MEI,Methode Electronics,,Listed
 MELI,MercadoLibre,,Nasdaq-100
+MENS,Jyong Biotech,,Listed
+MEOH,Methanex,,Listed
+MESO,Mesoblast,,Listed
 MET,MetLife,Financials,S&P 500
 META,Meta Platforms,Communication Services,S&P 500; Nasdaq-100
+METC,Ramaco Resources,,Listed
+MF,MindForge,,Listed
+MFA,MFA Financial,,Listed
+MFC,Manulife Financial,,Listed
+MFG,Mizuho Financial Group,,Listed
+MFI,mF International,,Listed
+MFIC,MidCap Financial Investment,,Listed
+MFIN,Medallion Financial,,Listed
+MFP,Midera Food Processing,,Listed
+MG,Mistras Group,,Listed
+MGA,Magna International,,Listed
+MGEE,MGE Energy,,Listed
+MGIH,Millennium Group International Holdings,,Listed
+MGLD,The Marygold Companies,,Listed
 MGM,MGM Resorts,Consumer Discretionary,S&P 500
+MGN,Megan Holdings,,Listed
 MGNI,Magnite,,Most traded
+MGNX,MacroGenics,,Listed
+MGRC,McGrath RentCorp,,Listed
+MGRT,Mega Fortune Company,,Listed
+MGRX,Mangoceuticals,,Listed
+MGTX,MeiraGTx Holdings,,Listed
+MGX,Metagenomi Therapeutics,,Listed
 MGY,Magnolia Oil & Gas,,Most traded
+MGYR,Magyar Bancorp,,Listed
+MH,McGraw Hill,,Listed
+MHH,Mastech Digital,,Listed
 MHK,Mohawk Industries,,Most traded
+MHO,M/I Homes,,Listed
+MI,NFT,,Listed
+MIAX,Miami International Holdings,,Listed
+MICC,The Magnum Ice Cream Company N.V.,,Listed
 MIDD,The Middleby,,S&P MidCap 400
+MIND,MIND Technology,,Listed
+MINE,Mayfair Gold,,Listed
 MIR,Mirion Technologies,,Most traded
+MIRA,MIRA Pharmaceuticals,,Listed
 MIRM,Mirum Pharmaceuticals,,Most traded
+MIST,Milestone Pharmaceuticals,,Listed
+MITK,Mitek Systems,,Listed
+MITQ,Moving iMage Technologies,,Listed
+MITT,TPG Mortgage Investment Trust,,Listed
 MKC,McCormick & Company,Consumer Staples,S&P 500
+MKDW,MKDWELL Tech,,Listed
 MKL,Markel Group,,Most traded
 MKSI,MKS,,S&P MidCap 400
+MKTW,MarketWise,,Listed
 MKTX,MarketAxess Holdings,,Most traded
+MKZR,MacKenzie Realty Capital,,Listed
+MLAB,Mesa Laboratories,,Listed
+MLCI,Mount Logan Capital,,Listed
+MLCO,Melco Resorts & Entertainment,,Listed
+MLGO,MicroAlgo,,Listed
 MLI,Mueller Industries,,S&P MidCap 400
+MLKN,MillerKnoll,,Listed
 MLM,Martin Marietta Materials,Materials,S&P 500
+MLP,Maui Land & Pineapple Company,,Listed
+MLR,Miller Industries,,Listed
+MLSS,Milestone Scientific,,Listed
+MLTX,MoonLake Immunotherapeutics,,Listed
+MLYS,Mineralys Therapeutics,,Listed
+MMA,Mixed Martial Arts Group,,Listed
 MMED,MiniMed Group,,Most traded
+MMI,Marcus & Millichap,,Listed
+MMLP,Martin Midstream Partners,,Listed
 MMM,3M,Industrials,S&P 500; Dow 30
 MMS,Maximus,,S&P MidCap 400
+MMSI,Merit Medical Systems,,Listed
+MMYT,MakeMyTrip,,Listed
+MNDO,MIND C.T.I.,,Listed
+MNDR,Mobile-health Network Solutions,,Listed
+MNDY,monday.com,,Listed
+MNKD,MannKind,,Listed
+MNOV,MediciNova,,Listed
+MNPR,Monopar Therapeutics,,Listed
+MNR,Mach Natural Resources LP,,Listed
+MNRO,Monro,,Listed
+MNSB,MainStreet Bancshares,,Listed
+MNSO,MINISO Group Holding,,Listed
 MNST,Monster Beverage,Consumer Staples,S&P 500; Nasdaq-100
+MNTK,Montauk Renewables,,Listed
+MNTN,MNTN,,Listed
+MNTS,Momentus,,Listed
+MNY,MoneyHero,,Listed
 MO,Altria,Consumer Staples,S&P 500
+MOB,Mobilicom,,Listed
+MOBI,Mobia Medical,,Listed
+MOBX,Mobix Labs,,Listed
 MOD,Modexus Solutions,,Most traded
+MODD,Modular Medical,,Listed
 MOG-A,Moog,,S&P MidCap 400
+MOGU,MOGU,,Listed
 MOH,Molina Healthcare,,S&P MidCap 400
+MOLN,Molecular Partners AG,,Listed
+MOMO,Hello Group,,Listed
 MORN,Morningstar,,S&P MidCap 400
 MOS,The Mosaic,,Most traded
+MOV,Movado Group,,Listed
+MOVE,Corvex,,Listed
 MP,MP Materials,,S&P MidCap 400
+MPAA,Motorcar Parts of America,,Listed
+MPB,Mid Penn Bancorp,,Listed
 MPC,Marathon Petroleum,Energy,S&P 500
+MPLT,MapLight Therapeutics,,Listed
 MPLX,MPLX LP,,Most traded
+MPT,Medical Properties Trust,,Listed
+MPTI,M-tron Industries,,Listed
+MPU,Mega Matrix,,Listed
 MPWR,Monolithic Power Systems,Information Technology,S&P 500; Nasdaq-100
+MQ,Marqeta,,Listed
+MRAM,Everspin Technologies,,Listed
+MRBK,Meridian,,Listed
+MRCY,Mercury Systems,,Listed
+MRDN,Meridian Holdings,,Listed
+MREO,Mereo BioPharma Group,,Listed
 MRK,Merck & Co.,Health Care,S&P 500; Dow 30
+MRKR,Marker Therapeutics,,Listed
+MRLN,Merlin,,Listed
+MRM,MEDIROM Healthcare Technologies,,Listed
 MRNA,Moderna,Health Care,S&P 500; Nasdaq-100
+MRNO,Murano Global Investments,,Listed
+MRP,Millrose Properties,,Listed
 MRSH,Marsh McLennan,Financials,S&P 500
+MRT,Marti Technologies,,Listed
+MRTN,Marten Transport,,Listed
+MRVI,Maravai LifeSciences Holdings,,Listed
 MRVL,Marvell Technology,Information Technology,S&P 500; Nasdaq-100
+MRX,Marex Group,,Listed
 MS,Morgan Stanley,Financials,S&P 500
 MSA,MSA Safety,,S&P MidCap 400
+MSAI,MultiSensor AI Holdings,,Listed
+MSBI,Midland States Bancorp,,Listed
+MSC,Studio City International Holdings,,Listed
 MSCI,MSCI,Financials,S&P 500
+MSEX,Middlesex Water,,Listed
 MSFT,Microsoft,Information Technology,S&P 500; Nasdaq-100; Dow 30
+MSGE,Madison Square Garden Entertainment,,Listed
 MSGK,MSG Knickerbockers,,Most traded
+MSGM,Motorsport Games,,Listed
 MSGR,MSG Rangers,,Most traded
 MSI,Motorola Solutions,Information Technology,S&P 500
+MSLE,Satellos Bioscience,,Listed
 MSM,MSC Industrial Direct Co.,,S&P MidCap 400
+MSN,Emerson Radio,,Listed
+MSS,Maison Solutions,,Listed
 MSTR,Strategy,,Nasdaq-100
+MT,ArcelorMittal S.A.,,Listed
+MTA,Metalla Royalty & Streaming,,Listed
 MTB,M&T Bank,Financials,S&P 500
-MTCH,Match Group,,Most traded
+MTC,MMTec,,Listed
+MTCH,,,Most traded
 MTD,Mettler Toledo,Health Care,S&P 500
 MTDR,Matador Resources,,S&P MidCap 400
+MTEK,Maris-Tech,,Listed
+MTEN,Mingteng International Corporation,,Listed
+MTEX,Mannatech,,Listed
 MTG,MGIC Investment,,S&P MidCap 400
+MTH,Meritage Homes,,Listed
+MTLS,Materialise NV,,Listed
 MTN,Vail Resorts,,S&P MidCap 400
+MTNB,Matinas BioPharma Holdings,,Listed
+MTR,Mesa Royalty Trust,,Listed
+MTRI,Mentari Therapeutics,,Listed
+MTRN,Materion,,Listed
+MTRX,Matrix Service,,Listed
 MTSI,MACOM Technology Solutions Holdings,,S&P MidCap 400
+MTUS,Metallus,,Listed
+MTVA,MetaVia,,Listed
+MTW,The Manitowoc Company,,Listed
+MTX,Minerals Technologies,,Listed
 MTZ,MasTec,,S&P MidCap 400
 MU,Micron Technology,Information Technology,S&P 500; Nasdaq-100
+MUFG,Mitsubishi UFJ Financial Group,,Listed
 MUR,Murphy Oil,,S&P MidCap 400
 MUSA,Murphy USA,,S&P MidCap 400
+MUX,McEwen,,Listed
+MVBF,MVB Financial,,Listed
+MVIS,MicroVision,,Listed
+MVST,Microvast Holdings,,Listed
+MWA,Mueller Water Products,,Listed
+MWC,Micware Co.,,Listed
+MWH,SOLV Energy,,Listed
+MWYN,Marwynn Holdings,,Listed
+MX,Magnachip Semiconductor,,Listed
+MXCT,MaxCyte,,Listed
 MXL,MaxLinear,,Most traded
+MYE,Myers Industries,,Listed
+MYFW,First Western Financial,,Listed
+MYGN,Myriad Genetics,,Listed
+MYND,Mynd.ai,,Listed
+MYO,Myomo,,Listed
+MYPS,PLAYSTUDIOS,,Listed
 MYRG,MYR Group,,Most traded
+MYSE,Myseum.AI,,Listed
+MYSZ,My Size,,Listed
 MZTI,The Marzetti,,S&P MidCap 400
+NA,Nano Labs,,Listed
+NAAS,NaaS Technology,,Listed
+NABL,N-able,,Listed
+NACB,National Capital Bancorp,,Listed
+NAGE,Niagen Bioscience,,Listed
+NAII,Natural Alternatives International,,Listed
+NAK,Northern Dynasty Minerals,,Listed
+NAKA,Nakamoto,,Listed
+NAMI,Jinxin Technology Holding,,Listed
+NAMM,Namib Minerals,,Listed
+NAMS,NewAmsterdam Pharma Company N.V.,,Listed
+NANO,Forge Nano Holdings,,Listed
+NARA,Narragansett Bancorp,,Listed
+NAT,Nordic American Tankers,,Listed
+NATL,NCR Atleos,,Listed
+NATR,Nature's Sunshine Products,,Listed
+NAUT,Nautilus Biotechnology,,Listed
+NAVI,Navient Holdings,,Listed
 NAVN,Navan,,Most traded
-NBIS,Nebius Group,,Nasdaq-100
+NB,NioCorp Developments,,Listed
+NBBK,NB Bancorp,,Listed
+NBHC,National Bank Holdings,,Listed
+NBIS,,,Nasdaq-100
 NBIX,Neurocrine Biosciences,,S&P MidCap 400
+NBN,Northeast Bank,,Listed
+NBP,NovaBridge Biosciences,,Listed
+NBR,Nabors Industries,,Listed
+NBTB,NBT Bancorp,,Listed
+NBTX,Nanobiotix S.A.,,Listed
+NC,NACCO Industries,,Listed
+NCDL,Nuveen Churchill Direct Lending,,Listed
+NCEL,NewcelX,,Listed
+NCEW,New Century Logistics (BVI),,Listed
+NCI,Neo-Concept International Group Holdings,,Listed
 NCLH,Norwegian Cruise Line Holdings,Consumer Discretionary,S&P 500
+NCMI,National CineMedia,,Listed
+NCNA,NuCana,,Listed
+NCNO,nCino,,Listed
+NCPL,Netcapital,,Listed
+NCRA,Nocera,,Listed
+NCT,Intercont (Cayman),,Listed
+NCTY,The9,,Listed
 NDAQ,"Nasdaq, Inc.",Financials,S&P 500
+NDLS,Noodles &,,Listed
+NDRA,ENDRA Life Sciences,,Listed
 NDSN,Nordson Corporation,Industrials,S&P 500
+NE,Noble Corporation,,Listed
+NECB,Northeast Community Bancorp,,Listed
 NEE,NextEra Energy,Utilities,S&P 500
+NEGG,Newegg Commerce,,Listed
 NEM,Newmont,Materials,S&P 500
+NEN,New England Realty Associates Limited Partnership,,Listed
+NEO,NeoGenomics,,Listed
+NEOG,Neogen,,Listed
+NEON,Neonode,,Listed
+NEOV,NeoVolta,,Listed
+NEPH,Nephros,,Listed
+NERV,Minerva Neurosciences,,Listed
+NESR,National Energy Services Reunited,,Listed
 NET,Cloudflare,,Most traded
 NEU,NewMarket,,S&P MidCap 400
+NEUP,Neuphoria Therapeutics,,Listed
+NEWP,New Pacific Metals,,Listed
+NEWT,NewtekOne,,Listed
+NEXA,Nexa Resources S.A.,,Listed
+NEXM,NexMetals Mining,,Listed
+NEXN,Nexxen International,,Listed
+NEXR,Nexera Technologies,,Listed
+NEXT,NextDecade,,Listed
+NFE,New Fortress Energy,,Listed
 NFG,National Fuel Gas,,S&P MidCap 400
+NFGC,New Found Gold,,Listed
 NFLX,Netflix,Communication Services,S&P 500; Nasdaq-100
+NG,NovaGold,,Listed
+NGEN,NervGen Pharma,,Listed
+NGG,National Grid,,Listed
+NGNE,Neurogene,,Listed
+NGS,Natural Gas Services Group,,Listed
+NGVC,Natural Grocers by Vitamin Cottage,,Listed
+NGVT,Ingevity,,Listed
+NHC,National HealthCare,,Listed
+NHI,National Health Investors,,Listed
+NHP,National Healthcare Properties,,Listed
+NHTC,Natural Health Trends,,Listed
 NI,NiSource,Utilities,S&P 500
+NIC,Nicolet Bankshares,,Listed
+NICE,NICE,,Listed
+NICM,Nicola Mining,,Listed
+NIKI,Niki BioSolutions,,Listed
+NINE,Nine Energy Service,,Listed
+NIO,NIO,,Listed
+NIPG,NIP Group,,Listed
+NIQ,NIQ Global Intelligence,,Listed
+NIU,Niu Technologies,,Listed
+NIVF,NewGen Global,,Listed
+NIXX,Nixxy,,Listed
 NJR,New Jersey Resources,,S&P MidCap 400
 NKE,"Nike, Inc.",Consumer Discretionary,S&P 500; Dow 30
+NKLR,Terra Innovatum Global N.V.,,Listed
+NKSH,National Bankshares,,Listed
+NKTR,Nektar Therapeutics,,Listed
+NKTX,Nkarta,,Listed
+NLOP,Net Lease Office Properties,,Listed
+NLST,Netlist,,Listed
 NLY,Annaly Capital Management,,S&P MidCap 400
+NMAD,NOMAD Power Solutions,,Listed
+NMAX,Newsmax,,Listed
+NMFC,New Mountain Finance,,Listed
+NMG,Nouveau Monde Graphite,,Listed
+NMIH,NMI Holdings,,Listed
+NMM,Navios Maritime Partners,,Listed
+NMR,Nomura Holdings,,Listed
+NMRA,Neumora Therapeutics,,Listed
+NMRK,Newmark Group,,Listed
+NMTC,NeuroOne Medical Technologies,,Listed
+NN,NextNav,,Listed
+NNBR,NN,,Listed
+NNDM,Nano Dimension,,Listed
+NNE,NANO Nuclear Energy,,Listed
+NNI,Nelnet,,Listed
 NNN,NNN REIT,,S&P MidCap 400
+NNNN,Anbio Biotechnology,,Listed
+NNOX,Nano-X Imaging,,Listed
+NNVC,NanoViricides,,Listed
+NOA,North American Construction Group,,Listed
+NOAH,Noah Holdings,,Listed
 NOC,Northrop Grumman,Industrials,S&P 500
+NODK,NI Holdings,,Listed
+NOG,Northern Oil and Gas,,Listed
+NOK,Nokia Oyj,,Listed
+NOMA,Nomadar,,Listed
+NOMD,Nomad Foods,,Listed
+NORD,Nordicus Partners,,Listed
 NOV,NOV,,S&P MidCap 400
 NOVT,Novanta,,S&P MidCap 400
 NOW,ServiceNow,Information Technology,S&P 500
+NP,Neptune Insurance Holdings,,Listed
+NPB,Northpointe Bancshares,,Listed
+NPCE,NeuroPace,,Listed
+NPK,National Presto Industries,,Listed
+NPKI,NPK International,,Listed
+NPO,Enpro,,Listed
+NPT,Texxon Holding,,Listed
+NPWR,NET Power,,Listed
+NRC,NRC Health,,Listed
+NRDS,NerdWallet,,Listed
+NRDY,Nerdy,,Listed
+NREF,NexPoint Real Estate Finance,,Listed
 NRG,NRG Energy,Utilities,S&P 500
+NRGV,Energy Vault Holdings,,Listed
+NRIM,Northrim BanCorp,,Listed
+NRIX,Nurix Therapeutics,,Listed
+NRSN,NeuroSense Therapeutics,,Listed
+NRT,North European Oil Royalty Trust,,Listed
+NRXP,NRx Pharmaceuticals,,Listed
+NRXS,NeurAxis,,Listed
 NSC,Norfolk Southern,Industrials,S&P 500
 NSIT,Insight Enterprises,,Most traded
+NSLR,Neostellar Capital,,Listed
+NSP,Insperity,,Listed
+NSPR,InspireMD,,Listed
+NSRX,Nasus Pharma,,Listed
+NSSC,Napco Security Technologies,,Listed
+NSTR,NorthStar Earth & Space Enterprises,,Listed
+NSYS,Nortech Systems,,Listed
 NTAP,NetApp,Information Technology,S&P 500
+NTB,The Bank of N.T. Butterfield & Son,,Listed
+NTCL,NetClass Technology,,Listed
+NTCT,NetScout Systems,,Listed
+NTES,NetEase,,Listed
+NTGR,NETGEAR,,Listed
+NTH,Nth Cycle Holdings,,Listed
+NTHI,NeOnc Technologies Holdings,,Listed
+NTIC,Northern Technologies International,,Listed
+NTIP,Network-1 Technologies,,Listed
+NTLA,Intellia Therapeutics,,Listed
 NTNX,Nutanix,,S&P MidCap 400
+NTR,Nutrien,,Listed
 NTRA,Natera,,Most traded
+NTRB,Nutriband,,Listed
+NTRP,NextTrip,,Listed
 NTRS,Northern Trust,Financials,S&P 500
 NTSK,Netskope,,Most traded
+NTST,NETSTREIT,,Listed
+NTWK,NetSol Technologies,,Listed
+NU,Nu Holdings,,Listed
 NUAI,New Era Energy & Digital,,Most traded
+NUCL,Eagle Nuclear Energy,,Listed
 NUE,Nucor,Materials,S&P 500
+NUR,Nuran Wireless,,Listed
+NUS,Nu Skin Enterprises,,Listed
+NUTX,Nutex Health,,Listed
+NUVB,Nuvation Bio,,Listed
+NUWE,Nuwellis,,Listed
+NVA,Nova Minerals,,Listed
+NVAX,Novavax,,Listed
+NVCR,NovoCure,,Listed
+NVCT,Nuvectis Pharma,,Listed
 NVDA,Nvidia,Information Technology,S&P 500; Nasdaq-100; Dow 30
+NVEC,NVE,,Listed
+NVGS,Navigator Gas,,Listed
+NVMI,Nova,,Listed
+NVNO,enVVeno Medical,,Listed
+NVO,Novo Nordisk A/S,,Listed
 NVR,"NVR, Inc.",Consumer Discretionary,S&P 500
+NVRI,Enviri,,Listed
+NVS,Novartis AG,,Listed
 NVST,Envista Holdings,,S&P MidCap 400
 NVT,nVent Electric,,S&P MidCap 400
 NVTS,Navitas Semiconductor,,Most traded
+NVX,NOVONIX,,Listed
+NWBI,Northwest Bancshares,,Listed
+NWCL,newcleo,,Listed
+NWFL,Norwood Financial,,Listed
+NWG,NatWest Group,,Listed
+NWGL,CL Workshop Group,,Listed
+NWL,Newell Brands,,Listed
+NWN,Northwest Natural Holding,,Listed
+NWPX,NWPX Infrastructure,,Listed
 NWSA,News Corp (Class A),Communication Services,S&P 500
+NWTG,Newton Golf Company,,Listed
+NX,Quanex Building Products,,Listed
+NXAT,Nexus Advanced Technologies,,Listed
+NXB,NextBoat,,Listed
+NXDR,Nextdoor Holdings,,Listed
+NXDT,NexPoint Diversified Real Estate Trust,,Listed
+NXE,NexGen Energy,,Listed
+NXGL,NEXGEL,,Listed
+NXH,Neighborhood Intelligence,,Listed
+NXL,Nexalin Technology,,Listed
 NXPI,NXP Semiconductors,Information Technology,S&P 500; Nasdaq-100
+NXPL,NextPlat,,Listed
+NXRT,NexPoint Residential Trust,,Listed
 NXST,Nexstar Media Group,,S&P MidCap 400
 NXT,Nextpower,,S&P MidCap 400
+NXTS,Nexentis Technologies,,Listed
+NXTT,Next Technology Holding,,Listed
+NYAX,Nayax,,Listed
+NYC,American Strategic Investment Co.,,Listed
 NYT,The New York Times,,S&P MidCap 400
+NYXH,Nyxoah SA,,Listed
 O,Realty Income,Real Estate,S&P 500
+OABI,OmniAb,,Listed
+OBAI,Our Bond,,Listed
+OBE,Obsidian Energy,,Listed
+OBIO,Orchestra BioMed Holdings,,Listed
+OBMT,Opportunity Bancorp,,Listed
+OBT,Orange County Bancorp,,Listed
+OBX,Obsidian Therapeutics,,Listed
 OC,Owens Corning,,S&P MidCap 400
+OCC,Optical Cable,,Listed
+OCFC,OceanFirst Financial,,Listed
+OCG,Oriental Culture Holding,,Listed
+OCGN,Ocugen,,Listed
+OCS,Oculis Holding AG,,Listed
+OCSL,Oaktree Specialty Lending,,Listed
+OCTV,Octave Intelligence,,Listed
+OCUL,Ocular Therapeutix,,Listed
+ODC,Oil-Dri Corporation of America,,Listed
+ODD,Oddity Tech,,Listed
 ODFL,Old Dominion,Industrials,S&P 500
+ODTX,Odyssey Therapeutics,,Listed
+ODYS,Odysight.ai,,Listed
+OEC,Orion S.A.,,Listed
+OESX,Orion Energy Systems,,Listed
+OFAL,OFA Group,,Listed
+OFG,OFG Bancorp,,Listed
+OFIX,Orthofix Medical,,Listed
+OFLX,Omega Flex,,Listed
+OFRM,"Once Upon A Farm, PBC",,Listed
+OFS,OFS Capital,,Listed
+OGC,OceanaGold,,Listed
 OGE,OGE Energy,,S&P MidCap 400
+OGEN,Oragenics,,Listed
+OGG,Osisko Gold Group,,Listed
+OGI,Organigram Global,,Listed
 OGS,ONE Gas,,S&P MidCap 400
 OHI,Omega Healthcare Investors,,S&P MidCap 400
+OI,O-I Glass,,Listed
+OIG,Orion180 Insurance Group,,Listed
+OII,Oceaneering International,,Listed
+OIO,OIO Group,,Listed
+OIS,Oil States International,,Listed
 OKE,Oneok,Energy,S&P 500
 OKLO,Oklo,,Most traded
 OKTA,"Okta, Inc.",Information Technology,S&P 500
-OLED,Universal Display,,S&P MidCap 400
+OKUR,OnKure Therapeutics,,Listed
+OKYO,OKYO Pharma,,Listed
+OLB,The OLB Group,,Listed
+OLED,,,S&P MidCap 400
 OLLI,Ollie's Bargain Outlet Holdings,,S&P MidCap 400
+OLMA,Olema Oncology,,Listed
+OLN,Olin,,Listed
+OLOX,Olenox Industries,,Listed
+OLP,One Liberty Properties,,Listed
+OM,Outset Medical,,Listed
+OMAB,"Grupo Aeroportuario del Centro Norte, S.A.B. de C.V.",,Listed
 OMC,Omnicom Group,Communication Services,S&P 500
+OMCL,Omnicell,,Listed
+OMDA,Omada Health,,Listed
+OMER,Omeros,,Listed
+OMF,OneMain Holdings,,Listed
+OMSE,OMS Energy Technologies,,Listed
+OMSW,Ohmyswift,,Listed
 ON,ON Semiconductor,Information Technology,S&P 500
 ONB,Old National Bancorp,,S&P MidCap 400
+ONC,BeOne Medicines AG,,Listed
+ONCO,Onconetix,,Listed
+ONCY,Oncolytics Biotech,,Listed
 ONDS,Ondas,,Most traded
+ONEG,OneConstruction Group,,Listed
+ONEN,ONE Nuclear Energy,,Listed
+ONEW,OneWater Marine,,Listed
+ONFO,Onfolio Holdings,,Listed
+ONIT,Onity Group,,Listed
+ONL,Orion Properties,,Listed
+ONMD,OneMedNet,,Listed
+ONON,On Holding AG,,Listed
+ONT,Onterris,,Listed
 ONTO,Onto Innovation,,S&P MidCap 400
+OOMA,Ooma,,Listed
+OPAD,Offerpad Solutions,,Listed
+OPAL,OPAL Fuels,,Listed
+OPBK,OP Bancorp,,Listed
 OPCH,Option Care Health,,S&P MidCap 400
+OPEN,Opendoor Technologies,,Listed
+OPFI,OppFi,,Listed
+OPHC,OptimumBank Holdings,,Listed
+OPHI,OptiPhi Computing,,Listed
+OPI,Office Properties Income Trust,,Listed
+OPK,OPKO Health,,Listed
+OPLN,OPENLANE,,Listed
+OPNW,OpenWorld,,Listed
+OPRA,Opera,,Listed
+OPRT,Oportun Financial,,Listed
+OPRX,OptimizeRx,,Listed
+OPTH,Optimi Health,,Listed
+OPTT,Ocean Power Technologies,,Listed
+OPTU,Optimum Communications,,Listed
+OPTX,Syntec Optics Holdings,,Listed
+OPXS,Optex Systems Holdings,,Listed
+OPY,Oppenheimer Holdings,,Listed
+OR,OR Royalties,,Listed
 ORA,Ormat Technologies,,S&P MidCap 400
+ORBS,Eightco Holdings,,Listed
+ORC,Orchid Island Capital,,Listed
 ORCL,Oracle Corporation,Information Technology,S&P 500
+ORGO,Organogenesis Holdings,,Listed
 ORI,Old Republic International,,S&P MidCap 400
+ORIC,ORIC Pharmaceuticals,,Listed
+ORIO,Orion Digital,,Listed
 ORKA,Oruka Therapeutics,,Most traded
+ORKT,Orangekloud Technology,,Listed
 ORLY,O'Reilly Automotive,Consumer Discretionary,S&P 500; Nasdaq-100
+ORMP,Oramed Pharmaceuticals,,Listed
+ORN,Orion Group Holdings,,Listed
+ORRF,Orrstown Financial Services,,Listed
+OSBC,Old Second Bancorp,,Listed
 OSCR,Oscar Health,,Most traded
+OSG,Octave Specialty Group,,Listed
+OSIS,OSI Systems,,Listed
 OSK,Oshkosh,,S&P MidCap 400
+OSPN,OneSpan,,Listed
+OSS,One Stop Systems,,Listed
+OSTX,OS Therapies,,Listed
+OSUR,OraSure Technologies,,Listed
+OSW,OneSpaWorld Holdings,,Listed
+OTEX,Open Text,,Listed
+OTF,Blue Owl Technology Finance,,Listed
 OTIS,Otis Worldwide,Industrials,S&P 500
+OTLK,Outlook Therapeutics,,Listed
+OTLY,Oatly Group AB (publ),,Listed
+OTTR,Otter Tail,,Listed
 OUST,Ouster,,Most traded
+OUT,OUTFRONT Media,,Listed
+OVBC,Ohio Valley Banc,,Listed
+OVID,Ovid Therapeutics,,Listed
+OVLY,Oak Valley Bancorp,,Listed
 OVV,Ovintiv,,S&P MidCap 400
 OWL,Blue Owl Capital,,Most traded
+OWLS,Obook Holdings,,Listed
+OWLT,Owlet,,Listed
+OXBR,Oxbridge Re Holdings,,Listed
+OXM,Oxford Industries,,Listed
 OXY,Occidental Petroleum,Energy,S&P 500
 OZK,Bank OZK,,S&P MidCap 400
 P,Everpure,Information Technology,S&P 500
+PAA,Plains All American Pipeline,,Listed
+PAAI,Paradium AI,,Listed
+PAAS,Pan American Silver,,Listed
+PAC,"Grupo Aeroportuario del Pacífico, S.A.B. de C.V.",,Listed
+PACB,Pacific Biosciences of California,,Listed
+PACK,Ranpak Holdings,,Listed
+PACS,PACS Group,,Listed
 PAG,Penske Automotive Group,,S&P MidCap 400
+PAGP,Plains GP Holdings,,Listed
+PAGS,PagSeguro Digital,,Listed
+PAHC,Phibro Animal Health,,Listed
+PAL,Proficient Auto Logistics,,Listed
+PALI,Palisade Bio,,Listed
+PAM,Pampa Energía S.A.,,Listed
+PAMT,PAMT,,Listed
+PANL,Pangaea Logistics Solutions,,Listed
 PANW,Palo Alto Networks,Information Technology,S&P 500; Nasdaq-100
+PAR,PAR Technology,,Listed
+PARA,Parabolic Technologies,,Listed
+PARK,Park Dental Partners,,Listed
+PARR,Par Pacific Holdings,,Listed
+PASW,Ping An Biomedical Co.,,Listed
 PATH,UiPath,,S&P MidCap 400
+PATK,Patrick Industries,,Listed
+PAVM,PAVmed,,Listed
+PAVS,Paranovus Entertainment Technology,,Listed
+PAX,Patria Investments,,Listed
+PAY,Paymentus Holdings,,Listed
 PAYC,Paycom Software,,S&P MidCap 400
+PAYO,Payoneer Global,,Listed
+PAYP,PayPay,,Listed
+PAYS,Paysign,,Listed
 PAYX,Paychex,Industrials,S&P 500; Nasdaq-100
 PB,Prosperity Bancshares,,S&P MidCap 400
+PBA,Pembina Pipeline,,Listed
+PBAM,Private Bancorp of America,,Listed
 PBF,PBF Energy,,S&P MidCap 400
+PBFS,Pioneer Bancorp,,Listed
+PBH,Prestige Consumer Healthcare,,Listed
+PBHC,Pathfinder Bancorp,,Listed
+PBI,Pitney Bowes,,Listed
+PBLS,Parabilis Medicines,,Listed
+PBM,Psyence Biomedical,,Listed
+PBR,Petróleo Brasileiro S.A. - Petrobras,,Listed
+PBT,PBT Land and Minerals,,Listed
+PBYI,Puma Biotechnology,,Listed
 PCAR,Paccar,Industrials,S&P 500; Nasdaq-100
+PCB,PCB Bancorp,,Listed
 PCG,PG&E Corporation,Utilities,S&P 500
+PCLA,PicoCELA,,Listed
 PCOR,Procore Technologies,,Most traded
+PCSA,Processa Pharmaceuticals,,Listed
+PCT,PureCycle Technologies,,Listed
 PCTY,Paylocity Holding,,S&P MidCap 400
 PCVX,Vaxcyte,,Most traded
+PCYO,Pure Cycle,,Listed
+PD,PagerDuty,,Listed
+PDC,Perpetuals.com,,Listed
 PDD,PDD Holdings,,Nasdaq-100
+PDEX,Pro-Dex,,Listed
+PDFS,PDF Solutions,,Listed
+PDLB,Ponce Financial Group,,Listed
+PDM,Piedmont Realty Trust,,Listed
+PDS,Precision Drilling,,Listed
+PDSB,PDS Biotechnology,,Listed
+PDYN,Palladyne AI,,Listed
+PEB,Pebblebrook Hotel Trust,,Listed
+PEBK,Peoples Bancorp of North Carolina,,Listed
+PEBO,Peoples Bancorp,,Listed
+PECO,Phillips Edison & Company,,Listed
+PED,PEDEVCO,,Listed
 PEG,Public Service Enterprise Group,Utilities,S&P 500
 PEGA,Pegasystems,,S&P MidCap 400
 PEN,Penumbra,,S&P MidCap 400
 PENG,Penguin Solutions,,Most traded
+PENN,PENN Entertainment,,Listed
 PEP,PepsiCo,Consumer Staples,S&P 500; Nasdaq-100
+PEPG,PepGen,,Listed
+PERI,Perion Network,,Listed
+PESI,Perma-Fix Environmental Services,,Listed
+PETS,PetMed Express,,Listed
+PETZ,TDH Holdings,,Listed
+PEW,GrabAGun Digital Holdings,,Listed
+PFAI,Pinnacle Food Group,,Listed
+PFBC,Preferred Bank,,Listed
 PFE,Pfizer,Health Care,S&P 500
 PFG,Principal Financial Group,Financials,S&P 500
 PFGC,Performance Food Group,,S&P MidCap 400
+PFIS,Peoples Financial Services,,Listed
+PFLT,PennantPark Floating Rate Capital,,Listed
+PFS,Provident Financial Services,,Listed
+PFSA,Profusa,,Listed
+PFSI,PennyMac Financial Services,,Listed
+PFX,PhenixFIN,,Listed
 PG,Procter & Gamble,Consumer Staples,S&P 500; Dow 30
+PGC,Peapack-Gladstone Financial,,Listed
+PGEN,Precigen,,Listed
+PGNY,Progyny,,Listed
 PGR,Progressive Corporation,Financials,S&P 500
+PGY,Pagaya Technologies,,Listed
 PH,Parker Hannifin,Industrials,S&P 500
+PHAR,Pharming Group N.V.,,Listed
+PHAT,Phathom Pharmaceuticals,,Listed
+PHG,Koninklijke Philips N.V.,,Listed
+PHIN,PHINIA,,Listed
+PHIO,Phio Pharmaceuticals,,Listed
 PHM,PulteGroup,Consumer Discretionary,S&P 500
+PHOE,Phoenix Asia Holdings,,Listed
+PHOS,First Phosphate Corp. American Depositary Shares,,Listed
+PHR,Phreesia,,Listed
+PHUN,Phunware,,Listed
+PHVS,Pharvaris N.V.,,Listed
 PI,Impinj,,Most traded
+PICS,PicS N.V.,,Listed
 PII,Polaris,,S&P MidCap 400
+PIII,P3 Health Partners,,Listed
+PIM,Franklin Master Intermediate Income Trust,,Listed
+PINE,Alpine Income Property Trust,,Listed
 PINS,Pinterest,,S&P MidCap 400
+PIPR,Piper Sandler Companies,,Listed
+PJT,PJT Partners,,Listed
 PK,Park Hotels & Resorts,,S&P MidCap 400
+PKBK,Parke Bancorp,,Listed
+PKE,Park Aerospace,,Listed
 PKG,Packaging Corporation of America,Materials,S&P 500
+PKOH,Park-Ohio Holdings,,Listed
+PKX,POSCO Holdings,,Listed
 PL,Planet Labs PBC,,Most traded
+PLAB,Photronics,,Listed
+PLAG,Planet Green Holdings,,Listed
+PLAY,Dave & Buster's Entertainment,,Listed
+PLBC,Plumas Bancorp,,Listed
+PLBL,Polibeli Group,,Listed
+PLBY,Playboy,,Listed
 PLD,Prologis,Real Estate,S&P 500
+PLG,Platinum Group Metals,,Listed
+PLGO,Pelagos Insurance Capital Limit,,Listed
+PLMR,Palomar Holdings,,Listed
 PLNT,Planet Fitness,,S&P MidCap 400
+PLOW,Douglas Dynamics,,Listed
+PLPC,Preformed Line Products,,Listed
+PLRX,Pliant Therapeutics,,Listed
+PLRZ,Polyrizon,,Listed
+PLSE,Pulse Biosciences,,Listed
+PLSM,Pulsenmore,,Listed
+PLTK,Playtika Holding,,Listed
 PLTR,Palantir Technologies,Information Technology,S&P 500; Nasdaq-100
 PLUG,Plug Power,,Most traded
+PLUR,Pluri,,Listed
+PLUS,ePlus,,Listed
+PLUT,Plutus Financial Group,,Listed
+PLX,Protalix BioTherapeutics,,Listed
+PLXS,Plexus,,Listed
+PLYX,Polaryx Therapeutics,,Listed
 PM,Philip Morris International,Consumer Staples,S&P 500
+PMA,PMA Graphene Technology Group,,Listed
+PMAX,Powell Max,,Listed
+PMCB,PharmaCyte Biotech,,Listed
+PMEC,Primech Holdings,,Listed
+PMI,Picard Medical,,Listed
+PMN,ProMIS Neurosciences,,Listed
+PMTS,CPI Card Group,,Listed
+PMVP,PMV Pharmaceuticals,,Listed
+PN,PN Smart Energy,,Listed
+PNBK,Patriot National Bancorp,,Listed
 PNC,PNC Financial Services,Financials,S&P 500
 PNFP,Pinnacle Financial Partners,,S&P MidCap 400
+PNNT,PennantPark Investment,,Listed
 PNR,Pentair,Industrials,S&P 500
+PNRG,PrimeEnergy Resources,,Listed
+PNTG,The Pennant Group,,Listed
 PNW,Pinnacle West Capital,Utilities,S&P 500
+POAS,Phaos Technology Holdings (Caym,,Listed
+POCI,Precision Optics Corporation,,Listed
+PODC,PodcastOne,,Listed
 PODD,Insulet Corporation,Health Care,S&P 500
+POET,POET Technologies,,Listed
+POLA,Polar Power,,Listed
+POM,Pomdoctor,,Listed
+PONY,Pony AI,,Listed
 POOL,Pool,,Most traded
 POR,Portland General Electric,,S&P MidCap 400
 POST,Post Holdings,,S&P MidCap 400
+POWB,PowerBank,,Listed
+POWI,Power Integrations,,Listed
 POWL,Powell Industries,,Most traded
+POWW,Outdoor Holding,,Listed
+PPBT,Purple Biotech,,Listed
 PPC,Pilgrim's Pride,,S&P MidCap 400
+PPCB,Propanc Biopharma,,Listed
 PPG,PPG Industries,Materials,S&P 500
+PPHC,Public Policy Holding Company,,Listed
+PPIH,Perma-Pipe International Holdings,,Listed
 PPL,PPL Corporation,Utilities,S&P 500
+PPLI,People,,Listed
+PPSI,Pioneer Power Solutions,,Listed
+PPTA,Perpetua Resources,,Listed
 PR,Permian Resources,,S&P MidCap 400
+PRAA,PRA Group,,Listed
 PRAX,Praxis Precision Medicines,,Most traded
+PRCH,Porch Group,,Listed
+PRCT,PROCEPT BioRobotics,,Listed
+PRDO,Perdoceo Education,,Listed
+PRFX,PRF Technologies,,Listed
+PRG,PROG Holdings,,Listed
+PRGO,Perrigo Company,,Listed
+PRGS,Progress Software,,Listed
+PRHI,Presurance Holdings,,Listed
 PRI,Primerica,,S&P MidCap 400
 PRIM,Primoris Services,,Most traded
+PRK,Park National,,Listed
+PRKS,United Parks & Resorts,,Listed
+PRLB,Proto Labs,,Listed
+PRLD,Prelude Therapeutics,,Listed
+PRM,Perimeter Group,,Listed
 PRMB,Primo Brands,,Most traded
+PRME,Prime Medicine,,Listed
+PROF,Profound Medical,,Listed
+PROK,ProKidney,,Listed
+PROP,Prairie Operating Co.,,Listed
+PROV,Provident Financial Holdings,,Listed
+PRPL,Purple Innovation,,Listed
+PRPO,Precipio,,Listed
+PRQR,ProQR Therapeutics N.V.,,Listed
+PRSO,Peraso,,Listed
+PRSU,Pursuit Attractions and Hospitality,,Listed
+PRT,PermRock Royalty Trust,,Listed
+PRTA,Prothena Corporation,,Listed
+PRTH,Priority Technology Holdings,,Listed
+PRTS,CarParts.com,,Listed
 PRU,Prudential Financial,Financials,S&P 500
+PRVA,Privia Health Group,,Listed
+PRZO,ParaZero Technologies,,Listed
+PS,Pershing Square,,Listed
 PSA,Public Storage,Real Estate,S&P 500
+PSBD,Palmer Square Capital BDC,,Listed
+PSEC,Prospect Capital,,Listed
+PSFE,Paysafe,,Listed
+PSHG,Performance Shipping,,Listed
+PSIG,PS International Group,,Listed
+PSIX,Power Solutions International,,Listed
+PSMT,PriceSmart,,Listed
 PSN,Parsons,,S&P MidCap 400
+PSNY,Polestar Automotive Holding UK,,Listed
+PSO,Pearson,,Listed
+PSQL,Pasqal Holding SA,,Listed
+PSTL,Postal Realty Trust,,Listed
 PSX,Phillips 66,Energy,S&P 500
 PTC,PTC Inc.,Information Technology,S&P 500
+PTCT,PTC Therapeutics,,Listed
 PTEN,Patterson-UTI Energy,,Most traded
 PTGX,Protagonist Therapeutics,,Most traded
+PTHS,Pelthos Therapeutics,,Listed
+PTIV,Pineapple Financial,,Listed
+PTLO,Portillo's,,Listed
+PTN,Palatin Technologies,,Listed
+PTON,Peloton Interactive,,Listed
+PTRN,Pattern Group,,Listed
+PUBM,PubMatic,,Listed
+PUK,Prudential,,Listed
+PULM,Pulmatrix,,Listed
+PUMP,ProPetro Holding,,Listed
 PURR,Hyperliquid Strategies,,Most traded
+PUSA,Powerus,,Listed
 PVH,PVH,,S&P MidCap 400
+PVL,Permianville Royalty Trust,,Listed
+PVLA,Palvella Therapeutics,,Listed
+PW,Power REIT,,Listed
+PWCM,PowerCompute,,Listed
+PWP,Perella Weinberg Partners,,Listed
 PWR,Quanta Services,Industrials,S&P 500
+PXED,Phoenix Education Partners,,Listed
+PXLW,Pixelworks,,Listed
+PXS,Pyxis Tankers,,Listed
+PYPD,PolyPid,,Listed
 PYPL,PayPal,Financials,S&P 500; Nasdaq-100
+PYXS,Pyxis Oncology,,Listed
+PZG,Paramount Gold Nevada,,Listed
+PZZA,Papa John's International,,Listed
 Q,Qnity Electronics,Information Technology,S&P 500
 QBTS,D-Wave Quantum,,Most traded
+QCLS,Q/C Technologies,,Listed
 QCOM,Qualcomm,Information Technology,S&P 500; Nasdaq-100
+QCRH,QCR Holdings,,Listed
+QDEL,QuidelOrtho,,Listed
+QFIN,Qfin Holdings,,Listed
+QGEN,Qiagen N.V.,,Listed
+QH,Quhuo,,Listed
 QLYS,Qualys,,S&P MidCap 400
+QMCO,Quantum,,Listed
+QMLS,QumulusAI,,Listed
+QNBC,QNB,,Listed
+QNC,Quantum eMotion,,Listed
+QNME,Lakeside Holding,,Listed
+QNRX,Quoin Pharmaceuticals,,Listed
+QNST,QuinStreet,,Listed
 QNT,Quantinuum,,Most traded
+QNTM,Quantum BioPharma,,Listed
+QRHC,Quest Resource Holding,,Listed
+QS,QuantumScape,,Listed
+QSI,Quantum-Si,,Listed
+QSPC,Quantum Space,,Listed
+QSR,Restaurant Brands International,,Listed
+QTEX,QTREX Quantum,,Listed
+QTI,QT Imaging Holdings,,Listed
+QTRX,Quanterix,,Listed
+QTTB,Q32 Bio,,Listed
+QTWO,Q2 Holdings,,Listed
+QUAD,Quad/Graphics,,Listed
+QUBT,Quantum Computing,,Listed
+QUCY,Quantum Cyber N.V.,,Listed
+QUIK,QuickLogic,,Listed
+QUIT,Achieve Life Sciences,,Listed
+QURE,uniQure N.V.,,Listed
+QVCG,QVC Group,,Listed
+QXL,Quantum X Labs,,Listed
 QXO,QXO,,Most traded
 R,Ryder System,,S&P MidCap 400
+RACE,Ferrari N.V.,,Listed
+RADX,Radiopharm Theranostics,,Listed
+RAIL,FreightCar America,,Listed
+RAIN,Rain Enhancement Technologies Holdco,,Listed
 RAL,Ralliant,,Most traded
+RAND,Rand Capital,,Listed
+RANI,Rani Therapeutics Holdings,,Listed
+RAPP,Rapport Therapeutics,,Listed
+RARE,Ultragenyx Pharmaceutical,,Listed
+RAVE,Rave Restaurant Group,,Listed
+RAYA,Erayak Power Solution Group,,Listed
 RBA,RB Global,,S&P MidCap 400
+RBB,RBB Bancorp,,Listed
+RBBN,Ribbon Communications,,Listed
 RBC,RBC Bearings,,S&P MidCap 400
+RBCAA,Republic Bancorp,,Listed
+RBKB,Rhinebeck Bancorp,,Listed
 RBLX,Roblox,,Most traded
-RBRK,Rubrik,,Most traded
+RBNE,Robin Energy,,Listed
+RBRK,,,Most traded
+RC,Ready Capital,,Listed
+RCAT,Red Cat Holdings,,Listed
+RCBC,River City Bank,,Listed
+RCEL,AVITA Medical,,Listed
+RCI,Rogers Communications,,Listed
+RCKT,Rocket Pharmaceuticals,,Listed
+RCKY,Rocky Brands,,Listed
 RCL,Royal Caribbean Group,Consumer Discretionary,S&P 500
+RCMT,RCM Technologies,,Listed
+RCON,Recon Technology,,Listed
+RCT,RedCloud Holdings,,Listed
+RCUS,Arcus Biosciences,,Listed
+RDCM,RADCOM,,Listed
 RDDT,Reddit,Communication Services,S&P 500
+RDGT,Ridgetech,,Listed
+RDHL,RedHill Biopharma,,Listed
+RDIB,Reading International,,Listed
+RDN,Radian Group,,Listed
+RDNT,RadNet,,Listed
+RDNW,RideNow Group,,Listed
+RDVT,Red Violet,,Listed
 RDW,Redwire,,Most traded
+RDWR,Radware,,Listed
+RDY,Dr. Reddy's Laboratories,,Listed
+RDZN,Roadzen,,Listed
+REA,Rare Earths Americas,,Listed
+REAL,The RealReal,,Listed
+REAX,Real REMAX Group,,Listed
+REBN,Reborn Coffee,,Listed
+RECT,Rectitude Holdings,,Listed
+REED,Reed's,,Listed
+REF,Reformation,,Listed
+REFI,Chicago Atlantic Real Estate Finance,,Listed
 REG,Regency Centers,Real Estate,S&P 500
 REGN,Regeneron Pharmaceuticals,Health Care,S&P 500; Nasdaq-100
+REI,Ring Energy,,Listed
+REKR,Rekor Systems,,Listed
+RELL,Richardson Electronics,,Listed
+RELX,RELX,,Listed
 RELY,Remitly Global,,Most traded
+RENT,Rent the Runway,,Listed
+RENX,RenX Enterprises,,Listed
+REPL,Replimune Group,,Listed
+REPX,Riley Exploration Permian,,Listed
+RERE,ATRenew,,Listed
+RES,RPC,,Listed
+RETO,ReTo Eco-Solutions,,Listed
+REVB,Revelation Biosciences,,Listed
+REX,REX American Resources,,Listed
 REXR,Rexford Industrial Realty,,S&P MidCap 400
+REYN,Reynolds Consumer Products,,Listed
+REZI,Resideo Technologies,,Listed
 RF,Regions Financial Corporation,Financials,S&P 500
+RFIL,RF Industries,,Listed
+RFL,Rafael Holdings,,Listed
 RGA,Reinsurance Group of America,,S&P MidCap 400
+RGC,Regencell Bioscience Holdings,,Listed
+RGCO,RGC Resources,,Listed
 RGEN,Repligen,,S&P MidCap 400
 RGLD,Royal Gold,,S&P MidCap 400
+RGNT,Regentis Biomaterials,,Listed
+RGNX,REGENXBIO,,Listed
+RGP,Resources Connection,,Listed
+RGR,"Sturm, Ruger & Company",,Listed
+RGS,Regis,,Listed
 RGTI,Rigetti Computing,,Most traded
 RH,RH,,S&P MidCap 400
+RHI,Robert Half,,Listed
+RHLD,Resolute Holdings Management,,Listed
 RHP,Ryman Hospitality Properties,,Most traded
+RICK,RCI Hospitality Holdings,,Listed
 RIG,Transocean,,S&P MidCap 400
+RIGL,Rigel Pharmaceuticals,,Listed
+RILY,BRC Group Holdings,,Listed
+RIME,Algorhythm Holdings,,Listed
+RIO,Rio Tinto Group,,Listed
 RIOT,Riot Platforms,,Most traded
+RITM,Rithm Capital,,Listed
+RITR,Reitar Logtech Holdings,,Listed
 RIVN,Rivian Automotive,,Most traded
+RJET,Republic Airways Holdings,,Listed
 RJF,Raymond James Financial,Financials,S&P 500
+RKDA,Arcadia Biosciences,,Listed
 RKLB,Rocket Lab,,Nasdaq-100
 RKT,Rocket Companies,Financials,S&P 500
+RKTO,Rocket One,,Listed
 RL,Ralph Lauren Corporation,Consumer Discretionary,S&P 500
 RLAY,Relay Therapeutics,,Most traded
+RLGT,Radiant Logistics,,Listed
 RLI,RLI,,S&P MidCap 400
+RLJ,RLJ Lodging Trust,,Listed
+RLMD,Relmada Therapeutics,,Listed
+RLX,RLX Technology,,Listed
+RM,Regional Management,,Listed
+RMBI,Richmond Mutual Bancorporation,,Listed
 RMBS,Rambus,,S&P MidCap 400
+RMCF,Rocky Mountain Chocolate Factory,,Listed
+RMCO,Royalty Management Holding,,Listed
 RMD,ResMed,Health Care,S&P 500
+RMIX,Suncrete,,Listed
+RML,Resolution Minerals,,Listed
+RMNI,Rimini Street,,Listed
+RMR,The RMR Group,,Listed
+RMSG,Real Messenger,,Listed
+RMTI,Rockwell Medical,,Listed
+RMTX,Remix Therapeutics,,Listed
+RNA,Atrium Therapeutics,,Listed
+RNAC,Cartesian Therapeutics,,Listed
+RNAZ,TransCode Therapeutics,,Listed
 RNG,RingCentral,,Most traded
+RNGR,Ranger Energy Services,,Listed
 RNR,RenaissanceRe Holdings,,S&P MidCap 400
+RNST,Renasant,,Listed
+RNTX,Rein Therapeutics,,Listed
+RNTZ,Rantizo,,Listed
+RNW,ReNew Energy Global,,Listed
+RNXT,RenovoRx,,Listed
+ROAD,Construction Partners,,Listed
+ROC,Rank One Computing,,Listed
+ROCK,Gibraltar Industries,,Listed
+ROG,Rogers,,Listed
 ROIV,Roivant Sciences,Health Care,S&P 500
 ROK,Rockwell Automation,Industrials,S&P 500
 ROL,"Rollins, Inc.",Industrials,S&P 500
+ROLR,High Roller Technologies,,Listed
+ROMA,Roma Green Finance,,Listed
+ROOT,Root,,Listed
 ROP,Roper Technologies,Information Technology,S&P 500; Nasdaq-100
 ROST,Ross Stores,Consumer Discretionary,S&P 500; Nasdaq-100
+RPAY,Repay Holdings,,Listed
+RPC,Ridgepost Capital,,Listed
+RPD,Rapid7,,Listed
+RPGL,Republic Power Group,,Listed
 RPM,RPM International,,S&P MidCap 400
 RPRX,Royalty Pharma,,Most traded
+RPT,Rithm Property Trust,,Listed
+RR,Richtech Robotics,,Listed
+RRBI,Red River Bancshares,,Listed
 RRC,Range Resources,,S&P MidCap 400
+RRGB,Red Robin Gourmet Burgers,,Listed
+RRR,Red Rock Resorts,,Listed
 RRX,Regal Rexnord,,S&P MidCap 400
 RS,Reliance,,S&P MidCap 400
 RSG,Republic Services,Industrials,S&P 500
+RSI,Rush Street Interactive,,Listed
+RSKD,Riskified,,Listed
+RSSS,Research Solutions,,Listed
+RSVR,Reservoir Media,,Listed
+RTB,RTB Digital,,Listed
+RTO,Rentokil Initial,,Listed
+RTSN,Retension Pharmaceuticals,,Listed
 RTX,RTX Corporation,Industrials,S&P 500
+RUBI,Rubico,,Listed
+RUM,RUM Group,,Listed
 RUN,Sunrun,,Most traded
+RUSHA,Rush Enterprises,,Listed
+RVLV,Revolve Group,,Listed
 RVMD,Revolution Medicines,,Most traded
+RVP,Retractable Technologies,,Listed
+RVSB,Riverview Bancorp,,Listed
+RVSN,Rail Vision,,Listed
 RVTY,Revvity,Health Care,S&P 500
+RWAY,Runway Growth Finance,,Listed
+RWT,Redwood Trust,,Listed
 RXO,RXO,,Most traded
 RXRX,Recursion Pharmaceuticals,,Most traded
+RXST,RxSight,,Listed
+RXT,Rackspace Technology,,Listed
+RY,Royal Bank of Canada,,Listed
+RYAAY,Ryanair Holdings,,Listed
+RYAM,Rayonier Advanced Materials,,Listed
 RYAN,Ryan Specialty Holdings,,S&P MidCap 400
+RYDE,Ryde Group,,Listed
+RYM,RYTHM,,Listed
 RYN,Rayonier,,S&P MidCap 400
+RYOJ,rYojbaba Co.,,Listed
 RYTM,Rhythm Pharmaceuticals,,Most traded
+RYZ,Ryerson Holding,,Listed
+RZAI,Roze AI,,Listed
+RZLT,Rezolute,,Listed
+RZLV,Rezolve AI,,Listed
 S,SentinelOne,,Most traded
+SA,Seabridge Gold,,Listed
+SABR,Sabre,,Listed
+SABS,SAB Biotherapeutics,,Listed
+SACH,Sachem Capital,,Listed
+SAEN,Genenta Science S.p.A.,,Listed
+SAFE,Safehold,,Listed
+SAFT,Safety Insurance Group,,Listed
+SAGT,Sagtec Global,,Listed
+SAH,Sonic Automotive,,Listed
 SAIA,Saia,,S&P MidCap 400
 SAIC,Science Applications International,,S&P MidCap 400
+SAIH,SAIHEAT,,Listed
 SAIL,SailPoint,,Most traded
+SAIQ,WISeSat.Space Holdings,,Listed
+SAM,The Boston Beer Company,,Listed
+SAMG,Silvercrest Asset Management Group,,Listed
+SAN,"Banco Santander, S.A.",,Listed
+SANA,Sana Biotechnology,,Listed
+SANG,Sangoma Technologies,,Listed
 SANM,Sanmina,,S&P MidCap 400
+SAP,SAP SE,,Listed
+SAR,Saratoga Investment,,Listed
 SARO,StandardAero,,S&P MidCap 400
+SATL,Satellogic,,Listed
+SB,Safe Bulkers,,Listed
 SBAC,SBA Communications,Real Estate,S&P 500
+SBC,SBC Medical Group Holdings,,Listed
+SBCF,Seacoast Banking Corporation of Florida,,Listed
+SBET,Sharplink,,Listed
+SBFG,SB Financial Group,,Listed
+SBFM,Sunshine Biopharma,,Listed
+SBGI,Sinclair,,Listed
+SBH,Sally Beauty Holdings,,Listed
+SBLK,Star Bulk Carriers,,Listed
+SBMT,Silver Bow Mining,,Listed
+SBR,Sabine Royalty Trust,,Listed
 SBRA,Sabra Health Care REIT,,S&P MidCap 400
+SBS,Companhia de Saneamento Básico do Estado de São Paulo - SABESP,,Listed
+SBSI,Southside Bancshares,,Listed
+SBSW,Sibanye Stillwater,,Listed
 SBUX,Starbucks,Consumer Discretionary,S&P 500; Nasdaq-100
+SCAG,Scage Future,,Listed
 SCCO,Southern Copper,,Most traded
+SCHL,Scholastic,,Listed
 SCHW,Charles Schwab Corporation,Financials,S&P 500
 SCI,Service Corporation International,,S&P MidCap 400
+SCL,Stepan,,Listed
+SCLX,Scilex Holding,,Listed
+SCM,Stellus Capital Investment,,Listed
+SCNI,Scinai Immunotherapeutics,,Listed
+SCNX,Scienture Holdings,,Listed
+SCOR,comScore,,Listed
+SCSC,ScanSource,,Listed
+SCTX,Scribe Therapeutics,,Listed
+SCWO,374Water,,Listed
+SCYX,SCYNEXIS,,Listed
+SCZM,Santacruz Silver Mining,,Listed
+SD,SandRidge Energy,,Listed
+SDA,SunCar Technology Group,,Listed
+SDEV,Stablecoin Development Corporat,,Listed
+SDGR,Schrödinger,,Listed
+SDHC,Smith Douglas Homes,,Listed
+SDOT,Sadot Group,,Listed
+SDRL,Seadrill,,Listed
+SE,Sea,,Listed
+SEAT,Vivid Seats,,Listed
+SEB,Seaboard,,Listed
+SECZ,Securitize,,Listed
+SEDG,SolarEdge Technologies,,Listed
+SEED,Origin Agritech,,Listed
+SEER,Seer,,Listed
+SEG,Seaport Entertainment Group,,Listed
+SEGG,Sports Entertainment Gaming Global,,Listed
 SEI,Solaris Energy Infrastructure,,Most traded
 SEIC,SEI Investments,,S&P MidCap 400
+SELF,Global Self Storage,,Listed
+SENEA,Seneca Foods,,Listed
+SENS,Senseonics Holdings,,Listed
+SEPN,Septerna,,Listed
+SER,Serina Therapeutics,,Listed
+SERA,Sera Prognostics,,Listed
+SERV,Serve Robotics,,Listed
+SES,SES AI,,Listed
+SEV,Aptera Motors,,Listed
+SEVN,Seven Hills Realty Trust,,Listed
 SEZL,Sezzle,,Most traded
 SF,Stifel Financial,,S&P MidCap 400
+SFBC,Sound Financial Bancorp,,Listed
+SFBS,ServisFirst Bancshares,,Listed
+SFD,Smithfield Foods,,Listed
+SFHG,Samfine Creation Holdings Group,,Listed
+SFIX,Stitch Fix,,Listed
+SFL,SFL Corporation,,Listed
 SFM,Sprouts Farmers Market,,S&P MidCap 400
+SFNC,Simmons First National,,Listed
+SFST,Southern First Bancshares,,Listed
+SFWL,Shengfeng Development,,Listed
+SG,Sweetgreen,,Listed
+SGA,Saga Communications,,Listed
+SGC,Superior Group of Companies,,Listed
+SGHC,Super Group (SGHC),,Listed
+SGHT,Sight Sciences,,Listed
 SGI,Somnigroup International,,S&P MidCap 400
+SGLD,Scorpio Gold,,Listed
+SGLY,Compower,,Listed
+SGML,Sigma Lithium,,Listed
+SGMT,Sagimet Biosciences,,Listed
+SGP,SpyGlass Pharma,,Listed
+SGRX,Sangrix,,Listed
 SGRY,Surgery Partners,,Most traded
+SGU,Star Group,,Listed
 SHAK,Shake Shack,,Most traded
 SHAZ,SharonAI Holdings,,Most traded
+SHBI,Shore Bancshares,,Listed
 SHC,Sotera Health,,S&P MidCap 400
+SHEL,Shell,,Listed
+SHEN,Shenandoah Telecommunications,,Listed
+SHG,Shinhan Financial Group Co.,,Listed
+SHIM,Shimmick,,Listed
+SHIP,Seanergy Maritime Holdings,,Listed
+SHLS,Shoals Technologies Group,,Listed
+SHMD,SCHMID Group N.V.,,Listed
+SHO,Sunstone Hotel Investors,,Listed
+SHOE,Shoe Station Group,,Listed
+SHOO,Steven Madden,,Listed
 SHOP,Shopify,,Nasdaq-100
+SHPH,Shuttle Pharmaceuticals Holdings,,Listed
 SHW,Sherwin-Williams,Materials,S&P 500; Dow 30
+SI,Shoulder Innovations,,Listed
+SIBN,SI-BONE,,Listed
+SID,Companhia Siderúrgica Nacional,,Listed
+SIDU,Sidus Space,,Listed
+SIEB,Siebert Financial,,Listed
+SIF,SIFCO Industries,,Listed
+SIFY,Sify Technologies,,Listed
+SIG,Signet Jewelers,,Listed
+SIGA,SIGA Technologies,,Listed
 SIGI,Selective Insurance Group,,S&P MidCap 400
+SII,Sprott,,Listed
+SILC,Silicom,,Listed
+SILO,Silo Innovations,,Listed
+SIM,"Grupo Simec, S.A.B. de C.V.",,Listed
+SIMO,Silicon Motion Technology,,Listed
+SIND,Sinda,,Listed
+SINT,Sintx Technologies,,Listed
+SION,Sionna Therapeutics,,Listed
 SIRI,Sirius XM Holdings,,S&P MidCap 400
 SITE,SiteOne Landscape Supply,,Most traded
 SITM,SiTime,,S&P MidCap 400
+SJ,Scienjoy Holding,,Listed
 SJM,J.M. Smucker Company (The),Consumer Staples,S&P 500
+SKE,Skeena Resources,,Listed
+SKHY,SK hynix,,Listed
+SKIL,Skillsoft,,Listed
+SKIN,SkinHealth Systems,,Listed
+SKM,SK Telecom Co.,,Listed
+SKT,Tanger,,Listed
+SKWD,Skyward Specialty Insurance Group,,Listed
+SKY,Champion Homes,,Listed
+SKYA,SkyAI,,Listed
 SKYD,Skydance,Communication Services,S&P 500
+SKYE,Skye Bioscience,,Listed
+SKYH,Sky Harbour Group,,Listed
+SKYQ,Sky Quarry,,Listed
+SKYW,SkyWest,,Listed
+SKYX,SKYX Platforms,,Listed
 SLAB,Silicon Laboratories,,S&P MidCap 400
 SLB,Schlumberger,Energy,S&P 500
+SLBT,SL Science Holding,,Listed
+SLDB,Solid Biosciences,,Listed
+SLDE,Slide Insurance Holdings,,Listed
+SLDP,Solid Power,,Listed
+SLF,Sun Life Financial,,Listed
+SLG,SL Green Realty,,Listed
+SLGB,Smart Logistics Global,,Listed
+SLGL,Sol-Gel Technologies,,Listed
 SLGN,Silgan Holdings,,S&P MidCap 400
+SLI,Standard Lithium,,Listed
 SLM,SLM,,S&P MidCap 400
+SLMT,Solmate Infrastructure Public Limited,,Listed
+SLN,Silence Therapeutics,,Listed
+SLND,Southland Holdings,,Listed
+SLNG,Stabilis Solutions,,Listed
+SLNH,Soluna Holdings,,Listed
+SLQT,SelectQuote,,Listed
+SLRC,SLR Investment,,Listed
 SLS,SELLAS Life Sciences Group,,Most traded
+SLSN,Solesence,,Listed
+SLSR,Solaris Resources,,Listed
+SLTE,Slate Medicines,,Listed
+SLVM,Sylvamo,,Listed
+SLXN,Silexion Therapeutics,,Listed
 SM,SM Energy,,Most traded
+SMA,SmartStop Self Storage REIT,,Listed
+SMBC,Southern Missouri Bancorp,,Listed
+SMBK,SmartFinancial,,Listed
+SMC,Summit Midstream,,Listed
 SMCI,Supermicro,Information Technology,S&P 500
+SMDS,DS Smith,,Listed
+SMFG,Sumitomo Mitsui Financial Group,,Listed
 SMG,The Scotts Miracle-Gro,,S&P MidCap 400
+SMHI,SEACOR Marine Holdings,,Listed
+SMID,Smith-Midland,,Listed
+SMJF,SMJ International Holdings,,Listed
 SMMT,Summit Therapeutics,,Most traded
+SMP,Standard Motor Products,,Listed
+SMPL,The Simply Good Foods,,Listed
 SMR,NuScale Power,,Most traded
+SMRT,SmartRent,,Listed
+SMSI,Smith Micro Software,,Listed
 SMTC,Semtech,,S&P MidCap 400
+SMTI,Sanara MedTech,,Listed
+SMTK,SmartKem,,Listed
+SMWB,Similarweb,,Listed
+SMX,SMX (Security Matters) Public Limited,,Listed
+SMXT,SolarMax Technology,,Listed
 SN,SharkNinja,Consumer Discretionary,S&P 500
 SNA,Snap-on,Industrials,S&P 500
+SNAL,Snail,,Listed
 SNAP,Snap,,Most traded
+SND,Smart Sand,,Listed
+SNDA,Sonida Senior Living,,Listed
 SNDK,Sandisk,Information Technology,S&P 500; Nasdaq-100
+SNDL,SNDL,,Listed
+SNDR,Schneider National,,Listed
+SNDX,Syndax Pharmaceuticals,,Listed
+SNES,SenesTech,,Listed
+SNEX,StoneX Group,,Listed
+SNFCA,Security National Financial,,Listed
+SNGX,Soligenix,,Listed
+SNN,Smith & Nephew,,Listed
+SNOA,Sonoma Pharmaceuticals,,Listed
 SNOW,Snowflake,,Most traded
 SNPS,Synopsys,Information Technology,S&P 500; Nasdaq-100
+SNSC,SunScout Holding,,Listed
+SNT,Senstar Technologies,,Listed
+SNTG,Sentage Holdings,,Listed
+SNTI,Senti Biosciences Holdings,,Listed
+SNWV,SANUWAVE Health,,Listed
 SNX,TD SYNNEX,,S&P MidCap 400
+SNY,Sanofi,,Listed
 SO,Southern Company,Utilities,S&P 500
+SOAR,SOAR AI,,Listed
+SOBO,South Bow,,Listed
+SOC,Sable Offshore,,Listed
 SOFI,SoFi Technologies,,Most traded
+SOGP,Sound Group,,Listed
+SOHU,Sohu.com,,Listed
 SOLS,Solstice Advanced Materials,,S&P MidCap 400
 SOLV,Solventum,Health Care,S&P 500
 SON,Sonoco Products,,S&P MidCap 400
+SONM,DNA X,,Listed
+SONO,Sonos,,Listed
+SONY,Sony Group,,Listed
+SOPH,SOPHiA GENETICS SA,,Listed
+SORA,AsiaStrategy,,Listed
+SOS,SOS,,Listed
+SOTK,Sono-Tek,,Listed
+SOUN,SoundHound AI,,Listed
+SOWG,Sow Good,,Listed
+SPAI,Safe Pro Group,,Listed
+SPB,Spectrum Brands Holdings,,Listed
+SPCB,SuperCom,,Listed
+SPCE,Virgin Galactic Holdings,,Listed
 SPCX,Space Exploration Technologies,,Nasdaq-100
+SPFI,South Plains Financial,,Listed
 SPG,Simon Property Group,Real Estate,S&P 500
 SPGI,S&P Global,Financials,S&P 500
+SPH,Suburban Propane Partners,,Listed
+SPHL,Springview Holdings,,Listed
 SPHR,Sphere Entertainment Co.,,Most traded
+SPIR,Spire Global,,Listed
+SPMC,Sound Point Meridian Capital,,Listed
+SPNT,SiriusPoint,,Listed
+SPOK,Spok Holdings,,Listed
+SPOT,Spotify Technology S.A.,,Listed
+SPPL,Simpple,,Listed
+SPRB,Spruce Biosciences,,Listed
+SPRC,SciSparc,,Listed
+SPRO,Spero Therapeutics,,Listed
+SPRU,Spruce Power Holding,,Listed
+SPRY,ARS Pharmaceuticals,,Listed
+SPSC,SPS Commerce,,Listed
+SPT,Sprout Social,,Listed
+SPTX,Seaport Therapeutics,,Listed
+SPWH,Sportsman's Warehouse Holdings,,Listed
+SPWR,SunPower,,Listed
 SPXC,SPX Technologies,,S&P MidCap 400
+SQFT,Presidio Property Trust,,Listed
+SQM,Sociedad Química y Minera de Chile S.A.,,Listed
+SQNS,Sequans Communications S.A.,,Listed
 SR,Spire,,S&P MidCap 400
+SRAD,Sportradar Group AG,,Listed
+SRBK,SR Bancorp,,Listed
+SRCE,1st Source,,Listed
 SRE,Sempra,Utilities,S&P 500
+SRFM,Surf Air Mobility,,Listed
+SRG,Seritage Growth Properties,,Listed
+SRI,Stoneridge,,Listed
+SRL,Scully Royalty,,Listed
+SRPT,Sarepta Therapeutics,,Listed
 SRRK,Scholar Rock Holding,,Most traded
+SRTA,Strata Critical Medical,,Listed
+SRTM,Stratum Holdings,,Listed
+SRTS,Sensus Healthcare,,Listed
+SRXH,SRX Global,,Listed
+SRZN,Surrozen,,Listed
 SSB,SouthState Bank,,S&P MidCap 400
+SSBI,Summit State Bank,,Listed
 SSD,Simpson Manufacturing Co.,,S&P MidCap 400
+SSII,SS Innovations International,,Listed
+SSL,Sasol,,Listed
+SSM,Sono Group N.V.,,Listed
+SSMR,Sunshine Silver Mining & Refining,,Listed
 SSNC,SS&C Technologies Holdings,,S&P MidCap 400
+SSP,The E.W. Scripps,,Listed
+SSRM,SSR Mining,,Listed
+SSTK,Shutterstock,,Listed
+SSYS,Stratasys,,Listed
 ST,Sensata Technologies Holding,,S&P MidCap 400
+STAA,STAAR Surgical,,Listed
 STAG,STAG Industrial,,S&P MidCap 400
+STAK,STAK,,Listed
+STBA,S&T Bancorp,,Listed
+STC,Stewart Information Services,,Listed
+STDN,Standard Nuclear,,Listed
 STE,Steris,Health Care,S&P 500
+STEP,StepStone Group,,Listed
+STEX,Streamex,,Listed
+STFS,Star Fashion Culture Holdings,,Listed
+STG,Sunlands Technology Group,,Listed
+STGW,Stagwell,,Listed
+STHO,Star Holdings,,Listed
+STI,Solidion Technology,,Listed
+STIM,Neuronetics,,Listed
+STKE,Sol Strategies,,Listed
+STKH,Steakholder Foods,,Listed
+STKS,The ONE Group Hospitality,,Listed
+STLA,Stellantis N.V.,,Listed
 STLD,Steel Dynamics,Materials,S&P 500
+STLN,The Oncology Institute,,Listed
+STM,STMicroelectronics N.V.,,Listed
+STN,Stantec,,Listed
+STNE,StoneCo,,Listed
+STNG,Scorpio Tankers,,Listed
+STOK,Stoke Therapeutics,,Listed
+STRA,Strategic Education,,Listed
 STRL,Sterling Infrastructure,,S&P MidCap 400
+STRO,Sutro Biopharma,,Listed
+STRR,Star Equity Holdings,,Listed
+STRT,Strattec Security,,Listed
+STRW,Strawberry Fields REIT,,Listed
+STRZ,Starz Entertainment,,Listed
 STT,State Street Corporation,Financials,S&P 500
+STTK,Shattuck Labs,,Listed
+STUB,StubHub Holdings,,Listed
+STVN,Stevanato Group S.p.A.,,Listed
 STWD,Starwood Property Trust,,S&P MidCap 400
 STX,Seagate Technology,Information Technology,S&P 500; Nasdaq-100
+STXS,Stereotaxis,,Listed
 STZ,Constellation Brands,Consumer Staples,S&P 500
+SU,Suncor Energy,,Listed
+SUGP,SU Group Holdings,,Listed
 SUI,Sun Communities,,S&P MidCap 400
+SUIG,SUI Group Holdings,,Listed
+SUJA,Suja Life,,Listed
 SUNB,Sunbelt Rentals Holdings,,Most traded
+SUNE,SUNation Energy,,Listed
+SUNS,Sunrise Realty Trust,,Listed
+SUPA,Superplanet,,Listed
+SUPN,Supernus,,Listed
+SUPV,Grupo Supervielle S.A.,,Listed
+SUPX,SuperX AI Technology,,Listed
+SURG,SurgePays,,Listed
+SUZ,Suzano S.A.,,Listed
+SVC,Service Properties Trust,,Listed
+SVCO,Silvaco Group,,Listed
+SVIA,Silvia,,Listed
+SVM,Silvercorp Metals,,Listed
+SVRA,Savara,,Listed
+SVRE,SaverOne 2014,,Listed
+SVRN,SVRN,,Listed
+SVV,Savers Value Village,,Listed
 SW,Smurfit Westrock,Materials,S&P 500
+SWAG,Stran & Company,,Listed
+SWBI,Smith & Wesson Brands,,Listed
+SWIM,Latham Group,,Listed
 SWK,Stanley Black & Decker,Industrials,S&P 500
 SWKS,Skyworks Solutions,Information Technology,S&P 500
+SWMR,Swarmer,,Listed
+SWRD,Stewards,,Listed
+SWVL,Swvl Holdings,,Listed
 SWX,Southwest Gas Holdings,,S&P MidCap 400
+SXC,SunCoke Energy,,Listed
+SXI,Standex International,,Listed
+SXT,Sensient Technologies,,Listed
+SXTC,China SXT Pharmaceuticals,,Listed
+SXTP,60 Degrees Pharmaceuticals,,Listed
+SY,So-Young International,,Listed
+SYBT,Stock Yards Bancorp,,Listed
 SYF,Synchrony Financial,Financials,S&P 500
 SYK,Stryker Corporation,Health Care,S&P 500
 SYM,Symbotic,,Most traded
 SYNA,Synaptics,,S&P MidCap 400
+SYNX,Silynxcom,,Listed
+SYPR,Sypris Solutions,,Listed
 SYRE,Spyre Therapeutics,,Most traded
 SYY,Sysco,Consumer Staples,S&P 500
 T,AT&T,Communication Services,S&P 500
+TAC,TransAlta,,Listed
+TACT,TransAct Technologies,,Listed
+TAK,Takeda Pharmaceutical Company,,Listed
+TAL,TAL Education Group,,Listed
+TALO,Talos Energy,,Listed
+TANH,Tantech Holdings,,Listed
+TAOP,Taoping,,Listed
+TAOX,TAO Synergies,,Listed
+TAP,Molson Coors Beverage,,Listed
+TARA,Protara Therapeutics,,Listed
 TARS,Tarsus Pharmaceuticals,,Most traded
+TASK,TaskUs,,Listed
+TATT,TAT Technologies,,Listed
+TAYD,Taylor Devices,,Listed
+TBBB,BBB Foods,,Listed
+TBBK,The Bancorp,,Listed
+TBCH,Turtle Beach,,Listed
+TBI,TrueBlue,,Listed
+TBLA,Taboola.com,,Listed
+TBN,Tamboran Resources,,Listed
+TC,Token Cat,,Listed
+TCBK,TriCo Bancshares,,Listed
+TCBS,Texas Community Bancshares,,Listed
+TCBX,Third Coast Bancshares,,Listed
+TCI,Transcontinental Realty Investors,,Listed
+TCMD,Tactile Systems Technology,,Listed
+TCOM,Trip.com Group,,Listed
+TCPC,BlackRock TCP Capital,,Listed
+TCRT,Alaunos Therapeutics,,Listed
+TCRX,TScan Therapeutics,,Listed
+TCX,Tucows,,Listed
+TD,The Toronto-Dominion Bank,,Listed
+TDAY,USA TODAY Co.,,Listed
+TDC,Teradata,,Listed
 TDG,TransDigm Group,Industrials,S&P 500
+TDIC,Dreamland,,Listed
+TDOC,Teladoc Health,,Listed
+TDS,Telephone and Data Systems,,Listed
+TDTH,Trident Digital Tech Holdings,,Listed
+TDUP,ThredUp,,Listed
+TDW,Tidewater,,Listed
 TDY,Teledyne Technologies,Information Technology,S&P 500
+TE,T1 Energy,,Listed
+TEAD,Teads Holding Co.,,Listed
+TEAM,Atlassian,,Listed
+TECK,Teck Resources,,Listed
+TECX,Tectonic Therapeutic,,Listed
 TEL,TE Connectivity,Information Technology,S&P 500
+TELA,TELA Bio,,Listed
+TELO,Telomir Pharmaceuticals,,Listed
 TEM,Tempus AI,,Most traded
+TEN,Tsakos Energy Navigation,,Listed
 TENB,Tenable Holdings,,Most traded
+TENX,Tenax Therapeutics,,Listed
 TER,Teradyne,Information Technology,S&P 500; Nasdaq-100
+TEVA,Teva Pharmaceutical Industries,,Listed
 TEX,Terex,,S&P MidCap 400
 TFC,Truist Financial,Financials,S&P 500
+TFII,TFI International,,Listed
+TFIN,Triumph Financial,,Listed
+TFPM,Triple Flag Precious Metals,,Listed
+TFSL,TFS Financial,,Listed
 TFX,Teleflex,,Most traded
+TG,Tredegar,,Listed
+TGB,Trekor Metals,,Listed
+TGE,The Generation Essentials Group,,Listed
+TGEN,Tecogen,,Listed
+TGLS,Tecnoglass Holdings,,Listed
+TGS,Transportadora de Gas del Sur S.A.,,Listed
 TGT,Target Corporation,Consumer Staples,S&P 500
 TGTX,TG Therapeutics,,S&P MidCap 400
+TH,Target Hospitality,,Listed
 THC,Tenet Healthcare,,S&P MidCap 400
+THCH,TH International,,Listed
+THFF,First Financial,,Listed
 THG,The Hanover Insurance Group,,S&P MidCap 400
+THH,TryHard Holdings,,Listed
+THM,International Tower Hill Mines,,Listed
 THO,THOR Industries,,S&P MidCap 400
+THRM,Gentherm,,Listed
+THRY,Thryv Holdings,,Listed
+TIC,TIC Solutions,,Listed
+TIGO,Millicom International Cellular S.A.,,Listed
+TIGR,UP Fintech Holding,,Listed
+TII,Titan Mining,,Listed
+TIL,Instil Bio,,Listed
+TILE,Interface,,Listed
+TIMB,TIM S.A.,,Listed
+TIPT,Tiptree,,Listed
+TISI,Team,,Listed
+TITN,Titan Machinery,,Listed
 TJX,TJX Companies,Consumer Discretionary,S&P 500
+TK,Teekay Corporation,,Listed
+TKC,Turkcell Iletisim Hizmetleri A.S.,,Listed
+TKLF,Tokyo Lifestyle Co.,,Listed
+TKNO,Alpha Teknova,,Listed
 TKO,TKO Group Holdings,Communication Services,S&P 500
 TKR,The Timken,,S&P MidCap 400
+TLF,Tandy Leather Factory,,Listed
+TLIH,Ten-League International Holdings,,Listed
+TLK,Perusahaan Perseroan (Persero) PT Telekomunikasi Indonesia Tbk,,Listed
 TLN,Talen Energy,,S&P MidCap 400
+TLPH,Talphera,,Listed
+TLRY,Tilray Brands,,Listed
+TLS,Telos,,Listed
+TLSA,Tiziana Life Sciences,,Listed
+TLSI,TriSalus Life Sciences,,Listed
+TLWR,Talawar Tx,,Listed
+TLX,Telix Pharmaceuticals,,Listed
+TLYS,Tilly's,,Listed
+TM,Toyota Motor,,Listed
+TMC,TMC the metals company,,Listed
+TMCI,Treace Medical Concepts,,Listed
+TMCR,The Metals Royalty Company,,Listed
+TMDE,TMD Energy,,Listed
 TMDX,TransMedics Group,,Most traded
+TME,Tencent Music Entertainment Group,,Listed
 TMO,Thermo Fisher Scientific,Health Care,S&P 500
+TMP,Tompkins Financial,,Listed
+TMQ,Trilogy Metals,,Listed
 TMUS,T-Mobile US,Communication Services,S&P 500; Nasdaq-100
+TNC,Tennant,,Listed
+TNDM,Tandem Diabetes Care,,Listed
+TNET,TriNet Group,,Listed
 TNGX,Tango Therapeutics,,Most traded
+TNK,Teekay Tankers,,Listed
 TNL,Travel + Leisure Co.,,S&P MidCap 400
+TNMG,TNL Mediagene,,Listed
+TNON,Tenon Medical,,Listed
+TNXP,Tonix Pharmaceuticals Holding,,Listed
+TNYA,Tenaya Therapeutics,,Listed
 TOL,Toll Brothers,,S&P MidCap 400
+TOMZ,TOMI Environmental Solutions,,Listed
+TONX,TON Strategy Co,,Listed
+TOON,Kartoon Studios,,Listed
+TOP,TOP Financial Group,,Listed
+TOPP,Toppoint Holdings,,Listed
+TOPS,Top Ships,,Listed
+TORO,Toro,,Listed
 TOST,Toast,,S&P MidCap 400
+TOUR,Tuniu,,Listed
+TOVX,Theriva Biologics,,Listed
+TOWN,TowneBank,,Listed
+TOYO,TOYO Co.,,Listed
+TP,Ticketplus,,Listed
+TPB,Turning Point Brands,,Listed
+TPC,Tutor Perini,,Listed
+TPCS,TechPrecision,,Listed
+TPET,Trio Petroleum,,Listed
 TPG,TPG,,Most traded
 TPL,Texas Pacific Land Corporation,Energy,S&P 500
 TPR,"Tapestry, Inc.",Consumer Discretionary,S&P 500
+TPST,Tempest Therapeutics,,Listed
+TPVG,TriplePoint Venture Growth BDC,,Listed
+TR,Tootsie Roll Industries,,Listed
+TRAK,ReposiTrak,,Listed
+TRAW,Traws Pharma,,Listed
+TRAX,First Tracks Biotherapeutics,,Listed
+TRBG,Turbogen,,Listed
+TRC,Tejon Ranch Co.,,Listed
+TRDA,Entrada Therapeutics,,Listed
+TREE,LendingTree,,Listed
+TREO,Tactical Resources,,Listed
 TREX,Trex Company,,S&P MidCap 400
 TRGP,Targa Resources,Energy,S&P 500
 TRI,Thomson Reuters,,Nasdaq-100
+TRIB,Trinity Biotech,,Listed
+TRIN,Trinity Capital,,Listed
+TRIP,Tripadvisor,,Listed
+TRLN,Treeline Biosciences,,Listed
+TRLV,Trulieve Cannabis,,Listed
 TRMB,Trimble Inc.,Information Technology,S&P 500
+TRMD,TORM,,Listed
+TRMK,Trustmark,,Listed
+TRN,Trinity Industries,,Listed
+TRNO,Terreno Realty,,Listed
+TRNR,Interactive Strength,,Listed
+TRNS,Transcat,,Listed
+TRON,Tron,,Listed
+TROO,TROOPS,,Listed
 TROW,T. Rowe Price,Financials,S&P 500
+TROX,Tronox Holdings,,Listed
+TRP,TC Energy,,Listed
+TRS,TriMas,,Listed
+TRSG,Tungray Technologies,,Listed
+TRST,TrustCo Bank Corp NY,,Listed
+TRT,Trio-Tech International,,Listed
+TRTX,TPG RE Finance Trust,,Listed
 TRU,TransUnion,,S&P MidCap 400
+TRUG,TruGolf Holdings,,Listed
+TRUP,Trupanion,,Listed
 TRV,Travelers Companies (The),Financials,S&P 500; Dow 30
+TRVG,trivago N.V.,,Listed
+TRVI,Trevi Therapeutics,,Listed
+TRX,TRX Gold,,Listed
+TRXB,TRex Bio,,Listed
+TS,Tenaris S.A.,,Listed
+TSAT,Telesat,,Listed
+TSBK,Timberland Bancorp,,Listed
 TSCO,Tractor Supply,Consumer Discretionary,S&P 500
+TSEM,Tower Semiconductor,,Listed
+TSGB,Treasure Global,,Listed
+TSHA,Taysha Gene Therapies,,Listed
 TSLA,"Tesla, Inc.",Consumer Discretionary,S&P 500; Nasdaq-100
+TSLX,Sixth Street Specialty Lending,,Listed
+TSM,Taiwan Semiconductor Manufacturing Company,,Listed
 TSN,Tyson Foods,Consumer Staples,S&P 500
+TSQ,Townsquare Media,,Listed
+TSSI,TSS,,Listed
 TT,Trane Technologies,Industrials,S&P 500
+TTAM,Titan America SA,,Listed
 TTAN,ServiceTitan,,Most traded
 TTC,The Toro,,S&P MidCap 400
 TTD,The Trade Desk,,Most traded
+TTE,TotalEnergies SE,,Listed
+TTEC,TTEC Holdings,,Listed
 TTEK,Tetra Tech,,S&P MidCap 400
+TTGT,TechTarget,,Listed
+TTI,TETRA Technologies,,Listed
 TTMI,TTM Technologies,,S&P MidCap 400
+TTRX,Turn Therapeutics,,Listed
 TTWO,Take-Two Interactive,Communication Services,S&P 500; Nasdaq-100
+TU,TELUS,,Listed
+TULP,Bloomia Holdings,,Listed
+TURB,"Turbo Energy, S.A.",,Listed
+TUSK,Mammoth Energy Services,,Listed
+TUYA,Tuya,,Listed
+TV,"Grupo Televisa, S.A.B.",,Listed
+TVGN,Tevogen,,Listed
+TVRD,Tvardi Therapeutics,,Listed
 TVTX,Travere Therapeutics,,Most traded
 TW,Tradeweb Markets,,Most traded
+TWAV,TaoWeave,,Listed
+TWFG,TWFG,,Listed
+TWG,Top Wealth Group Holding,,Listed
+TWI,Titan International,,Listed
+TWIN,Twin Disc,,Listed
 TWLO,Twilio,Information Technology,S&P 500
 TWST,Twist Bioscience,,Most traded
 TXCP,,,S&P MidCap 400
 TXG,10x Genomics,,Most traded
+TXMD,TherapeuticsMD,,Listed
 TXN,Texas Instruments,Information Technology,S&P 500; Nasdaq-100
 TXNM,TXNM Energy,,S&P MidCap 400
+TXO,TXO Partners,,Listed
+TXR,Torex Resources,,Listed
 TXRH,Texas Roadhouse,,S&P MidCap 400
 TXT,Textron,Industrials,S&P 500
+TY,Tri-Continental,,Listed
+TYGO,Tigo Energy,,Listed
 TYL,Tyler Technologies,Information Technology,S&P 500
+TYRA,Tyra Biosciences,,Listed
+TZOO,Travelzoo,,Listed
 U,Unity Software,,Most traded
+UAA,Under Armour,,Listed
 UAL,United Airlines Holdings,Industrials,S&P 500
+UAMY,United States Antimony,,Listed
+UAVS,AgEagle Aerial Systems,,Listed
+UBCP,United Bancorp,,Listed
 UBER,Uber,Industrials,S&P 500
+UBS,UBS Group AG,,Listed
 UBSI,United Bankshares,,S&P MidCap 400
+UCAR,U Power,,Listed
+UCB,United Community Banks,,Listed
+UCL,uCloudlink Group,,Listed
+UCTT,Ultra Clean Holdings,,Listed
 UDR,"UDR, Inc.",Real Estate,S&P 500
+UE,Urban Edge Properties,,Listed
+UEC,Uranium Energy,,Listed
+UEIC,Universal Electronics,,Listed
+UFCS,United Fire Group,,Listed
+UFG,Uni-Fuels Holdings,,Listed
+UFI,Unifi,,Listed
 UFPI,UFP Industries,,S&P MidCap 400
+UFPT,UFP Technologies,,Listed
+UG,United-Guardian,,Listed
 UGI,UGI,,S&P MidCap 400
+UGP,Ultrapar Participações S.A.,,Listed
+UHAL-B,U-Haul Holding,,Listed
 UHS,Universal Health Services,Health Care,S&P 500
+UHT,Universal Health Realty Income Trust,,Listed
 UI,Ubiquiti,,Most traded
+UIS,Unisys,,Listed
+UK,Ucommune International,,Listed
+UL,Unilever,,Listed
+ULBI,Ultralife,,Listed
+ULCC,Frontier Group Holdings,,Listed
+ULH,Universal Logistics Holdings,,Listed
 ULS,UL Solutions,,S&P MidCap 400
 ULTA,Ulta Beauty,Consumer Discretionary,S&P 500
+UMAC,Unusual Machines,,Listed
 UMBF,UMB Financial,,S&P MidCap 400
+UMC,United Microelectronics,,Listed
+UMH,UMH Properties,,Listed
+UNB,Union Bankshares,,Listed
+UNCY,Unicycive Therapeutics,,Listed
+UNF,UniFirst,,Listed
+UNFI,United Natural Foods,,Listed
 UNH,UnitedHealth Group,Health Care,S&P 500; Dow 30
+UNIT,Uniti Group,,Listed
 UNM,Unum Group,,S&P MidCap 400
 UNP,Union Pacific Corporation,Industrials,S&P 500
+UNTY,Unity Bancorp,,Listed
+UONEK,Urban One,,Listed
+UP,Wheels Up Experience,,Listed
+UPB,Upstream Bio,,Listed
+UPBD,Upbound Group,,Listed
+UPC,Universe Pharmaceuticals,,Listed
+UPLD,Upland Software,,Listed
 UPS,United Parcel Service,Industrials,S&P 500
 UPST,Upstart Holdings,,Most traded
+UPWK,Upwork,,Listed
+UPXI,Upexi,,Listed
 URBN,Urban Outfitters,,Most traded
+URG,Ur-Energy,,Listed
+URGN,UroGen Pharma,,Listed
 URI,United Rentals,Industrials,S&P 500
+UROY,Uranium Royalty,,Listed
 USAR,USA Rare Earth,,Most traded
+USAS,Americas Gold and Silver,,Listed
+USAU,U.S. Gold,,Listed
 USB,U.S. Bancorp,Financials,S&P 500
+USBC,USBC,,Listed
+USCB,USCB Financial Holdings,,Listed
+USDE,StablecoinX,,Listed
+USEA,United Maritime,,Listed
 USFD,US Foods Holding,,S&P MidCap 400
+USGO,U.S. GoldMining,,Listed
+USIO,Usio,,Listed
+USLM,United States Lime & Minerals,,Listed
+USNA,USANA Health Sciences,,Listed
+USPH,U.S. Physical Therapy,,Listed
 UTHR,United Therapeutics,,S&P MidCap 400
+UTI,Universal Technical Institute,,Listed
+UTL,Unitil,,Listed
+UTMD,Utah Medical Products,,Listed
+UTSI,UTStarcom Holdings,,Listed
+UUUU,Energy Fuels,,Listed
+UVE,Universal Insurance Holdings,,Listed
+UVSP,Univest Financial,,Listed
+UVV,Universal,,Listed
+UWMC,UWM Holdings,,Listed
+UXIN,Uxin,,Listed
+UZX,Linkage Global,,Listed
 V,Visa Inc.,Financials,S&P 500; Dow 30
+VABK,Virginia National Bankshares,,Listed
+VAC,Marriott Vacations Worldwide,,Listed
+VAI,Valor Energy,,Listed
+VALE,Vale S.A.,,Listed
+VALN,Valneva SE,,Listed
+VALU,Value Line,,Listed
+VANI,Vivani Medical,,Listed
+VATE,INNOVATE,,Listed
+VBIO,Valion Bio,,Listed
 VC,Visteon,,S&P MidCap 400
+VCEL,Vericel,,Listed
+VCIG,VCI Global,,Listed
+VCRE,Vicore Pharma Holding AB (publ),,Listed
 VCTR,Victory Capital Holdings,,Most traded
 VCYT,Veracyte,,Most traded
+VECO,Veeco Instruments,,Listed
+VEEA,Veea,,Listed
+VEEE,Twin Vee Powercats Co.,,Listed
 VEEV,Veeva Systems,Health Care,S&P 500
+VEL,Velocity Financial,,Listed
+VELO,Velo3D,,Listed
+VENU,Venu Holding,,Listed
+VEON,VEON,,Listed
+VERA,Vera Therapeutics,,Listed
+VERI,Veritone,,Listed
+VERU,Veru,,Listed
+VERX,Vertex,,Listed
+VESI,Vesicor Therapeutics Holdings,,Listed
+VET,Vermilion Energy,,Listed
 VFC,V.F.,,S&P MidCap 400
+VFF,Village Farms International,,Listed
+VFS,VinFast Auto,,Listed
 VG,Venture Global,,Most traded
+VGAS,Verde Clean Fuels,,Listed
+VGNT,Versigent,,Listed
+VHC,VirnetX Holding,,Listed
+VHI,Valhi,,Listed
+VHUB,VenHub Global,,Listed
+VIA,Via Transportation,,Listed
 VIAV,Viavi Solutions,,S&P MidCap 400
 VICI,Vici Properties,Real Estate,S&P 500
 VICR,Vicor,,S&P MidCap 400
+VIDA,VIDA Global,,Listed
 VIK,Viking Holdings,,Most traded
+VINP,Vinci Compass Investments,,Listed
+VIOT,Viomi Technology Co.,,Listed
+VIP,Vulcan Infrastructure and Power,,Listed
+VIPS,Vipshop Holdings,,Listed
+VIR,Vir Biotechnology,,Listed
+VIRC,Virco Mfg.,,Listed
 VIRT,Virtu Financial,,Most traded
+VISN,Vistance Networks,,Listed
+VIST,"Vista Energy, S.A.B. de C.V.",,Listed
+VITL,Vital Farms,,Listed
+VIV,Telefônica Brasil S.A.,,Listed
+VIVK,Vivakor,,Listed
+VIVO,VivoPower,,Listed
+VIVS,VivoSim Labs,,Listed
+VJET,Flyte Aviation,,Listed
 VKTX,Viking Therapeutics,,Most traded
+VLGEA,Village Super Market,,Listed
+VLN,Valens Semiconductor,,Listed
 VLO,Valero Energy,Energy,S&P 500
+VLRS,"Controladora Vuela Compañía de Aviación, S.A.B. de C.V.",,Listed
 VLTO,Veralto,Industrials,S&P 500
 VLY,Valley National Bancorp,,S&P MidCap 400
+VMAR,Vision Marine Technologies,,Listed
 VMC,Vulcan Materials Company,Materials,S&P 500
+VMD,Viemed Healthcare,,Listed
+VMET,Versamet Royalties,,Listed
 VMI,Valmont Industries,,S&P MidCap 400
 VMRK,Vivmark Residential,Real Estate,S&P 500
+VNCE,Vince Holding,,Listed
+VNDA,Vanda Pharmaceuticals,,Listed
+VNET,VNET Group,,Listed
 VNO,Vornado Realty Trust,,S&P MidCap 400
 VNOM,Viper Energy,,S&P MidCap 400
+VNRX,VolitionRx,,Listed
 VNT,Vontier,,S&P MidCap 400
+VNTG,Vantage,,Listed
+VOD,Vodafone Group Public Limited,,Listed
+VOGX,Vogenx,,Listed
+VOR,Vor Biopharma,,Listed
+VOXR,Vox Royalty,,Listed
 VOYA,Voya Financial,,S&P MidCap 400
+VOYG,Voyager Technologies,,Listed
+VPG,Vishay Precision Group,,Listed
+VRA,Vera Bradley,,Listed
+VRAX,Virax Biolabs Group,,Listed
+VRCA,Verrica Pharmaceuticals,,Listed
 VRDN,Viridian Therapeutics,,Most traded
+VREX,Varex Imaging,,Listed
+VRM,Vroom,,Listed
 VRNS,Varonis Systems,,Most traded
+VRRM,Verra Mobility,,Listed
+VRSA,Versa Bancorp,,Listed
 VRSK,Verisk Analytics,Industrials,S&P 500
 VRSN,Verisign,Information Technology,S&P 500
 VRT,Vertiv,Industrials,S&P 500
+VRTS,Virtus Investment Partners,,Listed
 VRTX,Vertex Pharmaceuticals,Health Care,S&P 500; Nasdaq-100
+VRXA,Veraxa Biotech AG,,Listed
+VS,Versus Systems,,Listed
+VSA,VisionSys AI,,Listed
 VSAT,Viasat,,Most traded
 VSEC,VSE,,Most traded
 VSH,Vishay Intertechnology,,Most traded
 VSNT,Versant Media Group,,Most traded
 VST,Vistra Corp.,Utilities,S&P 500
-VSXY,Victoria's Secret,,Most traded
+VSTM,Verastem,,Listed
+VSTS,Vestis,,Listed
+VSXY,,,Most traded
+VTEX,VTEX,,Listed
+VTGN,Vistagen Therapeutics,,Listed
+VTIX,Virtuix Holdings,,Listed
+VTMX,"Corporación Inmobiliaria Vesta, S.A.B. de C.V.",,Listed
+VTOL,Bristow Group,,Listed
 VTR,Ventas,Real Estate,S&P 500
 VTRS,Viatris,Health Care,S&P 500
+VTS,Vitesse Energy,,Listed
+VTSI,VirTra,,Listed
+VTVT,vTv Therapeutics,,Listed
+VUZI,Vuzix,,Listed
 VVV,Valvoline,,S&P MidCap 400
+VVVV,vVARDIS Holding AG,,Listed
+VVX,V2X,,Listed
+VWAV,VisionWave Holdings,,Listed
+VYGR,Voyager Therapeutics,,Listed
 VYLR,Vylor,Consumer Staples,S&P 500
+VYX,NCR Voyix,,Listed
 VZ,Verizon,Communication Services,S&P 500
+VZLA,Vizsla Silver,,Listed
 W,Wayfair,,Most traded
 WAB,Wabtec,Industrials,S&P 500
+WABC,Westamerica Bancorporation,,Listed
+WAFD,WaFd,,Listed
+WAFU,Wah Fu Education & Technology Group,,Listed
 WAL,Western Alliance Bancorporation,,S&P MidCap 400
+WASH,Washington Trust Bancorp,,Listed
 WAT,Waters Corporation,Health Care,S&P 500
+WATR,Air Water Ventures,,Listed
+WATT,Energous,,Listed
+WAVE,Eco Wave Power Global AB (publ),,Listed
+WAY,Waystar Holding,,Listed
+WB,Weibo,,Listed
+WBI,WaterBridge Infrastructure LLC,,Listed
+WBTN,WEBTOON Entertainment,,Listed
+WBUY,WEBUY GLOBAL,,Listed
+WBX,Wallbox N.V.,,Listed
 WCC,WESCO International,,S&P MidCap 400
+WCCB,West Coast Community Bancorp,,Listed
+WCN,Waste Connections,,Listed
+WCT,Wellchange Holdings Company,,Listed
+WD,Walker & Dunlop,,Listed
 WDAY,"Workday, Inc.",Information Technology,S&P 500; Nasdaq-100
 WDC,Western Digital,Information Technology,S&P 500; Nasdaq-100
+WDFC,WD-40,,Listed
+WDH,Waterdrop,,Listed
 WEC,WEC Energy Group,Utilities,S&P 500
 WELL,Welltower,Real Estate,S&P 500
+WEN,The Wendy's,,Listed
+WERN,Werner Enterprises,,Listed
+WES,"Western Midstream Partners, LP",,Listed
+WEST,Westrock Coffee,,Listed
+WETH,Wetouch Technology,,Listed
+WETO,Wetour Robotics,,Listed
 WEX,WEX,,S&P MidCap 400
+WEYS,Weyco Group,,Listed
+WF,Woori Financial Group,,Listed
 WFC,Wells Fargo,Financials,S&P 500
+WFCF,Where Food Comes From,,Listed
+WFF,WF Holding,,Listed
+WFG,West Fraser Timber Co.,,Listed
 WFRD,Weatherford International,,S&P MidCap 400
+WGO,Winnebago Industries,,Listed
+WGS,GeneDx Holdings,,Listed
 WH,Wyndham Hotels & Resorts,,S&P MidCap 400
+WHD,Cactus,,Listed
+WHF,WhiteHorse Finance,,Listed
+WHG,Westwood Holdings Group,,Listed
+WHK,WhiteHawk Minerals,,Listed
+WHLR,Wheeler Real Estate Investment Trust,,Listed
 WHR,Whirlpool,,Most traded
+WHWK,Whitehawk Therapeutics,,Listed
+WIMI,WiMi Hologram Cloud,,Listed
+WINA,Winmark,,Listed
 WING,Wingstop,,S&P MidCap 400
+WIT,Wipro,,Listed
+WIX,Wix.com,,Listed
+WK,Workiva,,Listed
+WKC,World Kinect,,Listed
+WKHS,Workhorse Group,,Listed
+WKSP,Worksport,,Listed
+WLDN,Willdan Group,,Listed
+WLDS,Wearable Devices,,Listed
+WLFC,Willis Lease Finance,,Listed
 WLK,Westlake,,S&P MidCap 400
+WLKP,Westlake Chemical Partners LP,,Listed
+WLTH,Wealthfront,,Listed
+WLY,John Wiley & Sons,,Listed
 WM,Waste Management,Industrials,S&P 500
 WMB,Williams Companies,Energy,S&P 500
 WMG,Warner Music Group,,S&P MidCap 400
 WMS,Advanced Drainage Systems,,S&P MidCap 400
 WMT,Walmart,Consumer Staples,S&P 500; Nasdaq-100; Dow 30
+WNC,Wabash National,,Listed
+WNEB,Western New England Bancorp,,Listed
+WNW,Meiwu Technology Company,,Listed
+WOK,WORK Medical Technology Group,,Listed
 WOLF,Wolfspeed,,Most traded
+WOOF,Petco Health and Wellness Company,,Listed
+WOR,Worthington Enterprises,,Listed
+WORX,SCWorx,,Listed
 WPC,W. P. Carey,,S&P MidCap 400
+WPM,Wheaton Precious Metals,,Listed
+WPP,WPP,,Listed
+WQEY,WISeQey,,Listed
+WRAP,Wrap Technologies,,Listed
 WRB,W. R. Berkley Corporation,Financials,S&P 500
 WRBY,Warby Parker,,Most traded
+WRD,WeRide,,Listed
+WRLD,World Acceptance,,Listed
+WRN,Western Copper and Gold,,Listed
+WS,Worthington Steel,,Listed
+WSBC,WesBanco,,Listed
+WSBF,Waterstone Financial,,Listed
+WSBK,Winchester Bancorp,,Listed
+WSC,WillScot Holdings,,Listed
+WSE,Wise Group,,Listed
+WSFS,WSFS Financial,,Listed
+WSHP,WeShop Holdings,,Listed
 WSM,"Williams-Sonoma, Inc.",Consumer Discretionary,S&P 500
 WSO,Watsco,,S&P MidCap 400
 WST,West Pharmaceutical Services,Health Care,S&P 500
+WT,WisdomTree,,Listed
+WTBA,West Bancorporation,,Listed
+WTF,Waton Financial,,Listed
 WTFC,Wintrust Financial,,S&P MidCap 400
+WTI,W&T Offshore,,Listed
+WTM,White Mountains Insurance Group,,Listed
 WTRG,Essential Utilities,,S&P MidCap 400
 WTS,Watts Water Technologies,,S&P MidCap 400
+WTTR,Select Water Solutions,,Listed
 WTW,Willis Towers Watson,Financials,S&P 500
+WU,The Western Union,,Listed
 WULF,TeraWulf,,Most traded
+WVE,Wave Life Sciences,,Listed
+WVVI,Willamette Valley Vineyards,,Listed
+WW,WW International,,Listed
+WWB,Windward Bio Group AG,,Listed
 WWD,Woodward,,S&P MidCap 400
+WWR,Westwater Resources,,Listed
+WWW,Wolverine World Wide,,Listed
+WXM,WF International,,Listed
 WY,Weyerhaeuser,Real Estate,S&P 500
+WYFI,WhiteFiber,,Listed
+WYHG,Wing Yip Food Holdings Group,,Listed
 WYNN,Wynn Resorts,Consumer Discretionary,S&P 500
+WYY,WidePoint,,Listed
+XAIR,Beyond Air,,Listed
+XBIO,Xenetic Biosciences,,Listed
+XBIT,XBiotech,,Listed
+XBP,XBP Global Holdings,,Listed
+XCH,XCHG,,Listed
+XCUR,Exicure,,Listed
 XE,X-Energy,,Most traded
 XEL,Xcel Energy,Utilities,S&P 500; Nasdaq-100
+XELB,Xcel Brands,,Listed
+XENE,Xenon Pharmaceuticals,,Listed
 XERS,Xeris Biopharma Holdings,,Most traded
+XFOR,X4 Pharmaceuticals,,Listed
+XGN,Exagen,,Listed
+XGPU,Reliance Global Group,,Listed
+XHG,XChange TEC.INC,,Listed
+XHLD,TEN Holdings,,Listed
+XHR,Xenia Hotels & Resorts,,Listed
+XIFR,"XPLR Infrastructure, LP",,Listed
+XLAB,Exascale Labs Holdings,,Listed
+XLO,Xilio Therapeutics,,Listed
+XMAX,XMax,,Listed
 XMTR,Xometry,,Most traded
+XNCR,Xencor,,Listed
+XNDU,Xanadu Quantum Technologies,,Listed
+XNET,Xunlei,,Listed
 XOM,ExxonMobil,Energy,S&P 500
+XOS,Xos,,Listed
+XP,XP,,Listed
+XPEL,XPEL,,Listed
+XPER,Xperi,,Listed
+XPEV,XPeng,,Listed
+XPL,Solitario Resources,,Listed
 XPO,XPO,,S&P MidCap 400
+XPOF,Xponential Fitness,,Listed
+XPON,Expion Energy,,Listed
+XPRO,Expro,,Listed
 XRAY,DENTSPLY SIRONA,,S&P MidCap 400
+XRN,Chiron Real Estate,,Listed
+XRPN,Evernorth Holdings,,Listed
+XRTX,XORTX Therapeutics,,Listed
+XRX,Xerox Holdings,,Listed
+XTIA,XTI Aerospace,,Listed
+XTLB,XTL Biopharmaceuticals,,Listed
+XTND,Xtend AI Robotics,,Listed
+XTNT,Xtant Medical Holdings,,Listed
+XWEL,XWELL,,Listed
+XXI,Twenty One Capital,,Listed
+XXII,22nd Century Group,,Listed
+XYF,X Financial,,Listed
 XYL,Xylem Inc.,Industrials,S&P 500
 XYZ,"Block, Inc.",Financials,S&P 500
+XZO,Exzeo Group,,Listed
+YAAS,Youxin Technology,,Listed
+YALA,Yalla Group,,Listed
+YARW,Yarrow Bioscience,,Listed
+YB,Yuanbao,,Listed
+YCBD,cbdMD,,Listed
+YDDL,One and one Green Technologies.,,Listed
+YDES,YD Bio,,Listed
+YDKG,Yueda Digital Holding,,Listed
+YELP,Yelp,,Listed
 YETI,YETI Holdings,,S&P MidCap 400
+YEXT,Yext,,Listed
+YFOR,YYForce,,Listed
+YHC,LQR House,,Listed
+YHGJ,Yunhong Green CTI,,Listed
+YI,111,,Listed
+YIBO,Planet Image International,,Listed
+YJ,Yunji,,Listed
+YMAT,J-Star Holding Co.,,Listed
+YMM,Full Truck Alliance Co.,,Listed
+YMT,Yimutian,,Listed
+YORW,The York Water,,Listed
 YOU,Clear Secure,,Most traded
+YOUL,Youlife Group,,Listed
+YPF,YPF Sociedad Anónima,,Listed
+YQ,17 Education & Technology Group,,Listed
+YSG,Yatsen Holding,,Listed
+YSS,York Space Systems,,Listed
+YSWY,Yesway,,Listed
+YSXT,YSX Tech. Co.,,Listed
+YTRA,Yatra Online,,Listed
 YUM,Yum! Brands,Consumer Discretionary,S&P 500
 YUMC,Yum China Holdings,,Most traded
+YXT,YXT.COM Group Holding,,Listed
+YYAI,AiRWA,,Listed
 Z,Zillow Group,,Most traded
+ZBAO,Zhibao Technology,,Listed
 ZBH,Zimmer Biomet,Health Care,S&P 500
+ZBIO,Zenas BioPharma,,Listed
 ZBRA,Zebra Technologies,Information Technology,S&P 500
+ZCMD,Zhongchao,,Listed
+ZD,Ziff Davis,,Listed
+ZDAI,DirectBooking Technology Co.,,Listed
+ZDGE,Zedge,,Listed
+ZENA,ZenaTech,,Listed
+ZEO,Zeo Energy,,Listed
+ZEPP,Zepp Health,,Listed
 ZETA,Zeta Global Holdings,,Most traded
+ZGN,Ermenegildo Zegna N.V.,,Listed
+ZH,Zhihu,,Listed
+ZIM,ZIM Integrated Shipping Services,,Listed
 ZION,"Zions Bancorporation, National Association",,S&P MidCap 400
+ZIP,ZipRecruiter,,Listed
+ZJK,ZJK Industrial Co.,,Listed
+ZJYL,Jin Medical International,,Listed
+ZKH,ZKH Group,,Listed
+ZKIN,ZK International Group Co.,,Listed
+ZLAB,Zai Lab,,Listed
 ZM,Zoom Communications,,Most traded
+ZNB,Zeta Network Group,,Listed
+ZNTL,Zentalis Pharmaceuticals,,Listed
+ZOAR,Zoar,,Listed
+ZONE,Zone Frontier,,Listed
+ZOOZ,ZOOZ Strategy,,Listed
 ZS,Zscaler,,Most traded
+ZSQR,Z Squared,,Listed
+ZSTK,ZeroStack,,Listed
+ZTG,Zenta Group Company,,Listed
+ZTO,ZTO Express (Cayman),,Listed
 ZTS,Zoetis,Health Care,S&P 500
+ZUMZ,Zumiez,,Listed
+ZURA,Zura Bio,,Listed
+ZVIA,Zevia PBC,,Listed
+ZVRA,Zevra Therapeutics,,Listed
+ZWS,Zurn Elkay Water Solutions,,Listed
+ZYBT,Zhengye Biotechnology Holding,,Listed
+ZYME,Zymeworks,,Listed
+ZYMX,JBDI Holdings,,Listed
+ZYN,PTL,,Listed

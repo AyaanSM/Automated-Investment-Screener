@@ -6,20 +6,22 @@ Source  SEC EDGAR companyfacts, read through sec_filings.py
 Reads   data/stock_data.csv, for earnings per share and share counts that show a very recent split
 Writes  data/statements.parquet  one row per ticker and period, in millions of dollars. A ticker with no
                                  usable filings has no rows.
+        data/statements_more.parquet  the same for the companies outside the core. It is published with the price
+                                 files instead of committed, because a new copy every week would fill the repository.
 """
 
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from pathlib import Path
 
 import pandas as pd
 
 import sec_filings
 import statements
+from fetch_data import DATA_DIR, core_of, enough
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
 STATEMENTS_FILE = DATA_DIR / "statements.parquet"
-MIN_COVERAGE = 0.85  # below this share of tickers, keep the old file instead of saving
+MORE_FILE = DATA_DIR / "statements_more.parquet"
+MIN_COVERAGE = 0.85  # below this share of the core stocks, keep the old file instead of saving
 
 
 def load_filings(job):
@@ -67,15 +69,16 @@ def main():
     jobs = [(ticker, cik, today, *quoted.loc[ticker]) for ticker, cik in ciks.items() if not problems[ticker]]
     with ProcessPoolExecutor() as pool:
         tables = [table for table in pool.map(build, jobs, chunksize=8) if table is not None and len(table)]
-    if len(tables) < MIN_COVERAGE * len(ciks):
+    if not enough([table["ticker"].iloc[0] for table in tables], list(ciks), MIN_COVERAGE):
         print(f"NOT SAVED: only {len(tables)} of {len(ciks)} companies had statements. "
               "The existing file was left untouched.")
         return 0
     # Sorted by ticker, so that a page can read one company without loading the rest.
-    pd.concat(tables).sort_values("ticker", kind="stable").to_parquet(
-        STATEMENTS_FILE, index=False, compression="zstd", row_group_size=5000,
-    )
-    print(f"Saved the statements of {len(tables)} companies to {STATEMENTS_FILE}")
+    everything = pd.concat(tables).sort_values("ticker", kind="stable")
+    core = everything["ticker"].isin(core_of(ciks))
+    for path, rows in ((STATEMENTS_FILE, everything[core]), (MORE_FILE, everything[~core])):
+        rows.to_parquet(path, index=False, compression="zstd", row_group_size=5000)
+        print(f"Saved the statements of {rows['ticker'].nunique()} companies to {path}")
     return 0
 
 

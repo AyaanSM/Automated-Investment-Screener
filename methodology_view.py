@@ -13,11 +13,11 @@ from settings import CORRELATION_LIMIT, CORRELATION_STOCKS
 from today_view import draw_market_method
 
 
-def _draw_scoring():
+def _draw_scoring(core):
     with st.expander("1. Score every stock from 0 to 100", expanded=True):
         st.markdown(
-            """
-Each metric becomes a percentile rank against every stock in the universe, so 90 means better than
+            f"""
+Each metric becomes a percentile rank against {core}, so 90 means better than
 about 90% of them. Ranks keep one extreme number from dominating the result.
 
 | Pillar | Metrics | Better is |
@@ -34,7 +34,7 @@ about 90% of them. Ranks keep one extreme number from dominating the result.
 - **Some strategies go by one figure instead**, such as cash yield or the six-month trend. Their score is the rank on that figure
   alone, and a stock without it is left out.
 - **A trend** is how much the price rose, dividends included, leaving out the latest month because short moves tend to reverse.
-- Scores always compare against the full universe, so moving a filter never changes a stock's score.
+- Scores always compare against all of these stocks, so moving a filter never changes a stock's score.
             """
         )
     with st.expander("2. Remove stocks that break a rule"):
@@ -81,7 +81,7 @@ nine tenths of the value of the Indian stock market, and the smaller ones whose 
 - **The market** is the Nifty 50, measured with the NIFTYBEES fund, dividends included.
 - **Financial years** mostly end in March, so 2026 means April 2025 to March 2026.
         """)
-    _draw_scoring()
+    _draw_scoring("every stock on the list")
     with st.expander("4. Look for red flags in the accounts"):
         draw_flag_methodology()
     draw_scans_method()
@@ -105,20 +105,37 @@ def draw_methodology(counts_visits):
     with st.expander("Which stocks are covered"):
         st.markdown(
             """
-The list holds every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
-1,200 with the most-traded other US companies. Most traded means average daily volume over three
-months times share price.
+The list holds about 5,100 companies: nearly every one with shares on the NYSE, Nasdaq or NYSE American.
+It has two parts.
+
+- **The core** is every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
+  1,200 with the most-traded other US companies. Most traded means average daily volume over three
+  months times share price.
+- **The other 3,900 or so** are smaller companies, and about 1,400 foreign ones whose shares trade in New York,
+  from tiny ones to giants such as Toyota and Shell.
+
+What is different for the companies outside the core:
+
+- **They don't set the scale.** Scores, strength and sector medians compare every stock with the core, so thousands of tiny
+  companies don't change what a good score means.
+- **They have more gaps.** Many have no analyst estimates, and most foreign ones don't file the reports that the
+  yearly figures come from.
+- **Their prices are slower**, about every 5 minutes while the market is open.
+- **Many are riskier.** About a third lose money, and some trade so little that a small order moves the price.
+
+About the list as a whole:
 
 - **One share class per company**, the most traded one. Alphabet appears as GOOGL, not GOOG.
-- **The top-up leaves out** foreign companies, funds and preferred shares.
+- **Left out** are funds, preferred shares, warrants, shell companies looking for a business to buy, and shares that
+  don't trade on an exchange. They are recognized by name, so a few can slip through.
 - **Stocks without usable Yahoo data are skipped**, so the number scanned can be slightly lower.
 - **Sectors** are the official GICS ones for the S&P 500 and Yahoo's closest match for the rest.
 - **Index lists are free community copies** and can lag an official change by a few days.
-- **Only today's members and most-traded names are here**, so companies that failed or were bought are
+- **Only today's companies are here**, so companies that failed or were bought are
   missing. That is survivorship bias.
             """
         )
-    _draw_scoring()
+    _draw_scoring("the core of about 1,200 stocks")
     with st.expander("4. Look for red flags in the filings"):
         draw_flag_methodology()
     with st.expander("How to read a stock's page"):
@@ -156,7 +173,7 @@ Click any row in a table, or use the search at the top of every page. The page h
 - **Some companies have no statements:** recent listings, and foreign companies that don't file US-style accounts in dollars.
 - **Offherd score** splits the score into the points each pillar adds, using your weights.
 - **What it moves with** compares one year of daily returns with every other stock covered. Above
-  {CORRELATION_LIMIT} counts as close. Among about 1,200 stocks, a few matches will be coincidence.
+  {CORRELATION_LIMIT} counts as close. Among thousands of stocks, a few matches will be coincidence.
             """
         )
     draw_scans_method()

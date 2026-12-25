@@ -12,17 +12,17 @@ import screener_engine as engine
 
 
 def explain_score(stocks, ticker, weights):
-    """(pillars, metrics) for one stock, ranked against every row of stocks.
+    """(pillars, metrics) for one stock, ranked against the core of stocks.
 
     pillars: score, weight and points per pillar. The points add up to the composite score.
     metrics: value, percentile (NaN when the value is missing, which scores a neutral 50) and the
-    median of the stock's sector.
+    median of the core stocks in its sector.
     """
     # Same step as compute_composite_score, but unrounded, so the parts add up.
     ranks = engine.metric_percentiles(stocks)
     values = stocks.assign(fcfYield=engine.fcf_yield(stocks))
     chosen = stocks["ticker"].eq(ticker)
-    peers = values[values["sector"].eq(values.loc[chosen, "sector"].iloc[0])]
+    peers = values[engine.in_core(stocks) & values["sector"].eq(values.loc[chosen, "sector"].iloc[0])]
 
     pillars, metrics = [], []
     for (pillar, parts), weight in zip(engine.PILLAR_METRICS.items(), engine.normalize_weights(*weights)):

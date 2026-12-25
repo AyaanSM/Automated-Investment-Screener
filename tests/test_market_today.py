@@ -254,7 +254,7 @@ def test_the_watch_survives_a_bad_minute_and_gives_up_in_the_end(monkeypatch):
         rounds.append(1)
         if len(rounds) != 3:
             raise RuntimeError("refused")
-        return {"state": "REGULAR"}
+        return {"state": "REGULAR", "marketTime": "2026-12-24T15:00:00+00:00"}
 
     monkeypatch.setattr(fetch_market.Watch, "round", one_round)
     monkeypatch.setattr(fetch_market.time, "sleep", naps.append)
@@ -282,3 +282,15 @@ def test_old_prices_are_named(snapshot):
     assert market.delayed_note(table, CLOSE) == "1 of these 4 prices was already over 10 minutes old at Yahoo."
     assert market.delayed_note(table[1:], CLOSE) == ""
     assert market.delayed_note(table[:1], CLOSE) == "These prices were already over 10 minutes old at Yahoo."
+
+
+def test_small_companies_have_prices_but_never_rank(snapshot):
+    old = pd.Timestamp(CLOSE).timestamp() - 86400 * 3
+    snapshot["more"] = [
+        {"ticker": "TINY", "price": 2.0, "change": 0.9, "time": pd.Timestamp(CLOSE).timestamp()},
+        {"ticker": "IDLE", "price": 3.0, "change": 0.5, "time": old},
+    ]
+    assert "TINY" not in market.movers(market.stock_table(snapshot), "Gainers").index
+    prices = market.all_prices(snapshot)
+    assert prices.at["TINY", "change"] == 0.9 and prices.at["AAA", "price"] == 110
+    assert prices.at["IDLE", "price"] == 3 and pd.isna(prices.at["IDLE", "change"])  # it hasn't traded today

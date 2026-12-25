@@ -42,7 +42,7 @@ us-fundamental-screener/
 ├── settings.py             # Presets and limits used by the app
 ├── fetch_data.py           # Automated data ingestion pipeline (yfinance)
 ├── build_universe.py       # Rebuilds tickers.csv from the major indexes and trading volume
-├── tickers.csv             # The 1,200 stocks to screen (swap in any custom list)
+├── tickers.csv             # The 5,100 stocks to screen (swap in any custom list)
 ├── requirements.txt        # Python dependencies
 └── data/
     ├── stock_data.csv      # Cached fundamental snapshot
@@ -90,7 +90,7 @@ streamlit run app.py
 
 Stock Universe
 
-About 1,200 US-listed stocks: every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up with the most-traded other US companies by average daily dollar volume. One share class per company. Index lists come from github.com/datasets/s-and-p-500-companies, github.com/benjaminpo/finance-dataset and github.com/unliftedq/index-constitution, and company home countries from github.com/rreichel3/US-Stock-Symbols. A full data refresh takes about half an hour, because stocks are fetched one at a time to stay under Yahoo's limits.
+About 5,100 companies with shares on the NYSE, Nasdaq and NYSE American. The core is 1,200 stocks: every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up with the most-traded other US companies by average daily dollar volume. Scores compare every stock with the core, and the core gets new prices every minute, the others about every 5 minutes. One share class per company. Index lists come from github.com/datasets/s-and-p-500-companies, github.com/benjaminpo/finance-dataset and github.com/unliftedq/index-constitution, and company home countries from github.com/rreichel3/US-Stock-Symbols. A full data refresh takes about four hours, because stocks are fetched one at a time to stay under Yahoo's limits.
 
 Methodology Overview
 
@@ -151,6 +151,8 @@ Six checks on each company's own SEC filings: profit that isn't turning into cas
 - sec_filings.py: downloads SEC filings, shared with any other script that needs them
 - forensic_view.py: draws the Red flags view
 - tests/test_forensic.py: run with pytest
+
+India is the second country in the dropdown: about 2,300 companies on the National Stock Exchange, kept in data/in/ under the same file names. fetch_india.py collects them from Yahoo Finance, whose Indian prices are 15 minutes late. Three scheduled jobs run it: india-live.yml every minute while the exchange is open, india-prices.yml after each close and india-refresh.yml on Saturdays. countries.py has what differs between the two countries.
 
 The weekly refresh runs python fetch_forensic_data.py after fetch_data.py. The SEC asks automated tools to identify themselves, so set SEC_USER_AGENT to your name and email. On GitHub, add it as a repository secret with that name.
 

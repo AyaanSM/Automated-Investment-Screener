@@ -5,8 +5,8 @@ address belongs to one country, and ?country=in names one. Otherwise it is the l
 browser for the next visit. It is kept in a cookie, because that is known before the page is drawn. What browser_store.py
 keeps arrives later, and the page would first be drawn for the wrong country.
 
-A country is offered only when its data is there. India's is left out of the public repository until there is permission to
-show it, so the published site has no choice to make and looks as it did before.
+A country is offered only when its data is there. Without data/in/, the site has no choice to make
+and shows the USA alone.
 """
 
 from pathlib import Path

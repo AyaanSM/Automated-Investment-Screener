@@ -28,6 +28,7 @@ import country_choice
 import indian_market_view
 import indian_markets
 import look
+import memory
 import screener_engine
 import screener_view
 import stock_view
@@ -54,6 +55,8 @@ from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
 
+memory.keep_low()
+
 STALE_AFTER_DAYS = 14
 
 # The logo from look.py in white and light green on a dark green tile, so that it shows on light and dark browser tabs.
@@ -69,7 +72,7 @@ st.html(look.style(COLORS))
 # ---------------------------------------------------------------- data
 
 # The files' modified times are part of the cache key, so refreshed data is picked up at once.
-@st.cache_data(show_spinner=False)
+@tool_data.shared(max_entries=len(countries.COUNTRIES))
 def load_stocks(modified, code):
     country = countries.named(code)
     stocks = tool_data.load("stocks", country)

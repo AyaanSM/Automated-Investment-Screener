@@ -104,13 +104,15 @@ def run_screen(stocks):
         "min_roe": None if state["min_roe"] == ROE_OFF else state["min_roe"] / 100,
         "min_rev_growth": None if state["min_growth"] == GROWTH_OFF else state["min_growth"] / 100,
         "require_positive_fcf": state["fcf"],
-        "sp500_only": state["sp500"] and country_choice.current() is countries.US,
+        "sp500_only": state["sp500"] and country_choice.current() is countries.US, "core_only": not state["small"],
     }
     weights = [state[key] for key in WEIGHTS]
     ranked = universe = engine.compute_composite_score(stocks, *weights)
     rank_by = PRESETS[state["preset"]]["rank_by"]
     if rank_by:
         ranked = engine.rank_by_figure(ranked, rank_by)
+    if not state["small"]:
+        ranked = ranked[engine.in_core(ranked)]
     if state["sectors"]:
         ranked = ranked[ranked["sector"].isin(state["sectors"])]
     if state["tickers"]:
@@ -335,6 +337,8 @@ def universe_label():
         label = sectors[0] if len(sectors) == 1 else f"{len(sectors)} sectors"
     if st.session_state["sp500"] and country_choice.current() is countries.US:
         label = "S&P 500 only" if not sectors else f"S&P 500, {label}"
+    elif st.session_state["small"]:
+        label = "All companies" if not sectors else f"All companies, {label}"
     if tickers:
         label += f", {len(tickers)} {'ticker' if len(tickers) == 1 else 'tickers'}"
     return label
@@ -365,11 +369,13 @@ def draw_rules(stocks):
         with st.popover(universe_label(), key="rule_universe"):
             if country_choice.current() is countries.US:
                 st.toggle("S&P 500 companies only", key="sp500")
+            small = int((~engine.in_core(stocks)).sum())
+            if small and not state["sp500"]:
+                st.toggle(f"Include {small:,} smaller and foreign companies", key="small", help="Most trade less and have more gaps in their figures. No strategy here was tested on them.")
             st.multiselect("Sectors", sorted(stocks["sector"].unique()), key="sectors", placeholder="All sectors")
-            names = stocks.set_index("ticker")["company"].to_dict()
             st.multiselect(
-                "Only these tickers", sorted(names), key="tickers", placeholder="Search ticker or company",
-                format_func=lambda ticker: f"{countries.short(ticker)}, {names.get(ticker, '')}",
+                "Only these tickers", sorted(stocks["ticker"]), key="tickers", placeholder="Search ticker or company",
+                format_func=tool_data.name_of(),
             )
         rank_by = PRESETS[state["preset"]]["rank_by"]
         if rank_by:
@@ -740,7 +746,7 @@ def draw_list(passing, prices, preset):
         name, pattern, meaning = FIGURES[rank_by]
         shown = ranked["rankedBy"] * (100 if "%%" in pattern else 1)
         lead[name] = (shown, number(format=pattern, width=130, help=meaning))
-        words, score = [(name, meaning)], f"How the stock's {name.lower()} ranks against every stock here, from 0 to 100. Higher is better"
+        words, score = [(name, meaning)], f"How the stock's {name.lower()} ranks against the most-traded stocks, from 0 to 100. Higher is better"
     columns = PRICE_COLUMNS if PRESETS[preset]["kind"] == TECHNICAL else COLUMNS
     twins = pd.Series(find_twins(ranked.index.tolist(), prices, LISTED_TWINS), index=ranked.index)
     extra = {"Moves with": (twins, text(
@@ -752,8 +758,9 @@ def draw_list(passing, prices, preset):
         extra = {"Red flags": (pd.Series(list(flags), index=ranked.index), text(
             width=150, help=tool_data.words("Accounting warning signs in the company's SEC filings. See Red flags below."),
         )), **extra}
+    everyone = table if st.session_state["small"] else tool_data.core_table()
     scans_view.draw_found(
-        table, table.loc[ranked.index], columns, "Score", False, "strategy", order=-place, lead=lead, extra=extra,
+        everyone, table.loc[ranked.index], columns, "Score", False, "strategy", order=-place, lead=lead, extra=extra,
         words=[
             ("Score", score), *words,
             ("Red flags", "Warning signs in the company's own reports" + (" to the SEC" if country_choice.current().filings else "")),
@@ -810,7 +817,7 @@ def draw_screener(stocks, prices, c):
             st.session_state["view_first"] = st.query_params.get("tab") in VIEWS
         with blocks.block("intro"):
             tool_data.page_title(
-                "Strategies", f"A strategy checks {len(stocks):,} stocks against a few rules and puts the best first. "
+                "Strategies", f"A strategy checks {len(screen.ranked):,} stocks against a few rules and puts the best first. "
                 + ("Pick a kind, then a strategy. See how it would have done, then look through its stocks." if country.tested_strategies
                    else f"Pick a kind, then a strategy. We tested these rules on US stocks only, so they have no track record for {country.name}."),
             )
@@ -834,5 +841,5 @@ def draw_screener(stocks, prices, c):
         if not first:
             draw_closer(screen, prices, matrix, pairs, c)
         st.caption(
-            f"Prices through {prices.index.max():%B %d, %Y}. Scores compare each stock with all {len(stocks):,} covered here."
+            f"Prices through {prices.index.max():%B %d, %Y}. Scores compare each stock with the {int(engine.in_core(stocks).sum()):,} in the big indexes or among the most traded."
         )

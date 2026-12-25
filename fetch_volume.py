@@ -14,7 +14,7 @@ import pandas as pd
 import yfinance as yf
 
 import countries
-from fetch_data import DATA_DIR, MIN_COVERAGE, PRICE_BATCH_SIZE, REQUEST_DELAY, drop_unfinished_day, save_csv, wait_for_yahoo
+from fetch_data import DATA_DIR, PRICE_BATCH_SIZE, PRICE_THREADS, REQUEST_DELAY, drop_unfinished_day, enough, save_csv, wait_for_yahoo
 from volume_signals import measure_all
 
 FIELDS = ["Open", "Close", "Volume"]
@@ -23,7 +23,7 @@ FIELDS = ["Open", "Close", "Volume"]
 def download_days(tickers, country=countries.US):
     """{ticker: five years of daily opens, closes and volume}, adjusted for splits but not dividends."""
     try:
-        raw = yf.download(tickers, period="5y", auto_adjust=False, progress=False, threads=False, group_by="ticker")
+        raw = yf.download(tickers, period="5y", auto_adjust=False, progress=False, threads=PRICE_THREADS, group_by="ticker")
     except Exception as exc:
         print(f"    download failed: {type(exc).__name__}: {exc}")
         return {}
@@ -55,7 +55,7 @@ def main():
         if not missing:
             break
     found = pd.concat(frames)
-    if len(found) < MIN_COVERAGE * len(tickers):
+    if not enough(found.index, tickers):
         print(f"NOT SAVED: only {len(found)} of {len(tickers)} stocks answered. The old file was left untouched.")
         return 1
     save_csv(found.reindex([t for t in tickers if t in found.index]).round(4), DATA_DIR / "volume.csv", index=True)

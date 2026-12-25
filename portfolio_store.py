@@ -18,7 +18,7 @@ import portfolio_engine as xray
 import today_view
 import tool_data
 from funds_engine import FACTS as FUND_FACTS
-from market_today import session_date
+from market_today import all_prices, session_date
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 FUNDS_FILE = DATA_DIR / "funds.csv"
@@ -77,8 +77,8 @@ def quotes(fund_prices):
         return table
     if fund_prices.index[-1].date() != pd.Timestamp(session_date(snapshot)).date():
         table["change"] = float("nan")
-    live = pd.DataFrame([*snapshot["stocks"], *snapshot.get("funds", [])]).set_index("ticker")[["price", "change"]]
-    live = live.dropna(subset="price").astype(float)
+    live = pd.DataFrame(snapshot.get("funds", []), columns=["ticker", "price", "change"]).set_index("ticker").astype(float)
+    live = pd.concat([all_prices(snapshot), live.dropna(subset="price")])
     return pd.concat([live, table[~table.index.isin(live.index)]])
 
 

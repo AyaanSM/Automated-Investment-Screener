@@ -22,12 +22,13 @@ KINDS = {
 }
 
 _ANY = {
-    "max_pe": PE_OFF, "max_de": DE_OFF, "min_roe": ROE_OFF, "min_growth": GROWTH_OFF, "fcf": False, "sp500": True,
+    "max_pe": PE_OFF, "max_de": DE_OFF, "min_roe": ROE_OFF, "min_growth": GROWTH_OFF, "fcf": False, "sp500": True, "small": False,
     "w_val": 25, "w_qual": 25, "w_growth": 25, "w_risk": 25,
 }
 # What the app offers. docs/strategy-test-rules-2.md decides which are here: for each kind those that passed every check, then
 # the best of the rest until there are four, then those asked for by name. The first of each kind is its best.
-# "sp500" keeps a strategy to the S&P 500, the companies it was tested on. "rank_by" is one of screener_engine.FIGURES, and
+# "sp500" keeps a strategy to the S&P 500, the companies it was tested on. "small" lets in the thousands of companies outside
+# the core of tickers.csv, which no strategy was tested on. "rank_by" is one of screener_engine.FIGURES, and
 # a strategy that has it ignores the weights.
 PRESETS = {
     "Quality Leaders": {  # called Quality only in the rules
@@ -50,25 +51,25 @@ PRESETS = {
     "Balanced GARP": {
         "about": "Growth at a reasonable price: solid growth and quality without overpaying.",
         "kind": FUNDAMENTAL, "rank_by": None,
-        "max_pe": 25, "max_de": 1.0, "min_roe": 15, "min_growth": 5, "fcf": True, "sp500": False,
+        "max_pe": 25, "max_de": 1.0, "min_roe": 15, "min_growth": 5, "fcf": True, "sp500": False, "small": False,
         "w_val": 35, "w_qual": 35, "w_growth": 20, "w_risk": 10,
     },
     "Deep Value": {
         "about": "Low prices relative to earnings, book value and cash flow.",
         "kind": FUNDAMENTAL, "rank_by": None,
-        "max_pe": 18, "max_de": 2.5, "min_roe": 5, "min_growth": GROWTH_OFF, "fcf": True, "sp500": False,
+        "max_pe": 18, "max_de": 2.5, "min_roe": 5, "min_growth": GROWTH_OFF, "fcf": True, "sp500": False, "small": False,
         "w_val": 60, "w_qual": 20, "w_growth": 5, "w_risk": 15,
     },
     "Quality Compounder": {
         "about": "Highly profitable businesses that keep growing, even at a higher price.",
         "kind": FUNDAMENTAL, "rank_by": None,
-        "max_pe": 50, "max_de": 1.5, "min_roe": 20, "min_growth": 5, "fcf": True, "sp500": False,
+        "max_pe": 50, "max_de": 1.5, "min_roe": 20, "min_growth": 5, "fcf": True, "sp500": False, "small": False,
         "w_val": 10, "w_qual": 50, "w_growth": 30, "w_risk": 10,
     },
     "Defensive / Low Beta": {
         "about": "Steadier stocks that tend to move less than the market.",
         "kind": FUNDAMENTAL, "rank_by": None,
-        "max_pe": 30, "max_de": 2.0, "min_roe": 8, "min_growth": 0, "fcf": False, "sp500": False,
+        "max_pe": 30, "max_de": 2.0, "min_roe": 8, "min_growth": 0, "fcf": False, "sp500": False, "small": False,
         "w_val": 15, "w_qual": 15, "w_growth": 0, "w_risk": 70,
     },
     "Six-Month Trend": {
@@ -95,7 +96,7 @@ HOME_PRESETS = ["Quality Leaders", "Six-Month Trend", "Balanced GARP", "Deep Val
 
 def _rules(value=0, quality=0, growth=0, risk=0, trend=0, roe=ROE_OFF, debt=DE_OFF, sales=GROWTH_OFF, fcf=True):
     return {
-        "max_pe": PE_OFF, "max_de": debt, "min_roe": roe, "min_growth": sales, "fcf": fcf, "sp500": True,
+        "max_pe": PE_OFF, "max_de": debt, "min_roe": roe, "min_growth": sales, "fcf": fcf, "sp500": True, "small": False,
         "w_val": value, "w_qual": quality, "w_growth": growth, "w_risk": risk, "w_trend": trend,
     }
 
@@ -132,7 +133,10 @@ ABOUT_TESTED = {
 
 def tested_rules():
     """The rules of every tested strategy that goes by company figures. The technical ones are in technical_engine.RULES."""
-    return preset_rules({**CANDIDATES, **{name: rules for name, rules in PRESETS.items() if rules["kind"] != TECHNICAL}})
+    found = preset_rules({**CANDIDATES, **{name: rules for name, rules in PRESETS.items() if rules["kind"] != TECHNICAL}})
+    for rules in found.values():
+        del rules["filters"]["core_only"]  # the tests only ever held members of the S&P 500
+    return found
 
 
 def preset_rules(presets=None):
@@ -145,7 +149,7 @@ def preset_rules(presets=None):
                 "min_roe": None if rules["min_roe"] == ROE_OFF else rules["min_roe"] / 100,
                 "min_rev_growth": None if rules["min_growth"] == GROWTH_OFF else rules["min_growth"] / 100,
                 "require_positive_fcf": rules["fcf"],
-                "sp500_only": rules["sp500"],
+                "sp500_only": rules["sp500"], "core_only": not rules["small"],
             },
             "weights": tuple(rules.get(key, 0) for key in ("w_val", "w_qual", "w_growth", "w_risk", "w_trend")),
             **({"rank_by": rules["rank_by"]} if rules.get("rank_by") else {}),

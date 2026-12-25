@@ -16,6 +16,7 @@ import company_news
 import countries
 import country_choice
 import indian_markets
+import memory
 import ownership_engine as ownership
 import price_bars
 import price_signals as signals
@@ -24,10 +25,12 @@ import scan_engine as scans
 import scan_library as library
 import stock_view
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
+from screener_engine import LISTED, in_core
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATEMENTS_FILE = DATA_DIR / "statements.parquet"
 INSIDER_DAYS = 90
+FILES = 2 * price_bars.PARTS + 5  # that can be downloaded: the bars of the core, of the others and of India, and the statements of the others
 SOURCES = {
     "stocks": DATA_DIR / "stock_data.csv",
     "prices": DATA_DIR / "prices.csv",
@@ -78,14 +81,31 @@ def benchmark():
     return country_choice.current().benchmark
 
 
+def shared(max_entries, spinner=False):
+    """Caches a table once for every visitor, where st.cache_data would unpack a copy of it for every use.
+
+    With 5,000 stocks those copies took over a hundred megabytes and most of a second per page. Each caller gets a
+    shallow copy instead. pandas copies on write, so adding a column or changing a value never reaches the cached table.
+    """
+    def wrap(build):
+        kept = st.cache_resource(show_spinner=spinner, max_entries=max_entries)(build)
+
+        @functools.wraps(build)
+        def read(*key):
+            return kept(*key).copy(deep=False)
+        return read
+    return wrap
+
+
 # The file's modified time is part of the cache key, so refreshed data is picked up at once.
-@st.cache_data(show_spinner=False)
+@shared(max_entries=len(SOURCES) * len(countries.COUNTRIES))
 def _read(name, modified, code):
     if not modified:
         return pd.DataFrame(columns=EMPTY.get(name, []))
     path = _place(name, countries.named(code))
     if name in DATED:
-        return pd.read_csv(path, index_col="date", parse_dates=["date"]).sort_index()
+        # copy() joins the thousands of columns into one block, which makes the math on them many times faster
+        return pd.read_csv(path, index_col="date", parse_dates=["date"]).sort_index().copy()
     return pd.read_csv(path, keep_default_na=False, na_values=[""],
                        comment="#" if name == "universe" else None)
 
@@ -101,7 +121,7 @@ def _with_market_name(monthly, country):
     return monthly.rename(columns={country.benchmark: relative.BENCHMARK})
 
 
-@st.cache_data(show_spinner="Measuring every stock")
+@shared(max_entries=len(countries.COUNTRIES), spinner="Measuring every stock")
 def _table(modified, today, code):
     country = countries.named(code)
     read = functools.partial(load, country=country)
@@ -110,7 +130,9 @@ def _table(modified, today, code):
     monthly = _with_market_name(monthly, country)
     sectors = stocks.set_index("ticker")["sector"]
     market = funds[country.benchmark] if country.benchmark in funds else pd.Series(dtype=float)
-    measured = signals.add_sector_gap(signals.measure(prices, market), sectors)
+    listed = small_companies(country)
+    core = [ticker for ticker in prices if ticker not in listed]
+    measured = signals.add_sector_gap(signals.measure(prices, market, core), sectors, core)
     against, _ = relative.against_market(prices, monthly, market)
     # Returns up to a year are the same numbers in both tables, so only the new columns are added.
     measured = measured.join(against[[column for column in against if column not in measured]])
@@ -125,7 +147,7 @@ def _table(modified, today, code):
     if "lastEarnings" in stocks:
         measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
     trades, owners = read("trades"), read("owners")
-    return scans.build_table(
+    out = scans.build_table(
         stocks, measured,
         long_term.set_index("ticker") if len(long_term) else pd.DataFrame(),
         flags.set_index("ticker") if len(flags) else pd.DataFrame(),
@@ -133,9 +155,11 @@ def _table(modified, today, code):
         ownership.institution_changes(owners) if len(owners) else pd.DataFrame(),
         today,
     )
+    memory.give_back()  # the averages of 5,000 price histories are no longer needed
+    return out
 
 
-@st.cache_data(show_spinner=False)
+@shared(max_entries=len(countries.COUNTRIES))
 def _fund_rows(modified, code):
     """What prices alone say about each fund, in the columns of the scan table."""
     country = countries.named(code)
@@ -197,7 +221,13 @@ def scan_table():
     return _table(tuple(modified(name) for name in SOURCES), _today(), country_choice.current().code)
 
 
-@st.cache_data(show_spinner=False)
+def core_table():
+    """The scan table with only the index members and most-traded stocks, for figures about the market as a whole."""
+    table = scan_table()
+    return table[in_core(table)]
+
+
+@shared(max_entries=len(countries.COUNTRIES))
 def _matches(modified, today, code):
     return scans.match_all(_table(modified, today, code), library.for_country(countries.named(code)))
 
@@ -212,7 +242,7 @@ def scan_matches():
 
 
 # Looks for newer bars every few hours. One copy serves every visitor.
-@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=2)
+@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=FILES)
 def _downloaded_bars(name):
     path = price_bars.download(price_bars.RELEASE + name)
     if path is None:
@@ -221,7 +251,7 @@ def _downloaded_bars(name):
 
 
 # Kept only briefly, so that one failed download doesn't leave the charts on the old copy for hours.
-@st.cache_resource(show_spinner="Loading price bars", ttl="5m", max_entries=2)
+@st.cache_resource(show_spinner="Loading price bars", ttl="5m", max_entries=FILES)
 def _bars_file(local):
     try:
         downloaded = _downloaded_bars(local.name)
@@ -231,29 +261,48 @@ def _bars_file(local):
     return price_bars.newest(local, downloaded) or (price_bars.STARTER if local == price_bars.LOCAL_FILE else None)
 
 
-@st.cache_data(show_spinner=False, max_entries=200)
+@st.cache_data(show_spinner=False, max_entries=80)
 def _bars(ticker, path, modified=0, zone=price_bars.NEW_YORK):
     return price_bars.read(path, ticker, zone)
 
 
 def bars_version():
     """Changes when newer daily bars arrive. Part of the key of whatever is worked out from them and cached."""
-    return str(_bars_file(price_bars.LOCAL_FILE))
+    country = country_choice.current()
+    return str(_bars_file(price_bars.LOCAL_FILE if country is countries.US else price_bars.of_country(price_bars.LOCAL_FILE, country.folder)))
 
 
 def load_bars(ticker, within_day=False):
     """Every daily bar on file for one symbol, or 60 days of 15-minute ones. Empty if there are none."""
     local = price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE
     country = countries.INDIA if ticker in indian_markets.NAMES else countries.of(ticker)
-    if country is not countries.US:  # only in files of its own, which aren't published
-        path = local.parent / country.folder / local.name
-        return _bars(ticker, str(path), path.stat().st_mtime_ns, country.zone) if path.exists() else pd.DataFrame()
+    if country is not countries.US:
+        local = price_bars.of_country(local, country.folder)
+    elif ticker in small_companies(country):
+        local = price_bars.part_of(local, ticker)
+    path = _file(local)
+    return _bars(ticker, str(path), Path(path).stat().st_mtime_ns, country.zone) if path else pd.DataFrame()
+
+
+@st.cache_data(show_spinner=False)
+def _outside_core(modified, code):
+    universe = load("universe", countries.named(code))
+    return frozenset(universe.loc[universe["source"] == LISTED, "ticker"]) if "source" in universe else frozenset()
+
+
+def small_companies(country):
+    """Tickers outside the core, which have files of their own. India's list has no such part."""
+    return _outside_core(modified("universe", country), country.code)
+
+
+def _file(local):
+    """The newest copy of a file that GitHub publishes, or None."""
     path = _bars_file(local)
     if path and not Path(path).exists():  # another copy of the app, or the system, has cleaned up the download
         _downloaded_bars.clear()
         _bars_file.clear()
         path = _bars_file(local)
-    return _bars(ticker, str(path)) if path else pd.DataFrame()
+    return path
 
 
 @st.cache_data(show_spinner=False, max_entries=300)
@@ -263,8 +312,11 @@ def _periods(ticker, path, modified):
 
 def load_periods(ticker):
     """One company's filed statements, a row per year and quarter. Empty for a fund, an index and about 20 stocks."""
-    path = STATEMENTS_FILE.parent / countries.of(ticker).folder / STATEMENTS_FILE.name
-    return _periods(ticker, str(path), path.stat().st_mtime_ns) if path.exists() else pd.DataFrame()
+    country = countries.of(ticker)
+    path = STATEMENTS_FILE.parent / country.folder / STATEMENTS_FILE.name
+    if country is countries.US and ticker in small_companies(country):
+        path = _file(price_bars.LOCAL_STATEMENTS)
+    return _periods(ticker, str(path), Path(path).stat().st_mtime_ns) if path and Path(path).exists() else pd.DataFrame()
 
 
 def _row_of(name, ticker):
@@ -454,9 +506,17 @@ def chart_table(table, names, key, prices, lead=None):
     return shown
 
 
-def name_of(table):
-    names = table["company"]
-    return lambda ticker: f"{countries.short(ticker)}, {names.get(ticker, '')}"
+@st.cache_resource(show_spinner=False, max_entries=len(countries.COUNTRIES))
+def _labels(modified, code):
+    stocks = load("stocks", countries.named(code)).sort_values("ticker")
+    return {ticker: f"{countries.short(ticker)}, {company}" for ticker, company in zip(stocks["ticker"], stocks["company"])}
+
+
+def name_of():
+    """For search boxes: what they show for a ticker, such as "NKE, Nike". Every visitor's boxes point to the same few
+    thousand texts, because Streamlit keeps the choices of each box for as long as a visit lasts."""
+    labels = _labels(modified("stocks"), country_choice.current().code)  # looked up once, since a box asks for thousands
+    return lambda ticker: labels.get(ticker, ticker)
 
 
 def plain_layout(figure, colors, height, top=12):

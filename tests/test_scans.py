@@ -252,3 +252,14 @@ def test_money_weighted_return():
     assert valuation.grown_like(flows, market.iloc[1:]) is None
     with pytest.raises(ValueError):
         valuation.money_weighted_return(pd.Series([-1.0], index=dates[:1]))
+
+
+def test_strength_and_sector_gaps_are_measured_against_the_core():
+    days = pd.bdate_range("2025-01-01", periods=300)
+    growth = {"A": 1.0, "B": 1.001, "C": 1.002, "TINY": 1.01}
+    prices = pd.DataFrame({t: 100 * np.power(rate, np.arange(300)) for t, rate in growth.items()}, index=days)
+    core = ["A", "B", "C"]
+    alone, joined = (signals.measure(prices[names], prices["A"], core) for names in (core, list(growth)))
+    assert joined["strength"].drop("TINY").equals(alone["strength"]) and joined.at["TINY", "strength"] == 100
+    gaps = signals.add_sector_gap(joined, pd.Series("Energy", index=growth), core)["vsSector1y"]
+    assert gaps["B"] == pytest.approx(0) and gaps["TINY"] > 1

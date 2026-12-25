@@ -4,7 +4,7 @@ Pure logic: no Streamlit, no network and no file access. A snapshot is the dicti
 fetch_market.py saves. Changes are decimals (0.01 = 1%).
 
 Limits worth knowing
-    Only the stocks in Offherd are ranked, so a tiny company that doubled today won't show up.
+    Only the core stocks are ranked, so a tiny company that doubled today won't show up.
     During the trading day volume is still building, so "times normal" starts near zero each morning.
     Today's yearly highs and lows use the day's extremes, while price_signals.py uses closing prices.
 """
@@ -122,6 +122,17 @@ def stock_table(snapshot):
     table["dollars"] = table["price"] * table["volume"]
     table["timesNormal"] = table["volume"] / table["averageVolume"].where(table["averageVolume"] > 0)
     return table.set_index("ticker", drop=False)
+
+
+def all_prices(snapshot):
+    """Price and today's change of every company, those outside the core included.
+
+    A small company can go days without a trade. Its last price still counts, but it has no change today.
+    """
+    table = pd.DataFrame([*snapshot["stocks"], *snapshot.get("more", [])]).set_index("ticker")[["price", "change", "time"]].astype(float)
+    table = table[table["price"].gt(0)]
+    traded = pd.to_datetime(table["time"], unit="s", utc=True).dt.tz_convert(country_of(snapshot).zone).dt.date
+    return table[["price"]].assign(change=table["change"].where(traded.eq(session_date(snapshot))))
 
 
 def delayed_note(table, taken):

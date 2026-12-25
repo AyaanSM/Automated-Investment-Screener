@@ -1,4 +1,4 @@
-"""Rebuild tickers.csv: the major US indexes, topped up with the most-traded US stocks.
+"""Rebuild tickers.csv: every company with shares on the NYSE, Nasdaq or NYSE American, about 5,000.
 
 Usage:  python build_universe.py
 
@@ -7,18 +7,26 @@ It replaces tickers.csv, so keep a copy first if you maintain your own list.
 
 How the list is built
     1. Every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30.
-    2. The most-traded other US companies until the list holds UNIVERSE_SIZE stocks. "Most traded"
+    2. The most-traded other US companies until there are CORE_SIZE stocks. "Most traded"
        is the three-month average daily volume times the share price, so that a $2 stock doesn't
        outrank a $500 stock just because more of its shares change hands.
-    3. One share class per company, the most traded one. Two classes of the same company move
+    3. Every other company on the three exchanges, marked LISTED. Foreign companies count here, because
+       their shares trade in New York in dollars.
+    4. One share class per company, the most traded one. Two classes of the same company move
        together, so listing both would only repeat it.
+
+The first two groups are the core. Scores compare every stock with the core, so that thousands of very small
+companies don't change what a good score means. See screener_engine.py.
 
 Limits to know about
     - Today's members only. Companies that failed or were bought are missing (survivorship bias).
     - The index lists are free community copies, not official files, and can lag by a few days.
-    - The top-up covers companies that Nasdaq's listing data places in the United States and that
-      report in US dollars. ADRs, preferred shares and funds are left out. Index members are always
-      kept, including the few foreign companies in the Nasdaq-100.
+    - The core's top-up covers companies that Nasdaq's listing data places in the United States and that
+      report in US dollars. Index members are always kept, including the few foreign companies in the Nasdaq-100.
+    - Preferred shares, warrants, rights, notes, closed-end funds and shell companies looking for a business to
+      buy (SPACs) are left out by their names, so a few can slip through or be missed. fetch_data.py leaves out the
+      shell companies that only Yahoo recognizes.
+    - Shares that trade off the exchanges (over the counter) are left out.
 """
 
 import io
@@ -31,9 +39,11 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from fetch_data import RATE_LIMIT_WAITS, TICKERS_FILE, YAHOO_READY_WAITS
+from fetch_data import RATE_LIMIT_WAITS, TICKERS_FILE, YAHOO_READY_WAITS, to_number, wait_for_yahoo
+from fetch_market import fetch_quotes
 
-UNIVERSE_SIZE = 1200
+CORE_SIZE = 1200
+FEWEST_LISTED = 4500  # fewer than this means that a source was incomplete
 MIN_MARKET_CAP = 500e6
 MIN_DAILY_SHARES = 50_000
 PAGE_SIZE = 250  # the most Yahoo returns at once
@@ -54,9 +64,23 @@ INDEXES = {
 }
 LISTINGS_URL = GITHUB + "rreichel3/US-Stock-Symbols/main/{0}/{0}_full_tickers.json"
 MOST_TRADED = "Most traded"
+LISTED = "Listed"  # on an exchange, but not part of the core
+
+# What isn't a share in a business, by how the exchanges describe it.
+NOT_SHARES = re.compile(
+    r"Preferred (?:Stock|Share)|Preference|Warrant|\bRights?$|\bRights? to|\bUnits?$|Units?,? each|Notes\b|Debenture|Subordinated"
+    r"|\d%|\bETF\b|\bETN\b|1/\d+th|STRATS|Synthetic Fixed", re.IGNORECASE)
+REAL_SHARES = re.compile(  # partnerships, and foreign shares that say what each one stands for
+    r"Common Units|Limited Partner|American Depositary|Global Depositary", re.IGNORECASE)
+SHELLS = re.compile(r"Acquisitions? (?:Corp|Co\b|Company|Limited|Ltd|Inc|Holding)|Liquidity Opportunity Vehicle", re.IGNORECASE)
+FUNDS = re.compile(
+    r"\bFund\b|Municipal|Term Trust|Tax.Free|Portfolio\b|Oxford Lane|Eagle Point|OFS Credit|FS Credit Opp|Calamos L|Royce |abrdn"
+    r"|Gabelli .*(?:Trust|Utility)|GAMCO N|Blackrock .*(?:Trust|Resources|Term)|Eaton Vance|Invesco .*Trust|Western Asset Inv"
+    r"|Sprott Focus|Corporate Investors|Participation Investors|General American Investors|Tortoise Energy Inf|XAI |Thornburg Inc|ArrowMark"
+    r"|Equus Total|Angel Oak Fin|Ives Ultra|Destiny Tech100|Pershing Square USA|Powerlaw|Robostrategy|Pearl Diver|ASA Gold", re.IGNORECASE)
 
 HEADER = """\
-# Screener universe: {count} US-listed stocks, built by build_universe.py on {date}.
+# Stocks covered: {count} on US exchanges, built by build_universe.py on {date}.
 # Lines that start with # are ignored by fetch_data.py.
 # TO REFRESH: python build_universe.py (about once a quarter), then python fetch_data.py
 # TO USE YOUR OWN LIST: replace the rows below the header and rerun: python fetch_data.py
@@ -114,7 +138,7 @@ def read_listings():
     ]
     listings = pd.concat(frames, ignore_index=True)
     listings["ticker"] = listings["symbol"].map(clean_symbol)
-    return listings.drop_duplicates("ticker").set_index("ticker")[["name", "country"]]
+    return listings.drop_duplicates("ticker").set_index("ticker")[["name", "country", "industry"]]
 
 
 def read_page(query, offset):
@@ -160,8 +184,37 @@ def read_traded_stocks():
 
 # ---------------------------------------------------------------- selection (no network)
 
-def choose_universe(members, traded, listings, size=UNIVERSE_SIZE):
-    """Pick the final tickers. Returns a frame with ticker, company and source.
+def is_business(listings):
+    """True for each listing that is the ordinary share of a company with a business."""
+    name = listings["name"].fillna("")
+    shares = ~name.str.contains(NOT_SHARES) | (name.str.contains(REAL_SHARES) & ~name.str.contains("Warrant", case=False))
+    shell = name.str.contains(SHELLS) | listings["industry"].eq("Blank Checks")
+    return shares & ~shell & ~name.str.contains(FUNDS) & ~listings.index.str.contains("^", regex=False)
+
+
+def add_listed(core, quotes, listings):
+    """The core plus every other company that Yahoo has a price and a size for.
+
+    core    ticker, company and source, from choose_core
+    quotes  Yahoo's quotes by ticker
+    """
+    rows = []
+    for ticker in listings.index[is_business(listings)].difference(core["ticker"]):
+        quote = quotes.get(ticker) or {}
+        price, shares = to_number(quote.get("regularMarketPrice")), to_number(quote.get("averageDailyVolume3Month"))
+        if quote.get("quoteType") == "EQUITY" and quote.get("currency") == "USD" and price and to_number(quote.get("marketCap")):
+            company = tidy_name(quote.get("longName") or quote.get("shortName") or "")
+            rows.append({"ticker": ticker, "company": company, "source": LISTED, "traded": price * (shares or 0)})
+    more = pd.DataFrame(rows, columns=["ticker", "company", "source", "traded"]).sort_values("traded", ascending=False, kind="stable")
+    # Core names come partly from the S&P 500 file, so Yahoo's name decides whether a company is already there.
+    named = {tidy_name((quotes.get(ticker) or {}).get("longName") or "").lower() for ticker in core["ticker"]}
+    names = more["company"].str.lower()
+    more = more[names.eq("") | ~(names.isin(named) | names.duplicated())]
+    return pd.concat([core, more.drop(columns="traded")], ignore_index=True)
+
+
+def choose_core(members, traded, listings, size=CORE_SIZE):
+    """Pick the core. Returns a frame with ticker, company and source.
 
     members   {ticker: [index names]}
     traded    by ticker: longName, quoteType, financialCurrency, dollarVolume
@@ -200,7 +253,14 @@ def main():
     try:
         members = read_index_members()
         details = read_sp500_details()
-        universe = choose_universe(members, read_traded_stocks(), read_listings())
+        listings = read_listings()
+        core = choose_core(members, read_traded_stocks(), listings)
+        if not wait_for_yahoo():
+            raise ConnectionError("Yahoo isn't answering")
+        wanted = listings.index[is_business(listings)].union(core["ticker"])
+        universe = add_listed(core, fetch_quotes(list(wanted)), listings)
+        if len(universe) < FEWEST_LISTED:
+            raise ValueError(f"Only {len(universe)} companies were found, expected at least {FEWEST_LISTED}.")
     except Exception as exc:
         print(f"\nNOT SAVED: {type(exc).__name__}: {exc}\ntickers.csv was left untouched.")
         return 1
@@ -214,9 +274,9 @@ def main():
     with open(TICKERS_FILE, "w", encoding="utf-8", newline="") as file:
         file.write(HEADER.format(count=len(universe), date=f"{pd.Timestamp.now():%Y-%m-%d}"))
         universe.to_csv(file, index=False)
-    topped_up = int(universe["source"].eq(MOST_TRADED).sum())
-    print(f"\nSaved {len(universe)} stocks: {len(universe) - topped_up} index members, "
-          f"{topped_up} added by trading volume.")
+    count = universe["source"].value_counts()
+    print(f"\nSaved {len(universe)} stocks: {len(universe) - count[MOST_TRADED] - count[LISTED]} index members, "
+          f"{count[MOST_TRADED]} added by trading volume and {count[LISTED]} other companies.")
     return 0
 
 

@@ -3,10 +3,10 @@
 Usage:  python fetch_india.py                 everything, in about two hours
         python fetch_india.py companies ...   only the named steps, from STEPS
         python fetch_india.py live            the prices of this moment, which Yahoo gives 15 minutes late, in seconds
-        python fetch_india.py watch           the same once a minute until the exchange closes
+        python fetch_india.py watch           the same once a minute until the exchange closes, each one published
 
-Writes  data/in/   which git leaves out. Yahoo's terms and the National Stock Exchange's both ask for permission before
-                   their data is shown to others, so nothing here belongs in the public repository or its releases.
+Writes  data/in/   and, beside it, price_history_in.parquet and intraday_history_in.parquet, which are published in the
+                   release instead, as in price_bars.py. Three jobs in .github/workflows run this.
 
 The companies are those of the Nifty 500 index, as listed on Wikipedia (CC BY-SA 4.0), and the others on the National
 Stock Exchange that people really trade, as Yahoo lists them. Amounts are in rupees, and
@@ -16,10 +16,13 @@ worked out again from its converted statements, because Yahoo divides rupees by 
 
 import io
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -73,6 +76,11 @@ SECTORS = {  # by the index's own industry, for the few companies whose sector Y
     "Telecommunication": "Communication Services", "Textiles": "Consumer Discretionary",
     "Media Entertainment & Publication": "Communication Services",
 }
+
+
+def bars_file(path):
+    """Where the app looks for India's price bars, which GitHub publishes outside the repository."""
+    return price_bars.of_country(FOLDER.parent / path.name, INDIA.folder)
 
 
 def rupees(amount):
@@ -470,7 +478,7 @@ def write_prices(bars, wanted):
     days_of = {ticker: rows.set_index("Date")[fetch_volume.FIELDS] for ticker, rows in five_years[five_years["Ticker"].isin(listed)].groupby("Ticker")}
     source.save_csv(fetch_volume.measure_all(days_of).reindex(listed).rename_axis("ticker").round(4), FOLDER / "volume.csv", index=True)
     times = bars["adj close"] / bars["close"]
-    fetch_bars.save(bars.assign(**{name: bars[name] * times for name in ("open", "high", "low", "close")}), FOLDER / price_bars.LOCAL_FILE.name)
+    fetch_bars.save(bars.assign(**{name: bars[name] * times for name in ("open", "high", "low", "close")}), bars_file(price_bars.LOCAL_FILE))
     return None
 
 
@@ -498,7 +506,7 @@ def save_bars():
     if bars["ticker"].nunique() < source.MIN_COVERAGE * len(wanted):
         return f"got bars of 15 minutes for {bars['ticker'].nunique()} of {len(wanted)} symbols"
     bars = bars.dropna(subset=["open", "high", "low", "close"])
-    fetch_bars.save(drop_other_levels(bars).assign(volume=lambda rows: rows["volume"].fillna(0)), FOLDER / price_bars.LOCAL_INTRADAY.name)
+    fetch_bars.save(drop_other_levels(bars).assign(volume=lambda rows: rows["volume"].fillna(0)), bars_file(price_bars.LOCAL_INTRADAY))
     return None
 
 
@@ -560,17 +568,38 @@ def save_live(waits=WAITS, timeout=30):
     return None
 
 
+def publish():
+    """Replaces the snapshot on GitHub that the app reads. The release holds every country's, so India's has a name of its own."""
+    with tempfile.TemporaryDirectory() as folder:
+        fetch_market.publish(shutil.copy(FOLDER / feed.LOCAL_FILE.name, Path(folder) / feed.REMOTE_INDIA.rsplit("/", 1)[-1]))
+
+
+def publish_live():
+    """One round of the watch. Returns what went wrong, if anything did, since one bad minute must not end the day."""
+    try:
+        problem = save_live(fetch_market.WATCH_WAITS, 15)
+        if not problem:
+            publish()
+    except Exception as error:
+        problem = f"{type(error).__name__}: {error}"
+    if problem:
+        print(f"    {problem}", flush=True)
+    return problem
+
+
 def watch():
-    """Saves new prices every minute, until the last ones of the day have come through."""
+    """Publishes new prices every minute, until the last ones of the day have come through or GitHub's time is nearly up."""
+    began = time.monotonic()
     country_day = countries.local(pd.Timestamp.now(tz="UTC"), INDIA)
     if not countries.trades_on(country_day.date(), INDIA):
-        return "the exchange is closed today"
+        print("The exchange is closed today.")
+        return None
     last = pd.Timestamp.combine(country_day.date(), INDIA.closes).tz_localize(INDIA.zone) + pd.Timedelta(minutes=INDIA.delay + 5)
     failures = 0
-    while pd.Timestamp.now(tz="UTC") < last:
+    while pd.Timestamp.now(tz="UTC") < last and time.monotonic() - began < fetch_market.WATCH_LIMIT:
         started = time.monotonic()
         if countries.local(pd.Timestamp.now(tz="UTC"), INDIA).time() >= INDIA.opens:
-            failures = failures + 1 if save_live(fetch_market.WATCH_WAITS, 15) else 0
+            failures = failures + 1 if publish_live() else 0
         if failures >= fetch_market.MOST_FAILURES:
             return "too many failures in a row"
         time.sleep(max(fetch_market.WATCH_EVERY - (time.monotonic() - started), 1) + 60 * min(failures, 10))

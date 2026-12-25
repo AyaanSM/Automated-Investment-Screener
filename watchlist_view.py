@@ -136,7 +136,7 @@ def draw_watchlist(colors):
     if st.session_state.get("watch_picks") != current:
         st.session_state["watch_picks"] = current
     tickers = intro.multiselect(
-        "Your stocks", sorted(table.index), select_all=False, key="watch_picks", max_selections=MOST, format_func=data.name_of(table),
+        "Your stocks", sorted(table.index), select_all=False, key="watch_picks", max_selections=MOST, format_func=data.name_of(),
         placeholder="Add a ticker or company", on_change=_save_choice, label_visibility="collapsed",
     )
     if not tickers:
