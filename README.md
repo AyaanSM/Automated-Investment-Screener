@@ -117,6 +117,7 @@ The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds
 - market_live.py: the shared copy inside the running app, which looks for a new snapshot every 20 seconds (no UI, no Yahoo)
 - market_today.py: rankings, returns, wording and how old the prices are (no UI, no network)
 - market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here and in chart_symbols.py
+- market_explorer.py: the tabs, the list and the chart that follows the pick, for any page
 - market_board.py: draws one group of markets, for any page
 - dashboard_view.py: the dashboard, Big movers, and News and dates
 - today_view.py: the shared snapshot, and live prices for other pages

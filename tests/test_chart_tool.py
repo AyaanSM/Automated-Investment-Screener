@@ -272,3 +272,25 @@ def test_old_split_prices_keep_their_detail(tmp_path):
     back = price_bars.read(tmp_path / "bars.parquet", "A")
     assert back["close"].tolist() == pytest.approx([0.0982, 0.093, 345.67]) and back["open"].iloc[-1] == pytest.approx(345.67)
     assert price_bars.last_day(tmp_path / "bars.parquet") == pd.Timestamp("2026-12-24")
+
+
+def test_a_chart_offers_its_markets_to_pick_from():
+    from streamlit.testing.v1 import AppTest
+
+    import market_groups
+    import site_chart
+
+    choices = site_chart.market_choices("us", "sectors")
+    assert list(choices) == ["Indexes", "Sectors"] and choices["Sectors"]["XLK"] == "Technology"
+    assert set(site_chart.MENU_TITLES) <= set(market_groups.GROUPS)
+
+    def page():
+        import look
+        import site_chart
+
+        colors, choices = look.colors(False), site_chart.market_choices()
+        assert site_chart.stock("XLK", colors, "one", change=print, choices=choices)
+        assert site_chart.compare(["XLK", "XLE"], colors, "group", choices={"Sectors": {"sectors": "All sectors"}}, chosen="sectors", pick=print)
+
+    app = AppTest.from_function(page, default_timeout=60).run()
+    assert not app.exception

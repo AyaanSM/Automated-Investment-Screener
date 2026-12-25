@@ -3,7 +3,6 @@
 import html
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 import market_live
@@ -160,23 +159,6 @@ def draw_movers(snapshot, table):
             st.markdown("**Latest headlines on these stocks**")
             headline_items(news[:SHORT])
             st.caption("Matched by company name. A headline may not be the reason for the move.")
-
-
-def draw_sectors(snapshot, colors):
-    moves = market.sector_moves(snapshot)[::-1] * 100
-    figure = go.Figure(go.Bar(
-        x=moves, y=moves.index, orientation="h", text=[f"{move:+.2f}%" for move in moves], textposition="outside", cliponaxis=False,
-        marker={"color": [colors["accent"] if move > 0 else colors["faded"] for move in moves], "cornerradius": 4},
-        textfont={"color": colors["ink"]}, hovertemplate="%{y}: %{x:+.2f}%<extra></extra>",
-    ))
-    data.plain_layout(figure, colors, 380)
-    room = max(moves.abs().max() * 0.25, 0.1)
-    figure.update_xaxes(visible=False, range=[min(moves.min() - room, 0), max(moves.max() + room, 0)])
-    # The names stay at the left edge, and the space after them keeps them off the bars.
-    figure.update_yaxes(showgrid=False, nticks=len(moves), ticksuffix="  ", tickfont={"color": colors["ink"]})
-    figure.update_layout(hovermode="closest", bargap=0.4)
-    st.plotly_chart(figure, key="mk_sectors", config={"displayModeBar": False})
-    st.caption("Measured with the fund that tracks each S&P 500 sector, so the largest companies count most.")
 
 
 def day_text(moment):
