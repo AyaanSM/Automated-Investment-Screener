@@ -9,7 +9,9 @@ sell stock research or stock picks, such as Motley Fool, Seeking Alpha, Mornings
 one, so they stay out. So does AOL, which republishes their articles. Names that are also everyday
 words, such as Target or Gap, need a word about business right next to them.
 
-Limits: some large publishers (Reuters, Bloomberg, the Wall Street Journal) keep their articles out of GDELT.
+Limits: some large publishers (Reuters, Bloomberg, the Wall Street Journal) keep their articles out of GDELT. BNN Bloomberg,
+Bloomberg's Canadian news channel, is in it, and newspapers such as The Star and The Business Times print stories from
+Reuters, Bloomberg and AP.
 Small companies are often not in the news for weeks. Headlines are picked by rules, so now and then one is only
 loosely about the company, and none of them is a reason for a price move.
 """
@@ -25,7 +27,7 @@ LOCAL_FILE = Path(__file__).resolve().parent / "data" / "company_news.json.gz"
 REMOTE_FILE = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/company_news.json.gz"
 TIMEOUT = 6
 SHOWN = 5  # headlines on a stock's page
-KEPT = 12  # headlines saved for each stock, so that newer ones can replace them
+KEPT = 20  # headlines saved for each stock, so that newer ones can replace them
 DAYS = 45  # older headlines are dropped
 PER_OUTLET = 2  # of the headlines shown
 MAX_SHARE = 0.4  # of a list about many stocks can come from one publisher
@@ -44,12 +46,16 @@ BUSINESS = {  # publishers that mostly write about companies
     "adweek.com": "Adweek", "housingwire.com": "HousingWire", "datacenterknowledge.com": "Data Center Knowledge", "pymnts.com": "PYMNTS",
     "americanbanker.com": "American Banker", "insurancejournal.com": "Insurance Journal", "nrn.com": "Nation's Restaurant News",
     "supermarketnews.com": "Supermarket News", "powermag.com": "POWER", "infoworld.com": "InfoWorld", "computerworld.com": "Computerworld",
-    "siliconvalley.com": "SiliconValley.com",
+    "siliconvalley.com": "SiliconValley.com", "bnnbloomberg.ca": "BNN Bloomberg", "businesstimes.com.sg": "The Business Times",
+    "afr.com": "Australian Financial Review", "nikkei.com": "Nikkei Asia",
+    "digitimes.com": "DIGITIMES", "law360.com": "Law360", "wwd.com": "WWD", "thewrap.com": "TheWrap", "tvnewscheck.com": "TVNewsCheck", "telecompaper.com": "Telecompaper",
+    "investmentnews.com": "InvestmentNews", "commercialobserver.com": "Commercial Observer", "insurancebusinessmag.com": "Insurance Business", "esmmagazine.com": "ESM Magazine",
+    "hellenicshippingnews.com": "Hellenic Shipping News", "dealstreetasia.com": "DealStreetAsia", "insideindianabusiness.com": "Inside INdiana Business",
     "barrons.com": "Barron's", "wsj.com": "Wall Street Journal", "reuters.com": "Reuters", "bloomberg.com": "Bloomberg", "ft.com": "Financial Times",
 }
 GENERAL = {  # publishers that write about everything, or mostly about another country
     "business-standard.com": "Business Standard", "livemint.com": "Mint",
-    "theguardian.com": "The Guardian", "bbc.com": "BBC", "bbc.co.uk": "BBC", "foxnews.com": "Fox News", "nbcnews.com": "NBC News",
+    "foxnews.com": "Fox News", "nbcnews.com": "NBC News",
     "cbsnews.com": "CBS News", "npr.org": "NPR", "latimes.com": "Los Angeles Times", "nypost.com": "New York Post", "chicagotribune.com": "Chicago Tribune",
     "bostonglobe.com": "Boston Globe", "mercurynews.com": "Mercury News", "theverge.com": "The Verge", "engadget.com": "Engadget",
     "arstechnica.com": "Ars Technica", "wired.com": "Wired", "zdnet.com": "ZDNET", "cnet.com": "CNET", "tomshardware.com": "Tom's Hardware",
@@ -58,7 +64,21 @@ GENERAL = {  # publishers that write about everything, or mostly about another c
     "ajc.com": "Atlanta Journal-Constitution", "sfgate.com": "SFGATE", "cnn.com": "CNN", "apnews.com": "AP News", "nytimes.com": "New York Times",
     "washingtonpost.com": "Washington Post", "usatoday.com": "USA Today", "axios.com": "Axios",
 }
-OUTLETS = BUSINESS | GENERAL
+# Newspapers and technology sites with much else in them. Their headlines count only with a word about business in them,
+# or a cricketer called Cummins would be news about the engine maker.
+MIXED = {
+    "theguardian.com": "The Guardian", "bbc.com": "BBC", "bbc.co.uk": "BBC", "thehindubusinessline.com": "The Hindu BusinessLine",
+    "thestar.com.my": "The Star", "straitstimes.com": "The Straits Times", "channelnewsasia.com": "CNA", "koreaherald.com": "The Korea Herald", "koreatimes.co.kr": "The Korea Times",
+    "smh.com.au": "Sydney Morning Herald", "irishtimes.com": "The Irish Times", "independent.co.uk": "The Independent", "euronews.com": "Euronews", "cbc.ca": "CBC",
+    "winnipegfreepress.com": "Winnipeg Free Press", "abcnews.com": "ABC News", "newsweek.com": "Newsweek", "newsday.com": "Newsday", "courant.com": "Hartford Courant",
+    "sun-sentinel.com": "Sun Sentinel", "ocregister.com": "Orange County Register", "sandiegouniontribune.com": "San Diego Union-Tribune", "spokesman.com": "The Spokesman-Review",
+    "arkansasonline.com": "Arkansas Democrat-Gazette", "postandcourier.com": "The Post and Courier", "pcmag.com": "PCMag", "techradar.com": "TechRadar",
+    "thenextweb.com": "The Next Web", "digitaltrends.com": "Digital Trends", "gizmodo.com": "Gizmodo", "itwire.com": "iTWire",
+}
+OUTLETS = BUSINESS | GENERAL | MIXED
+# The names readers look for first. Their headlines go before others that are up to HEAD_START newer.
+LEADING = {"CNBC", "BNN Bloomberg", "Bloomberg", "Reuters", "Wall Street Journal", "Financial Times", "Barron's", "Fortune", "Forbes", "Business Insider"}
+HEAD_START = 2 * 86400
 
 # What headlines call a company, where that isn't its name or the first word of it.
 NICKNAMES = {
@@ -87,6 +107,11 @@ PHRASES = {
     "BILL": ["BILL Holdings", "Bill Holdings"], "DAVE": ["Dave Inc", "Dave stock", "Dave Stock"], "BOX": ["Box Inc", "Box stock", "Box Stock"], "POST": ["Post Holdings"],
     "ALLY": ["Ally Financial", "Ally Bank"], "COO": ["CooperCompanies", "Cooper Companies"], "KEY": ["KeyCorp", "KeyBank"], "TPR": ["Tapestry"], "HIG": ["The Hartford"],
     "CFG": ["Citizens Financial"], "BKNG": ["Booking Holdings", "Booking.com"], "TSN": ["Tyson Foods"], "CRS": ["Carpenter Technology"], "DVN": ["Devon Energy"],
+    "SO": ["Southern Company", "Georgia Power", "Alabama Power"], "AFG": ["American Financial Group"], "AIG": ["AIG", "American International Group"], "UTHR": ["United Therapeutics"],
+    "DUK": ["Duke Energy"], "CINF": ["Cincinnati Financial"], "RS": ["Reliance Steel", "Reliance Inc"], "SLAB": ["Silicon Labs", "Silicon Laboratories"], "CRGY": ["Crescent Energy"],
+    "AEIS": ["Advanced Energy Industries"], "PL": ["Planet Labs"], "BC": ["Brunswick Corp"], "EXP": ["Eagle Materials"], "ATO": ["Atmos Energy"], "FOXA": ["Fox Corp", "Fox Corporation"],
+    "FOX": ["Fox Corp", "Fox Corporation"], "MTCH": ["Match Group"], "SMMT": ["Summit Therapeutics"], "CCK": ["Crown Holdings"], "RPRX": ["Royalty Pharma"], "VKTX": ["Viking Therapeutics"],
+    "VIK": ["Viking Holdings", "Viking Cruises"], "CEG": ["Constellation Energy"], "STZ": ["Constellation Brands"], "PRU": ["Prudential Financial"],
 }
 LEGAL = re.compile(r"\s*(,?\s*\b(Inc|Incorporated|Corporation|Corp|Company|Co|plc|N\.V|S\.A|Ltd|Limited|L\.P|LP|LLC|PBC|Holdings?|REIT)\b\.?|\((The|Class [A-C]|Eli)\)|& Co\.?)$", re.I)
 # Words at the end of a name that headlines leave out
@@ -122,7 +147,7 @@ SPAM = re.compile(
     r"class action|lead plaintiff|securities (fraud|litigation|class)|shareholder alert|investor alert|deadline alert|law (firm|offices)|investors? (who|with|have|are|face|should contact)|rosen|"
     r"levi & korsinsky|pomerantz|encouraged to|reminds investors|\bllp\b|\d+% off|\$\d+ off|\bdeals?:|best .* deals|black friday|cyber monday|promo code|coupon|on sale|save \$|lowest price|"
     r"investigation (alert|notice)|suewallst|law group|sued for securities|fiduciary dut|stock price, news|class [a-c] analysis$|earnings call transcript|^[^:?!]{3,60} \([A-Z.-]{1,6}\)$|\binvestigates\b.*(merger|breach)|horoscope|crossword|wordle|breakfast news|stock market (today|live)|\blive updates\b|gift guide|obituary|arrested|shooting|murder|killed|crash(es)? (on|near|in)|"
-    r"best (cd|savings|mortgage|credit card)|review:|hands-on|how to watch", re.I)
+    r"best (cd|savings|mortgage|credit card)|review:|release date|gifts? under|christmas gifts|hands-on|how to watch", re.I)
 
 
 def trimmed(company):
@@ -158,7 +183,7 @@ def pattern(ticker, company, little_known=False):
     """(a pattern that finds the company in a headline, the first words of its names)."""
     parts, starts = [rf"\((?:NYSE|NASDAQ|Nasdaq)?:? ?{re.escape(ticker)}\)"], {ticker}
     for name, everyday in names_of(ticker, company, little_known):
-        found = rf"(?<![\w&-]){re.escape(name)}(?:['’]s?)?(?![\w&-])"
+        found = rf"(?<![\w&-]){re.escape(name)}(?:['’]s?)?(?![\w&-])(?! (?:India|Creamery)\b)"  # Cummins India and Hershey Creamery are other companies
         if everyday:
             near = rf"(?:\W+\w+)?\W+(?:{CONTEXT})\b"
             found = rf"(?:{found}(?i:{near})|(?i:\b(?:buy|sell|own)\W+){found})"
@@ -222,17 +247,24 @@ def add(news, items, finder, now):
         for ticker in finder.find(title):
             if finder.says_little(title, ticker):
                 continue
-            news.setdefault(ticker, []).append({"title": title, "publisher": OUTLETS[item["domain"]], "link": item["link"], "time": item["time"]})
+            found = {"title": title, "publisher": OUTLETS[item["domain"]], "link": item["link"], "time": item["time"]}
+            if item["domain"] not in MIXED or about_business(found):
+                news.setdefault(ticker, []).append(found)
     return {ticker: kept for ticker, listed in news.items() if (kept := _keep(listed, now))}
 
 
 def _keep(listed, now):
-    """Newest first, each story once. An article is listed again when it is updated, and its first time counts."""
+    """The headlines to save, newest first and each story once. An article is listed again when it is updated, and its first time counts."""
     first = {}
     for item in sorted(listed, key=lambda item: item["time"]):
         first.setdefault(_key(item["title"]), item)
     recent = [item for item in first.values() if item["time"] >= now - DAYS * 86400]
-    return sorted(recent, key=lambda item: -item["time"])[:KEPT]
+    return sorted(sorted(recent, key=_rank)[:KEPT], key=lambda item: -item["time"])
+
+
+def _rank(item):
+    """Sorts business news before other stories, then newest first with a head start for the leading publishers."""
+    return not about_business(item), -item["time"] - (HEAD_START if item["publisher"] in LEADING else 0)
 
 
 def about_business(item):
@@ -250,7 +282,7 @@ def same_story(one, other):
 def top(listed, count=SHOWN):
     """The headlines to show, newest first. Business news goes before other stories, and variety before more of the same."""
     chosen, seen = [], {}
-    for item in sorted(listed, key=lambda item: (not about_business(item), -item["time"])):
+    for item in sorted(listed, key=_rank):
         if seen.get(item["publisher"], 0) < PER_OUTLET and not any(same_story(item, other) for other in chosen):
             chosen.append(item)
             seen[item["publisher"]] = seen.get(item["publisher"], 0) + 1
