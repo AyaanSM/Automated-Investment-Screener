@@ -2,7 +2,7 @@
 
     market_board.draw_group("us", colors)               only the table, for any page
     market_board.draw_group("us", colors, explain=True) with a few plain words under each name
-    market_board.draw_picker("us", colors, picked, on_pick)   the same, and a click on a row picks it
+    market_board.draw_picker("us", colors, lines, on_pick, chart)     the same, and a click on a row picks it
 
 GROUPS maps each group's key to its title. What is in a group is listed in market_groups.py.
 """
@@ -168,6 +168,7 @@ def draw_group(key, colors, explain=False):
 _picker = st.components.v2.component("offherd_market_rows", isolate_styles=False, js="""
 export default function ({ data, parentElement, setTriggerValue }) {
     let box = parentElement.querySelector(".mb-box");
+    const first = !box;
     if (!box) {
         box = document.createElement("div");
         box.className = "mb-box";
@@ -178,18 +179,32 @@ export default function ({ data, parentElement, setTriggerValue }) {
         const had = box.contains(document.activeElement);
         box.innerHTML = data.html;
         box.dataset.stamp = data.html;
-        if (had && focused) box.querySelector(`[data-symbol="${CSS.escape(focused)}"]`)?.focus();
+        if (had && focused) box.querySelector(`[data-symbol="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+        // On a narrow screen the chart is far above the lists, so go there to show what the click did. The page is
+        // still being redrawn at this moment, which would stop the movement, hence the short wait.
+        if (Date.now() - (window.offherdPicked ?? 0) < 5000 && !first) {
+            window.offherdPicked = 0;
+            setTimeout(() => {
+                const chart = document.querySelector(data.chart), place = chart?.getBoundingClientRect();
+                if (!place || (place.bottom > 200 && place.top < innerHeight - 200)) return;
+                const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+                chart.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+            }, 500);
+        }
     }
     box.onclick = (event) => {
         const row = event.target.closest(".mb-pick");
-        if (row) setTriggerValue("pick", row.dataset.symbol);
+        if (!row) return;
+        setTriggerValue("pick", row.dataset.symbol);
+        window.offherdPicked = Date.now();
     };
 }
 """)
 
 
-def draw_picker(key, colors, lines, on_pick):
-    """One group whose rows can be clicked. on_pick(symbol) is called with the row that was."""
+def draw_picker(key, colors, lines, on_pick, chart):
+    """One group whose rows can be clicked. on_pick(symbol) is called with the row that was, and chart is
+    the CSS selector of the chart that shows it."""
     content = _html(key, colors, True, lines)
     if not content:
         return
@@ -200,4 +215,4 @@ def draw_picker(key, colors, lines, on_pick):
         if symbol in market_groups.MARKETS:  # it comes from the browser
             on_pick(symbol)
 
-    _picker(key=name, data={"html": content}, on_pick_change=picked)
+    _picker(key=name, data={"html": content, "chart": chart}, on_pick_change=picked)

@@ -15,7 +15,7 @@ import tool_data as data
 START = ("^GSPC", "^DJI", "^NDX")  # on the chart at first, as in most market overviews
 MOST_PICKED = 5
 PICKED = "mb_picked"
-LEFT, MIDDLE, RIGHT = ("us", "sectors", "bonds"), ("styles", "yields"), ("world", "currencies", "commodities")
+LEFT, RIGHT, BELOW = ("us", "sectors", "bonds"), ("world", "currencies", "commodities"), ("styles", "yields")
 
 
 def draw_styles(colors):
@@ -43,9 +43,13 @@ def draw_styles(colors):
     .hero.md-hero figcaption {{color: {colors['hero_muted']}; font-size: 1rem; margin: 0; text-align: center;}}
     .md-how {{display: flex; flex-wrap: wrap; gap: .4rem 1.8rem; font-size: 1.05rem; color: {colors['muted']}; padding: 0 .3rem;}}
     .md-how b {{font-weight: 600; color: {colors['ink']};}}
+    /* The chart follows along, so that a click far down the lists still shows what it did */
+    @media (min-width: 1241px) {{
+      .st-key-md_columns [data-testid="stLayoutWrapper"]:has(> .st-key-block_md_chart) {{position: sticky; top: 5.6rem;}}
+    }}
     @media (max-width: 1240px) {{
-      .st-key-md_columns > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
-      .st-key-md_columns > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
+      :is(.st-key-md_columns, .st-key-md_below) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
+      :is(.st-key-md_columns, .st-key-md_below) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
       /* The chart comes first, before the long lists */
       .st-key-md_columns [data-testid="stColumn"]:has(.st-key-block_md_chart) {{order: -1;}}
     }}
@@ -101,18 +105,18 @@ def no_prices():
         data.missing("fetch_market.py")
 
 
-def draw_group_block(key, colors, lines):
+def draw_group_block(key, colors, lines, fill=False):
     group = market_groups.GROUPS[key]
-    with blocks.block(f"mb_{key}", group.title, group.about):
+    with blocks.block(f"mb_{key}", group.title, group.about, fill=fill):
         if key in ("styles", "yields"):
             market_board.draw_group(key, colors, explain=True)
         else:
-            market_board.draw_picker(key, colors, lines, pick)
+            market_board.draw_picker(key, colors, lines, pick, ".st-key-block_md_chart")
 
 
 def draw_chart(colors):
     names = {symbol: item.name for symbol, item in market_groups.MARKETS.items()}
-    drawn = site_chart.compare(picked(), colors, "market_chart", change=changed_in_chart, labels=names, height=430)
+    drawn = site_chart.compare(picked(), colors, "market_chart", change=changed_in_chart, labels=names, height=380)
     if not drawn:
         st.caption(f"There are no past prices for {names.get(picked()[0], picked()[0])} yet. Click another name.")
 
@@ -141,16 +145,19 @@ def draw_dashboard(colors):
             with middle:
                 with blocks.block("md_chart", "Who is winning?", "How much each one gained or lost since the start of the chart."):
                     draw_chart(colors)
-                with blocks.block("md_news", "In the news"):
-                    if snapshot["headlines"]:
-                        today.headline_items([(None, item) for item in snapshot["headlines"][:6]])
-                    else:
-                        st.caption("No recent headlines.")
-                for key in MIDDLE:
-                    draw_group_block(key, colors, lines)
             with right:
                 for key in RIGHT:
                     draw_group_block(key, colors, lines)
+        with st.container(key="md_below"):
+            news, *places = st.columns([1.25, 1, 1])
+            with news, blocks.block("md_news", "In the news", fill=True):
+                if snapshot["headlines"]:
+                    today.headline_items([(None, item) for item in snapshot["headlines"][:4]])
+                else:
+                    st.caption("No recent headlines.")
+            for place, key in zip(places, BELOW):
+                with place:
+                    draw_group_block(key, colors, lines, fill=True)
         with st.expander("How this page works"):
             st.markdown(
                 "**What stands behind each name.** Kinds of companies, bonds, countries and company sizes are measured with a fund that "
