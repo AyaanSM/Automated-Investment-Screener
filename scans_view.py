@@ -291,8 +291,10 @@ def draw_gallery(table, matches, saved):
         _draw_saved(table, matches, saved)
     elif name == ALL:
         for kind in library.KINDS:
-            if kind == "Warnings":  # the investors come before it, as in the row of tabs
+            if kind == "Warnings":  # the investors and the options come before it, as in the row of tabs
                 smart_investors.draw_part(library.FIRST_SHOWN, lambda: _go(kind=smart_investors.SLUG))
+                if country_choice.has(OPTIONS):
+                    unusual_options.draw_part(library.FIRST_SHOWN, lambda: _go(kind=unusual_options.SLUG))
             _draw_part(kind, matches)
         with blocks.block("most", "Stocks on the most lists", "Some stocks fit several screens at once. See which ones, and which screens found them."):
             st.button("See stocks on the most lists", on_click=_go, kwargs={"view": "match"}, key="sc_most")

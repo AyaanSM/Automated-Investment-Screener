@@ -4,10 +4,13 @@ A day appears once the next trading day opens, because showing it earlier costs 
 are in option_activity.py.
 """
 
+import html
+
 import pandas as pd
 import streamlit as st
 
 import blocks
+import countries
 import market_feed as feed
 import market_live
 import option_activity as activity
@@ -144,6 +147,36 @@ def _days():
     """The saved days by name, newest first, and when they were collected."""
     book = _live().current()
     return ({session["day"]: session for session in book["sessions"]}, book["taken"]) if book else ({}, "")
+
+
+def draw_part(count, open_tab):
+    """The stocks with the most money on the newest day, as a block of the Screener's opening page. open_tab leads to the rest."""
+    sessions, taken = _days()
+    if not sessions:
+        return
+    day = next(iter(sessions))
+    table = _pick(_measure(taken, day, sessions[day]), SHARES, "Both", ANY)
+    if table.empty:
+        return
+    known = set(data.scan_table()["ticker"])
+    largest = table.drop_duplicates("ticker").set_index("ticker")  # the rows come largest first
+    with st.container(border=True, key=f"block_{SLUG}"):
+        with st.container(horizontal=True, vertical_alignment="center", key=f"sc-head-{SLUG}"):
+            with st.container(width="stretch"):
+                blocks.heading(SLUG, TITLE, f"Stocks with the most money in unusual option trades on {_day_name(day)}.")
+            st.button("See all unusual options", type="primary", on_click=open_tab, key="oa_all_days")
+        with st.container(key="sc-grid-options"):
+            for ticker, stock in activity.by_ticker(table).head(count).iterrows():
+                one, has_page = largest.loc[ticker], ticker in known
+                ends, calls = pd.Timestamp(one["ends"]), stock[activity.CALL] / stock["money"]
+                with st.container(key=f"sc-card-oa-{ticker}"):
+                    st.html(f'<div class="sc-card"><b>{html.escape(ticker)}</b><span class="sm-firm">{html.escape(stock["company"])}</span>'
+                            f'<span class="sm-worth">{countries.money(stock["money"])}, {max(calls, 1 - calls):.0%} in {"calls" if calls >= 0.5 else "puts"}</span>'
+                            f'<div class="sm-did"><span><i>Largest</i> {f"${one['strike']:,.2f}".removesuffix(".00")} {one["kind"].lower()}</span>'
+                            f'<span><i>Ends</i> {ends:%b} {ends.day}, {ends.year}</span><span><i>Share that day</i> {stock["change"]:+.1%}</span></div>'
+                            f'<span class="sc-count">{"See the stock" if has_page else "See its contracts"}</span></div>')
+                    st.button(f"Open {ticker}", on_click=stock_view.open_stock if has_page else open_tab, args=(ticker,) if has_page else (), key=f"oa_open_{ticker}")
+        st.caption("Calls gain if the share rises, puts if it falls. The data doesn't say who bought and who sold, so this is no forecast.")
 
 
 def draw_tab_day():

@@ -128,3 +128,29 @@ def test_only_a_complete_day_is_held(monkeypatch, tmp_path, opened, complete, ho
     fetch_options.main()
     assert not shown.exists()  # the day that just ended is never in the file the app reads
     assert (activity.unpack_held(kept.read_bytes())["day"] if kept.exists() else None) == holds
+
+
+def _opening_page(monkeypatch, sessions):
+    from streamlit.testing.v1 import AppTest
+
+    import option_activity_view as view
+
+    monkeypatch.setattr(view, "_days", lambda: ({day["day"]: day for day in sessions}, "test"))
+
+    def page():
+        import option_activity_view
+
+        option_activity_view.draw_part(4, lambda: None)
+
+    return AppTest.from_function(page, default_timeout=60).run()
+
+
+def test_opening_page_names_the_newest_day(monkeypatch):
+    page = _opening_page(monkeypatch, [session(contract()), session(contract(), day="2026-12-23")])
+    assert not page.exception
+    assert [button.key for button in page.button] == ["oa_all_days", "oa_open_ABC"]
+
+
+def test_opening_page_has_no_section_without_a_day(monkeypatch):
+    page = _opening_page(monkeypatch, [])
+    assert not page.exception and not page.button and not page.caption
