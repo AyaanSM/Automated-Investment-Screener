@@ -34,6 +34,8 @@ PINNED_DAYS, PINNED_VOLATILITY = 60, 0.10  # below this, a stock is probably wai
 SAME_COMPANY = {"GOOG": "GOOGL", "FOX": "FOXA", "NWS": "NWSA", "ZG": "Z", "SPLG": "SPYM"}
 
 _NUMBER = re.compile(r"[$]?(\d[\d,]*\.?\d*|\.\d+)%?")
+# What was paid for each share, as in "AAPL 10 @ 150" or "AAPL 10 at $150".
+_COST = re.compile(r"(?<=\d)\s*(?:@|\bat\b)\s*\$?\s*(\d[\d,]*\.?\d*|\.\d+)\s*$", re.IGNORECASE)
 _NOISE = {"shares", "share", "shs", "sh", "of", "x", "@", "-", "–"}
 
 
@@ -77,19 +79,22 @@ def parse_holdings(text, names, unit="shares"):
     names maps every known ticker to its company or fund name. unit says what plain numbers mean:
     "shares", "dollars" or "percent". A $ or % sign on a number wins over it.
 
-    Returns (rows, problems). rows has ticker, amount and unit, and amount is missing where none was
-    given. problems lists (entry, reason) for everything that couldn't be read, so nothing
+    Returns (rows, problems). rows has ticker, amount, unit and cost. amount is missing where none was
+    given, and so is cost, the price paid for each share ("AAPL 10 @ 150"). problems lists (entry, reason) for everything that couldn't be read, so nothing
     disappears silently.
     """
     rows, problems = [], []
-    for entry in _split_entries(text):
+    for written in _split_entries(text):
+        paid = _COST.search(written)
+        cost = float(paid[1].replace(",", "")) if paid else np.nan
+        entry = written[:paid.start()] if paid else written
         tokens = [token for token in _tokens(entry) if token.lower() not in _NOISE]
         if not tokens:
             continue
         # The first word may itself look like a number, as in "3M".
         numbers = [token for token in tokens if _NUMBER.fullmatch(token)]
         words = [token for token in tokens if not _NUMBER.fullmatch(token)]
-        shown = entry.strip()
+        shown = written.strip()
 
         if not words:
             problems.append((shown, "no ticker"))
@@ -100,7 +105,7 @@ def parse_holdings(text, names, unit="shares"):
             for word_group in ([words] if whole else [[word] for word in words]):
                 ticker = _find_ticker(word_group, names)
                 if ticker:
-                    rows.append((ticker, np.nan, unit))
+                    rows.append((ticker, np.nan, unit, np.nan))
                 else:
                     problems.append((" ".join(word_group), "not in our data"))
             continue
@@ -121,8 +126,8 @@ def parse_holdings(text, names, unit="shares"):
             problems.append((shown, "the amount is zero"))
             continue
         own_unit = "dollars" if "$" in numbers[0] else "percent" if "%" in numbers[0] else unit
-        rows.append((ticker, amount, own_unit))
-    return pd.DataFrame(rows, columns=["ticker", "amount", "unit"]), problems
+        rows.append((ticker, amount, own_unit, cost if own_unit == "shares" else np.nan))
+    return pd.DataFrame(rows, columns=["ticker", "amount", "unit", "cost"]), problems
 
 
 def compute_weights(rows, last_prices):
@@ -153,6 +158,55 @@ def compute_weights(rows, last_prices):
     values = (rows["amount"] * price).dropna().groupby(rows["ticker"]).sum()
     stated_total = rows["amount"].sum() / 100 if is_percent.all() else None
     return (values / values.sum()).sort_values(ascending=False, kind="stable"), problems, stated_total
+
+
+# ---------------------------------------------------------------- value
+
+def measure_value(rows, quotes):
+    """What the holdings are worth, and what they gained or lost.
+
+    rows come from parse_holdings. quotes has a price and a change (0.01 = up 1% today) for each ticker, and
+    change may be missing. Returns (holdings, totals), or (None, None) if nothing has a price.
+
+    holdings has value, change and gain in dollars for each ticker. totals has value, gain and change for today,
+    and paid_gain, paid_change and paid_count for the holdings whose purchase price was given. Percentages carry
+    no dollars, so value and gain are missing then, and only the changes count. Plain names count equally.
+    """
+    rows = rows.assign(price=rows["ticker"].map(quotes["price"]), change=rows["ticker"].map(quotes["change"]))
+    if rows["amount"].isna().all():
+        rows = rows.drop_duplicates("ticker").assign(amount=1.0, unit="percent")
+    rows = rows.dropna(subset=["amount", "price"])
+    if rows.empty:
+        return None, None
+    in_shares, in_percent = rows["unit"].eq("shares"), rows["unit"].eq("percent")
+    if in_percent.any() and not in_percent.all():
+        raise ValueError("Some lines are percentages and others are shares or dollars.")
+    rows["value"] = rows["amount"] * rows["price"].where(in_shares, 1.0)
+    rows["gain"] = rows["value"] - rows["value"] / (1 + rows["change"])
+    paid = rows[in_shares & rows["cost"].notna()]
+    spent = float((paid["amount"] * paid["cost"]).sum())
+    known = rows[rows["change"].notna()]
+    before = float((known["value"] - known["gain"]).sum())
+    gain = float(known["gain"].sum())
+    dollars = not in_percent.any()
+    totals = {
+        "value": float(rows["value"].sum()) if dollars else None, "gain": gain if dollars and len(known) else None,
+        "change": gain / before if before > 0 else None,
+        "paid_gain": float(paid["value"].sum()) - spent if spent > 0 else None,
+        "paid_change": float(paid["value"].sum()) / spent - 1 if spent > 0 else None,
+        "paid_count": int(paid["ticker"].nunique()),
+    }
+    holdings = rows.groupby("ticker", sort=False).agg({"value": "sum", "change": "first", "gain": "sum"})
+    holdings["gain"] = holdings["gain"].where(holdings["change"].notna())
+    if not dollars:
+        holdings[["value", "gain"]] = np.nan
+    return holdings, totals
+
+
+def rank_moves(holdings, most=5):
+    """(gainers, losers): the holdings that rose or fell most today, by percentage."""
+    ranked = holdings.dropna(subset="change").sort_values("change", ascending=False, kind="stable")
+    return ranked[ranked["change"] > 0].head(most), ranked[ranked["change"] < 0][::-1].head(most)
 
 
 # ---------------------------------------------------------------- risk

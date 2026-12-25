@@ -107,7 +107,7 @@ Click any row in a table, or use the search at the top of every page. The page h
   costs and before taxes and sales charges. Yahoo lists only the ten largest holdings of each fund.
 - **Mutual fund payouts** can take days to reach the data. Until then, that fund's last days are left out, so that a payout
   doesn't look like a loss.
-- **Your watchlist** stays in your own browser. Offherd never receives a copy to keep.
+- **Your watchlist and your holdings** stay in your own browser. Offherd never receives a copy to keep.
 """)
     with st.expander("Limits to know about"):
         st.markdown(
