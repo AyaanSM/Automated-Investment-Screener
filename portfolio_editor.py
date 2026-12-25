@@ -155,13 +155,13 @@ def draw_styles(colors):
     st.html(f"""<style>
 .st-key-portfolio_rows {{gap: 0;}}
 [class*="st-key-portfolio_row_"], .st-key-portfolio_labels {{border-bottom: 1px solid {colors['line']}; padding: .7rem 0;}}
-.st-key-portfolio_labels p {{font-weight: 600; font-size: 1rem;}}
-.pe-name b {{display: block; font-weight: 600; font-size: 1.05rem; line-height: 1.35;}}
-.pe-name span {{display: block; color: {colors['muted']}; font-size: .95rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
+.st-key-portfolio_labels p {{font-weight: 500; font-size: var(--text);}}
+.pe-name b {{display: block; font-weight: 500; font-size: var(--text); line-height: 1.35;}}
+.pe-name span {{display: block; color: {colors['muted']}; font-size: var(--table); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 /* Nobody steps a share count up by one, so the boxes are only for typing */
 .st-key-block_editor [data-testid^="stNumberInputStep"] {{display: none;}}
 .pk-space {{height: .78rem;}}
-.pk-label {{font-size: .875rem; line-height: 1.6; margin-bottom: -.62rem;}}
+.pk-label {{font-size: var(--table); line-height: 1.6; margin-bottom: -.62rem;}}
 /* The open list has to lie over the lines and blocks below it */
 .st-key-portfolio_new:focus-within {{position: relative; z-index: 50;}}
 .st-key-portfolio_new > [data-testid="stHorizontalBlock"], .st-key-portfolio_new [data-testid="stColumn"] {{overflow: visible;}}

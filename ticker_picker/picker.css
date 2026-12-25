@@ -5,23 +5,23 @@
 .field:focus-within {border-color: var(--st-primary-color); box-shadow: 0 0 0 1px var(--st-primary-color);}
 .field svg {flex: none; width: 1.1rem; height: 1.1rem; opacity: .7;}
 input {flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit;
-  font: inherit; font-size: 1rem; text-overflow: ellipsis;}
+  font: inherit; font-size: var(--text); text-overflow: ellipsis;}
 input::placeholder {color: inherit; opacity: .72;}
 
 .panel {position: absolute; z-index: 60; top: calc(100% + .4rem); left: 0; width: 100%; min-width: 25rem; box-sizing: border-box; padding: .5rem;
   background: var(--st-background-color); border: 1px solid var(--st-border-color); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18);}
 .kinds {display: flex; flex-wrap: wrap; gap: .25rem; padding: .1rem .1rem .5rem;}
-.kinds button {font: inherit; font-size: .95rem; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 8px; padding: .35rem .7rem; cursor: pointer;}
+.kinds button {font: inherit; font-size: var(--table); font-weight: 500; color: inherit; background: none; border: 0; border-radius: 8px; padding: .35rem .7rem; cursor: pointer;}
 .kinds button:hover {background: var(--st-secondary-background-color);}
 .kinds button[aria-pressed="true"] {background: var(--st-primary-color); color: var(--st-background-color);}
 ul {list-style: none; margin: 0; padding: 0; max-height: 21rem; overflow-y: auto;}
 li {display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .55rem .65rem; border-radius: 9px; line-height: 1.35; cursor: pointer;}
 li[aria-selected="true"] {background: var(--st-secondary-background-color);}
 li div {min-width: 0;}
-li b {display: block; font-size: 1rem; font-weight: 600;}
-li span {display: block; font-size: .94rem; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-li small {flex: none; font-size: .92rem; opacity: .75;}
-.nothing {margin: 0; padding: .6rem .65rem; font-size: 1rem; line-height: 1.5;}
+li b {display: block; font-size: var(--text); font-weight: 500;}
+li span {display: block; font-size: var(--table); opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+li small {flex: none; font-size: var(--small); opacity: .75;}
+.nothing {margin: 0; padding: .6rem .65rem; font-size: var(--text); line-height: 1.5;}
 
 @media (max-width: 640px) {
   .panel {min-width: 0;}

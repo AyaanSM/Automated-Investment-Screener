@@ -92,7 +92,7 @@ def draw_in_bar(pages):
         return
     st.html("""<style>
 .st-key-account a {padding: .6rem .3rem; background: none;}
-.st-key-account a p {font-size: clamp(1rem, 1.4vw - .06rem, 1.2rem); font-weight: 600; white-space: nowrap;}
+.st-key-account a p {font-size: var(--bar-text); font-weight: 500; white-space: nowrap;}
 .st-key-account a:hover p {text-decoration: underline;}
 .st-key-full_menu > :has(> .st-key-account_in_menu), .st-key-account_in_menu > * {grid-column: 1 / -1;}
 @media (max-width: 1240px) { /* where look.py swaps the links for the one Menu */

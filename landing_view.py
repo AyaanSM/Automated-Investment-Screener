@@ -86,20 +86,19 @@ def draw_style(c):
     c = {**c, "loss": market_board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]}
     st.html(f"""
 <style>
-.block-container:has(.st-key-landing) {{padding-top: calc(var(--bar-full, 4.8rem) + .9rem); padding-bottom: 2rem;}}
+.block-container:has(.st-key-landing) {{padding-top: calc(var(--bar-full) + .9rem); padding-bottom: 2rem;}}
 .st-key-landing {{gap: .75rem;}}
 .st-key-landing [class*="st-key-block_"] {{padding: 1rem 1.15rem; border-radius: 14px; gap: .5rem;}}
-.st-key-landing .block-title {{font-size: 1.2rem;}}
 .st-key-landing :is(.st-key-landing_start, .st-key-landing_checks) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]) {{gap: .75rem;}}
-.source {{color: {c["muted"]}; font-size: .86rem; line-height: 1.4; margin: 0;}}
-.tag {{display: inline-block; background: {c["tint"]}; color: {c["accent"]}; border-radius: 999px; font-family: inherit;
-  font-size: .85rem; font-weight: 600; letter-spacing: 0; padding: .12rem .65rem; margin-left: .5rem; vertical-align: middle;}}
+.source {{color: {c["muted"]}; font-size: var(--small); line-height: 1.4; margin: 0;}}
+.tag {{display: inline-block; background: {c["panel"]}; color: {c["muted"]}; border-radius: 999px; font-family: inherit;
+  font-size: var(--small); font-weight: 500; letter-spacing: 0; padding: .12rem .65rem; margin-left: .5rem; vertical-align: middle;}}
 
 /* A dark band behind the title, which the first block overlaps. The shadow carries it to both edges of the window. */
 .st-key-landing {{position: relative; isolation: isolate;}}
 .st-key-landing::before {{content: ""; position: absolute; z-index: -1; inset: -2rem 0 auto; height: 12rem; background: {c["hero"]};
   box-shadow: 0 0 0 100vmax {c["hero"]}; clip-path: inset(0 -100vmax);}}
-.st-key-landing .page-title {{color: {c["hero_text"]}; font-size: clamp(1.45rem, 3vw, 2.1rem); margin: 0; line-height: 1.2;}}
+.st-key-landing .page-title {{color: {c["hero_text"]}; font-size: var(--page-title); margin: 0; line-height: 1.2;}}
 
 /* On this page the market names stand without an explanation */
 .st-key-block_market .mb small {{display: none;}}
@@ -119,21 +118,21 @@ def draw_style(c):
 .up {{color: {c["accent"]};}}
 .down {{color: {c["loss"]};}}
 .worth {{font-variant-numeric: tabular-nums; line-height: 1.35;}}
-.worth span {{color: {c["muted"]}; font-size: .92rem;}}
-.worth p {{font-size: 2.1rem; font-weight: 650; letter-spacing: -.03em; line-height: 1.2; margin: 0 0 .35rem;}}
+.worth span {{color: {c["muted"]}; font-size: var(--table);}}
+.worth p {{font-size: var(--number); font-weight: 700; letter-spacing: -.03em; line-height: 1.2; margin: 0 0 .35rem;}}
 .worth div {{display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem;}}
-.worth b {{font-weight: 600;}}
+.worth b {{font-weight: 500;}}
 .moves {{display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 2rem; font-variant-numeric: tabular-nums;}}
-.moves h3 {{font-size: 1rem; font-weight: 600; padding: 0; margin: 0 0 .2rem;}}
+.moves h3 {{font-size: var(--text); font-weight: 600; padding: 0; margin: 0 0 .2rem;}}
 .moves ul {{list-style: none; margin: 0 !important; padding: 0 !important;}}
 .moves li {{display: grid; grid-template-columns: 1fr auto 4.4rem; align-items: center; gap: .7rem; margin: 0 !important;
   padding: .28rem 0 !important; border-top: 1px solid {c["line"]}; line-height: 1.4;}}
 .moves .none {{display: block; color: {c["muted"]};}}
 .moves a {{min-width: 0; color: {c["ink"]}; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
-.moves a:is(:hover, :focus-visible) b {{color: {c["accent"]}; text-decoration: underline;}}
-.moves a b {{font-weight: 600; margin-right: .5rem;}}
-.moves a span, .moves em {{color: {c["muted"]}; font-size: .92rem; font-style: normal;}}
-.moves strong {{font-weight: 600; text-align: right;}}
+.moves a:is(:hover, :focus-visible) b {{text-decoration: underline;}}
+.moves a b {{color: {c["link"]}; font-weight: 500; margin-right: .5rem;}}
+.moves a span, .moves em {{color: {c["muted"]}; font-size: var(--table); font-style: normal;}}
+.moves strong {{font-weight: 500; text-align: right;}}
 
 /* Screeners and strategies: one line each, and the whole line opens it */
 .st-key-landing_screens, .st-key-landing_presets {{gap: 0;}}
@@ -146,25 +145,27 @@ def draw_style(c):
 [class*="st-key-pick_"] :is(a, button)::after {{content: ""; position: absolute; inset: 0 -.5rem; border-radius: 8px;}}
 [class*="st-key-pick_"] :is(a, button):hover::after {{background: {c["accent"]}; opacity: .07;}}
 [class*="st-key-pick_"] :is(a, button):focus-visible::after {{outline: 2px solid {c["accent"]};}}
-[class*="st-key-pick_"] :is(.about, .fits) {{color: {c["muted"]}; font-size: .92rem; line-height: 1.35;}}
+[class*="st-key-pick_"] :is(.about, .fits) {{color: {c["muted"]}; font-size: var(--table); line-height: 1.35;}}
 .about {{overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
-.fits b {{color: {c["ink"]}; font-weight: 600; font-variant-numeric: tabular-nums;}}
+.fits b {{color: {c["ink"]}; font-weight: 500; font-variant-numeric: tabular-nums;}}
 
 /* Bars, used for red flags and yearly returns: the name, the bar and the number on one line */
-.st-key-landing dl.bars {{display: grid; gap: .2rem; margin: 0; padding: 0; font-size: .95rem;}}
+.st-key-landing dl.bars {{display: grid; gap: .2rem; margin: 0; padding: 0; font-size: var(--table);}}
 .bars div {{display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) 3rem; align-items: center; gap: .8rem; line-height: 1.5;}}
 .bars dt {{font-weight: 400;}}
-.st-key-landing .bars dd {{margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums;}}
+.st-key-landing .bars dd {{margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums;}}
 .bars i {{height: 8px; border-radius: 4px; background: {c["accent"]};}}
 .bars .plain i {{background: {c["faded"]};}}
-.bars .plain dt {{font-weight: 600;}}
+.bars .plain dt {{font-weight: 500;}}
 
 /* Every page, by name */
 .st-key-tools_list {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 1.5rem;}}
 [class*="st-key-tools_"]:not(.st-key-tools_list) {{gap: 0;}}
 .st-key-tools_list > * {{width: auto;}}
-.st-key-tools_list h3 {{font-size: 1rem; font-weight: 600; padding: 0; margin: 0 0 .15rem;}}
+.st-key-tools_list h3 {{font-size: var(--text); font-weight: 600; padding: 0; margin: 0 0 .15rem;}}
 .st-key-tools_list a {{padding: .12rem 0; min-height: 0;}}
+/* In a list where every line is a link, underlines would only be noise until the mouse is there */
+:is(.st-key-tools_list, [class*="st-key-pick_"]) :is(a, button):not(:hover, :focus-visible) p {{text-decoration-color: transparent !important;}}
 
 @media (max-width: 1000px) {{
   .moves a span {{display: none;}}
@@ -172,7 +173,8 @@ def draw_style(c):
   :is(.st-key-landing_start, .st-key-landing_checks) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
 }}
 @media (max-width: 640px) {{
-  .block-container:has(.st-key-landing) {{padding: calc(var(--bar-full, 4.8rem) + .6rem) .7rem 1.5rem;}}
+  .block-container:has(.st-key-landing) {{padding: calc(var(--bar-full) + .6rem) .7rem 1.5rem;}}
+  .st-key-landing .page-title {{font-size: clamp(1.2rem, 6vw, var(--page-title));}} /* one line */
   .st-key-landing {{gap: .6rem;}}
   .st-key-landing [class*="st-key-block_"] {{padding: .85rem .9rem;}}
   .st-key-landing::before {{height: 9rem;}}
