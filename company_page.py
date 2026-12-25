@@ -73,14 +73,6 @@ ANNOUNCEMENT_DAYS = 90  # how far back the company's own filings can fill up a s
 CHART_HEIGHT = 480
 SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Beta", "Volatility")  # already among the key numbers
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
-PRICE, SALES = "Price", "Sales & margin"
-MULTIPLES = {"PE ratio": "pe", "EV / EBITDA": "evEbitda", "Price to book": "pb", "Price to sales": "ps"}
-ABOUT_MULTIPLES = {
-    "pe": "Price against the last twelve months' earnings per share. Losses and multiples above 200 are left blank.",
-    "evEbitda": "Company value with net debt, against operating profit before depreciation.",
-    "pb": "Market value against shareholders' equity.",
-    "ps": "Market value against the last twelve months' sales.",
-}
 
 
 # ---------------------------------------------------------------- data
@@ -201,8 +193,6 @@ def _style(c):
     .co-news small {{display: block; font-size: 14px; line-height: 20px; margin-top: 1px; color: {c["muted"]};}}
 
     /* The chart's switches */
-    .st-key-co_switches [data-testid="stButtonGroup"] {{flex-wrap: wrap;}}
-    .st-key-co_switches button p {{font-size: 15px; font-weight: 500;}}
 
     /* Tables reach the block's edges */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
@@ -284,8 +274,6 @@ def _style(c):
       .co-card {{padding: 14px 16px 8px; border-radius: 0; border-width: 1px 0;}}
       :is(.co-card, .co-returns) :is(th, td) {{font-size: 15px; padding-left: 10px;}}
       .co-returns :is(th, td):first-child {{position: sticky; left: 0; background: {c["surface"]};}}
-      .st-key-co_switches [data-testid="stButtonGroup"] > div {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
-      .st-key-co_switches [data-testid="stButtonGroup"] button {{flex: none;}}
       .st-key-stock_actions {{justify-content: flex-start;}}
       .st-key-stock_actions button {{padding: 8px 12px;}}
       /* These lists sit side by side and are swiped, so that they don't make the page longer */
@@ -757,67 +745,12 @@ def _year_range(row):
             f"<div><span>${low:,.2f}</span><span>${high:,.2f}</span></div></div>")
 
 
-def _multiples(ticker, periods, name):
-    """A multiple month by month next to its median, as a table for the shared chart. None if there are too few."""
-    closes = data.load("monthly_closes")
-    if ticker not in closes or periods.empty:
-        return None
-    values = tables.valuation_history(periods, closes[ticker])[MULTIPLES[name]].dropna()
-    if len(values) < 3:
-        return None
-    return pd.DataFrame({name: values, "Median": values.median()})
-
-
-def _sales_figure(periods, colors):
-    """Two charts on one time axis, because dollars and percentages can't share a scale."""
-    from plotly.subplots import make_subplots
-
-    quarters = tables.pick(periods, QUARTER) if len(periods) else periods
-    if len(quarters) < 4 or quarters["revenue"].notna().sum() < 4:
-        return None, ""
-    lines, basis, _ = tables.earnings(quarters)
-    names = [_month(end) for end in quarters["periodEnd"]]
-    figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.6, 0.4])
-    figure.add_bar(x=names, y=lines["sales"], name="Sales", marker={"color": colors["accent"], "cornerradius": 4},
-                   customdata=[dollars(value * 1e6) for value in lines["sales"]], hovertemplate="%{customdata}", row=1, col=1)
-    label = "Pretax margin" if basis == "bank" else "Operating margin"
-    for title, values, dash in ((label, lines["operating"], "solid"), ("Net margin", quarters["netIncome"], "dash")):
-        figure.add_scatter(x=names, y=values / lines["sales"].where(lines["sales"] > 0), name=title, mode="lines+markers", hovertemplate="%{y:.0%}",
-                           line={"width": 2, "dash": dash, "color": colors["ink" if dash == "solid" else "muted"]}, marker={"size": 6}, row=2, col=1)
-    figure.update_yaxes(tickformat=".0%", row=2, col=1)
-    figure.update_layout(bargap=0.4)
-    largest = lines["sales"].max()
-    step = stock_view.nice_step(largest / 1000 if largest >= 2000 else largest)
-    size, unit = (1000, "B") if largest >= 2000 else (1, "M")
-    ticks = [n * step for n in range(int(largest / size // step) + 2)]
-    figure.update_yaxes(tickvals=[tick * size for tick in ticks], ticktext=[f"${tick:,g}{unit}" if tick else "0" for tick in ticks], row=1, col=1)
-    return figure, "Each quarter's sales, with margins underneath."
-
-
 @st.fragment
-def draw_chart(ticker, periods, colors):
+def draw_chart(ticker, colors):
     if "open_stock" in st.session_state:  # another stock was picked in the chart, and only a full redraw can open it
         st.rerun()
-    with st.container(key="co_switches"):
-        kind = st.segmented_control("Show", [PRICE, *MULTIPLES, SALES], default=PRICE, required=True, key="co_kind", label_visibility="collapsed")
-    if kind == PRICE:
-        drawn, note = site_chart.stock(ticker, colors, "stock_chart", change=stock_view.open_stock, height=CHART_HEIGHT), ""
-    elif kind == SALES:
-        figure, note = _sales_figure(periods, colors)
-        drawn = figure is not None
-        if drawn:
-            data.plain_layout(figure, colors, CHART_HEIGHT, top=30)
-            figure.update_layout(font={"family": "Inter, sans-serif", "size": 12}, legend={"orientation": "h", "x": 0.5, "xanchor": "center", "y": -0.12, "yanchor": "top", "font": {"size": 14}})
-            st.plotly_chart(figure, key="co_sales")
-    else:
-        table = _multiples(ticker, periods, kind)
-        drawn, note = table is not None, f"{ABOUT_MULTIPLES[MULTIPLES[kind]]} Month by month, using results that were out by then."
-        if drawn:
-            site_chart.lines(table, colors, f"stock_{MULTIPLES[kind]}", unit="", together=False, height=CHART_HEIGHT)
-    if not drawn:
-        st.info("There isn't enough data for this chart. The company may be newly listed, or its filings can't be read.")
-    elif note:
-        st.caption(note)
+    if not site_chart.stock(ticker, colors, "stock_chart", change=stock_view.open_stock, height=CHART_HEIGHT):
+        st.info("There isn't enough data for this chart. The company may be newly listed.")
 
 
 def draw_news(ticker, company, now):
@@ -1012,7 +945,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
             draw_key_numbers(table, ticker)
         draw_cards(row, expected, today)
         with blocks.block("chart", "Chart"):
-            draw_chart(ticker, periods, colors)
+            draw_chart(ticker, colors)
         with st.container(key="co_reading"):
             left, right = st.columns([1.25, 1], gap="small")
             with left, blocks.block("news", "Latest news", fill=True):
