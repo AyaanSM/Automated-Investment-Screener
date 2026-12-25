@@ -21,6 +21,7 @@ import screener_engine as engine
 import site_chart
 import today_view
 import tool_data
+import top_bar
 from forensic_view import load_flags
 from settings import BRAND, PRESETS, TAGLINE, preset_rules
 
@@ -439,7 +440,7 @@ def draw_tools(pages):
                 st.html(f"<h3>{group}</h3>")
                 for tab, hint in tools.items():
                     if tab in pages:
-                        st.page_link(pages[tab], label=tab)
+                        st.page_link(pages[tab], label=top_bar.MAIN_PAGES.get(tab, tab))
                     else:
                         st.page_link(pages["Strategies"], label=tab, query_params={"tab": tab})
                     st.html(f'<div class="hint">{hint}</div>')
