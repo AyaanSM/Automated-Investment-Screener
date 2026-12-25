@@ -77,13 +77,13 @@ def palette(colors, dark, many=False):
     return {
         **{name: colors[name] for name in ("ink", "muted", "surface", "line", "edge", "tint", "accent", "panel")},
         "grid": colors["panel"], "up": up, "down": down, "onMark": colors["surface"], "upSoft": f"{up}88", "downSoft": f"{down}88", "upFaint": f"{up}22", "downFaint": f"{down}22",
-        "lines": LINES[dark], "compared": (MANY if many else COMPARED)[dark], "drawing": DRAWING[dark],
+        "lines": LINES[dark], "compared": (MANY if many else COMPARED)[dark], "figures": MANY[dark], "drawing": DRAWING[dark],
     }
 
 
 OPTIONS = {
     "store": None, "start": {}, "search": True, "choose": True, "given": False, "only": None, "rebase": True, "unit": "$", "digits": 2,
-    "height": None, "title": None, "labels": {}, "choices": None, "chosen": None,
+    "height": None, "title": None, "labels": {}, "choices": None, "chosen": None, "currency": "$",
 }
 
 
