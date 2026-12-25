@@ -17,6 +17,8 @@ import tool_data as data
 
 TITLE, SLUG = "Unusual options", "unusual-options"
 ABOUT = "Option contracts that traded more in one day than were open before it, and which stocks they are about."
+REBUILT = ("We put this day together later from each contract's daily trades, with a stricter test. It lists about 6 in 10 of the unusual contracts, "
+           "so its totals are lower than those of days we recorded ourselves.")
 TOP, FIRST = 10, 50  # stocks in the summary, and contracts before all of them are asked for
 SHARES, FUNDS = "Stocks", "Funds"
 ANY, SOON, LATER = "Any end date", "Ends within a week", "Ends later"
@@ -32,6 +34,9 @@ METHOD = f"""
   contracts is counted once a day, overnight.
 - **The next morning** compares the open contracts with those of the morning before. If they grew by at least half of the day's trades, most of the
   bets were kept. If they grew by a tenth or less, most were closed again or closed older bets.
+- **Rebuilt days:** for days we didn't record, only the daily trades of each contract are known, not how many were open. Those days list contracts
+  that traded more on that day than on all earlier days together. In a check against a recorded day this found 59% of the unusual contracts, with
+  66% of the money. Contracts that have ended since may be missing too.
 - **Not tested:** we haven't measured whether shares rise or fall after unusual activity.
 """
 
@@ -47,9 +52,9 @@ def _measure(taken, day, _session):
     return activity.measure(_session)
 
 
-def _day_name(day):
+def _long_day(day):
     day = pd.Timestamp(day)
-    return f"{day:%a, %b} {day.day}"
+    return f"{day:%A, %B} {day.day}"
 
 
 def _pick(table, kind, side, ends):
@@ -94,7 +99,7 @@ def _draw_stocks(table, kind):
             "Share price": st.column_config.NumberColumn(format="$%,.2f"), "Day's move": CHANGE}, TOP)
 
 
-def _draw_contracts(table, kind):
+def _draw_contracts(table, kind, rebuilt):
     with blocks.block("option_contracts", "Every unusual contract", "More of these traded in one day than were open before it. Click a row to open the stock's page."):
         names = table.drop_duplicates("ticker").set_index("ticker")["company"]
         ticker = st.selectbox(
@@ -109,6 +114,8 @@ def _draw_contracts(table, kind):
             "Money ($)": listed["money"].to_numpy(), "Traded": listed["volume"].to_numpy(), "Open before": listed["open"].to_numpy(), "Times": listed["times"].to_numpy(),
             "Strike vs. share": listed["away"].to_numpy() * 100, "Option price": listed["price"].to_numpy(),
         })
+        if rebuilt:
+            shown = shown.rename(columns={"Open before": "Open before, at most", "Times": "Times, at least"})
         if listed["after"].any():
             shown.insert(5, "Next morning", listed["after"].to_numpy())
         _draw_table(shown, f"oa_contracts_{len(listed)}", {
@@ -116,6 +123,8 @@ def _draw_contracts(table, kind):
             "Ends": st.column_config.DateColumn(format="MMM D, YYYY"), "Money ($)": MONEY, "Traded": st.column_config.NumberColumn(format="localized", help="Contracts traded that day"),
             "Open before": st.column_config.NumberColumn(format="localized", help="Contracts open before the day began"), "Times": st.column_config.NumberColumn(format="%.1f×", help="Traded divided by open before. Empty if none were open"),
             "Strike vs. share": st.column_config.NumberColumn(format="%+.1f%%", help="How far the strike is above or below the share's price"), "Option price": st.column_config.NumberColumn(format="$%,.2f", help="Last price, for one share"),
+            "Open before, at most": st.column_config.NumberColumn(format="localized", help="All contracts that traded on earlier days. No more than these can have been open"),
+            "Times, at least": st.column_config.NumberColumn(format="%.1f×", help="Traded divided by the most that can have been open. Empty if it never traded before"),
             "Next morning": st.column_config.TextColumn(help="Whether the contracts were still open the morning after"),
         }, 20)
         if len(table) > FIRST:
@@ -147,12 +156,12 @@ def _days():
 
 
 def draw_tab_day():
-    """Which day the tab shows, where the other tabs have their search."""
+    """The choice of a date, where the other tabs have their search."""
     sessions, _ = _days()
     if st.session_state.get("oa_day") not in sessions:
         st.session_state.pop("oa_day", None)
     if len(sessions) > 1:
-        st.segmented_control("Day", list(sessions), format_func=_day_name, default=next(iter(sessions)), required=True, key="oa_day", label_visibility="collapsed")
+        st.selectbox("Choose a date", list(sessions), format_func=_long_day, key="oa_day", filter_mode=None)
 
 
 def draw_tab():
@@ -163,7 +172,7 @@ def draw_tab():
             st.info("The first day appears here once the next trading day opens, at 9:30 AM New York time.")
         return
     day = st.session_state.get("oa_day") or next(iter(sessions))
-    with blocks.block("option_choices", _day_name(day), "Each day appears here once the next trading day opens."):
+    with blocks.block("option_choices", _long_day(day), REBUILT if sessions[day].get("rebuilt") else "Each day appears here once the next trading day opens."):
         with st.container(horizontal=True, vertical_alignment="center"):
             kind = st.segmented_control("Kind", [SHARES, FUNDS], default=SHARES, required=True, key="oa_kind", label_visibility="collapsed")
             side = st.segmented_control("Calls or puts", ["Both", "Calls", "Puts"], default="Both", required=True, key="oa_side", label_visibility="collapsed")
@@ -175,4 +184,4 @@ def draw_tab():
             st.info("Nothing unusual with these choices.")
         return
     _draw_stocks(table, kind)
-    _draw_contracts(table, kind)
+    _draw_contracts(table, kind, sessions[day].get("rebuilt", False))

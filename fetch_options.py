@@ -113,11 +113,15 @@ def release(book, held, today):
     sessions = (book or {}).get("sessions", [])
     if held and held["day"] < today and held["day"] not in {day["day"] for day in sessions}:
         sessions = activity.add_day(sessions, held)
-    if sessions and sessions[0]["day"] < today and pd.Timestamp(today) - pd.Timestamp(sessions[0]["day"]) <= LONGEST_BREAK and not activity.has_later(sessions[0]):
+    if sessions and sessions[0]["day"] < today and pd.Timestamp(today) - pd.Timestamp(sessions[0]["day"]) <= LONGEST_BREAK and not sessions[0].get("rebuilt") and not activity.has_later(sessions[0]):
         sessions = [activity.add_later(sessions[0], fetch_open([row[0] for row in sessions[0]["rows"]])), *sessions[1:]]
     if not sessions or sessions == (book or {}).get("sessions"):
         return book
     return {"taken": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"), "sessions": sessions}
+
+
+def newest_book():
+    return feed.newest(feed.read_local(feed.LOCAL_OPTIONS, activity.unpack), feed.read_remote(feed.REMOTE_OPTIONS, activity.unpack))
 
 
 def write(file, value):
@@ -130,7 +134,7 @@ def main():
     options = argparse.ArgumentParser(description="Collect unusual option activity.")
     options.add_argument("--publish", action="store_true", help="put a new day on the release that the app reads")
     chosen = options.parse_args()
-    book = feed.newest(feed.read_local(feed.LOCAL_OPTIONS, activity.unpack), feed.read_remote(feed.REMOTE_OPTIONS, activity.unpack))
+    book = newest_book()
     held = feed.read_local(HELD_FILE, activity.unpack_held)
     today, complete = read_market()
     renewed = release(book, held, today)

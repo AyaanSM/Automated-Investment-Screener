@@ -222,6 +222,7 @@ Files
 - fetch_smart_money.py, investor_list.py, smart_money.py: the investors, their SEC reports, and the math on them (smart_money.py has no UI and no network)
 - option_strategies.py: the option strategies and their results (no UI, no network). options_view.py and smart_money_view.py draw the pages
 - fetch_options.py, option_activity.py, option_activity_view.py: unusual options: the collector, the rules (no UI, no network) and the page
+- rebuild_options.py: fills in finished days of option activity that weren't collected, with a stricter rule. Run by hand
 - fetch_institutions.py: what large investors owned at the end of each quarter, from Form 13F reports. Needs SEC_USER_AGENT with a real contact
 - tool_data.py: loads and joins the saved files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages
