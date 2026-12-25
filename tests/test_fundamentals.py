@@ -94,7 +94,7 @@ def test_trends_in_words():
 @pytest.mark.skipif(not shutil.which("node"), reason="Node isn't installed")
 def test_numbers_and_parts():
     assert in_browser("return [tool.writeFigure(4.7883e11, 'money'), tool.writeFigure(4e11, 'money', true, '₹'), tool.writeFigure(-0.0525, 'percent'), tool.writeFigure(100, 'times', true), tool.writeFigure(2.5e9, 'shares', true)];") == \
-        ["$479B", "₹400B", "-5.3%", "100", "2.5B"]
+        ["$479B", "₹40,000 cr", "-5.3%", "100", "2.5B"]
     year = 31557600
     assert in_browser(f"return tool.spansOf([{year}, {2 * year}, {2.5 * year}], 'yearly', true);") == [[0, year], [year, 2 * year], [2 * year, 2.5 * year]]
     assert in_browser(f"return tool.spansOf([{year}, {4 * year}], 'yearly')[1][0];") > 2.8 * year  # a missing year doesn't make the next one wider

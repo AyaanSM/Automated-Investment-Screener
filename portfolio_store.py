@@ -10,6 +10,9 @@ import pandas as pd
 import streamlit as st
 
 import browser_store
+import countries
+import country_choice
+import indian_markets
 import portfolio_book as book
 import portfolio_engine as xray
 import today_view
@@ -28,10 +31,13 @@ NOTE = "portfolio_note"
 UNITS = {"Shares": "shares", "Dollars": "dollars", "Percent": "percent"}
 NOTIONAL = 10_000  # dollars, for a portfolio that was typed in percentages
 
-_EXAMPLE = {
+_EXAMPLES = {"us": {
     "VOO": 40, "NVDA": 60, "AAPL": 40, "MSFT": 20, "AVGO": 15, "TSLA": 15, "JPM": 20, "COST": 4, "XOM": 40, "KO": 50, "LLY": 5,
     "NKE": 60, "GLD": 10, "BND": 60,
-}
+}, "in": {
+    "NIFTYBEES.NS": 200, "RELIANCE.NS": 40, "HDFCBANK.NS": 50, "TCS.NS": 12, "INFY.NS": 25, "ICICIBANK.NS": 30, "TITAN.NS": 8,
+    "SUNPHARMA.NS": 15, "MARUTI.NS": 2, "ITC.NS": 80, "LT.NS": 8, "NTPC.NS": 60, "GOLDBEES.NS": 150,
+}}
 
 
 # The files' modified times are part of the cache key, so refreshed data is picked up at once.
@@ -45,8 +51,20 @@ def load_funds(modified):
     return funds, holdings, prices
 
 
+def _indian_funds():
+    """The same three tables for India. Yahoo doesn't say what is inside its funds, so the one that follows the Nifty 50
+    gets the sectors of all companies by their size, and the gold fund holds no stocks."""
+    stocks = tool_data.load("stocks")
+    sectors = stocks.groupby("sector")["marketCap"].sum() / stocks["marketCap"].sum()
+    funds = pd.DataFrame({ticker: {"name": name, "stockShare": 0.0 if "Gold" in name else 1.0, **(sectors * ("Gold" not in name))}
+                          for ticker, name in indian_markets.FUNDS.items()}).T
+    return funds, pd.DataFrame(columns=["fund", "ticker", "weight"]), tool_data.load("funds")
+
+
 def fund_table():
     """load_funds with the files as they are now."""
+    if country_choice.current() is countries.INDIA:
+        return _indian_funds()
     return load_funds(tuple(file.stat().st_mtime_ns for file in (FUNDS_FILE, FUND_HOLDINGS_FILE, FUND_PRICES_FILE)))
 
 
@@ -80,14 +98,14 @@ def market_data(stocks):
 
 def restore(stocks):
     """Bring back the portfolio this browser kept. Call it on every run, before lots()."""
-    saved = browser_store.read(SAVED, {})
-    if LOTS in st.session_state or not browser_store.is_ready(SAVED):
+    saved = browser_store.read(country_choice.stored(SAVED), {})
+    if is_ready() or not browser_store.is_ready(country_choice.stored(SAVED)):
         return
     saved = saved if isinstance(saved, dict) else {}
     lots = book.clean_lots(saved.get("lots"))
     if not lots and isinstance(saved.get("text"), str):
         lots = _from_text(saved, stocks)
-    st.session_state[LOTS] = lots
+    st.session_state[country_choice.stored(LOTS)] = lots
 
 
 def _from_text(saved, stocks):
@@ -108,20 +126,20 @@ def _from_text(saved, stocks):
 
 def is_ready():
     """Whether it is known what this browser kept."""
-    return LOTS in st.session_state
+    return country_choice.stored(LOTS) in st.session_state
 
 
 def lots():
-    return st.session_state.get(LOTS, [])
+    return st.session_state.get(country_choice.stored(LOTS), [])
 
 
 def save(new):
     """Keep the portfolio. Follow it with a redraw, because the browser is told on the next restore()."""
     new = book.clean_lots(new)
-    browser_store.write(SAVED, {"lots": new})
-    st.session_state[LOTS] = new
+    browser_store.write(country_choice.stored(SAVED), {"lots": new})
+    st.session_state[country_choice.stored(LOTS)] = new
     st.session_state.pop(NOTE, None)
 
 
 def example():
-    return [{"ticker": ticker, "shares": float(shares), "cost": None, "date": None} for ticker, shares in _EXAMPLE.items()]
+    return [{"ticker": ticker, "shares": float(shares), "cost": None, "date": None} for ticker, shares in _EXAMPLES[country_choice.current().code].items()]

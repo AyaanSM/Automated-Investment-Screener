@@ -4,12 +4,14 @@ import pandas as pd
 import streamlit as st
 
 import blocks
+import countries
+import country_choice
 import scan_engine as scans
 import tables
 import tool_data as data
 
 MOST = 10
-START = ["AAPL", "MSFT", "GOOGL"]
+START = {"us": ["AAPL", "MSFT", "GOOGL"], "in": ["TCS.NS", "INFY.NS", "HCLTECH.NS"]}
 # Metric: whether lower is better. None means neither, so nothing is marked.
 SECTIONS = {
     "Valuation": {"Market cap": None, "Forward P/E": True, "P/E": True, "PEG": True, "Price to book": True,
@@ -52,7 +54,7 @@ def show(value, unit):
     if unit == scans.TIMES:
         return f"{value:.2f}x"
     if unit == scans.BILLIONS:
-        return f"${value:,.1f}B"
+        return f"${value:,.1f}B" if country_choice.current() is countries.US else f"₹{countries.grouped(value, 0, countries.INDIA)} cr"
     return f"{value:.0f}" if unit in (scans.COUNT, scans.DAYS) else f"{value:,.1f}"
 
 
@@ -67,19 +69,24 @@ def best_of(name, values, lower):
 
 def side_by_side(table, tickers, section):
     rows, best = [], []
+    known = data.metrics()
     for name, lower in SECTIONS[section].items():
+        if name not in known:
+            continue
         values = scans.in_units(table.loc[tickers], name)
         unit = scans.FIELDS[name].unit
-        rows.append({"Metric": name, **{t: show(values[t], unit) for t in tickers}, "Median": show(values.median(), unit)})
+        rows.append({"Metric": name, **{countries.short(t): show(values[t], unit) for t in tickers}, "Median": show(values.median(), unit)})
         best.append(best_of(name, values, lower))
     return pd.DataFrame(rows).set_index("Metric"), best
 
 
 def draw_compare(colors):
-    table = data.scan_table()
+    table, kept = data.scan_table(), country_choice.stored("kept_compare")
+    if "compare" in st.session_state and not set(st.session_state["compare"]) <= set(table.index):  # from another country
+        del st.session_state["compare"]
     if "compare" not in st.session_state:
         asked = st.query_params.get("stocks", "").upper().split(",")
-        saved = st.session_state.get("kept_compare", START)
+        saved = st.session_state.get(kept, START[country_choice.current().code])
         st.session_state["compare"] = ([t for t in dict.fromkeys(asked) if t in table.index] or [t for t in saved if t in table.index])[:MOST]
     with blocks.block("intro"):
         data.page_title("Compare", "Put up to ten stocks side by side, and see which is best on each number.")
@@ -92,20 +99,22 @@ def draw_compare(colors):
             st.info("Pick at least one stock to start.")
             return
         peers.button("Add similar companies", on_click=_add_peers, args=(table,), width="stretch", disabled=len(tickers) >= MOST,
-                     help=f"Adds companies from {tickers[0]}'s industry that are closest in size")
-    st.session_state["kept_compare"] = tickers
+                     help=f"Adds companies from {countries.short(tickers[0])}'s industry that are closest in size")
+    st.session_state[kept] = tickers
     st.query_params["stocks"] = ",".join(tickers)
 
     with blocks.block("table", "Side by side", "The best value in each row is in green."):
-        section = st.segmented_control("Metrics", list(SECTIONS), default="Valuation", required=True, key="compare_section", label_visibility="collapsed")
+        sections = [name for name, metrics in SECTIONS.items() if set(metrics) & set(data.metrics())]
+        section = st.segmented_control("Metrics", sections, default="Valuation", required=True, key="compare_section", label_visibility="collapsed")
         shown, best = side_by_side(table, tickers, section)
+        short_best = [ticker and countries.short(ticker) for ticker in best]
         bold = f"color: {colors['accent']}; font-weight: 600"
-        styled = shown.style.apply(lambda row: [bold if t == best[shown.index.get_loc(row.name)] else "" for t in shown.columns], axis=1)
+        styled = shown.style.apply(lambda row: [bold if t == short_best[shown.index.get_loc(row.name)] else "" for t in shown.columns], axis=1)
         tables.draw(styled, row_height=36, height=36 * (len(shown) + 1) + 3, column_config={
-            "Metric": st.column_config.TextColumn(width=190), **{t: st.column_config.TextColumn(help=table.at[t, "company"]) for t in tickers},
+            "Metric": st.column_config.TextColumn(width=190), **{countries.short(t): st.column_config.TextColumn(help=table.at[t, "company"]) for t in tickers},
         })
-        blocks.metric_words(SECTIONS[section])
-        export = pd.concat([side_by_side(table, tickers, name)[0].assign(Section=name) for name in SECTIONS])
+        data.explain(shown.index)
+        export = pd.concat([side_by_side(table, tickers, name)[0].assign(Section=name) for name in sections])
         st.download_button("Export comparison (CSV)", export.to_csv().encode("utf-8-sig"), "offherd-comparison.csv", "text/csv", icon=":material/download:", type="primary")
         st.caption("This page's address keeps the list.")
         data.link_to("Returns", "Compare their returns", ":material/show_chart:", hold=",".join(tickers))

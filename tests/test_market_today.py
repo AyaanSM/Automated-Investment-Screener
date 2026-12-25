@@ -254,7 +254,7 @@ def test_the_watch_survives_a_bad_minute_and_gives_up_in_the_end(monkeypatch):
         rounds.append(1)
         if len(rounds) != 3:
             raise RuntimeError("refused")
-        return {"state": "REGULAR"}
+        return {"state": "REGULAR", "marketTime": "2026-12-24T15:00:00+00:00"}
 
     monkeypatch.setattr(fetch_market.Watch, "round", one_round)
     monkeypatch.setattr(fetch_market.time, "sleep", naps.append)

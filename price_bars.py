@@ -57,6 +57,11 @@ def part_of(path, ticker):
     return path.with_name(f"{path.stem}_more_{zlib.crc32(ticker.encode()) % PARTS}{path.suffix}")
 
 
+def of_country(path, folder):
+    """Another country's file beside the USA's, such as price_history_in.parquet for India. All of its companies are in one."""
+    return path.with_name(f"{path.stem}_{folder}{path.suffix}")
+
+
 def pack(bars):
     """bars has one row per ticker and date, sorted, with prices in dollars. Dates with a time of day keep it."""
     units = {name: _units(bars[name]) for name in COLUMNS[:4]}
@@ -69,13 +74,13 @@ def pack(bars):
     })
 
 
-def unpack(packed):
-    """One stock's bars, in dollars, indexed by date, or by New York time for bars within the day."""
+def unpack(packed, zone=NEW_YORK):
+    """One stock's bars, in its own currency, indexed by date, or by the market's own time for bars within the day."""
     close = packed["close"].cumsum()
     out = pd.DataFrame({name: (packed[name] + close) * UNIT for name in ("open", "high", "low")})
     out["close"], out["volume"] = close * UNIT, packed["volume"].astype(float)
     dates = pd.DatetimeIndex(pd.to_datetime(packed["date"]), name="date")
-    return out.set_index(dates if dates.tz is None else dates.tz_convert(NEW_YORK))
+    return out.set_index(dates if dates.tz is None else dates.tz_convert(zone))
 
 
 def save(bars, path=LOCAL_FILE):
@@ -84,8 +89,8 @@ def save(bars, path=LOCAL_FILE):
     temporary.replace(path)
 
 
-def read(path, ticker):
-    return unpack(pd.read_parquet(path, filters=[("ticker", "==", ticker)]))
+def read(path, ticker, zone=NEW_YORK):
+    return unpack(pd.read_parquet(path, filters=[("ticker", "==", ticker)]), zone)
 
 
 def download(url):

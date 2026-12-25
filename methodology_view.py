@@ -2,6 +2,10 @@
 
 import streamlit as st
 
+import countries
+import country_choice
+import indian_market_view
+import tool_data
 from forensic_view import draw_flag_methodology
 from portfolio_view import draw_portfolio_method
 from scans_view import draw_scans_method
@@ -9,7 +13,95 @@ from settings import CORRELATION_LIMIT, CORRELATION_STOCKS
 from today_view import draw_market_method
 
 
+def _draw_scoring(core):
+    with st.expander("1. Score every stock from 0 to 100", expanded=True):
+        st.markdown(
+            f"""
+Each metric becomes a percentile rank against {core}, so 90 means better than
+about 90% of them. Ranks keep one extreme number from dominating the result.
+
+| Pillar | Metrics | Better is |
+|---|---|---|
+| **Value** | Forward P/E, PEG, price/book, free cash flow yield | Low multiples, high yield |
+| **Quality** | Return on equity, operating margin | High |
+| **Growth** | Revenue growth, latest quarter vs. a year earlier | High |
+| **Low risk** | Beta (counts double), debt/equity | Low |
+
+**Composite score** = the weighted average of the four pillars, using your score weights scaled to 100%.
+
+- A negative P/E, PEG or price/book ranks as the worst value, not the cheapest.
+- A missing metric scores a neutral 50.
+- **Some strategies go by one figure instead**, such as cash yield or the six-month trend. Their score is the rank on that figure
+  alone, and a stock without it is left out.
+- **A trend** is how much the price rose, dividends included, leaving out the latest month because short moves tend to reverse.
+- Scores always compare against all of these stocks, so moving a filter never changes a stock's score.
+            """
+        )
+    with st.expander("2. Remove stocks that break a rule"):
+        st.markdown(
+            """
+A stock must pass every hard filter to be ranked. Missing data fails the filter, because it can't be
+checked. The exception is Financials with no reported debt/equity or free cash flow, since customer
+deposits make those figures meaningless for banks.
+            """
+        )
+    with st.expander("3. Check that the winners are different from each other"):
+        st.markdown(
+            f"""
+The Diversification view of Strategies compares one year of daily returns for the top {CORRELATION_STOCKS} stocks and
+flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together behave like one large bet. The Moves with column applies
+the same test to every stock shown in the shortlist.
+            """
+        )
+
+
+def _draw_indian():
+    """The page for India: the same scores and checks, but other stocks, sources and gaps."""
+    with st.expander("Which stocks are covered", expanded=True):
+        st.markdown(f"""
+The list holds about {len(tool_data.load("stocks")):,} companies on the National Stock Exchange: the 500 of the Nifty 500 index, which make up about
+nine tenths of the value of the Indian stock market, and the smaller ones whose shares really change hands, worth at least ₹5 lakh a day.
+
+- **Prices are about 15 minutes late** while the exchange is open. They come from the National Stock Exchange through Yahoo Finance.
+- **Small companies are riskier to read.** Few people trade them, so one order can move the price, and more of their figures are missing.
+  The Index filter of the Screener keeps only the Nifty 500.
+- **Sectors** are Yahoo Finance's, or the index's own where Yahoo has none.
+- **Only today's companies are here**, so those that failed or were bought are missing. That is survivorship bias.
+- **Amounts are in rupees.** A lakh is 100,000, a crore is 10 million, and a lakh crore is a trillion. A few companies report in
+  US dollars, such as Infosys. Their figures are converted at the exchange rate of the day they were collected.
+        """)
+    with st.expander("What is different from the USA"):
+        st.markdown("""
+- **Company accounts** come from Yahoo Finance, not from the filings themselves, and go back about four years and six quarters.
+  So growth over five or ten years is missing, and so are the screens that need it.
+- **There is no free source** for trades by insiders, the largest institutions or short selling, so those columns are left out.
+- **The strategies haven't been tested on Indian stocks.** Their past results were measured in the USA and aren't shown here.
+- **Size limits are scaled.** Where a screen asks for a company worth $10 billion in the USA, it asks for ₹50,000 crore here, which marks
+  about the same place on the list. Limits on growth, debt and price ratios are the same in both countries.
+- **The market** is the Nifty 50, measured with the NIFTYBEES fund, dividends included.
+- **Financial years** mostly end in March, so 2026 means April 2025 to March 2026.
+        """)
+    _draw_scoring("every stock on the list")
+    with st.expander("4. Look for red flags in the accounts"):
+        draw_flag_methodology()
+    draw_scans_method()
+    draw_portfolio_method()
+    with st.expander("How the Market Dashboard is measured"):
+        st.markdown(indian_market_view.METHOD)
+    with st.expander("Limits to know about"):
+        st.markdown("""
+- **This is a starting list, not advice.** Read the company's annual report before acting on any result.
+- **The data can be late or wrong.** Confirm key figures in the company's own reports or on the exchange's website.
+- **Sectors aren't adjusted for.** Use the sector filter to compare like with like.
+- **Heavy investment can fail the cash flow filter**, even at a profitable company. Turn the toggle off to include them.
+- **Red flags are only a first look.** They catch six patterns in reported numbers and never affect the score.
+        """)
+
+
 def draw_methodology(counts_visits):
+    if country_choice.current() is not countries.US:
+        _draw_indian()
+        return
     with st.expander("Which stocks are covered"):
         st.markdown(
             """
@@ -43,45 +135,7 @@ About the list as a whole:
   missing. That is survivorship bias.
             """
         )
-    with st.expander("1. Score every stock from 0 to 100", expanded=True):
-        st.markdown(
-            """
-Each metric becomes a percentile rank against the core of about 1,200 stocks, so 90 means better than
-about 90% of them. Ranks keep one extreme number from dominating the result.
-
-| Pillar | Metrics | Better is |
-|---|---|---|
-| **Value** | Forward P/E, PEG, price/book, free cash flow yield | Low multiples, high yield |
-| **Quality** | Return on equity, operating margin | High |
-| **Growth** | Revenue growth, latest quarter vs. a year earlier | High |
-| **Low risk** | Beta (counts double), debt/equity | Low |
-
-**Composite score** = the weighted average of the four pillars, using your score weights scaled to 100%.
-
-- A negative P/E, PEG or price/book ranks as the worst value, not the cheapest.
-- A missing metric scores a neutral 50.
-- **Some strategies go by one figure instead**, such as cash yield or the six-month trend. Their score is the rank on that figure
-  alone, and a stock without it is left out.
-- **A trend** is how much the price rose, dividends included, leaving out the latest month because short moves tend to reverse.
-- Scores always compare against the full core, so moving a filter never changes a stock's score.
-            """
-        )
-    with st.expander("2. Remove stocks that break a rule"):
-        st.markdown(
-            """
-A stock must pass every hard filter to be ranked. Missing data fails the filter, because it can't be
-checked. The exception is Financials with no reported debt/equity or free cash flow, since customer
-deposits make those figures meaningless for banks.
-            """
-        )
-    with st.expander("3. Check that the winners are different from each other"):
-        st.markdown(
-            f"""
-The Diversification view of Strategies compares one year of daily returns for the top {CORRELATION_STOCKS} stocks and
-flags any pair above {CORRELATION_LIMIT}. Ten stocks that all move together behave like one large bet. The Moves with column applies
-the same test to every stock shown in the shortlist.
-            """
-        )
+    _draw_scoring("the core of about 1,200 stocks")
     with st.expander("4. Look for red flags in the filings"):
         draw_flag_methodology()
     with st.expander("How to read a stock's page"):

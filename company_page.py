@@ -21,6 +21,8 @@ import blocks
 import browser_store
 import company_news
 import company_ratios
+import countries
+import country_choice
 import scan_engine as scans
 import site_chart
 import stock_detail as detail
@@ -72,8 +74,38 @@ CHART_HEIGHT = 480
 SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Beta", "Volatility")  # already among the key numbers
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 INVESTED = 10_000  # the example amount under Historical returns
-MARKET = "S&P 500"
 OWN_GROUPS = ("Most traded", LISTED)  # what tickers.csv says about a stock that is in no index
+
+
+def _market():
+    """The index a stock is held against, as people call it."""
+    return country_choice.current().index_name
+
+
+def _exact(value, digits=2):
+    """A price or another amount in full, in the visitor's currency."""
+    return countries.exact(value, country_choice.current(), digits)
+
+
+def _count(value):
+    """A number of shares in the words that amounts use: 1.2B or 88.7 crore."""
+    return dollars(value).replace(country_choice.current().sign, "")
+
+
+def _written(value, form):
+    """form.format(value), with the digits grouped the Indian way in India."""
+    digits = {"{:,.0f}": 0, "{:,.1f}": 1, "{:,.2f}": 2}.get(form)
+    country = country_choice.current()
+    return form.format(value) if digits is None or country is countries.US else countries.grouped(value, digits, country)
+
+
+def _in_crores(table):
+    """A statement in India's units. The files hold millions of rupees and of shares, and a crore is ten million."""
+    def change(row):
+        scale = 10 if row.unit in (tables.MONEY, tables.SHARES) else 1
+        return row._replace(label=row.label.replace("in $", "in ₹").replace("millions", "crore"), values=[value / scale for value in row.values], parts=tuple(map(change, row.parts)))
+
+    return table._replace(rows=[change(row) for row in table.rows])
 
 
 # ---------------------------------------------------------------- data
@@ -380,7 +412,8 @@ _SCRIPT = """<script>
 
 def _nav(ticker, company):
     links = f'<a href="#top" target="_self">{html.escape(company)}</a>'
-    links += "".join(f'<a href="#{key}" target="_self">{html.escape(name)}</a>' for key, name in SECTIONS.items())
+    links += "".join(f'<a href="#{key}" target="_self">{html.escape(name)}</a>' for key, name in SECTIONS.items()
+                     if country_choice.current().filings or key not in ("news", "documents"))
     # Only the ticker, checked against the saved list, comes from outside this file.
     st.html(f'<nav class="co-nav" aria-label="Sections">{links}</nav>{_SCRIPT.replace("FINANCIALS", json.dumps(list(FINANCIALS)))}', unsafe_allow_javascript=True)
 
@@ -399,11 +432,11 @@ def _figure(value, unit, small=False):
     if unit == tables.PERCENT:
         return f"{value * 100:,.0f}%" if abs(value) >= 0.095 else f"{value * 100:,.1f}%".replace("-0.0%", "0.0%")
     if unit == tables.PER_SHARE:
-        return f"{value:,.2f}"
+        return _written(value, "{:,.2f}")
     if unit == tables.TIMES:
         return f"{value:,.2f}" if abs(value) < 10 else f"{value:,.1f}"
     # Adding zero turns -0.0 into 0.0.
-    return f"{round(value, 1) + 0.0:,.1f}" if small and unit != tables.DAYS else f"{round(value) + 0.0:,.0f}"
+    return _written(round(value, 1) + 0.0, "{:,.1f}") if small and unit != tables.DAYS else _written(round(value) + 0.0, "{:,.0f}")
 
 
 def table_html(table, links=None, seasons=False):
@@ -460,7 +493,7 @@ def draw_table(table, links=None, seasons=False, empty="These figures can't be r
     if table.notes:
         st.html(f'<p class="co-note">{html.escape(" ".join(table.notes))}</p>')
     lines = [line for row in table.rows for line in (row, *row.parts)]
-    blocks.words([(line.label, line.about or PLAIN_ROWS.get(line.label, "")) for line in lines])
+    blocks.words([(line.label, line.about or PLAIN_ROWS.get(line.label.replace("₹", "$"), "")) for line in lines])
 
 
 # ---------------------------------------------------------------- the top
@@ -479,7 +512,7 @@ def export(ticker, company, sheets):
                 continue
             rows = [(row, level) for top in table.rows for row, level in ((top, 0), *((part, 1) for part in top.parts))]
             frame = pd.DataFrame([row.values for row, _ in rows], columns=[c if c == "TTM" else pd.Timestamp(c).date() for c in table.columns])
-            frame.insert(0, f"{company} ({ticker}), $ millions", [f"{'    ' * level}{row.label}" for row, level in rows])
+            frame.insert(0, f"{company} ({countries.short(ticker)}), {'$ millions' if country_choice.current() is countries.US else '₹ crore'}", [f"{'    ' * level}{row.label}" for row, level in rows])
             frame.to_excel(writer, sheet_name=name, index=False)
             sheet = writer.sheets[name]
             sheet.freeze_panes = "B2"
@@ -565,7 +598,7 @@ def in_short(row, table):
     paid, text = row["trailingPE"], []
     if paid > 0 and typical > 0:
         side = "about the same as" if abs(paid / typical - 1) < 0.05 else "more than" if paid > typical else "less than"
-        text.append(f"You pay ${paid:,.2f} for each $1 of yearly profit, {side} the ${typical:,.2f} that is typical in its sector.")
+        text.append(f"You pay {_exact(paid)} for each {_exact(1, 0)} of yearly profit, {side} the {_exact(typical)} that is typical in its sector.")
     elif row["profitMargins"] < 0:
         text.append("It lost money over the past year.")
     sales, change = row["revenueGrowth"], row["return1y"]
@@ -594,29 +627,31 @@ def ratio_grid(row, extra):
     book = price / row["priceToBook"] if row["priceToBook"] > 0 else np.nan
     pairs = [
         ("Market cap", dollars(row["marketCap"])),
-        ("Price", f"${price:,.2f}"),
-        ("Year high / low", "n/a" if pd.isna(high) else f"${high:,.0f} / {low:,.0f}" if low >= 10 else f"${high:,.2f} / {low:,.2f}"),
+        ("Price", _exact(price)),
+        ("Year high / low", "n/a" if pd.isna(high) else f"{_exact(high, 0)} / {_written(low, '{:,.0f}')}" if low >= 10 else f"{_exact(high)} / {low:,.2f}"),
         ("P/E", f"{row['trailingPE']:,.1f}" if row["trailingPE"] > 0 else "n/a"),
         ("Forward P/E", f"{row['forwardPE']:,.1f}" if row["forwardPE"] > 0 else "n/a"),
-        ("Book value", plain(book, "${:,.2f}")),
+        ("Book value", _exact(book)),
         ("Dividend yield", plain(row["dividendYield"] * 100, "{:.2f}%")),
         ("ROCE", percent(row["roce"])),
         ("ROE", percent(row["returnOnEquity"])),
         ("Beta (5 years)", plain(row["beta"], "{:.2f}")),
         ("Volatility (1 year)", percent(row["volatility"])),
-        ("Volume (10 days)", dollars(row["averageVolume10d"]).replace("$", "")),
-        ("Shares", dollars(row["sharesOutstanding"]).replace("$", "")),
+        ("Volume (10 days)", _count(row["averageVolume10d"])),
+        ("Shares", _count(row["sharesOutstanding"])),
         ("Short interest", percent(row["shortShare"])),
     ]
+    if not country_choice.current().filings:  # nobody publishes it for India
+        pairs.pop()
     frame = row.to_frame().T
-    pairs += [(name, show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
+    pairs += [(data.words(name), show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
     st.html('<ul class="co-ratios">' + "".join(f"<li>{html.escape(name)}<b>{_with_units(value)}</b></li>" for name, value in pairs) + "</ul>")
 
 
 def _with_units(value):
     """The figure in ink, and its currency sign, scale or percent sign in gray."""
-    sign, figure, unit = re.fullmatch(r"([-+]?\$?)(.*?)([BMT%x]?)", value).groups()
-    return f"{f'<u>{sign}</u> ' if sign == '$' else sign}{html.escape(figure)}{f' <u>{unit}</u>' if unit else ''}"
+    sign, figure, unit = re.fullmatch(r"([-+]?[$₹]?)(.*?)([BMT%x]| lakh crore| crore| lakh| cr)?", value).groups()
+    return f"{f'<u>{sign}</u> ' if sign in ('$', '₹') else sign}{html.escape(figure)}{f' <u>{unit.strip()}</u>' if unit else ''}"
 
 
 def _keep_ratios():
@@ -629,7 +664,7 @@ def _price_line(ticker):
         return ""
     price, change, detail = now
     kind = ' class="up"' if change > 0 else ' class="down"' if change < 0 else ""
-    return f'<div class="co-price"><b>${price:,.2f}</b><span{kind}>{change:+.2%}</span><small>{html.escape(detail)}</small></div>'
+    return f'<div class="co-price"><b>{_exact(price)}</b><span{kind}>{change:+.2%}</span><small>{html.escape(detail)}</small></div>'
 
 
 def draw_top(ticker, table, sheets, score, watch_button):
@@ -638,7 +673,7 @@ def draw_top(ticker, table, sheets, score, watch_button):
     title.html(f'<div class="co-top"><h1>{html.escape(row["company"])}</h1>{_price_line(ticker)}</div>')
     with buttons.container(horizontal=True, horizontal_alignment="right", key="stock_actions"):
         st.download_button(
-            "Export to Excel", lambda: export(ticker, row["company"], sheets), f"{ticker}-statements.xlsx",
+            "Export to Excel", lambda: export(ticker, row["company"], sheets), f"{countries.short(ticker)}-statements.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", on_click="ignore", icon=":material/download:",
             disabled=not any(sheet.rows for sheet in sheets.values()),
         )
@@ -648,8 +683,9 @@ def draw_top(ticker, table, sheets, score, watch_button):
     market = row.get("exchange")
     if str(market).startswith("Nasdaq"):  # Yahoo names Nasdaq's tiers, as in NasdaqGS
         market = "Nasdaq"
-    links.append(f"<span>{html.escape(f'{market}: {ticker}' if pd.notna(market) else ticker)}</span>")
-    links.append(_link(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K", "SEC filings"))
+    links.append(f"<span>{html.escape(f'{market}: {countries.short(ticker)}' if pd.notna(market) else countries.short(ticker))}</span>")
+    if country_choice.current().filings:
+        links.append(_link(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K", "SEC filings"))
     links.append(score)
     st.html(f'<div class="co-links">{"".join(links)}</div>')
     summary = in_short(row, table)
@@ -661,7 +697,7 @@ def draw_top(ticker, table, sheets, score, watch_button):
 def draw_key_numbers(table, ticker):
     """The key numbers, with the industry and its nearest competitors underneath."""
     row = table.loc[ticker]
-    names = [name for name in scans.FIELDS if name not in SHOWN]
+    names = [name for name in data.metrics() if name not in SHOWN]
     saved = browser_store.read("ratios", [])
     saved = [name for name in saved if name in names][:MOST_EXTRA] if isinstance(saved, list) else []
     if st.session_state.get("extra_ratios_from") != saved:
@@ -671,22 +707,22 @@ def draw_key_numbers(table, ticker):
         with st.popover("Add a number", icon=":material/add:", type="tertiary"):
             st.multiselect(
                 "Numbers to add", names, key="extra_ratios", max_selections=MOST_EXTRA, on_change=_keep_ratios,
-                placeholder="Such as operating margin",
+                placeholder="Such as operating margin", format_func=data.words,
             )
     ratio_grid(row, saved)
     rivals = closest_peers(table, ticker, RIVALS)
-    links = " ".join(f'<a href="?stock={html.escape(other)}" data-peer="r{i}" target="_self" title="{html.escape(str(table.at[other, "company"]))}">{html.escape(other)}</a>' for i, other in enumerate(rivals))
+    links = " ".join(f'<a href="?stock={html.escape(other)}" data-peer="r{i}" target="_self" title="{html.escape(str(table.at[other, "company"]))}">{html.escape(countries.short(other))}</a>' for i, other in enumerate(rivals))
     industry = f'<span>Industry<b>{html.escape(str(row["industry"]))}</b></span>' if pd.notna(row.get("industry")) else ""
     st.html(f'<div class="co-kin">{industry}<span>Competitors{links}</span></div>')
     with st.container(key="co_peer_buttons_rivals"):
         for i, other in enumerate(rivals):
-            st.button(other, key=f"peer_r{i}", on_click=stock_view.open_stock, args=(other,))
+            st.button(countries.short(other), key=f"peer_r{i}", on_click=stock_view.open_stock, args=(other,))
     blocks.words([
         ("P/E", blocks.explain("P/E")), ("Forward P/E", blocks.explain("Forward P/E")), ("Book value", "What the company owns per share, after its debts"),
         ("Dividend yield", blocks.explain("Dividend yield")), ("ROCE", blocks.explain("ROCE")), ("ROE", blocks.explain("Return on equity")),
         ("Beta", blocks.explain("Beta")), ("Volatility", blocks.explain("Volatility")), ("Volume", "Shares traded on an average day"),
         ("Short interest", "Share of the tradable shares that is borrowed and sold by people who expect the price to fall"),
-        *((name, blocks.explain(name)) for name in saved),
+        *((data.words(name), data.words(blocks.explain(name))) for name in saved),
         ("EV", "Enterprise value: the market value plus debt, minus cash. It is what buying the whole company would cost"),
         ("EBITDA", "Profit before interest, tax and wear on equipment"), ("Debt to equity", blocks.explain("Debt to equity")),
         ("EPS", "Earnings per share: the profit that belongs to one share"),
@@ -739,6 +775,8 @@ def draw_cards(row, expected, today):
         return "" if pd.isna(value) else form.format(value)
 
     def money(value):
+        if country_choice.current() is not countries.US:
+            return "" if pd.isna(value) else dollars(value)
         size, unit = next(((size, unit) for size, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")) if abs(value) >= size), (1, ""))
         return "" if pd.isna(value) else f"{'-' if value < 0 else ''}${abs(value) / size:,.2f}{unit}"
 
@@ -778,11 +816,11 @@ def _tiles(found, years, monthly, ticker):
     if span:
         count, own, market = span
         ago = "a year ago" if count == 1 else f"{count} years ago"
-        out.append((f"{dollars(INVESTED)} put in {ago} is now", dollars(facts.grown(own, count, INVESTED)), f"{dollars(facts.grown(market, count, INVESTED))} in the {MARKET}"))
+        out.append((f"{dollars(INVESTED)} put in {ago} is now", dollars(facts.grown(own, count, INVESTED)), f"{dollars(facts.grown(market, count, INVESTED))} in the {_market()}"))
     if len(years) > 1:
         ahead, best, worst = int((years["stock"] > years["market"]).sum()), years["stock"].idxmax(), years["stock"].idxmin()
         out += [
-            (f"Beat the {MARKET} in", f"{ahead} of {len(years)} years", "Full calendar years"),
+            (f"Beat the {_market()} in", f"{ahead} of {len(years)} years", "Full calendar years"),
             ("Best year", f"{years.at[best, 'stock']:+.1%}", str(best)), ("Worst year", f"{years.at[worst, 'stock']:+.1%}", str(worst)),
         ]
     fall = facts.deepest_fall(monthly[ticker]) if ticker in monthly else None
@@ -798,7 +836,7 @@ def draw_returns(ticker, row, periods, today):
     market = {key: span.market for key, span in spans.items()}
     monthly = data.load("monthly")
     found = facts.returns(row, data.price_only(ticker), _closes_of(ticker), market, today)
-    own, other = f'<span class="key"></span>{html.escape(ticker)}', f'<span class="key market"></span>{html.escape(MARKET)}'
+    own, other = f'<span class="key"></span>{html.escape(countries.short(ticker))}', f'<span class="key market"></span>{html.escape(_market())}'
     head = [f"{name}<small>{'a year' if name in ('3Y', '5Y', '10Y') else ''}</small>" for name in found]
     lines = [(name, [_moved(three[i]) for three in found.values()], sub) for i, name, sub in ((1, own, False), (0, "Without dividends", True), (2, other, False))]
     out = f"<div><h3>Over time</h3>{_numbers(head, lines, _bars([(with_paid, index) for _, with_paid, index in found.values()]))}</div>"
@@ -809,7 +847,7 @@ def draw_returns(ticker, row, periods, today):
         lines = [(name, [_cell("" if pd.isna(rate) else f"{rate * 100:,.0f}%") if name == tables.EQUITY_RETURN else _moved(rate) for _, rate in rates], False) for name, rates in growth.items()]
         out += f"<div><h3>The business</h3>{_numbers(head, lines)}</div>"
 
-    years = facts.calendar_years(monthly, ticker, data.BENCHMARK)
+    years = facts.calendar_years(monthly, ticker, data.benchmark())
     years = years[years.index < today.year]
     tiles = _tiles(found, years, monthly, ticker)
     if len(years):
@@ -827,7 +865,7 @@ def _year_range(row):
         return ""
     at = (price - low) / (high - low)
     return (f'<div class="co-range"><div><span>Lowest in a year</span><span>Highest in a year</span></div><i style="--at: {at:.1%}"></i>'
-            f"<div><span>${low:,.2f}</span><span>${high:,.2f}</span></div></div>")
+            f"<div><span>{_exact(low)}</span><span>{_exact(high)}</span></div></div>")
 
 
 @st.fragment
@@ -882,17 +920,19 @@ def draw_peers(ticker, table):
     everyone = st.session_state.get("co_all_peers", False) and len(group) > PEERS + 1
     chosen = group if everyone else table.loc[[ticker, *closest_peers(table, ticker, PEERS)]]
     chosen = chosen.sort_values("marketCap", ascending=False)
+    country = country_choice.current()
+    sign, large, billion, small, million = ("$", "$ billion", 1e9, "$ million", 1e6) if country is countries.US else ("₹", "₹ crore", countries.CRORE, "₹ crore", countries.CRORE)
     columns = [
-        ("$", "Price", chosen["price"], "{:,.2f}"), ("", "P/E", chosen["trailingPE"].where(chosen["trailingPE"] > 0), "{:,.1f}"),
-        ("$ billion", "Mar Cap", chosen["marketCap"] / 1e9, "{:,.1f}"), ("", "Div Yld", chosen["dividendYield"] * 100, "{:.1f}%"),
-        ("$ million", "Profit Qtr", chosen["quarterIncome"] / 1e6, "{:,.0f}"), ("a year", "Profit growth", chosen["quarterIncomeGrowth"] * 100, "{:,.0f}%"),
-        ("$ million", "Sales Qtr", chosen["quarterSales"] / 1e6, "{:,.0f}"), ("a year", "Sales growth", chosen["quarterSalesGrowth"] * 100, "{:,.0f}%"),
+        (sign, "Price", chosen["price"], "{:,.2f}"), ("", "P/E", chosen["trailingPE"].where(chosen["trailingPE"] > 0), "{:,.1f}"),
+        (large, "Mar Cap", chosen["marketCap"] / billion, "{:,.1f}" if country is countries.US else "{:,.0f}"), ("", "Div Yld", chosen["dividendYield"] * 100, "{:.1f}%"),
+        (small, "Profit Qtr", chosen["quarterIncome"] / million, "{:,.0f}"), ("a year", "Profit growth", chosen["quarterIncomeGrowth"] * 100, "{:,.0f}%"),
+        (small, "Sales Qtr", chosen["quarterSales"] / million, "{:,.0f}"), ("a year", "Sales growth", chosen["quarterSalesGrowth"] * 100, "{:,.0f}%"),
         ("", "ROCE", chosen["roce"] * 100, "{:.0f}%"),
     ]
 
     def cells(at):
         found = (pd.to_numeric(values).pipe(at) for _, _, values, _ in columns)
-        return "".join(f"<td>{'' if pd.isna(value) else form.format(value)}</td>" for value, (*_, form) in zip(found, columns))
+        return "".join(f"<td>{'' if pd.isna(value) else _written(value, form)}</td>" for value, (*_, form) in zip(found, columns))
 
     head = "".join(f'<th scope="col"><small>{unit}</small>{name}</th>' for unit, name, *_ in columns)
     body = ""
@@ -905,7 +945,7 @@ def draw_peers(ticker, table):
     st.html(f'<div class="co-table"><table><thead><tr><th>Company</th>{head}</tr></thead><tbody>{body}</tbody><tfoot>{foot}</tfoot></table></div>')
     with st.container(key="co_peer_buttons"):
         for i, other in enumerate(chosen.index):
-            st.button(other, key=f"peer_{i}", on_click=stock_view.open_stock, args=(other,))
+            st.button(countries.short(other), key=f"peer_{i}", on_click=stock_view.open_stock, args=(other,))
     blocks.words([
         ("P/E", blocks.explain("P/E")), ("Mar Cap", "What the whole company is worth"), ("Div Yld", blocks.explain("Dividend yield")),
         ("Qtr", "The latest three months reported"), ("ROCE", blocks.explain("ROCE")),
@@ -941,7 +981,7 @@ def draw_investors(ticker, table, periods):
     if len(periods):
         shares = tables.share_table(periods)
         if shares.rows:
-            draw_table(shares)
+            draw_table(_in_crores(shares) if country_choice.current() is countries.INDIA else shares)
 
     def box(title, pairs, empty):
         lines = "".join(f'<li class="pair"><span>{html.escape(a)}<small>{html.escape(note)}</small></span><b>{b}</b></li>' for a, note, b in pairs)
@@ -951,9 +991,12 @@ def draw_investors(ticker, table, periods):
     if pd.notna(insiders) and pd.notna(funds):
         # Shares lent to short sellers are counted twice, so institutions can add up to more than everything.
         rest = max(1 - insiders - funds, 0)
-        parts = [("Insiders", "Managers and directors", f"{insiders:.1%}"), ("Institutions", "Funds, banks and pensions", f"{min(funds, 1):.1%}"), ("Public", "Everyone else", f"{rest:.1%}")]
+        parts = [("Insiders", "Managers and directors" if country_choice.current().filings else "Founders, parent companies and managers", f"{insiders:.1%}"), ("Institutions", "Funds, banks and pensions", f"{min(funds, 1):.1%}"), ("Public", "Everyone else", f"{rest:.1%}")]
     held = [(str(r.holder), "" if pd.isna(r.change) else f"{r.change:+.1%} since the quarter before", f"{r.share:.1%}") for r in owners[owners["ticker"].eq(ticker)].itertuples()]
     traded = [(str(r.insider), f"{r.kind}, {pd.Timestamp(r.date):%b} {pd.Timestamp(r.date).day}", dollars(r.value)) for r in trades[trades["ticker"].eq(ticker)].itertuples()]
+    if not country_choice.current().filings:
+        st.html(f'<div class="co-docs">{box("Who owns it", parts, "Not on record.")}</div>')
+        return
     st.html('<div class="co-docs three">' + box("Who owns it", parts, "Not on record.") + box("Largest institutions", held, "No owners on record.")
             + box("Insider trades", traded, "No open-market trades in the past six months.") + "</div>")
 
@@ -989,7 +1032,7 @@ def draw_documents(ticker, reports):
 def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans):
     """screen holds the visitor's strategy and its results. The functions passed in draw parts that other files own."""
     _style(colors)
-    today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
+    today = pd.Timestamp.now(tz=country_choice.current().zone).tz_localize(None).normalize()
     table = at_live_price(data.scan_table(), ticker)
     row, periods, reports, expected = table.loc[ticker], data.load_periods(ticker), reports_of(ticker), data.estimates_of(ticker)
     has = len(periods) > 0
@@ -1003,6 +1046,9 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         "Cash flow": tables.cash_table(years, row["sector"]) if has else none,
         "Ratios": company_ratios.ratio_table(periods, _closes_of(ticker), row["sector"], facts.multiples(row)) if has else none,
     }
+    country = country_choice.current()
+    if country is countries.INDIA:
+        sheets = {name: _in_crores(sheet) for name, sheet in sheets.items()}
 
     # Where the scan data has no ROCE, the newest year in the ratio table stands in.
     if pd.isna(row["roce"]) and has:
@@ -1016,7 +1062,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
-    units = "In millions of dollars, from SEC filings." + (" TTM is the latest twelve months." if "TTM" in sheets["Profit and loss"].columns else "")
+    units = ("In millions of dollars, from SEC filings." if country is countries.US else "In crores of rupees, from the company's reports through Yahoo Finance.") + (" TTM is the latest twelve months." if "TTM" in sheets["Profit and loss"].columns else "")
 
     with st.container(key="company"):
         with st.container(key="co_bar", horizontal=True, vertical_alignment="center"):
@@ -1032,14 +1078,18 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         with blocks.block("chart", "Chart"):
             draw_chart(ticker, colors)
         with st.container(key="co_reading"):
-            left, right = st.columns([1.25, 1], gap="small")
-            with left, blocks.block("news", "Latest news", fill=True):
-                draw_news(ticker, row["company"], int(pd.Timestamp.now(tz="UTC").timestamp()))
-            with right:
-                with blocks.block("analysis", "Pros and cons"):
-                    draw_analysis(periods, row)
-                with blocks.block("flags", "Red flags in the filings", "Warning signs in its reports to the SEC.", fill=True):
-                    draw_stock_flags(ticker)
+            if country.filings:
+                left, right = st.columns([1.25, 1], gap="small")
+                with left, blocks.block("news", "Latest news", fill=True):
+                    draw_news(ticker, row["company"], int(pd.Timestamp.now(tz="UTC").timestamp()))
+                pros = flagged = right
+            else:  # no news is collected for India
+                pros, flagged = st.columns([1.25, 1], gap="small")
+            with pros, blocks.block("analysis", "Pros and cons", fill=not country.filings):
+                draw_analysis(periods, row)
+            with flagged, blocks.block("flags", "Red flags in the filings" if country.filings else "Red flags in the accounts",
+                                       "Warning signs in its reports to the SEC." if country.filings else "Warning signs in its yearly reports.", fill=True):
+                draw_stock_flags(ticker)
         with blocks.block("returns", "Historical returns"):
             draw_returns(ticker, row, periods, today)
         with blocks.block("peers", "Peer comparison", f"Similar companies side by side. {_trail(row)}"):
@@ -1058,8 +1108,9 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
                 draw_table(sheets["Ratios"])
         with blocks.block("investors", "Shareholders", "The share count and payouts by year, then the latest holdings."):
             draw_investors(ticker, table, periods)
-        with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website."):
-            draw_documents(ticker, reports)
+        if country.filings:
+            with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website."):
+                draw_documents(ticker, reports)
 
         # What Screener.in doesn't have comes after everything it does.
         with blocks.block("score", "Offherd score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):
@@ -1072,6 +1123,6 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         with blocks.block("overlap", "What it moves with", "Stocks that rise and fall on the same days are partly the same bet."):
             stock_view.draw_neighbors(ticker, stocks, screen.passing, prices, limit)
         st.caption(
-            "Prices and ratios come from Yahoo Finance and statements from SEC filings. Either can be late or wrong, "
+            f"Prices and ratios come from Yahoo Finance{' and statements from SEC filings' if country.filings else ', and so do the statements'}. Either can be late or wrong, "
             "so check the filings before acting. This is a starting point for research, not advice."
         )

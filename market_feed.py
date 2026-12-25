@@ -14,6 +14,7 @@ from pathlib import Path
 LOCAL_FILE = Path(__file__).resolve().parent / "data" / "market_today.json.gz"
 REMOTE_FILE = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/market_today.json.gz"
 TIMEOUT = 6
+REMOTE_INDIA = REMOTE_FILE.replace("market_today", "market_today_in")
 NEEDED = {"taken", "marketTime", "state", "indexes", "sectors", "others", "stocks", "headlines", "stockHeadlines", "events"}
 
 

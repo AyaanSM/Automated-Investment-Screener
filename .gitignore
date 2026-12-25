@@ -5,3 +5,4 @@ data/intraday_history.parquet
 data/price_history.parquet
 data/intraday_bars.parquet
 data/*_more*.parquet
+data/*_history_in.parquet

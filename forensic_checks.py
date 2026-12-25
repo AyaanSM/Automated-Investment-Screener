@@ -210,8 +210,8 @@ def share_growth(known, date):
 # ------------------------------------------------------------------ the checks
 
 
-def check_cash_gap(income, cash, assets):
-    """income and cash are (latest twelve months, twelve months before)."""
+def check_cash_gap(income, cash, assets, money=money):
+    """income and cash are (latest twelve months, twelve months before). money writes an amount, for another currency."""
     if not _finite(income[0], cash[0], assets):
         return Result(SKIPPED)
     if income[0] <= 0:
@@ -234,7 +234,7 @@ def check_cash_gap(income, cash, assets):
     return Result(WATCH, share, f"{detail}.")
 
 
-def check_negative_fcf(income, cash, capex, revenue):
+def check_negative_fcf(income, cash, capex, revenue, money=money):
     if not _finite(*income, *cash, *capex, revenue):
         return Result(SKIPPED)
     now, before = cash[0] - capex[0], cash[1] - capex[1]
@@ -247,7 +247,7 @@ def check_negative_fcf(income, cash, capex, revenue):
     ))
 
 
-def check_buildup(balance, revenue, growth, noun):
+def check_buildup(balance, revenue, growth, noun, money=money):
     """Receivables or inventory growing ahead of sales. balance is (latest, a year earlier)."""
     now, before = balance
     if not _finite(now, before, revenue, growth) or before <= 0 or revenue <= 0 or growth <= -1:
@@ -277,7 +277,7 @@ def check_dilution(growth, growth_before):
     return Result(WATCH, growth, f"{detail}.")
 
 
-def check_other_income(pretax, operating):
+def check_other_income(pretax, operating, money=money):
     if not _finite(pretax, operating):
         return Result(SKIPPED)
     if pretax <= 0:

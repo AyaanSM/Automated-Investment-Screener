@@ -16,6 +16,7 @@ import re
 import numpy as np
 import pandas as pd
 
+import countries
 from screener_engine import flag_concentration_risk
 
 BENCHMARK = "SPY"
@@ -33,9 +34,9 @@ PINNED_DAYS, PINNED_VOLATILITY = 60, 0.10  # below this, a stock is probably wai
 # BRK-A is absent on purpose: one share is worth 1,500 BRK-B shares.
 SAME_COMPANY = {"GOOG": "GOOGL", "FOX": "FOXA", "NWS": "NWSA", "ZG": "Z", "SPLG": "SPYM"}
 
-_NUMBER = re.compile(r"[$]?(\d[\d,]*\.?\d*|\.\d+)%?")
+_NUMBER = re.compile(r"[$₹]?(\d[\d,]*\.?\d*|\.\d+)%?")
 # What was paid for each share, as in "AAPL 10 @ 150" or "AAPL 10 at $150".
-_COST = re.compile(r"(?<=\d)\s*(?:@|\bat\b)\s*\$?\s*(\d[\d,]*\.?\d*|\.\d+)\s*$", re.IGNORECASE)
+_COST = re.compile(r"(?<=\d)\s*(?:@|\bat\b)\s*[$₹]?\s*(\d[\d,]*\.?\d*|\.\d+)\s*$", re.IGNORECASE)
 _NOISE = {"shares", "share", "shs", "sh", "of", "x", "@", "-", "–"}
 
 
@@ -50,10 +51,10 @@ def _split_entries(text):
 
 def _tokens(entry):
     # In "AAPL,10,150.25" every comma separates columns. Otherwise commas inside numbers (1,500) stay.
-    if re.search(r"[A-Za-z],[$\d]", entry):
+    if re.search(r"[A-Za-z],[$₹\d]", entry):
         entry = entry.replace(",", " ")
     entry = re.sub(r"[;:=\t|]|,(?!\d{3}(?!\d))|(?<!\d),", " ", entry)
-    entry = re.sub(r"\$\s+", "$", entry)
+    entry = re.sub(r"([$₹])\s+", r"\1", entry)
     entry = re.sub(r"(\d)\s+%", r"\1%", entry)
     return entry.split()
 
@@ -63,8 +64,9 @@ def _find_ticker(words, names):
     text = " ".join(words)
     symbol = text.upper().replace(".", "-").replace("/", "-")
     symbol = SAME_COMPANY.get(symbol, symbol)
-    if symbol in names:
-        return symbol
+    for known in (symbol, text.upper() + countries.INDIA.suffix):  # names has one country's tickers, so only one can fit
+        if known in names:
+            return known
     # An unknown symbol such as ABCD must not turn into a company that happens to start that way.
     lowered = text.lower()
     if lowered != "3m" and (len(text) < 3 or (text.isupper() and len(text) <= 5)):
@@ -77,7 +79,7 @@ def parse_holdings(text, names, unit="shares"):
     """Read pasted holdings.
 
     names maps every known ticker to its company or fund name. unit says what plain numbers mean:
-    "shares", "dollars" or "percent". A $ or % sign on a number wins over it.
+    "shares", "dollars" (or rupees) or "percent". A $, ₹ or % sign on a number wins over it.
 
     Returns (rows, problems). rows has ticker, amount, unit and cost. amount is missing where none was
     given, and so is cost, the price paid for each share ("AAPL 10 @ 150"). problems lists (entry, reason) for everything that couldn't be read, so nothing
@@ -116,16 +118,16 @@ def parse_holdings(text, names, unit="shares"):
             problems.append((shown, "not in our data"))
             continue
         if len(numbers) > 1:
-            marked = [n for n in numbers if "$" in n or "%" in n]
+            marked = [n for n in numbers if set(n) & set("$₹%")]
             if len(marked) != 1:
                 problems.append((shown, "more than one number"))
                 continue
             numbers = marked
-        amount = float(re.sub(r"[$,%]", "", numbers[0]))
+        amount = float(re.sub(r"[$₹,%]", "", numbers[0]))
         if amount <= 0:
             problems.append((shown, "the amount is zero"))
             continue
-        own_unit = "dollars" if "$" in numbers[0] else "percent" if "%" in numbers[0] else unit
+        own_unit = "dollars" if set(numbers[0]) & set("$₹") else "percent" if "%" in numbers[0] else unit
         rows.append((ticker, amount, own_unit, cost if own_unit == "shares" else np.nan))
     return pd.DataFrame(rows, columns=["ticker", "amount", "unit", "cost"]), problems
 

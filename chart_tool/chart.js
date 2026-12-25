@@ -88,9 +88,13 @@ const twoPoints = { totalStep: 3, needDefaultPointFigure: true };
 const FIBONACCI = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 const DAY = 864e5, YEAR = 365.25 * DAY;
 // A share that has split many times was worth cents in its early years, so those need more decimals
+// How numbers are grouped: 1,234,567 in the USA and 12,34,567 in India. A page holds one country's charts
+let locale = 'en-US';
+const localeOf = currency => (currency === '₹' ? 'en-IN' : 'en-US');
+
 const written = (value, digits = 2) => {
   const places = digits === 2 && value > 0 && value < 1 ? 4 : digits;
-  return value.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });
+  return value.toLocaleString(locale, { minimumFractionDigits: places, maximumFractionDigits: places });
 };
 const dollars = value => written(value);
 const between = ([a, b]) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) });
@@ -357,10 +361,12 @@ class ChartTool {
     registerCompare();
     registerPercentScale();
     this.money = this.options.currency;
+    this.zone = this.options.zone;
+    locale = localeOf(this.money);
     registerFigures(this.money);
     this.chart = KLine.init(this.canvas, {
-      timezone: 'America/New_York', styles: this.styles(), hotkey: { enabled: false }, zoomAnchor: { main: 'cursor', xAxis: 'last_bar' },
-      layout: { barSpaceLimit: { min: 0.05, max: 60 } }, thousandsSeparator: { sign: ',' }, formatter: { formatDate: params => this.dateText(params), formatBigNumber: bigNumber },
+      timezone: this.zone, styles: this.styles(), hotkey: { enabled: false }, zoomAnchor: { main: 'cursor', xAxis: 'last_bar' },
+      layout: { barSpaceLimit: { min: 0.05, max: 60 } }, thousandsSeparator: { sign: ',', format: text => grouped(text, locale) }, formatter: { formatDate: params => this.dateText(params), formatBigNumber: value => bigNumber(value, this.money) },
     });
     toolOf.set(this.chart, this);
     this.chart.setOffsetRightDistance(60);
@@ -536,7 +542,7 @@ class ChartTool {
 
   makeBars() {
     const { period, type } = this.layout;
-    const bars = group(PERIODS[period].from === 'daily' ? this.daily : this.intraday, period);
+    const bars = group(PERIODS[period].from === 'daily' ? this.daily : this.intraday, period, this.options.pastHalf * 60e3);
     this.bars = type === 'heikin' ? heikinAshi(bars) : bars;
   }
 
@@ -614,7 +620,7 @@ class ChartTool {
   }
 
   dateText({ timestamp, type }) {
-    const within = PERIODS[this.layout.period].from === 'intraday', zone = { timeZone: 'America/New_York' };
+    const within = PERIODS[this.layout.period].from === 'intraday', zone = { timeZone: this.zone };
     const say = options => new Date(timestamp).toLocaleString('en-US', { ...zone, ...options });
     if (type !== 'xAxis') return say({ month: 'short', day: 'numeric', year: 'numeric', ...(within && { hour: 'numeric', minute: '2-digit' }) });
     const range = this.chart.getVisibleRange(), bars = this.bars;
@@ -1159,7 +1165,7 @@ class ChartTool {
     const within = PERIODS[this.layout.period].from === 'intraday', list = within ? this.intraday : this.daily, last = list[list.length - 1];
     let text = '';
     if (last && last.live) text = this.quoteText;
-    else if (last) text = `Through ${new Date(last.timestamp).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' })}`;
+    else if (last) text = `Through ${new Date(last.timestamp).toLocaleDateString('en-US', { timeZone: this.zone, month: 'long', day: 'numeric', year: 'numeric' })}`;
     this.footer.replaceChildren(el('div', { class: 'group', role: 'group', 'aria-label': 'How far back' }, ...ranges), el('span', { class: 'fresh' }, text));
   }
 
@@ -1390,16 +1396,22 @@ function unpackCloses(packed) {
   return packed ? packed.t.map((second, i) => ({ timestamp: second * 1000, close: packed.c[i] / PRICE_UNIT })) : [];
 }
 
-function bigNumber(value) {
-  const number = Number(value), size = Math.abs(number);
-  const [divide, unit] = size >= 1e12 ? [1e12, 'T'] : size >= 1e9 ? [1e9, 'B'] : size >= 1e6 ? [1e6, 'M'] : size >= 1e3 ? [1e3, 'K'] : [1, ''];
+// The commas of a number that is already written, with its decimals left as they are
+function grouped(text, where) {
+  return String(text).replace(/\d+/, whole => BigInt(whole).toLocaleString(where));
+}
+
+function bigNumber(value, money) {
+  const number = Number(value), [divide, unit] = sizeOf(Math.abs(number), money);
   return unit ? `${Number((number / divide).toFixed(2))}${unit}` : String(value);
 }
 
 export default function ({ data, parentElement, setTriggerValue }) {
   let tool = parentElement.chartTool;
   // The toolbar is built once, so a page that goes from one market to several lines gets a new chart
-  const { store, search, choose, given, only, rebase, choices } = data.options, kind = JSON.stringify([store, search, choose, given, only, rebase, Boolean(choices)]);
+  const { store, search, choose, given, only, rebase, choices, currency, zone } = data.options;
+  const kind = JSON.stringify([store, search, choose, given, only, rebase, Boolean(choices), currency, zone]);
+  locale = localeOf(currency);
   if (tool && tool.kind !== kind) {
     tool.destroy();
     tool = null;

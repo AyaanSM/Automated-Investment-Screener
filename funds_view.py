@@ -79,7 +79,7 @@ def draw_funds(colors):
     if data.load("fund_list").empty or data.load("fund_monthly").empty or "expenseRatio" not in data.load("fund_list"):
         data.missing("fetch_funds.py")
         return
-    table = _measured(tuple(data._modified(name) for name in ("fund_list", "funds", "fund_monthly", "fund_holdings")))
+    table = _measured(tuple(data.modified(name) for name in ("fund_list", "funds", "fund_monthly", "fund_holdings")))
     holdings, stocks = data.load("fund_holdings"), data.load("stocks").set_index("ticker")
     held = [ticker for ticker in stocks.index if ticker in set(holdings["ticker"])]
     with blocks.block("intro"):

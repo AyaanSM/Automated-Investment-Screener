@@ -159,7 +159,7 @@ def test_changes_follow_a_newer_price_file(monkeypatch):
     days = pd.bdate_range("2025-12-01", "2026-12-24")
     full = pd.DataFrame({"close": range(100, 100 + len(days))}, index=days, dtype=float)
     monkeypatch.setattr(history.data, "bars_version", lambda: "small")
-    monkeypatch.setattr(history.data, "load_bars", lambda symbol: full if symbol == history.data.BENCHMARK else pd.DataFrame())
+    monkeypatch.setattr(history.data, "load_bars", lambda symbol: full if symbol == "SPY" else pd.DataFrame())
     assert history.changes("NEW") is None
     monkeypatch.setattr(history.data, "bars_version", lambda: "full")
     monkeypatch.setattr(history.data, "load_bars", lambda symbol: full)

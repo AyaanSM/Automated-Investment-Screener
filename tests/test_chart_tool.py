@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import chart_tool
+import countries
 import fetch_bars
 import charts_view
 import price_bars
@@ -224,6 +225,16 @@ def test_small_bars_join_into_hours_from_the_opening():
 
 
 @needs_node
+def test_indian_half_hours_start_at_a_quarter_past_nine():
+    first = pd.Timestamp("2026-12-24 09:15", tz="Asia/Kolkata")
+    stamps = [int((first + pd.Timedelta(minutes=15 * i)).timestamp() * 1000) for i in range(1, 6)]  # the first quarter hour is missing
+    closes = in_browser("return tool.group(given.bars, '30m', 15 * 60e3).map(bar => bar.close);", bars=[
+        {"timestamp": stamp, "open": i, "high": i, "low": i, "close": i, "volume": 1} for i, stamp in enumerate(stamps, 1)
+    ])
+    assert closes == [1, 3, 5]
+
+
+@needs_node
 def test_a_compared_stock_uses_its_last_close_by_the_end_of_each_bar():
     closes = in_browser(
         "return tool.alignCloses(given.bars, given.other).map(v => v ?? null);",
@@ -247,6 +258,7 @@ def test_bars_are_packed_for_the_browser():
     assert packed["c"] == (table["close"] * 10_000).round().astype(int).tolist() and set(packed) == set("tohlcv")
     assert pd.Timestamp(packed["t"][0], unit="s", tz="America/New_York") == pd.Timestamp("2025-01-01 09:30", tz="America/New_York")
     assert chart_tool.seconds(pd.DatetimeIndex(["2026-07-01"]))[0] % 86400 == OPENING
+    assert chart_tool.seconds(pd.DatetimeIndex(["2026-07-01"]), countries.INDIA)[0] % 86400 == 3 * 3600 + 45 * 60  # 9:15 in India
     assert chart_tool.pack(pd.DataFrame()) is None
 
 

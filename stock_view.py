@@ -8,6 +8,8 @@ import html
 import pandas as pd
 import streamlit as st
 
+import countries
+import country_choice
 import screener_engine as engine
 import stock_detail as detail
 import tables
@@ -61,12 +63,8 @@ def _correlations(ticker, last_day, _prices):
 # ---------------------------------------------------------------- the score
 
 def dollars(value):
-    if pd.isna(value):
-        return "n/a"
-    for size, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")):
-        if abs(value) >= size:
-            return f"{'-' if value < 0 else ''}${abs(value) / size:,.1f}{unit}"
-    return f"{'-' if value < 0 else ''}${abs(value):,.0f}"
+    """A large amount in the visitor's currency: $1.2B, or ₹4,500 crore in India."""
+    return countries.money(value, country_choice.current())
 
 
 def failed_rules(stock, filters):
@@ -168,11 +166,11 @@ def draw_neighbors(ticker, stocks, passing, prices, limit):
     closest = found.index[0]
     if above:
         sentence = (
-            f"{above} {'stock moves' if above == 1 else 'stocks move'} closely with {ticker}. "
-            f"Owning {closest} as well adds little diversification."
+            f"{above} {'stock moves' if above == 1 else 'stocks move'} closely with {countries.short(ticker)}. "
+            f"Owning {countries.short(closest)} as well adds little diversification."
         )
     else:
-        sentence = f"No stock here moves closely with {ticker}. The nearest is {closest}, at {found.iloc[0]:.2f}."
+        sentence = f"No stock here moves closely with {countries.short(ticker)}. The nearest is {countries.short(closest)}, at {found.iloc[0]:.2f}."
     st.markdown(f"**{sentence}**")
 
     def table(chosen):
@@ -216,4 +214,8 @@ def draw_clickable(table, key, styled=None, **options):
         if cells:
             open_stock(table["Ticker"].iloc[cells[0][0]])
 
-    tables.draw(table if styled is None else styled, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", **options)
+    if styled is None:
+        styled = table.assign(Ticker=table["Ticker"].map(countries.short))
+    if countries.ticker_width(table["Ticker"]) > 70:
+        options["column_config"] = {**options.get("column_config", {}), "Ticker": st.column_config.TextColumn(width=countries.ticker_width(table["Ticker"]))}
+    tables.draw(styled, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", **options)

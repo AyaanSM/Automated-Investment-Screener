@@ -317,10 +317,10 @@ def save_snapshot(snapshot):
     os.replace(temporary, feed.LOCAL_FILE)
 
 
-def publish():
+def publish(file=feed.LOCAL_FILE):
     """Replace the file on GitHub that the app reads. Raises an error if GitHub doesn't take it."""
     done = subprocess.run(
-        ["gh", "release", "upload", "market-data", str(feed.LOCAL_FILE), "--clobber"], capture_output=True, text=True, timeout=60,
+        ["gh", "release", "upload", "market-data", str(file), "--clobber"], capture_output=True, text=True, timeout=60,
     )
     if done.returncode:
         raise RuntimeError(f"GitHub refused the snapshot: {done.stderr.strip()[:200]}")

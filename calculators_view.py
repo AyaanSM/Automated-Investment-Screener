@@ -8,12 +8,15 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
+import countries
+import country_choice
+import scan_engine
 import tables
 import tool_data as data
 import valuation
 
 REVERSE, EARNINGS, MARGINS, RETURNS = "What growth is priced in?", "Value from earnings", "Value from margins", "My yearly return"
-DEFAULT_STOCK = "AAPL"
+DEFAULT_STOCKS = {"us": "AAPL", "in": "TCS.NS"}
 
 
 def _number(value, fallback):
@@ -22,11 +25,29 @@ def _number(value, fallback):
 
 def pick_stock(table, key):
     """A stock to start from. Its numbers fill the boxes, which can then be changed."""
+    first = DEFAULT_STOCKS[country_choice.current().code]
     ticker = st.selectbox(
-        "Start from a stock", sorted(table.index), index=sorted(table.index).index(DEFAULT_STOCK) if DEFAULT_STOCK in table.index else 0,
-        key=key, format_func=data.name_of(),
+        "Start from a stock", sorted(table.index), index=sorted(table.index).index(first) if first in table.index else 0,
+        key=country_choice.stored(key), format_func=data.name_of(),
     )
     return ticker, table.loc[ticker]
+
+
+def _unit():
+    """(what company-sized amounts are counted in, its name in a label): billions of dollars or crores of rupees."""
+    country = country_choice.current()
+    return scan_engine.company_unit(country), "$B" if country is countries.US else "₹ crore"
+
+
+def _large(amount, digits=1):
+    """An amount that was typed in _unit(), in words: $1.2B or ₹4,500 crore."""
+    if country_choice.current() is countries.US:
+        return f"${amount:,.{digits}f}B"
+    return countries.money(amount * countries.CRORE, countries.INDIA)
+
+
+def _exact(amount, digits=0):
+    return countries.exact(amount, country_choice.current(), digits)
 
 
 def result(title, body):
@@ -42,14 +63,15 @@ def draw_reverse(table, colors):
     inputs, output = st.columns([1, 1.5], gap="large")
     with inputs:
         ticker, row = pick_stock(table, "reverse_stock")
-        cash = st.number_input("Free cash flow, past year ($B)", 0.0, 1000.0, max(round(_number(row["freeCashflow"], 0) / 1e9, 2), 0.0), key=f"reverse_cash_{ticker}")
-        value = st.number_input("Market value ($B)", 0.0, 20000.0, round(_number(row["marketCap"], 0) / 1e9, 1), key=f"reverse_value_{ticker}")
+        size, name = _unit()
+        cash = st.number_input(f"Free cash flow, past year ({name})", 0.0, 1e8, max(round(_number(row["freeCashflow"], 0) / size, 2), 0.0), key=f"reverse_cash_{ticker}")
+        value = st.number_input(f"Market value ({name})", 0.0, 1e8, round(_number(row["marketCap"], 0) / size, 1), key=f"reverse_value_{ticker}")
         wanted = percent_input(st, "Yearly return you want (%)", 9.0, "reverse_wanted", 1, 30)
         years = st.slider("Years of fast growth", 5, 20, 10, key="reverse_years")
         final = percent_input(st, "Growth after that (%)", 2.5, "reverse_final", 0, 5, help="Forever. Above the growth of the whole economy, around 4%, a company would end up larger than the economy.")
     with output:
         if cash <= 0:
-            result("No free cash flow to work with", f"{ticker} didn't produce free cash flow over the past year, so this method can't price it. Try Value from margins.")
+            result("No free cash flow to work with", f"{countries.short(ticker)} didn't produce free cash flow over the past year, so this method can't price it. Try Value from margins.")
             return
         try:
             growth = valuation.implied_growth(value, cash, years, wanted, final)
@@ -63,7 +85,7 @@ def draw_reverse(table, colors):
         compare = f" Its sales grew {past:.0%} a year over the past five." if pd.notna(past) else ""
         result(
             f"{growth:+.1%} a year",
-            f"To earn you {wanted:.1%} a year, {ticker}'s free cash flow must grow {growth:.1%} a year for {years} years, "
+            f"To earn you {wanted:.1%} a year, {countries.short(ticker)}'s free cash flow must grow {growth:.1%} a year for {years} years, "
             f"then {final:.1%} a year forever.{compare}",
         )
         rates = np.linspace(max(wanted - 0.03, final + 0.01), wanted + 0.03, 25)
@@ -84,8 +106,9 @@ def draw_earnings(table):
     inputs, output = st.columns([1, 1.5], gap="large")
     with inputs:
         ticker, row = pick_stock(table, "earnings_stock")
-        price = st.number_input("Share price ($)", 0.01, 1e6, max(_number(row["price"], 100.0), 0.01), key=f"earnings_price_{ticker}")
-        eps = st.number_input("Earnings per share, past year ($)", -1e4, 1e5, round(_number(row.get("trailingEps"), 0.0), 2), key=f"earnings_eps_{ticker}")
+        sign = country_choice.current().sign
+        price = st.number_input(f"Share price ({sign})", 0.01, 1e6, max(_number(row["price"], 100.0), 0.01), key=f"earnings_price_{ticker}")
+        eps = st.number_input(f"Earnings per share, past year ({sign})", -1e4, 1e5, round(_number(row.get("trailingEps"), 0.0), 2), key=f"earnings_eps_{ticker}")
         past = _number(row.get("revenueGrowth5y"), 0.08) * 100
         growth = percent_input(st, "Earnings growth a year (%)", min(max(past, 0), 20), f"earnings_growth_{ticker}")
         years = st.slider("Years", 1, 15, 5, key="earnings_years")
@@ -93,18 +116,18 @@ def draw_earnings(table):
         dividend = _number(row["dividendYield"], 0)
     with output:
         if eps <= 0:
-            result("No earnings to grow", f"{ticker} lost money over the past year. Try Value from margins, which starts from sales.")
+            result("No earnings to grow", f"{countries.short(ticker)} lost money over the past year. Try Value from margins, which starts from sales.")
             return
         found = valuation.earnings_outlook(price, eps, growth, years, multiple, dividend)
         result(
-            f"${found['price']:,.2f} in {years} years",
-            f"That's {found['yearlyReturn']:+.1%} a year from ${price:,.2f}" + (f", counting a {dividend:.1%} dividend." if dividend > 0.0005 else "."),
+            f"{_exact(found['price'], 2)} in {years} years",
+            f"That's {found['yearlyReturn']:+.1%} a year from {_exact(price, 2)}" + (f", counting a {dividend:.1%} dividend." if dividend > 0.0005 else "."),
         )
         draw_grid(
             "Yearly return, by growth and final P/E", [growth + step for step in (-0.05, -0.025, 0, 0.025, 0.05)], [multiple * scale for scale in (0.6, 0.8, 1, 1.2, 1.4)],
             lambda g, m: valuation.earnings_outlook(price, eps, g, years, m, dividend)["yearlyReturn"], "Growth", lambda m: f"P/E {m:.0f}",
         )
-    st.caption("The starting growth is the company's own sales growth over five years, capped at 20%. Few companies keep that up for long.")
+    st.caption(f"The starting growth is {'the company\'s own sales growth over five years' if 'revenueGrowth5y' in row and pd.notna(row['revenueGrowth5y']) else 'a round 8%'}, capped at 20%. Few companies keep that up for long.")
 
 
 def draw_margins(table):
@@ -112,8 +135,9 @@ def draw_margins(table):
     inputs, output = st.columns([1, 1.5], gap="large")
     with inputs:
         ticker, row = pick_stock(table, "margin_stock")
-        value = st.number_input("Market value ($B)", 0.01, 20000.0, max(round(_number(row["marketCap"], 1e9) / 1e9, 2), 0.01), key=f"margin_value_{ticker}")
-        sales = st.number_input("Sales, past year ($B)", 0.0, 2000.0, round(_number(row.get("totalRevenue"), 0) / 1e9, 2), key=f"margin_sales_{ticker}")
+        size, name = _unit()
+        value = st.number_input(f"Market value ({name})", 0.01, 1e8, max(round(_number(row["marketCap"], size) / size, 2), 0.01), key=f"margin_value_{ticker}")
+        sales = st.number_input(f"Sales, past year ({name})", 0.0, 1e8, round(_number(row.get("totalRevenue"), 0) / size, 2), key=f"margin_sales_{ticker}")
         growth = percent_input(st, "Sales growth a year (%)", min(max(_number(row["revenueGrowth"], 0.08) * 100, 0), 25), f"margin_growth_{ticker}")
         margin = percent_input(st, "Net margin at the end (%)", max(_number(row.get("profitMargins"), 0.1) * 100, 1), f"margin_margin_{ticker}", 0, 80)
         years = st.slider("Years", 1, 15, 5, key="margin_years")
@@ -129,7 +153,7 @@ def draw_margins(table):
             return
         result(
             f"{found['yearlyReturn']:+.1%} a year",
-            f"Profit would reach ${found['profit']:,.2f}B, and today's shares would be worth ${found['value']:,.1f}B against ${value:,.1f}B now.",
+            f"Profit would reach {_large(found['profit'], 2)}, and today's shares would be worth {_large(found['value'])} against {_large(value)} now.",
         )
         draw_grid(
             "Yearly return, by growth and final margin", [growth + step for step in (-0.1, -0.05, 0, 0.05, 0.1)], [margin * scale for scale in (0.5, 0.75, 1, 1.25, 1.5)],
@@ -147,7 +171,7 @@ def draw_grid(title, rows, columns, measure, corner, name):
 
 
 def draw_returns():
-    st.markdown("Your real yearly return when money went in and out at different times, and what SPY would have made with the same deposits.")
+    st.markdown(data.words("Your real yearly return when money went in and out at different times, and what SPY would have made with the same deposits."))
     this_year = datetime.date.today().year
     start = pd.DataFrame({
         "Date": [datetime.date(this_year - 3, 1, 15), datetime.date(this_year - 2, 6, 1), datetime.date(this_year - 1, 9, 1)],
@@ -159,10 +183,10 @@ def draw_returns():
             start, num_rows="dynamic", hide_index=True, key="return_flows",
             column_config={
                 "Date": st.column_config.DateColumn(format="MMM D, YYYY", required=True, max_value=datetime.date.today()),
-                "Amount": st.column_config.NumberColumn(format="$%,.2f", required=True, help="Positive for money you put in, negative for money you took out"),
+                "Amount": st.column_config.NumberColumn(format=f"{country_choice.current().sign}%,.2f", required=True, help="Positive for money you put in, negative for money you took out"),
             },
         )
-        today = st.number_input("Worth today ($)", 0.0, 1e10, 8200.0, 100.0, key="return_today")
+        today = st.number_input(f"Worth today ({country_choice.current().sign})", 0.0, 1e10, 8200.0, 100.0, key="return_today")
         st.caption("Put money in as a positive number and take it out as a negative one. Nothing you type is saved.")
     with output:
         rows = rows.dropna()
@@ -181,18 +205,18 @@ def draw_returns():
         gain = today - put_in
         monthly = data.load("monthly")
         market = None
-        if data.BENCHMARK in monthly:
-            latest = data.load("funds")[data.BENCHMARK].dropna().iloc[-1:]
-            prices = pd.concat([monthly[data.BENCHMARK].dropna(), latest]).sort_index()
+        if data.benchmark() in monthly:
+            latest = data.load("funds")[data.benchmark()].dropna().iloc[-1:]
+            prices = pd.concat([monthly[data.benchmark()].dropna(), latest]).sort_index()
             market = valuation.grown_like(final, prices)
-        body = f"You put in ${put_in:,.0f} after withdrawals and {'gained' if gain >= 0 else 'lost'} ${abs(gain):,.0f}."
+        body = f"You put in {_exact(put_in)} after withdrawals and {'gained' if gain >= 0 else 'lost'} {_exact(abs(gain))}."
         if market is not None:
             gap = today - market
-            body += f" The same deposits in SPY would be worth about ${market:,.0f}, so you're ${abs(gap):,.0f} {'ahead' if gap >= 0 else 'behind'}."
+            body += f" The same deposits in SPY would be worth about {_exact(market)}, so you're {_exact(abs(gap))} {'ahead' if gap >= 0 else 'behind'}."
         else:
             body += " Your first deposit is too old to compare with SPY here."
-        result(f"{rate:+.1%} a year", body)
-    st.caption("This is the money-weighted return, called XIRR in spreadsheets. SPY uses month-end prices with dividends, before taxes and fees.")
+        result(f"{rate:+.1%} a year", data.words(body))
+    st.caption(data.words("This is the money-weighted return, called XIRR in spreadsheets. SPY uses month-end prices with dividends, before taxes and fees."))
 
 
 PER_SHARE = ("Earnings per share", "The profit that belongs to one share")

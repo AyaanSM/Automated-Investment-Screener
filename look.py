@@ -116,6 +116,8 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .st-key-logo a::before {{content: ""; width: 30px; height: 30px; background: url("{logo_url}") center / contain no-repeat;}}
 .st-key-logo a p {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.4rem; font-weight: 700;
   letter-spacing: -.03em; color: {c["ink"]};}}
+.st-key-country {{width: 6.6rem;}}
+.st-key-country [data-baseweb="select"] > div {{border-radius: 12px; font-weight: 600; cursor: pointer;}}
 .st-key-main_pages {{flex-wrap: nowrap; gap: .1rem;}}
 .st-key-main_pages a {{padding: .45rem clamp(.5rem, 2.9vw - 1.8rem, .85rem); border-radius: 10px;}}
 .st-key-main_pages a:hover {{background: {c["panel"]};}}
@@ -222,6 +224,8 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
     transition: transform .2s;}}
   :root[data-scrolled] .st-key-top_bar {{transform: translateY(calc(var(--bar) - var(--bar-full)));}}
   .st-key-top_bar > :has(> .st-key-search) {{order: 3; flex: 0 0 100%;}}
+  .st-key-top_bar > :has(> .st-key-country) {{margin-left: auto; margin-right: .6rem;}}
+  .st-key-top_bar > :has(> .st-key-country) ~ :has(> .st-key-all_pages) {{margin-left: 0;}}
   .st-key-logo a::before {{width: 32px; height: 32px;}}
   .st-key-logo a p {{font-size: 1.35rem;}}
   .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .4rem .9rem; min-height: 2.7rem;}}

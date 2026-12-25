@@ -6,19 +6,27 @@
 const EVERY = { yearly: { name: 'Yearly' }, quarterly: { name: 'Quarterly' } };
 const YEAR_SECONDS = 365.25 * 86400;
 
-function shortNumber(value) {
-  const size = Math.abs(value), [divide, unit] = size >= 1e12 ? [1e12, 'T'] : size >= 1e9 ? [1e9, 'B'] : size >= 1e6 ? [1e6, 'M'] : size >= 1e3 ? [1e3, 'K'] : [1, ''];
+// What a large number is counted in, as [size, how it is written]. L cr is a lakh crore, and cr a crore, or ten million.
+const SIZES = {
+  $: [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']],
+  '₹': [[1e12, ' L cr'], [1e7, ' cr'], [1e5, ' L'], [1e3, 'K']],
+};
+export const sizeOf = (size, money) => (SIZES[money] || SIZES.$).find(([least]) => size >= least) || [1, ''];
+
+function shortNumber(value, money) {
+  const size = Math.abs(value), [divide, unit] = sizeOf(size, money);
   const number = size / divide;
+  if (unit === ' cr' && number >= 1000) return `${Math.round(number).toLocaleString('en-IN')}${unit}`;
   return `${number.toFixed(number >= 100 ? 0 : number >= 10 ? 1 : 2)}${unit}`;
 }
 
 // A value as people write it. short leaves out decimals that an axis doesn't need.
 export function writeFigure(value, unit, short = false, money = '$') {
   const sign = value < 0 ? '-' : '', size = Math.abs(value), trim = text => (short ? text.replace(/\.0+(?=\D|$)|(\.\d*?[1-9])0+(?=\D|$)/, '$1') : text);
-  if (unit === 'money') return `${sign}${money}${trim(shortNumber(size))}`;
+  if (unit === 'money') return `${sign}${money}${trim(shortNumber(size, money))}`;
   if (unit === 'perShare') return `${sign}${money}${trim(size.toFixed(2))}`;
   if (unit === 'percent') return `${sign}${trim((100 * size).toFixed(size >= 1 ? 0 : 1))}%`;
-  if (unit === 'shares') return `${sign}${trim(shortNumber(size))}`;
+  if (unit === 'shares') return `${sign}${trim(shortNumber(size, money))}`;
   return `${sign}${trim(size.toFixed(size >= 100 ? 0 : size >= 10 ? 1 : 2))}`;
 }
 

@@ -7,6 +7,8 @@ import streamlit as st
 
 import blocks
 import browser_store
+import countries
+import country_choice
 import ownership_engine as ownership
 import scans_view
 import tool_data as data
@@ -26,20 +28,20 @@ def clean(value, known):
 
 
 def saved_list(known):
-    return clean(browser_store.read(NAME, []), known)
+    return clean(browser_store.read(country_choice.stored(NAME), []), known)
 
 
 def _save_choice():
-    browser_store.write(NAME, st.session_state["watch_picks"])
+    browser_store.write(country_choice.stored(NAME), st.session_state["watch_picks"])
 
 
 def _save_shared(tickers, current):
-    browser_store.write(NAME, list(dict.fromkeys([*current, *tickers]))[:MOST])
+    browser_store.write(country_choice.stored(NAME), list(dict.fromkeys([*current, *tickers]))[:MOST])
     st.query_params.clear()
 
 
 def _toggle(ticker, current):
-    browser_store.write(NAME, [t for t in current if t != ticker] if ticker in current else [*current, ticker][-MOST:])
+    browser_store.write(country_choice.stored(NAME), [t for t in current if t != ticker] if ticker in current else [*current, ticker][-MOST:])
 
 
 def watch_button(ticker, key="watch"):
@@ -72,27 +74,34 @@ def safe(text):
     return re.sub(r"([\\`*_\[\]$~:<>#])", r"\\\1", str(text))
 
 
-def draw_news(table, tickers):
-    today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
-    soon = table.loc[tickers]
-    soon = soon[soon["daysToResults"].between(0, RESULT_DAYS)].sort_values("daysToResults")
-    items = news(table, tickers, today)
-    left, right = st.columns([2, 1])
-    with left, blocks.block("new", "What's new", fill=True):
+def _draw_new(items):
+    with blocks.block("new", "What's new", fill=True):
         if not items:
             st.caption("No SEC filings in two weeks and no insider purchases in a month.")
         for date, ticker, text, link in items[:MOST_NEWS]:
             what = f"[{safe(text)}]({link})" if link else safe(text)
-            st.markdown(f"**{safe(ticker)}** {what} :gray[{date:%b} {date.day}]")
+            st.markdown(f"**{safe(countries.short(ticker))}** {what} :gray[{date:%b} {date.day}]")
         if len(items) > MOST_NEWS:
             st.caption(f"{len(items) - MOST_NEWS} more are on the Results and filings and Owners pages.")
+
+
+def draw_news(table, tickers):
+    today = pd.Timestamp.now(tz=country_choice.current().zone).tz_localize(None).normalize()
+    soon = table.loc[tickers]
+    soon = soon[soon["daysToResults"].between(0, RESULT_DAYS)].sort_values("daysToResults")
+    if country_choice.current().filings:
+        left, right = st.columns([2, 1])
+        with left:
+            _draw_new(news(table, tickers, today))
+    else:
+        right = st.container()
     with right, blocks.block("soon", "Reporting soon", fill=True):
         if soon.empty:
             st.caption("None of these reports in the next two weeks.")
         for ticker, row in soon.iterrows():
             date = pd.Timestamp(row["nextEarnings"])
             guess = " (estimate)" if str(row["nextEarningsIsEstimate"]) == "True" else ""
-            st.markdown(f"**{safe(ticker)}** {date:%a, %b} {date.day}{guess}")
+            st.markdown(f"**{safe(countries.short(ticker))}** {date:%a, %b} {date.day}{guess}")
 
 
 def draw_list(table, tickers):
@@ -121,7 +130,7 @@ def draw_watchlist(colors):
         draw_list(table, shared)
         draw_news(table, shared)
         return
-    if not browser_store.is_ready(NAME):
+    if not browser_store.is_ready(country_choice.stored(NAME)):
         return  # the browser answers within a moment, and the page runs again
     # The box follows the saved list, which the stock page can change too.
     if st.session_state.get("watch_picks") != current:

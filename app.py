@@ -23,6 +23,10 @@ if fresh_code.forget_changed_modules():
 
 import account
 import blocks
+import countries
+import country_choice
+import indian_market_view
+import indian_markets
 import look
 import memory
 import screener_engine
@@ -53,10 +57,6 @@ from watchlist_view import draw_watchlist, watch_button
 
 memory.keep_low()
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-STOCKS_FILE = DATA_DIR / "stock_data.csv"
-PRICES_FILE = DATA_DIR / "prices.csv"
-UNIVERSE_FILE = DATA_DIR.parent / "tickers.csv"
 STALE_AFTER_DAYS = 14
 
 # The logo from look.py in white and light green on a dark green tile, so that it shows on light and dark browser tabs.
@@ -71,22 +71,25 @@ st.html(look.style(COLORS))
 
 # ---------------------------------------------------------------- data
 
-# The file's modified time is part of the cache key, so refreshed data is picked up at once.
-@tool_data.shared(max_entries=1)
-def load_stocks(modified):
-    stocks = pd.read_csv(STOCKS_FILE, keep_default_na=False, na_values=[""])
-    listed = tool_data.load("universe").drop_duplicates("ticker").set_index("ticker")["source"]
+# The files' modified times are part of the cache key, so refreshed data is picked up at once.
+@tool_data.shared(max_entries=len(countries.COUNTRIES))
+def load_stocks(modified, code):
+    country = countries.named(code)
+    stocks = tool_data.load("stocks", country)
+    listed = tool_data.load("universe", country).drop_duplicates("ticker").set_index("ticker")["source"]
     # The technical strategies rank by these. A day on which few stocks have a price is a half-loaded one.
-    prices = tool_data.load("prices")
+    prices = tool_data.load("prices", country)
     measured = technical_engine.measure(prices.dropna(thresh=prices.shape[1] // 2))
     figures = measured[[name for name in measured if name in screener_engine.FIGURES]].rename_axis("ticker").reset_index()
     return stocks.assign(indexes=stocks["ticker"].map(listed)).merge(figures, on="ticker", how="left")
 
 
 def load_data():
+    modified = tuple(tool_data.modified(name) for name in ("stocks", "universe", "prices"))
     try:
-        stocks = load_stocks(tuple(path.stat().st_mtime_ns for path in (STOCKS_FILE, UNIVERSE_FILE, PRICES_FILE)))
-        prices = tool_data.load("prices")
+        if not (modified[0] and modified[2]):
+            raise FileNotFoundError
+        stocks, prices = load_stocks(modified, country_choice.current().code), tool_data.load("prices")
     except FileNotFoundError:
         st.info(
             "**No data yet.** Run `python fetch_data.py` once to create the `data/` folder, "
@@ -216,7 +219,7 @@ def methodology_page():
 
 
 def markets_page():
-    draw_markets(CHART_COLORS)
+    (draw_markets if country_choice.current() is countries.US else indian_market_view.draw_markets)(CHART_COLORS)
 
 
 def compare_page():
@@ -299,10 +302,18 @@ def page_name(page):
     return next(name for name, other in PAGES.items() if other is page)
 
 
+def draw_us_only(name):
+    with blocks.block("intro"):
+        tool_data.page_title(name, f"This page covers US stocks only. There is no free source of the same data for {country_choice.current().name}.")
+        st.button("Switch to the USA", type="primary", on_click=country_choice.pick, args=(countries.US.code,))
+
+
 def draw_page(page):
     """The page, or an invitation to create an account if it needs one and the visitor has none."""
     name = page_name(page)
-    if not account.needs_account(name):
+    if not country_choice.has(name):
+        draw_us_only(name)
+    elif not account.needs_account(name):
         page.run()
     else:
         params = st.query_params.to_dict()
@@ -324,7 +335,7 @@ def go_to_stock(page):
     if not ticker:
         return
     funds = tool_data.load("fund_list")
-    if len(funds) and ticker in set(funds["ticker"]):  # a fund has no filings to fill a stock page, so its chart opens
+    if len(funds) and ticker in set(funds["ticker"]) or ticker in indian_markets.NAMES:  # a fund has no filings to fill a stock page, so its chart opens
         st.session_state["chart_stock"] = st.session_state["chart_address"] = ticker
         st.switch_page(PAGES["Charts"])
     # Remembered so that the page's own Back button returns to the same page, view and scan.
@@ -338,13 +349,17 @@ def go_to_stock(page):
 
 
 restore_choices()
+country_choice.resolve()
 tool_data.keep_pages(PAGES)
 send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
 account.go_back_after_sign_in(PAGES, page)
+if country_choice.just_picked() and page is PAGES["Stock"]:  # the stock belongs to the other country
+    st.switch_page(PAGES["Screener"])
 go_to_stock(page)
 draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page is PAGES[OLD_SCREENER] else page)
 if page is not PAGES["Strategies"]:
     st.session_state.pop("view_first", None)  # so that the next link there decides again
 draw_page(page)
+country_choice.remember()
 keep_choices()

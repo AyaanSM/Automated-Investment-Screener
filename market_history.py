@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+import countries
 import tool_data as data
 
 STALE = pd.Timedelta(days=12)  # a market without a close for this long has no recent change to show
@@ -33,7 +34,7 @@ def changes(symbol):
 
 @st.cache_data(show_spinner=False, ttl="30m", max_entries=400)
 def _changes(symbol, version):
-    bars, market = data.load_bars(symbol), data.load_bars(data.BENCHMARK)
+    bars, market = data.load_bars(symbol), data.load_bars(countries.US.benchmark)
     return measure(bars["close"].iloc[-400:], market.index[-1]) if len(bars) and len(market) else None
 
 

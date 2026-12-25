@@ -6,7 +6,7 @@ Reads   tickers.csv
 Writes  data/estimates.csv    one row per stock
 
 Yahoo gives two years ahead. A third year is only sold (by FactSet, LSEG and others), so the page shows the
-last full year next to these two. Forecasts in another currency than the dollar are left out.
+last full year next to these two. Forecasts in another currency than the share price are left out.
 """
 
 import sys
@@ -15,6 +15,7 @@ import time
 import pandas as pd
 from yfinance.data import YfData
 
+import countries
 import fetch_data as source
 from fetch_market import ask
 
@@ -43,6 +44,7 @@ def chief(officers):
 
 
 def parse(ticker, result):
+    currency = countries.of(ticker).currency
     row = {"ticker": ticker, "chief": chief((result.get("assetProfile") or {}).get("companyOfficers"))}
     for trend in (result.get("earningsTrend") or {}).get("trend") or []:
         year = YEARS.get(trend.get("period"))
@@ -50,9 +52,9 @@ def parse(ticker, result):
             continue
         sales, earnings = trend.get("revenueEstimate") or {}, trend.get("earningsEstimate") or {}
         row[f"{year}End"] = trend.get("endDate")
-        if sales.get("revenueCurrency", "USD") == "USD":
+        if sales.get("revenueCurrency", currency) == currency:
             row[f"{year}Sales"] = _raw(sales, "avg")
-        if earnings.get("earningsCurrency", "USD") == "USD":
+        if earnings.get("earningsCurrency", currency) == currency:
             row[f"{year}Eps"] = _raw(earnings, "avg")
         row[f"{year}Analysts"] = _raw(earnings, "numberOfAnalysts") or _raw(sales, "numberOfAnalysts")
         if year == "this":

@@ -5,6 +5,9 @@ import html
 import pandas as pd
 import streamlit as st
 
+import countries
+import country_choice
+import market_feed as feed
 import market_live
 import market_today as market
 import stock_view
@@ -25,13 +28,24 @@ LIST_NOTES = {
 # ---------------------------------------------------------------- data
 
 @st.cache_resource
-def _live():
-    """One copy for the whole app, however many people have it open."""
-    return market_live.LiveMarket()
+def _live(code):
+    """One copy for each country for the whole app, however many people have it open."""
+    country = countries.named(code)
+    if country is countries.US:
+        return market_live.LiveMarket()
+    file = data.DATA_DIR / country.folder / feed.LOCAL_FILE.name
+    return market_live.LiveMarket(lambda: feed.read_local(file), lambda: feed.read_remote(feed.REMOTE_INDIA), country=country)
 
 
 def latest():
-    return _live().current()
+    """The newest market snapshot of the visitor's country, or None."""
+    country = country_choice.current()
+    snapshot = _live(country.code).current()
+    if snapshot is None or country is countries.US:
+        return snapshot
+    closes = data.load("prices").index
+    # The snapshots stop when Yahoo or GitHub has a problem, and then the saved closes can be the newer ones
+    return snapshot if not len(closes) or market.session_date(snapshot) >= closes[-1].date() else None
 
 
 def now():
@@ -224,16 +238,27 @@ def quote(ticker):
     return None if not row or row["price"] is None or row["change"] is None else row
 
 
+def _last_close(ticker):
+    """price_now for a market without a snapshot: the last saved close and its change that day."""
+    prices = data.load("prices", countries.of(ticker))
+    closes = prices[ticker].dropna() if ticker in prices else []
+    if len(closes) < 2:
+        return None
+    day = closes.index[-1]
+    return float(closes.iloc[-1]), float(closes.iloc[-1] / closes.iloc[-2] - 1), f"Closing price on {day:%B} {day.day}, {day.year}."
+
+
 def price_now(ticker):
     """A stock's price, its change today and how fresh they are in words, or None. For its own page."""
     snapshot, row = latest(), quote(ticker)
     if row is None:
-        return None
+        return _last_close(ticker) if countries.of(ticker) is countries.INDIA else None
     state = market.freshness(snapshot, now())
     detail = state["detail"]
     if state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
-        traded = market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC"))
-        detail = f"Price from {market.clock(traded)} New York time, {market.age_text(now() - traded)}."
+        country = market.country_of(snapshot)
+        traded = countries.local(pd.Timestamp(row["time"], unit="s", tz="UTC"), country)
+        detail = f"Price from {market.clock(traded)} {country.city} time, {market.age_text(now() - traded)}."
     return row["price"], row["change"], detail
 
 
@@ -243,7 +268,7 @@ def bar_today(ticker):
     parts = ("open", "dayHigh", "dayLow", "price", "volume")
     if row is None or any(row.get(name) is None for name in parts):
         return None
-    if market.as_new_york(pd.Timestamp(row["time"], unit="s", tz="UTC")).date() != market.session_date(snapshot):
+    if countries.local(pd.Timestamp(row["time"], unit="s", tz="UTC"), market.country_of(snapshot)).date() != market.session_date(snapshot):
         return None  # a small company that hasn't traded today
     opened, high, low, close, volume = (row[name] for name in parts)
     return pd.Timestamp(market.session_date(snapshot)), {

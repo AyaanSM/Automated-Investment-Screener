@@ -372,7 +372,7 @@ Object.assign(INDICATORS, {
 
 // ---------------------------------------------------------------- bars
 
-// Fifteen-minute bars start at 9:30 New York time, and the times here are the start of each bar.
+// Fifteen-minute bars start at the opening bell, 9:30 in New York and 9:15 in India, and the times here are the start of each bar.
 const DAY_KEY = stamp => Math.floor(stamp / (24 * HOUR));
 export const PERIODS = {
   '15m': { name: '15 minutes', short: '15m', from: 'intraday', type: 'minute', span: 15, key: stamp => stamp },
@@ -384,12 +384,13 @@ export const PERIODS = {
 };
 
 // Joins small bars into larger ones. Each is dated by its first small bar, so that an unfinished one keeps its date.
-export function group(bars, period) {
+// pastHalf is how long after a full or half hour the market opens: nothing in New York, and 15 minutes in India.
+export function group(bars, period, pastHalf = 0) {
   const { key, minutes } = PERIODS[period], out = [];
   let last, day, opened;
   for (const bar of bars) {
     // A thinly traded stock may miss the first bar, so the half hour it falls in counts as the opening
-    if (DAY_KEY(bar.timestamp) !== day) [day, opened] = [DAY_KEY(bar.timestamp), bar.timestamp - bar.timestamp % (HOUR / 2)];
+    if (DAY_KEY(bar.timestamp) !== day) [day, opened] = [DAY_KEY(bar.timestamp), bar.timestamp - (bar.timestamp - pastHalf) % (HOUR / 2)];
     const now = minutes ? `${day}:${Math.floor((bar.timestamp - opened) / (minutes * 60e3))}` : key(bar.timestamp);
     if (now !== last) {
       out.push({ ...bar });

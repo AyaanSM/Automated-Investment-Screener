@@ -11,7 +11,8 @@ from typing import NamedTuple
 import streamlit as st
 
 import account
-import scan_engine as scans
+import countries
+import country_choice
 import search_box
 import stock_view
 import tool_data
@@ -57,15 +58,15 @@ ITEMS = [*MAIN, *(item for items in MENU.values() for item in items)]
 
 def search_options(companies):
     """What the search finds: tools first, then ready-made screens, then stocks. Maps each choice to its label."""
-    tools = {("tool", item.name): item.name for item in ITEMS}
-    screens = {("screen", key): scan.name for key, scan in scans.SCANS.items()}
-    stocks = {("stock", ticker): f"{ticker}, {companies[ticker]}" for ticker in sorted(companies)}
+    tools = {("tool", item.name): item.name for item in ITEMS if country_choice.has(item.page)}
+    screens = {("screen", key): scan.name for key, scan in tool_data.screens().items()}
+    stocks = {("stock", ticker): f"{countries.short(ticker)}, {companies[ticker]}" for ticker in sorted(companies)}
     return {**tools, **screens, **stocks}
 
 
 # One copy for everyone: Streamlit keeps what the search was drawn with for as long as a visit lasts.
-@st.cache_resource(show_spinner=False, max_entries=1)
-def _shared_options(modified, _stocks):
+@st.cache_resource(show_spinner=False, max_entries=len(countries.COUNTRIES))
+def _shared_options(modified, code, _stocks):
     return search_options(_stocks.set_index("ticker")["company"].to_dict())
 
 
@@ -94,14 +95,15 @@ def _draw_links(groups, pages):
         with st.container():
             st.html(f'<div class="menu-group">{title}</div>')
             for item in items:
-                st.page_link(
-                    pages[item.page], label=item.name, icon=f":material/{item.icon}:", query_params=item.params or None,
-                )
+                if country_choice.has(item.page):
+                    st.page_link(
+                        pages[item.page], label=item.name, icon=f":material/{item.icon}:", query_params=item.params or None,
+                    )
 
 
 def draw_top_bar(stocks, pages, current):
     _go_to_found(pages)
-    labels = _shared_options(tool_data._modified("stocks"), stocks)
+    labels = _shared_options(tool_data.modified("stocks"), country_choice.current().code, stocks)
     with st.container(key="top_bar", horizontal=True, vertical_alignment="center"):
         with st.container(key="logo"):
             st.page_link(pages["Home"], label=BRAND)
@@ -111,6 +113,8 @@ def draw_top_bar(stocks, pages, current):
             for item in MAIN:
                 with st.container(key="open_page" if pages[item.page] is current else f"page_{item.page}", width="content"):
                     st.page_link(pages[item.page], label=item.name)
+        with st.container(key="country"):
+            country_choice.draw()
         # The keys change with the page, so a menu closes once a page has been picked.
         with st.container(key="more"), st.popover("More", type="tertiary", key=f"more_on_{current.url_path}"):
             with st.container(key="menu", horizontal=True):

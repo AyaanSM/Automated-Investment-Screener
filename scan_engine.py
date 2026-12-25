@@ -16,6 +16,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
+import countries
 from scan_library import SCANS
 from screener_engine import in_core
 
@@ -178,6 +179,20 @@ SOURCE_COLUMNS = {
 }
 
 
+def company_unit(country):
+    """What company-sized amounts are counted in: billions of dollars, or crores of rupees."""
+    return countries.CRORE if country.currency == "INR" else 1e9
+
+
+def _unit_of(table):
+    return company_unit(countries.of(table.index[0]) if len(table) else countries.US)
+
+
+def measurable(table):
+    """Names of the metrics that have a value for at least one stock. Some can't be had in every country."""
+    return [name for name, field in FIELDS.items() if table[field.column].notna().any()]
+
+
 def build_table(stocks, signals, long_term, flags, insiders, institutions, today):
     """Join everything on ticker and add the derived columns. Missing tables may be empty frames."""
     out = stocks.set_index("ticker", drop=False)
@@ -198,7 +213,7 @@ def build_table(stocks, signals, long_term, flags, insiders, institutions, today
     out["dollarVolume"] = out["averageVolume"] * out["price"]
     out["earningsYield"] = ratio("operatingIncome", "enterpriseValue")
     for name in ("freeCashflow", "totalCash", "totalDebt", "totalRevenue", "ebitda", "quarterIncome", "quarterIncomeYearAgo"):
-        out[f"{name}B"] = out[name] / 1e9
+        out[f"{name}B"] = out[name] / _unit_of(out)
     dates = {name: pd.to_datetime(out[name], errors="coerce") for name in ("nextEarnings", "lastEarnings", "listedSince")}
     ahead, behind = (dates["nextEarnings"] - today).dt.days, (today - dates["lastEarnings"]).dt.days
     out["daysToResults"], out["daysSinceResults"] = ahead.where(ahead >= 0), behind.where(behind >= 0)
@@ -221,13 +236,13 @@ def build_table(stocks, signals, long_term, flags, insiders, institutions, today
 
 
 def in_units(table, name):
-    """One metric as people write it: 15 for 15%, billions for company-sized amounts."""
+    """One metric as people write it: 15 for 15%, billions of dollars or crores of rupees for company-sized amounts."""
     field = FIELDS[name]
     values = pd.to_numeric(table[field.column], errors="coerce").astype(float)
     if field.unit == PERCENT:
         return values * 100
     if field.column in ("marketCap", "dollarVolume"):
-        return values / 1e9
+        return values / _unit_of(table)
     return values
 
 
@@ -238,8 +253,9 @@ class QueryError(ValueError):
     """The message is written for the person who typed the query."""
 
 
-NAMES = {
-    alias.lower(): name for name, field in FIELDS.items() for alias in (name, *field.aliases)
+NAMES = {  # with the names that India's pages show, such as 1-year return vs Nifty 50
+    alias.lower(): name for name, field in FIELDS.items()
+    for alias in (name, *field.aliases, countries.words(name, countries.INDIA))
 }
 # Longest first, so that "Total debt" isn't read as "Debt". A name must not run on into another word.
 _NAME = re.compile(
@@ -414,7 +430,7 @@ def run_query(table, text):
     return table[holds], list(dict.fromkeys(parser.used)), int((~known).sum())
 
 
-def find_screens(text):
+def find_screens(text, screens=SCANS):
     """Keys of the ready-made screens that mention every word, in the name, description, group or metrics."""
     words = text.lower().split()
     # Words match from their start, so "div" finds dividends but "row" doesn't find growth.
@@ -423,7 +439,7 @@ def find_screens(text):
         in_name = [bool(re.search(rf"\b{re.escape(word)}", name)) for word in words]
         found = all(hit or re.search(rf"(?<!\w){re.escape(word)}", rest) for hit, word in zip(in_name, words))
         return (sum(in_name) + 1) if found else 0
-    scores = {key: score(scan) for key, scan in SCANS.items()}
+    scores = {key: score(scan) for key, scan in screens.items()}
     return sorted((key for key in scores if scores[key]), key=lambda key: -scores[key])
 
 
@@ -440,16 +456,16 @@ def compute_ratio(table, text):
     return value.replace([np.inf, -np.inf], np.nan)
 
 
-def match_all(table):
+def match_all(table, screens=SCANS):
     """True or False per stock (rows) and ready-made scan (columns)."""
     return pd.DataFrame({
-        key: table.index.isin(run_query(table, scan.query)[0].index) for key, scan in SCANS.items()
+        key: table.index.isin(run_query(table, scan.query)[0].index) for key, scan in screens.items()
     }, index=table.index)
 
 
 def best_matches(matches):
     """Stocks by the number of ready-made scans they appear in, with the warnings counted apart."""
-    warnings = [key for key, scan in SCANS.items() if scan.warning]
+    warnings = [key for key, scan in SCANS.items() if scan.warning and key in matches]
     out = pd.DataFrame({
         "scans": matches.drop(columns=warnings).sum(axis=1), "warnings": matches[warnings].sum(axis=1),
     })
