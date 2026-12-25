@@ -24,6 +24,9 @@ FEW_REPORTS = 3
 NEAR_SPLIT = 0.015  # how close a price has to come to a split
 FARTHEST_SPLIT = 1000
 SAME_SHARES = 0.15  # two counts of a company's shares this close count the same kind of share
+SAME_HOLDING = 0.02
+AGREE, FAR_OFF = 0.05, 0.25  # two sources of a share count, and one that can't be right
+FEWEST_OF_USUAL = 0.3  # a quarter with fewer institutions than this part of the usual number has reports missing
 MOST_OWNED = 1.6  # shares lent to short sellers count twice, but more than this is a mistake
 NAMED = 10  # the largest holders to keep per stock
 ONCE_LARGE, MOST_GONE = 0.03, 3  # holders who sold out are kept if they owned this much, up to this many
@@ -36,25 +39,42 @@ def plain_symbol(symbol):
 
 
 def symbols_of(fails, tickers):
-    """{CUSIP: ticker} for our tickers. fails has cusip, symbol and date. The newest symbol of a CUSIP counts."""
+    """{CUSIP: ticker} for our tickers. fails has cusip, symbol and date.
+
+    A CUSIP that had several of our symbols gets the newest. One that lost its symbol, as after a merger into a new legal
+    company, keeps the last. If the symbol has gone to another company since, the price shows it (split_since)."""
     ours = {plain_symbol(ticker): ticker for ticker in tickers}
-    newest = fails.sort_values("date").drop_duplicates("cusip", keep="last")
-    return {cusip: ours[plain] for cusip, symbol in zip(newest["cusip"], newest["symbol"]) if (plain := plain_symbol(symbol)) in ours}
+    found = {}
+    for cusip, symbol in zip(*(fails.sort_values("date")[name] for name in ("cusip", "symbol"))):
+        if (plain := plain_symbol(symbol)) in ours:
+            found[cusip] = ours[plain]
+    return found
 
 
 def reports_that_count(reports):
-    """The accession numbers to add up. reports has accession, cik, period, filed, kind and amendment.
+    """{accession number: whether it only adds to another}, for the reports to add up. reports has accession, cik, period,
+    filed, kind and amendment.
 
     The last full report of an investor for a quarter counts, with the holdings added after it."""
-    kept = []
+    kept = {}
     order = reports.sort_values(["filed", "accession"])
     for _, group in order.groupby(["cik", "period"], sort=False):
         adds = (group["kind"].eq(AMENDED) & group["amendment"].eq(MORE_HOLDINGS)).to_numpy()
         names = group["accession"].to_numpy()
         full = np.flatnonzero(~adds)
         start = full[-1] if len(full) else -1
-        kept += [name for i, name in enumerate(names) if i == start or (adds[i] and i > start)]
+        kept |= {name: bool(adds[i]) for i, name in enumerate(names) if i == start or (adds[i] and i > start)}
     return kept
+
+
+def without_repeats(lines):
+    """Leaves out what an added report only repeats. Some investors send the whole list again and call it an addition.
+
+    lines has cik, period, cusip, shares and added, one line per report and CUSIP."""
+    key = ["cik", "period", "cusip"]
+    full = lines[~lines["added"]].groupby(key)["shares"].sum()
+    before = full.reindex(pd.MultiIndex.from_frame(lines[key])).to_numpy()
+    return lines[~(lines["added"].to_numpy() & (np.abs(lines["shares"].to_numpy() / before - 1) <= SAME_HOLDING))]
 
 
 def usual_prices(lines):
@@ -106,8 +126,30 @@ def shares_then(counted, split, now, newest, newest_split=1.0):
     return today(counted, split)
 
 
+def best_count(sheet, cover, statement):
+    """One number of shares out of up to three sources, each in today's shares: the balance sheet, the cover of the report
+    and the average behind earnings per share. The average is never exact, so it only decides which of the others is off."""
+    exact = [value for value in (sheet, cover) if value > 0]
+    if len(exact) == 2 and abs(sheet / cover - 1) <= AGREE:
+        return sheet
+    if not exact:
+        return statement
+    if not statement > 0:
+        return exact[0]
+    nearest = min(exact, key=lambda value: abs(np.log(value / statement)))
+    return nearest if abs(nearest / statement - 1) <= FAR_OFF else statement
+
+
+def one_family(name):
+    """Vanguard's holdings moved from one reporting company to two in 2026, and they are followed as one."""
+    return "Vanguard" if re.match(r"VANGUARD (GROUP|CAPITAL MANAGEMENT|PORTFOLIO MANAGEMENT)", str(name).upper()) else str(name)
+
+
 def tidy(name):
     """VANGUARD GROUP INC as Vanguard Group Inc."""
+    name = re.sub(r"\s*/[A-Z]{2,3}/?$", "", str(name).strip(), flags=re.IGNORECASE)  # the state, as in BANK OF AMERICA CORP /DE/
+    if name.upper().startswith("PRICE T ROWE"):
+        return "T. Rowe Price"
     small, keep = {"Of", "And", "The", "For", "De"}, {"LLC", "LP", "LLP", "NA", "N.A.", "AG", "PLC", "SA", "S.A.", "AB", "ASA", "UBS", "JPMORGAN", "BNP", "FMR", "TIAA", "AQR", "PNC", "HSBC", "RBC", "USA", "US", "UK", "II", "III", "SE", "L.P.", "L.L.C.", "BMO", "TD", "CIBC", "ING", "D.E.", "DZ", "NV", "KKR", "TCW", "GQG", "IFM", "LSV", "PGIM", "GIC"}
     words = " ".join(str(name).split()).split(" ")
     if any(len(word) > 3 and re.search("[a-z]", word) for word in words):

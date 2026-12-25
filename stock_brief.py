@@ -193,7 +193,7 @@ def insider_balance(trades):
 # ---------------------------------------------------------------- who owns it
 
 
-def owner_groups(row, ownership_rows, owners, holders, india=False):
+def owner_groups(row, ownership_rows, owners, holders, india=False, past=None, named=None):
     """The shareholding pattern: [{key, count, shares: {quarter: share}, people: [{name, note, share, change}]}].
 
     Shares lent to short sellers count twice, so institutions can pass 100%. They are cut there, and the public gets the rest.
@@ -202,6 +202,8 @@ def owner_groups(row, ownership_rows, owners, holders, india=False):
     that person runs. In small ones it happens by chance, as when a family splits its shares evenly.
     India's list also names institutions, which belong with the others of their kind. Its holdings are from the last
     filing of each owner, which can be a year old, so they carry their month.
+    past (quarter, institutions, institutionCount) and named (holder, then a column per quarter) come from the SEC's 13F
+    reports. They reach further back but say nothing about insiders, so the other two groups are unknown for those quarters.
     """
     quarters = ownership_rows.sort_values("quarter")
     held = {r.quarter: (r.insiders, r.institutions) for r in quarters.itertuples() if pd.notna(r.institutions)}
@@ -212,7 +214,13 @@ def owner_groups(row, ownership_rows, owners, holders, india=False):
     inside = {quarter: 0.0 if pd.isna(own) else min(own, 1.0) for quarter, (own, _) in held.items()}
     funds = {quarter: min(both, 1.0) for quarter, (_, both) in held.items()}
     public = {quarter: max(1 - inside[quarter] - funds[quarter], 0.0) for quarter in held}
-    count = quarters["institutionCount"].iloc[-1] if len(quarters) else np.nan
+    counts = dict(zip(quarters["quarter"], quarters["institutionCount"]))
+    first = min(held)
+    for r in past.itertuples() if past is not None and first else ():
+        counts[r.quarter] = r.institutionCount
+        if r.quarter < first:
+            funds[r.quarter], inside[r.quarter], public[r.quarter] = min(r.institutions, 1.0), np.nan, np.nan
+    count = counts.get(max(held), np.nan)
 
     issued, several = facts.number(row, "sharesOutstanding"), "-" in str(row.name).split(".")[0]
     people, corporate, seen = [], [], set()
@@ -225,10 +233,18 @@ def owner_groups(row, ownership_rows, owners, holders, india=False):
         firm = role == CORPORATION
         note = ", ".join(part for part in ("" if firm else role, f"{pd.Timestamp(r.reported):%b %Y}" if india and pd.notna(r.reported) else "") if part)
         (corporate if firm and india else people).append({"name": r.holder, "note": note, "share": share, "change": np.nan})
-    large = [{"name": r.holder, "note": "", "share": r.share, "change": r.change} for r in owners.itertuples() if r.share >= SMALLEST]
+    if named is not None and len(named) and max(held) in named:
+        dates = [quarter for quarter in sorted(funds) if quarter in named]
+        table = named.set_index("holder")[dates].astype(float)
+        changes = table[dates[-1]] / table[dates[-2]] - 1 if len(dates) > 1 else table[dates[-1]] * np.nan
+        owners = owners.iloc[:0]
+        large = [{"name": holder, "note": "", "share": line[dates[-1]], "change": changes.iloc[i], "shares": line.to_dict()} for i, (holder, line) in enumerate(table.iterrows())]
+    else:
+        large = []
+    large += [{"name": r.holder, "note": "", "share": r.share, "change": r.change} for r in owners.itertuples() if r.share >= SMALLEST]
     few = [{"name": r.holder, "note": "", "share": r.share, "change": r.change} for r in holders[holders["group"].eq("Fund")].itertuples() if r.share >= SMALLEST]
     return [
-        {"key": "institutions", "count": count, "shares": funds, "people": large or corporate, "funds": few},
+        {"key": "institutions", "count": count, "counts": counts, "shares": funds, "people": large or corporate, "funds": few},
         {"key": "insiders", "count": np.nan, "shares": inside, "people": people, "funds": []},
         {"key": "public", "count": np.nan, "shares": public, "people": [], "funds": []},
     ]

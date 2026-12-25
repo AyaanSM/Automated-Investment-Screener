@@ -414,7 +414,8 @@ def _pattern(row, groups):
 
     def person(one):
         change = "<td></td>" if pd.isna(one["change"]) else f'<td class="{_tone(one["change"]) if abs(one["change"]) >= 0.0005 else ""}">{one["change"] * 100:+,.1f}%</td>'.replace(">-0.0%", ">0.0%").replace(">+0.0%", ">0.0%")
-        return line(html.escape(one["name"]), one["note"], [*[float("nan")] * (len(quarters) - 1), one["share"]], change, one["share"])
+        values = [one["shares"].get(quarter, float("nan")) for quarter in quarters] if "shares" in one else [*[float("nan")] * (len(quarters) - 1), one["share"]]
+        return line(html.escape(one["name"]), one["note"], values, change, one["share"])
 
     def heading(text):
         return f'<tr class="head"><th scope="row">{text}</th>{"<td></td>" * (len(quarters) + 2)}</tr>'
@@ -429,7 +430,10 @@ def _pattern(row, groups):
             note = f"{group['count']:,.0f} funds, banks, insurers and pensions"
         inside = ""
         if group["people"]:
-            inside = (heading("Largest institutions") if group["funds"] else "") + "".join(map(person, group["people"]))
+            if len([quarter for quarter in quarters if group.get("counts", {}).get(quarter, 0) > 0]) > 1:
+                cells = "".join(f'<td>{group["counts"][quarter]:,.0f}</td>' if group["counts"].get(quarter, 0) > 0 else "<td></td>" for quarter in quarters)
+                inside = f'<tr><th scope="row">Number of institutions</th>{cells}<td></td><td></td></tr>'
+            inside += (heading("Largest institutions") if group["funds"] else "") + "".join(map(person, group["people"]))
         if group["funds"]:
             inside += heading("Largest funds, mostly run by these institutions") + "".join(map(person, group["funds"]))
         label = f'<label><input type="checkbox" aria-label="Show the names">{name}</label>' if inside else name
@@ -462,7 +466,8 @@ def draw_owners(ticker, row, share_count):
         return table[table["ticker"].eq(ticker)]
 
     trades, filed = of("trades"), country_choice.current().filings
-    groups = brief.owner_groups(row, of("ownership"), of("owners"), of("holders"), india=not filed)
+    past, named = data.past_owners(ticker)
+    groups = brief.owner_groups(row, of("ownership"), of("owners"), of("holders"), india=not filed, past=past, named=named)
     parts = [("Who owns it", _pattern(row, groups) if groups else '<p class="co-note">Not on record.</p>')]
     if filed:
         parts.append((f"Insider trades ({len(trades)})" if len(trades) else "Insider trades", _trades(trades) if len(trades) else '<p class="co-note">No trades in the past six months.</p>'))

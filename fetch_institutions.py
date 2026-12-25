@@ -1,7 +1,7 @@
 """Collects what large investors owned at the end of the past quarters, from the SEC's Form 13F data sets.
 
 Usage:  SEC_USER_AGENT="..." python fetch_institutions.py
-Output: data/ownership_history.csv.gz    the share of each company that institutions held, and how many, by quarter
+Output: data/ownership_history.parquet   the share of each company that institutions held, and how many, by quarter
         data/ownership_holders.parquet   the largest holders of each company, with their share by quarter
 
 Everything comes from the SEC, whose data is free to use:
@@ -24,18 +24,21 @@ import requests
 
 import institution_history as history
 import sec_filings
+from statements import QUARTER
 
 DATA_DIR = sec_filings.BASE_DIR / "data"
-HISTORY_FILE, HOLDERS_FILE = DATA_DIR / "ownership_history.csv.gz", DATA_DIR / "ownership_holders.parquet"
+HISTORY_FILE, HOLDERS_FILE = DATA_DIR / "ownership_history.parquet", DATA_DIR / "ownership_holders.parquet"
 SITE = "https://www.sec.gov"
 HOLDINGS_PAGE = SITE + "/data-research/sec-markets-data/form-13f-data-sets"
 FAILS_PAGE = SITE + "/data-research/sec-markets-data/fails-deliver-data"
 FRAMES_URL = "https://data.sec.gov/api/xbrl/frames/{}/shares/CY{}Q{}I.json"
 COUNTS = ("us-gaap/CommonStockSharesOutstanding", "dei/EntityCommonStockSharesOutstanding")
 QUARTERS = 8
+NEAR_DAYS = 46  # between the end of a fiscal quarter and of a calendar one
 REPORTING_DAYS = 46  # a quarter counts as known this long after its end
 FAILS_FILES = 2 * 3 * (QUARTERS + 1)  # two a month
 LINES = 1_000_000
+PART = 5000  # rows the app has to read to find one company
 
 
 def download(url):
@@ -100,19 +103,37 @@ def read_holdings(url, quarters, tickers):
 
 
 def shares_outstanding(quarters):
-    """{(company number, quarter): shares}, as the company reported them for the end of that quarter."""
-    found = {}
-    for name in reversed(COUNTS):  # the balance sheet's count wins over the one on the cover, which is from weeks later
+    """Two times {(ticker, quarter): shares}: from the balance sheet, and from the cover, which is some weeks newer."""
+    ciks, out = {}, []
+    for ticker, cik in sec_filings.load_ciks().items():
+        ciks.setdefault(cik, []).append(ticker)
+    for name in COUNTS:
+        found = {}
         for quarter in quarters:
             answer = sec_filings.get_json(FRAMES_URL.format(name, quarter.year, quarter.quarter)) or {}
-            found |= {(item["cik"], quarter): float(item["val"]) for item in answer.get("data", []) if item["val"] > 0}
+            found |= {(ticker, quarter): float(item["val"]) for item in answer.get("data", []) if item["val"] > 0 for ticker in ciks.get(item["cik"], [])}
+        out.append(found)
+    return out
+
+
+def average_shares(statements, quarters):
+    """{(ticker, quarter): shares} behind the earnings per share, already in today's shares, for the nearest quarter."""
+    rows, found = statements[statements["kind"].eq(QUARTER) & (statements["shares"] > 0)], {}
+    ends = pd.to_datetime(rows["periodEnd"])
+    for quarter in quarters:
+        away = (ends - quarter).abs()
+        near = rows[away <= pd.Timedelta(days=NEAR_DAYS)].assign(away=away).sort_values("away").drop_duplicates("ticker")
+        found |= {(ticker, quarter): shares * 1e6 for ticker, shares in zip(near["ticker"], near["shares"])}
     return found
 
 
-def combine(sent, lines, tickers, closes, now, counted, ciks, quarters):
-    """(the history table, the holders table)"""
+def combine(sent, lines, tickers, closes, now, counts, quarters):
+    """(the history table, the holders table). counts holds the balance sheets', the covers' and the average shares."""
     sent = sent.drop_duplicates("accession")
-    lines = lines[lines["accession"].isin(set(history.reports_that_count(sent)))]
+    kept = history.reports_that_count(sent)
+    lines = lines[lines["accession"].isin(kept)].groupby(["accession", "cusip", "period"], sort=False)[["value", "shares"]].sum().reset_index()
+    lines = lines.assign(cik=lines["accession"].map(sent.set_index("accession")["cik"]), added=lines["accession"].map(kept))
+    lines = history.without_repeats(lines)
     before = len(lines)
     usual = history.usual_prices(lines)
     lines = history.without_mistakes(lines, usual)
@@ -128,24 +149,29 @@ def combine(sent, lines, tickers, closes, now, counted, ciks, quarters):
     lines = lines.assign(ticker=lines["cusip"].map(tickers), split=[splits[key] for key in zip(lines["cusip"], lines["period"])]).dropna(subset=["split"])
     lines["shares"] *= lines["split"]
     split_of = lines.groupby(["ticker", "period"])["split"].median()
-    who = sent.set_index("accession")["cik"]
-    lines["cik"] = lines["accession"].map(who)
+    sent = sent.assign(manager=sent["manager"].fillna("").map(history.one_family))
+    sent["cik"] = sent["cik"].where(sent["manager"].ne("Vanguard"), "Vanguard")
+    lines["cik"] = lines["accession"].map(sent.set_index("accession")["cik"])
     held = lines.groupby(["ticker", "cik", "period"])["shares"].sum().reset_index()
 
     issued, last = {}, quarters[-1]
     for ticker in held["ticker"].unique():
-        cik, today = ciks.get(ticker), now.get(ticker, np.nan)
+        today, line = now.get(ticker, np.nan), []
         for quarter in quarters:
-            issued[ticker, quarter] = history.shares_then(
-                counted.get((cik, quarter), np.nan), split_of.get((ticker, quarter), 1.0), today,
-                counted.get((cik, last), np.nan), split_of.get((ticker, last), 1.0))
+            splits_then = split_of.get((ticker, quarter), 1.0), split_of.get((ticker, last), 1.0)
+            sheet, cover = (history.shares_then(count.get((ticker, quarter), np.nan), splits_then[0], today, count.get((ticker, last), np.nan), splits_then[1]) for count in counts[:2])
+            average = counts[2]
+            line.append(history.best_count(sheet, cover, today * average.get((ticker, quarter), np.nan) / average.get((ticker, last), np.nan)))
+        line = pd.Series(line, index=quarters, dtype=float).interpolate(limit_area="inside")  # NVIDIA's quarters end a month later, so one is missing
+        issued |= {(ticker, quarter): shares for quarter, shares in line.items()}
     held["share"] = held["shares"] / [issued[key] for key in zip(held["ticker"], held["period"])]
     held = held[held["share"].notna() & (held["share"] <= 1)]
 
     total = held.groupby(["ticker", "period"])["share"].agg(["sum", "size"]).reset_index()
     total.columns = ["ticker", "quarter", "institutions", "institutionCount"]
-    possible = total["institutions"] <= history.MOST_OWNED
-    print(f"{len(total):,} quarters of {total['ticker'].nunique():,} stocks, {(~possible).sum():,} left out for more than {history.MOST_OWNED:.0%}", flush=True)
+    usual_count = total.groupby("ticker")["institutionCount"].transform("median")
+    possible = (total["institutions"] <= history.MOST_OWNED) & (total["institutionCount"] >= history.FEWEST_OF_USUAL * usual_count)
+    print(f"{len(total):,} quarters of {total['ticker'].nunique():,} stocks, {(~possible).sum():,} left out as impossible", flush=True)
     total = total[possible]
     held = held.merge(total[["ticker", "quarter"]], left_on=["ticker", "period"], right_on=["ticker", "quarter"])
 
@@ -166,14 +192,17 @@ def main():
     closes = pd.read_csv(DATA_DIR / "monthly_closes.csv.gz", index_col="date", parse_dates=["date"])
     tickers = history.symbols_of(read_fails(links(FAILS_PAGE)[:FAILS_FILES]), stocks.index)
     print(f"{len(set(tickers.values())):,} of {len(stocks):,} stocks have a CUSIP number", flush=True)
-    counted = shares_outstanding(quarters)
+    more = DATA_DIR / "statements_more.parquet"  # the smaller companies, published with the market data
+    statements = pd.concat(pd.read_parquet(path, columns=["ticker", "kind", "periodEnd", "shares"]) for path in (DATA_DIR / "statements.parquet", more) if path.exists())
+    counts = [*shares_outstanding(quarters), average_shares(statements, quarters)]
     sets = [found for url in links(HOLDINGS_PAGE)[:QUARTERS + 1] if (found := read_holdings(url, quarters, tickers))]
     sent, lines = (pd.concat(parts, ignore_index=True) for parts in zip(*sets))
-    total, holders = combine(sent, lines, tickers, closes, stocks["sharesOutstanding"], counted, sec_filings.load_ciks(), quarters)
+    total, holders = combine(sent, lines, tickers, closes, stocks["sharesOutstanding"], counts, quarters)
     if total["ticker"].nunique() < len(stocks) / 2:
         sys.exit("Too few stocks were matched, so the old files stay.")
-    total.to_csv(HISTORY_FILE, index=False, compression={"method": "gzip", "mtime": 0})
-    holders.to_parquet(HOLDERS_FILE, index=False)
+    # The app reads one company at a time, straight from the file, so the rows of a company stand together.
+    total.sort_values(["ticker", "quarter"]).to_parquet(HISTORY_FILE, index=False, row_group_size=PART)
+    holders.to_parquet(HOLDERS_FILE, index=False, row_group_size=PART)
     print(f"Saved {len(total):,} quarters and {len(holders):,} holders", flush=True)
 
 

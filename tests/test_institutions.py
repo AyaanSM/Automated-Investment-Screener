@@ -14,11 +14,11 @@ def test_the_last_full_report_counts_with_what_was_added_after_it():
     rows = [("a", "1", "2026-08-01", "13F-HR", ""), ("b", "1", "2026-08-05", "13F-HR/A", "NEW HOLDINGS"), ("c", "1", "2026-08-09", "13F-HR/A", "RESTATEMENT"),
             ("d", "1", "2026-08-12", "13F-HR/A", "NEW HOLDINGS"), ("e", "2", "2026-08-01", "13F-HR", "")]
     reports = pd.DataFrame(rows, columns=["accession", "cik", "filed", "kind", "amendment"]).assign(period=LAST)
-    assert history.reports_that_count(reports) == ["c", "d", "e"]
+    assert history.reports_that_count(reports) == {"c": False, "d": True, "e": False}
 
 
 def test_symbols_are_matched_in_every_spelling():
-    fails = pd.DataFrame({"cusip": ["1", "1", "2", "3"], "symbol": ["OLD", "BRK.B", "META", "ZZZ"], "date": ["20260101", "20260901", "20260901", "20260901"]})
+    fails = pd.DataFrame({"cusip": ["1", "1", "2", "3"], "symbol": ["BRK.B", "GONE", "META", "ZZZ"], "date": ["20260101", "20260901", "20260901", "20260901"]})
     assert history.symbols_of(fails, ["BRK-B", "META"]) == {"1": "BRK-B", "2": "META"}
 
 
@@ -57,8 +57,18 @@ def test_holdings_become_shares_of_the_company():
     lines = pd.concat([lines, lines[lines["accession"].str.startswith("1")].assign(shares=0.0001, value=0.0001 * 500)])  # a second line of the same investor
     lines.loc[lines["period"].eq(LAST) & lines["shares"].eq(0.0001), "value"] = 0.0001 * 50
     closes = pd.DataFrame({"T": [50.0, 50.0]}, index=quarters)
-    total, holders = source.combine(sent, lines, {"C": "T"}, closes, pd.Series({"T": 1000.0}), {(9, BEFORE): 100.0, (9, LAST): 1000.0}, {"T": 9}, quarters)
+    total, holders = source.combine(sent, lines, {"C": "T"}, closes, pd.Series({"T": 1000.0}), [{("T", BEFORE): 100.0, ("T", LAST): 1000.0}, {}, {}], quarters)
     assert total["institutions"].tolist() == pytest.approx([0.35, 0.30], abs=1e-4) and total["institutionCount"].tolist() == [3, 2]
     named = holders.set_index("holder")
     assert named.index.tolist() == ["Big Fund LLC", "Second Capital", "Third Capital"]  # the third sold out, but was large
     assert named.loc["Big Fund LLC"].tolist()[1:] == pytest.approx([0.10, 0.20], abs=1e-4) and np.isnan(named.at["Third Capital", "2026-09-30"])
+
+
+def test_an_addition_that_repeats_the_report_counts_once():
+    lines = pd.DataFrame({"cik": "1", "period": LAST, "cusip": ["A", "A", "B"], "shares": [100.0, 100.0, 5.0], "added": [False, True, True]})
+    assert history.without_repeats(lines)[["cusip", "added"]].to_numpy().tolist() == [["A", False], ["B", True]]
+
+
+def test_a_wrong_share_count_is_outvoted():
+    assert history.best_count(100, 102, 99) == 100 and history.best_count(200, 101, 99) == 101
+    assert history.best_count(200, np.nan, 99) == 99 and history.best_count(100, np.nan, np.nan) == 100
