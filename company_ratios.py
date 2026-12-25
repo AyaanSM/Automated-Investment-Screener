@@ -15,7 +15,7 @@ from statements import LATEST, QUARTER, YEAR
 # Four groups are the chart's own, so that visitors find the same thing under the same name.
 EARNS, SAFETY = fundamentals.GROUPS["quality"], fundamentals.GROUPS["safety"]
 VALUE, OWNERS = fundamentals.GROUPS["value"], fundamentals.GROUPS["owners"]
-GROWTH, SPEED = "Growth", "How fast money moves"
+GROWTH, MAIN = "Growth", "Main ratios"  # the main ones are the six that Screener.in shows
 SHEET = [  # the balance sheet, which the last twelve months take from the newest quarter
     "assets", "equity", "currentAssets", "currentLiabilities", "cash", "receivables", "inventory", "shortInvestments", "longInvestments", "loans", "payables", "deposits", "debt",
 ]
@@ -91,9 +91,17 @@ def ratio_table(periods, closes=None, sector="", now=None):
         return Row(label or f"{measure.name}{' %' if percent else ''}", values, unit, strong, about=measure.about.rstrip(".") + extra)
 
     rows = [
+        *group(MAIN,
+            Row("Debtor Days", debtors.where(usual), DAYS, about="Days of sales that customers still owe"),
+            Row("Inventory Days", inventory.where(usual), DAYS, about="Days that products wait before they are sold"),
+            Row("Days Payable", payables.where(usual), DAYS, about="Days the company takes to pay suppliers"),
+            Row("Cash Conversion Cycle", cycle.where(usual), DAYS, strong=True, about="Days between paying suppliers and being paid by customers. Below zero, customers pay first"),
+            Row("Working Capital Days", (over(frame["currentAssets"] - frame["currentLiabilities"], sales) * 365).where(usual), DAYS, about="Money tied up in running the business, in days of sales"),
+            known("roce", "ROCE %", strong=True),
+        ),
         *group(EARNS,
             known("grossMargin"), known("operatingMargin", extra=". Unlike OPM %, it counts depreciation as a cost"), known("netMargin"),
-            known("roe", "ROE %", strong=True), known("roce", "ROCE %", strong=True), known("roa"),
+            known("roe", "ROE %", strong=True), known("roa"),
             known("freeCashMargin"), known("cashFromProfit"), known("assetTurnover"),
         ),
         *group(GROWTH,
@@ -106,13 +114,6 @@ def ratio_table(periods, closes=None, sector="", now=None):
         *group(SAFETY,
             known("debtToEquity", strong=True), known("netDebtToEbitda"), known("interestCover", strong=True), known("currentRatio"), known("quickRatio"), known("equityToAssets"),
             Row("Loans to deposits %", over(frame["loans"], frame["deposits"]).where(~usual), PERCENT, about="How much of its customers' deposits a bank has lent out"),
-        ),
-        *group(SPEED,
-            Row("Debtor Days", debtors.where(usual), DAYS, about="Days of sales that customers still owe"),
-            Row("Inventory Days", inventory.where(usual), DAYS, about="Days that products wait before they are sold"),
-            Row("Days Payable", payables.where(usual), DAYS, about="Days the company takes to pay suppliers"),
-            Row("Cash Conversion Cycle", cycle.where(usual), DAYS, strong=True, about="Days between paying suppliers and being paid by customers. Below zero, customers pay first"),
-            Row("Working Capital Days", (over(frame["currentAssets"] - frame["currentLiabilities"], sales) * 365).where(usual), DAYS, about="Money tied up in running the business, in days of sales"),
         ),
         *group(VALUE, known("pe", strong=True), known("ps"), known("pb"), known("evEbitda"), known("pfcf"), known("dividendYield")),
         *group(OWNERS, known("eps", strong=True), known("freeCashPerShare"), known("bookPerShare"), known("dividendPerShare"), known("payout")),

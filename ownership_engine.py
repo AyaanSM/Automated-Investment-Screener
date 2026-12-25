@@ -15,9 +15,9 @@ KEEP_DAYS = 180
 _TRADE = re.compile(r"(Purchase|Sale) at price ([\d.,]+)")
 
 
-def _tidy_name(name):
+def tidy_name(name):
     """SMITH JOHN A as Smith John A. The source lists surnames first."""
-    return " ".join(word.capitalize() if word.isupper() and len(word) > 2 else word for word in str(name).split())
+    return " ".join(word.capitalize() if word.isupper() and len(word) > 2 and "." not in word[:-1] else word for word in str(name).split())
 
 
 def tidy_trades(ticker, raw, today):
@@ -30,7 +30,7 @@ def tidy_trades(ticker, raw, today):
         if not found or pd.isna(date) or date < since or not trade.get("Value", 0) > 0:
             continue
         rows.append({
-            "ticker": ticker, "date": f"{date:%Y-%m-%d}", "insider": _tidy_name(trade["Insider"]),
+            "ticker": ticker, "date": f"{date:%Y-%m-%d}", "insider": tidy_name(trade["Insider"]),
             "position": trade.get("Position") or "", "kind": BUY if found[1] == "Purchase" else SELL,
             "shares": trade.get("Shares"), "price": float(found[2].rstrip(".").replace(",", "")),
             "value": trade["Value"],
