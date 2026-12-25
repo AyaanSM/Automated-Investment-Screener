@@ -90,8 +90,21 @@ def test_trends_in_words():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node isn't installed")
-def test_axis_and_numbers():
-    assert in_browser("return tool.axisTicks(0, 507e9);") == [0, 2e11, 4e11] or in_browser("return tool.axisTicks(0, 507e9).length;") >= 3
-    assert in_browser("return [tool.writeFigure(4.7883e11, 'money'), tool.writeFigure(4e11, 'money', true), tool.writeFigure(-0.0525, 'percent'), tool.writeFigure(100, 'times', true), tool.writeFigure(2.5e9, 'shares', true)];") == \
-        ["$479B", "$400B", "-5.3%", "100", "2.5B"]
-    assert in_browser("return tool.yearBefore([0, 31557600, 63115200], [5, null, 7], 2);") is None
+def test_numbers_and_parts():
+    assert in_browser("return [tool.writeFigure(4.7883e11, 'money'), tool.writeFigure(4e11, 'money', true, '₹'), tool.writeFigure(-0.0525, 'percent'), tool.writeFigure(100, 'times', true), tool.writeFigure(2.5e9, 'shares', true)];") == \
+        ["$479B", "₹400B", "-5.3%", "100", "2.5B"]
+    year = 31557600
+    assert in_browser(f"return tool.spansOf([{year}, {2 * year}, {2.5 * year}], 'yearly', true);") == [[0, year], [year, 2 * year], [2 * year, 2.5 * year]]
+    assert in_browser(f"return tool.spansOf([{year}, {4 * year}], 'yearly')[1][0];") > 2.8 * year  # a missing year doesn't make the next one wider
+    measures = "{ a: { unit: 'money' }, b: { unit: 'percent' }, c: { unit: 'money' } }"
+    assert in_browser(f"return tool.partsOf(['a', 'b', 'c'], {measures}).map(part => part.keys.join());") == ["a,c", "b"]
+    ratios = "{ pe: { unit: 'times' }, ps: { unit: 'times' }, peg: { unit: 'times' } }"
+    assert in_browser(f"return tool.partsOf(['pe', 'ps', 'peg'], {ratios}, {{ pe: 30, ps: 7, peg: 2.5 }}).map(part => part.keys.join());") == ["pe", "ps,peg"]
+    # A year ended in June stands beside one ended in September, and the newer 12 months win the last place
+    own = "[{ from: 0, to: 100 }, { from: 100, to: 200 }]"
+    points = "[{ value: 1, from: -25, to: 75 }, { value: 2, from: 75, to: 175 }, { value: 3, from: 175, to: 200, partial: true }]"
+    assert in_browser(f"return tool.alongside({points}, {own}).map(({{ value, from, to }}) => [value, from, to]);") == [[1, 0, 100], [3, 100, 200]]
+    # A figure the company no longer reports isn't called today's
+    year = 31_557_600
+    told = in_browser(f"return tool.trendOf([40, 41, 42, 43, 44, 45].map(n => n * {year}), [5, 6, 7, null, null, null], 'times');")
+    assert told["few"] == "In 2012" and told["sentence"].startswith("7.00 in 2012, up from 5.00")
