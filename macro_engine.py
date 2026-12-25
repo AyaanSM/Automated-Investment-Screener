@@ -75,7 +75,7 @@ GAPS = {
     "10y3m": Gap("10 years minus 3 months", "The one the New York Fed uses to estimate the chance of a recession", "y10", "m3"),
     "30y5y": Gap("30 years minus 5 years", "What lenders ask for waiting very long", "y30", "y5"),
     "inflation10": Gap("Expected inflation", "What lenders expect a year over the next 10 years: a normal 10-year loan minus one that also pays for inflation", "y10", "r10"),
-    "company10": Gap("Companies minus government", "The extra that companies rated A or better pay for 10 years. It jumps when lenders get nervous", "c10", "y10"),
+    "company10": Gap("Extra for companies", "The extra that companies rated A or better pay for 10 years. It jumps when lenders get nervous", "c10", "y10"),
 }
 
 

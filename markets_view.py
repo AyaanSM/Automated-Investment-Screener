@@ -115,7 +115,7 @@ def draw_groups(table):
 
 
 def price_list(prices, names, label):
-    prices = prices.dropna(axis=1, how="all").ffill()
+    prices = prices.dropna(axis=1, thresh=min(signals.MONTH, len(prices))).ffill()  # a market with a few days has no past to show
     last = prices.iloc[-1]
 
     def change(days):

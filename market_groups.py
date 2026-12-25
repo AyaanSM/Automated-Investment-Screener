@@ -108,8 +108,7 @@ MORE = {
         ("^TWII", "Taiwan", "TAIEX", "tw"), ("^AXJO", "Australia", "S&P/ASX 200", "au"), ("^NZ50", "New Zealand", "S&P/NZX 50", "nz"),
         ("^STI", "Singapore", "Straits Times", "sg"), ("^JKSE", "Indonesia", "IDX Composite", "id"), ("^KLSE", "Malaysia", "KLCI", "my"), kind="number")),
     "wi_africa": Group("Middle East and Africa", "", _countries(
-        ("^TA125.TA", "Israel", "TA-125", "il"), ("^TASI.SR", "Saudi Arabia", "Tadawul", "sa"), ("^J203.JO", "South Africa", "JSE All Share", "za"),
-        ("^CASE30", "Egypt", "EGX 30", "eg"), kind="number")),
+        ("^TA125.TA", "Israel", "TA-125", "il"), ("^J203.JO", "South Africa", "JSE All Share", "za"), kind="number")),
     "ct_americas": Group("Americas", "", _countries(
         ("SPY", "United States", "", "us"), ("EWC", "Canada", "", "ca"), ("EWZ", "Brazil", "", "br"), ("EWW", "Mexico", "", "mx"), ("ARGT", "Argentina", "", "ar"),
         ("ECH", "Chile", "", "cl"), ("EPU", "Peru", "", "pe")), True),
@@ -143,7 +142,7 @@ MORE = {
     "cm_farm": Group("Farming", "", (
         Market("ZC=F", "Corn", "One bushel", "grass", "cents"), Market("ZW=F", "Wheat", "One bushel", "bakery_dining", "cents"),
         Market("ZS=F", "Soybeans", "One bushel", "eco", "cents"), Market("KC=F", "Coffee", "One pound", "coffee", "cents"),
-        Market("SB=F", "Sugar", "One pound", "icecream", "cents"), Market("CC=F", "Cocoa", "One ton", "cookie"),
+        Market("SB=F", "Sugar", "One pound", "icecream", "cents"),
         Market("CT=F", "Cotton", "One pound", "checkroom", "cents"), Market("OJ=F", "Orange juice", "One pound", "nutrition", "cents"),
         Market("LE=F", "Cattle", "One pound", "lunch_dining", "cents"), Market("HE=F", "Hogs", "One pound", "savings", "cents"))),
     "cb_grade": Group("By how safe", "", (

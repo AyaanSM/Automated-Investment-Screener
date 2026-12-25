@@ -33,7 +33,7 @@ SECTIONS = {
         "wi_americas": Tab("Americas", ("wi_americas",), ("^GSPC", "^GSPTSE", "^BVSP", "^MXX")),
         "wi_europe": Tab("Europe", ("wi_europe",), ("^STOXX50E", "^FTSE", "^GDAXI", "^FCHI")),
         "wi_asia": Tab("Asia and Pacific", ("wi_asia",), ("^N225", "^NSEI", "000001.SS", "^HSI")),
-        "wi_africa": Tab("Middle East and Africa", ("wi_africa",), ("^TA125.TA", "^TASI.SR", "^J203.JO", "^CASE30")),
+        "wi_africa": Tab("Middle East and Africa", ("wi_africa",), ("^TA125.TA", "^J203.JO")),
     }, "Indexes leave out dividends, except Germany's DAX, Brazil's Ibovespa and New Zealand's NZX 50."),
     "countries": Section("Countries", "What an American earned by owning each country's stocks, in dollars.", {
         "ct_americas": Tab("Americas", ("ct_americas",), ("SPY", "EWC", "EWZ", "EWW")),
@@ -60,7 +60,7 @@ SECTIONS = {
     "commodities": Section("Commodities", "What raw materials cost, from oil to coffee.", {
         "cm_energy": Tab("Energy", ("cm_energy",), ("CL=F", "BZ=F", "NG=F", "RB=F")),
         "cm_metals": Tab("Metals", ("cm_metals",), ("GC=F", "SI=F", "PL=F", "HG=F")),
-        "cm_farm": Tab("Farming", ("cm_farm",), ("ZC=F", "ZW=F", "KC=F", "CC=F")),
+        "cm_farm": Tab("Farming", ("cm_farm",), ("ZC=F", "ZW=F", "KC=F", "SB=F")),
     }, "Prices of the nearest futures contract. Moving to the next contract can cause a jump that nobody earned or lost."),
 }
 
