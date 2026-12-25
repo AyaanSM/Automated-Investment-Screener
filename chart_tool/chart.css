@@ -30,6 +30,7 @@
 .rail hr {height: 1px; margin: .35rem .2rem;}
 .stage {position: relative; flex: 1; min-width: 0;}
 .canvas {width: 100%; height: calc(var(--height, 600px) + var(--extra, 0px));}
+.canvas, .canvas * {touch-action: pan-y !important; overscroll-behavior: auto !important;} /* the library sets its own on its parts */
 .full .canvas {height: 100%;}
 .wait {position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-weight: 600; background: color-mix(in srgb, var(--surface) 75%, transparent);}
 .waiting .wait {display: flex;}
@@ -73,6 +74,41 @@
 .width i {width: 1.1rem; background: currentColor; border-radius: 2px;}
 .note {position: absolute; z-index: 4; width: 250px;}
 
+/* The Fundamental side */
+.modes {display: inline-flex; box-sizing: border-box; padding: 3px; gap: 2px; border-radius: 10px; background: var(--panel);}
+.tool .modes button {height: 1.95rem; padding: 0 .8rem; border-radius: 8px;}
+.tool .modes button.on {background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .16);}
+.figures {display: none;}
+.company .figures {display: block; padding-top: .8rem;}
+.company :is(.middle, .footer, .tools), .company > .keys, .company .bar > .group:not(.end) > :not(.compare), .company .bar > .group:not(.end):not(:has(.compare)), .company .group.end > :nth-child(-n + 2) {display: none;}
+.figures .tabs {border: 0; padding: 0; margin: 0 0 .7rem;}
+.cards {position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(8.6rem, 1fr); gap: .5rem; overflow-x: auto; scrollbar-width: thin; padding: 1px 1px .3rem;}
+.tool .card {display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: .1rem; height: auto; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 12px; text-align: left; font-weight: 500;}
+.tool .card.on {border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink); font-weight: 500;}
+.card span {color: var(--muted); font-size: .88rem;}
+.card b {font-size: 1.15rem; font-weight: 700;}
+.card svg {width: 100%; height: 34px; margin: .25rem 0 .15rem;}
+.card small {color: var(--muted); font-size: .84rem;}
+.head {display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .4rem 1rem; margin-top: .9rem;}
+.head h3 {margin: 0; font-size: 1.15rem; font-weight: 700;}
+.choices {display: flex; align-items: center; gap: .6rem;}
+.tool .toggle {border: 1px solid var(--edge); padding: 0 .8rem;}
+.tool .toggle.on {border-color: var(--accent);}
+.readout {display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; min-height: 1.7rem;}
+.readout b {font-size: 1.3rem;}
+.readout span {color: var(--muted);}
+.keys {display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .9rem; margin: .3rem 0;}
+.keys span {display: inline-flex; align-items: center; gap: .4rem;}
+.keys i {width: 1rem; height: .25rem; border-radius: 2px; background: var(--swatch);}
+.keys b {font-weight: 600;}
+.keys .dashed i {height: 0; border-top: 2px dashed var(--muted); background: none; border-radius: 0;}
+.plot svg {display: block; touch-action: pan-y;}
+.plot svg:focus {outline: none;}
+.plot svg:focus-visible {outline: 2px solid var(--accent); outline-offset: 2px;}
+.figures p {margin: .5rem 0 0; line-height: 1.5;}
+.figures .source {color: var(--muted); font-size: .88rem; margin-top: .2rem;}
+.full .figures {overflow-y: auto; padding: .8rem;}
+
 /* A phone: the title, the ranges and one button for the rest. Buttons are big enough for a finger. */
 .narrow .bar {gap: .3rem; padding-bottom: .4rem;}
 .tool.narrow :is(.bar, .rail, .footer, .menu, .style-bar) button:not(.swatch, .width, .choice) {min-width: 2.6rem; height: 2.6rem;}
@@ -92,6 +128,24 @@
 .flat .middle {flex-direction: column;}
 .flat .rail {flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: .35rem 0; border-right: 0; border-bottom: 1px solid var(--line);}
 .flat .rail hr {width: 1px; height: auto; margin: .3rem .2rem;}
-.narrow .canvas {height: calc(min(var(--height, 420px), 420px, 62vh) + var(--extra, 0px));}
+.narrow .canvas {height: calc(min(var(--height, 600px) * .62, 62vh) + var(--extra, 0px));}
 .flat.full .stage {flex: 1; min-height: 0;}
 .narrow.full .canvas {height: 100%;}
+.narrow .modes {order: 1; flex: 1 0 100%;}
+.tool.narrow .modes button {flex: 1; height: 2.4rem;}
+.narrow .bar > .group {order: 2;}
+.company.narrow .bar > .group {display: flex; order: 0;}
+.company.narrow .group.end {margin-left: 0;}
+.company.narrow .bar > .group:not(.end):not(:has(.compare)) {display: none;}
+.narrow .cards {scrollbar-width: none; grid-auto-columns: 7.6rem;}
+.tool.narrow .card {padding: .5rem .55rem;}
+.narrow .card span {font-size: .84rem;}
+.narrow .card svg {height: 22px;}
+.narrow .now {position: relative; width: 100%;}
+.narrow .head {margin-top: .5rem;}
+.narrow .readout {min-height: 4.4rem; align-content: flex-start;}
+.narrow .readout b {flex: 1 0 100%;}
+.narrow .figures .tabs {margin-bottom: .5rem;}
+.narrow .head .choices {width: 100%;}
+.narrow .choices .modes {flex: 1 1 auto; order: 0;}
+.tool.narrow .toggle {height: 2.6rem;}

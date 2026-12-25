@@ -20,6 +20,7 @@ import stock_view
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
+STATEMENTS_FILE = DATA_DIR / "statements.parquet"
 BENCHMARK = "SPY"
 INSIDER_DAYS = 90
 SOURCES = {
@@ -168,8 +169,23 @@ def _bars(ticker, path):
 
 def load_bars(ticker, within_day=False):
     """Every daily bar on file for one symbol, or 60 days of 15-minute ones. Empty if there are none."""
-    path = _bars_file(price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE)
+    local = price_bars.LOCAL_INTRADAY if within_day else price_bars.LOCAL_FILE
+    path = _bars_file(local)
+    if path and not Path(path).exists():  # another copy of the app, or the system, has cleaned up the download
+        _downloaded_bars.clear()
+        _bars_file.clear()
+        path = _bars_file(local)
     return _bars(ticker, str(path)) if path else pd.DataFrame()
+
+
+@st.cache_data(show_spinner=False, max_entries=300)
+def _periods(ticker, modified):
+    return pd.read_parquet(STATEMENTS_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
+
+
+def load_periods(ticker):
+    """One company's filed statements, a row per year and quarter. Empty for a fund, an index and about 20 stocks."""
+    return _periods(ticker, STATEMENTS_FILE.stat().st_mtime_ns) if STATEMENTS_FILE.exists() else pd.DataFrame()
 
 
 def _row_of(name, ticker):

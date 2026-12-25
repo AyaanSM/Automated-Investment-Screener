@@ -9,6 +9,7 @@ import tool_data as data
 
 START = "AAPL"
 TOOL = "chart_tool"
+BIGGEST = 15  # companies offered before the visitor searches
 
 
 def facts_line(facts, name, sign="\\$"):
@@ -54,13 +55,16 @@ def draw_charts(colors):
             data.missing("fetch_bars.py")
         return
     with blocks.block("chart"):
-        # One line of text above the chart, so that the chart itself fills the screen
         st.html('<h1 class="page-title">Charts</h1>')
+        largest = data.scan_table()["marketCap"].nlargest(BIGGEST).index
+        choices = {"Big companies": {symbol: names[symbol] for symbol in largest}, **site_chart.market_choices()}
+        site_chart.stock(ticker, colors, TOOL, change=_change_stock, choices=choices, search=True)
+        # Below the chart, so that the chart is the first thing on a phone
         st.markdown(facts_line(charts.describe(daily["close"]), names[ticker], "" if ticker in site_chart.NOT_DOLLARS else "\\$"))
-        site_chart.stock(ticker, colors, TOOL, change=_change_stock)
     with blocks.block("about", "Good to know"):
         st.markdown(
             "- **Move around:** drag the chart sideways and scroll to zoom. Drag the price scale to stretch it, and double-click it to reset.\n"
+            "- **Technical or Fundamental:** the first shows the price with indicators and drawing tools. The second shows sales, profit, P/E and the rest of the business over time.\n"
             "- **Draw:** pick a drawing tool beside the chart, then click on the chart. Click a drawing to change its color or remove it.\n"
             "- **What is kept:** your drawings, indicators and settings stay in this browser.\n"
             "- **How fresh:** day, week and month bars go back as far as the free data does, 20 years or more for most companies, and add today's price while the market is open, with a delay. "

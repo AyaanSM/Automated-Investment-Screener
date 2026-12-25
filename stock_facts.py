@@ -13,7 +13,8 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-RETURNS = {"1M": ("price1m", "return1m"), "3M": ("price3m", "return3m"), "YTD": ("priceYtd", "returnYtd"), "1Y": ("price1y", "return1y")}
+RETURNS = {"1M": "1m", "3M": "3m", "6M": "6m", "YTD": "Ytd", "1Y": "1y", "3Y": "3y", "5Y": "5y", "10Y": "10y"}  # from three years on, per year
+NEAR = pd.Timedelta(days=20)  # a month-end further than this from the wanted day doesn't stand in for it
 FAR_OFF = 0.25  # of the market value
 OTHER_SALES = 1.3
 
@@ -94,9 +95,34 @@ def capital(row):
     }
 
 
-def returns(row, price_only):
-    """{period: (price alone, with dividends)}"""
-    return {name: (number(price_only, own), number(row, total)) for name, (own, total) in RETURNS.items()}
+def yearly_price_change(closes, price, years, today):
+    """The change in price per year, from month-end closes without dividends."""
+    closes, target = closes.dropna(), today - pd.DateOffset(years=years)
+    if not len(closes) or not price > 0:
+        return np.nan
+    at = int(np.abs(closes.index - target).argmin())
+    start = closes.index[at]
+    return (price / closes.iloc[at]) ** (365.25 / (today - start).days) - 1 if abs(start - target) <= NEAR else np.nan
+
+
+def returns(row, price_only, closes, market, today):
+    """{period: (price alone, with dividends, the S&P 500 with dividends)}. market maps a period's key to its return."""
+    out = {}
+    for name, key in RETURNS.items():
+        own = yearly_price_change(closes, number(row, "price"), int(key[:-1]), today) if name in ("3Y", "5Y", "10Y") else number(price_only, f"price{key}")
+        out[name] = own, number(row, f"return{key}"), market.get(key.lower(), np.nan)
+    return out
+
+
+def calendar_years(monthly, ticker, market):
+    """Returns with dividends for each full calendar year, for a stock and the market, from month-end closes."""
+    if ticker not in monthly or market not in monthly:
+        return pd.DataFrame(columns=["stock", "market"])
+    ends = monthly.loc[monthly.index.month == 12, [ticker, market]]
+    changes = ends.pct_change(fill_method=None).iloc[1:]
+    changes.index = changes.index.year
+    changes.columns = ["stock", "market"]
+    return changes[changes["stock"].notna()]
 
 
 def fiscal_year(end):

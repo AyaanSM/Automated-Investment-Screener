@@ -88,7 +88,7 @@ def price_only(closes):
     With the same dates as the saved prices, the gap to the returns in against_market is what dividends added.
     """
     out, closes = pd.DataFrame(index=closes.columns), closes.ffill(limit=5)
-    for key in ("1m", "3m", "ytd", "1y"):
+    for key in ("1m", "3m", "6m", "ytd", "1y"):
         row = _start_row(closes.index, PERIODS[key])
         returns = closes.iloc[-1] / closes.iloc[row] - 1 if row is not None else np.nan
         out[f"price{PERIODS[key].column[6:]}"] = returns
