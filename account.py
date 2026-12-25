@@ -7,6 +7,8 @@ sees a password. Everything here depends on the app's secret settings, which doc
 - [auth.email], [auth.google] and [auth.apple] each add one button.
 - lock_pages = true in [accounts] asks for an account on every page that isn't in settings.OPEN_PAGES. It does nothing
   while sign-in isn't set up, so a mistake there can't shut everyone out.
+- delete_client_id and delete_client_secret in [accounts] belong to a second Auth0 application, which can delete accounts
+  and do nothing else. Without them the Account page asks people to write to the contact address instead.
 
 An account holds a name and an email address. The portfolio and the watchlist stay in the visitor's browser.
 """
@@ -20,6 +22,8 @@ import streamlit as st
 import account_service
 import blocks
 import browser_store
+import countries
+import country_choice
 import landing_view
 import tool_data
 from settings import BRAND, OPEN_PAGES
@@ -140,8 +144,8 @@ def _about(name):
 def draw_invitation(name, params):
     """What a visitor without an account sees in place of a page. params are the page's own, to come back to."""
     stock = params.get("stock") if name == "Stock" else None
-    label = stock or {"Stock": "stock pages"}.get(name) or LABELS.get(name, name)
-    about = "Its price, financials, ratios, news and red flags, on one page" if name == "Stock" else _about("Screener" if name == "Old screener" else name)
+    label = countries.short(stock) if stock else {"Stock": "stock pages"}.get(name) or LABELS.get(name, name)
+    about = "Its price, financials, ratios and news, on one page" if name == "Stock" else _about("Screener" if name == "Old screener" else name)
     with blocks.block("invitation"):
         left, right = st.columns([1.15, 1], gap="large")
         with left:
@@ -152,7 +156,7 @@ def draw_invitation(name, params):
                 '<h2 class="block-title">Open to everyone</h2>'
                 '<p class="block-note">All market information is free to read without an account.</p>'
             )
-            for page in ("Market", "Results and filings", "New listings", "Owners"):
+            for page in filter(country_choice.has, ("Market", "Results and filings", "New listings", "Owners", "How it works")):
                 tool_data.link_to(page, LABELS.get(page, page), ":material/arrow_forward:")
     browser_store.write(RETURN_TO, {"page": name, "params": params, "at": int(time.time())})
     browser_store.read(RETURN_TO)  # this is what sends it
@@ -173,22 +177,31 @@ def go_back_after_sign_in(pages, page):
     if not signed_in():
         return
     saved = browser_store.read(RETURN_TO)
-    if st.session_state.get("went_back") or not browser_store.is_ready(RETURN_TO):
-        return
-    st.session_state["went_back"] = True
-    target = return_target(saved, pages, int(time.time()))
-    if saved:
-        browser_store.write(RETURN_TO, None)
+    if "going_back" not in st.session_state:
+        if not browser_store.is_ready(RETURN_TO):
+            return
+        st.session_state["going_back"] = return_target(saved, pages, int(time.time())) if page is pages["Home"] else None
+        if saved:
+            browser_store.write(RETURN_TO, None)
+    target = st.session_state["going_back"]
+    # Another part of Home can answer at the same moment and restart it, which drops the change of page. So the target
+    # is forgotten only once the visitor has left Home, and until then every run tries again.
     if target and page is pages["Home"]:
         st.switch_page(pages[target[0]], query_params=target[1])
+    st.session_state["going_back"] = None
 
 
 # ---------------------------------------------------------------- the Account page
 
+def _delete_keys():
+    keys = _settings("accounts")
+    return keys.get("delete_client_id"), keys.get("delete_client_secret")
+
+
 def _delete():
-    way = _settings("auth")[ways()[0]]
+    address = _settings("auth")[ways()[0]]["server_metadata_url"]
     try:
-        account_service.delete_account(way["server_metadata_url"], way["client_id"], way["client_secret"], st.user.get("sub"))
+        account_service.delete_account(address, *_delete_keys(), st.user.get("sub"))
     except (account_service.DeleteFailed, ValueError) as error:
         logging.getLogger(__name__).error("An account could not be deleted: %s", error)
         write = f"Write to {contact()} and we'll delete it for you." if contact() else "Please try again in a few minutes."
@@ -199,6 +212,9 @@ def _delete():
 
 def _draw_delete():
     with blocks.block("delete", "Delete your account", f"This removes your name and email address from {BRAND} for good. It can't be undone."):
+        if not all(_delete_keys()):
+            st.markdown(f"Write to {contact()} from your email address, and we'll delete it." if contact() else "This isn't ready yet. Please come back soon.")
+            return
         sure = st.checkbox("I want to delete my account", key="delete_sure")
         if st.button("Delete my account", key="delete_account", disabled=not sure):
             _delete()
@@ -213,7 +229,8 @@ def _draw_browser_data():
         sure = st.checkbox("I want to remove all of it from this browser", key="browser_sure")
         if st.button("Remove it", key="browser_remove", disabled=not sure):
             browser_store.forget_all()
-            st.session_state.pop("portfolio_lots", None)
+            for key in [key for key in st.session_state if str(key).startswith("portfolio_lots")]:  # one for each country
+                del st.session_state[key]
             st.success("Removed. This browser no longer keeps anything you entered.")
 
 
