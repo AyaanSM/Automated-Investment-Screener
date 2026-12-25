@@ -1,7 +1,7 @@
 """The site's one chart, as a Streamlit component. Pages don't call this file: they use site_chart.py.
 
     chart_tool.draw(symbol, daily, intraday, others, names, funds, colors, dark, options, on_symbol, on_compare, key)
-    chart_tool.send_quote(symbol, bar, text, key)
+    chart_tool.send_quote(symbol, bar, others, text, key)
 
 The files in chart_tool/ hold the chart itself. klinecharts.min.js is KLineChart 10.1.1 (klinecharts.com), unchanged,
 under the Apache License 2.0, which allows use in a paid product as long as its license travels with it. See
@@ -100,6 +100,6 @@ def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, o
     _chart(key=key, data=data, on_symbol_change=on_symbol, on_compare_change=on_compare)
 
 
-def send_quote(symbol, bar, text, key):
-    """Today's unfinished bar for the chart on the page. bar may be None."""
-    _quote(key=key, data={"symbol": symbol, "bar": bar, "text": text})
+def send_quote(symbol, bar, others, text, key):
+    """Today's unfinished bar for the chart on the page, or None, and the {time, close} of each compared symbol that has one."""
+    _quote(key=key, data={"symbol": symbol, "bar": bar, "others": others, "text": text})

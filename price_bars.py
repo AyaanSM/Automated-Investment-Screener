@@ -4,8 +4,8 @@ There are two files: daily bars as far back as Yahoo has them (Coca-Cola from 19
 
 GitHub collects new bars after every close (see .github/workflows/price-bars.yml) and attaches the files to
 the "market-data" release, replacing the last ones, so that 80 MB of new files a day don't fill the repository's
-history. The copy in data/ has only two years of daily bars. It is a starting point, for when GitHub can't be
-reached and for your own computer, where fetch_bars.py replaces it with the full files.
+history. data/price_start.parquet is a small copy with two years of daily bars, for when GitHub can't be reached.
+On your own computer, fetch_bars.py writes the full files to data/, which git leaves out.
 
 Prices are stored as whole numbers, as the distance from the close, which makes the file a third of the size. A unit is a
 hundredth of a cent, because a share that has split many times is worth cents in its early years. Prices from $5 up are
@@ -23,6 +23,7 @@ import pandas as pd
 import pyarrow.parquet as parquet
 
 LOCAL_FILE = Path(__file__).resolve().parent / "data" / "price_history.parquet"
+STARTER = LOCAL_FILE.with_name("price_start.parquet")
 LOCAL_INTRADAY = LOCAL_FILE.with_name("intraday_bars.parquet")
 RELEASE = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/"
 NEW_YORK = "America/New_York"
@@ -110,8 +111,8 @@ def last_day(path):
     return pd.Timestamp(max(about.row_group(n).column(column).statistics.max for n in range(about.num_row_groups)))
 
 
-def newest(local, downloaded):
-    """The file with the latest bars, or None if there is no file at all. downloaded is None if that failed."""
-    files = [path for path in (downloaded, local if local.exists() else None) if path]
+def newest(*paths):
+    """The file with the latest bars, or None if none of them exists. A path may be None."""
+    files = [path for path in paths if path and path.exists()]
     # With the same last day, the larger file is the one that goes back further
     return max(files, key=lambda path: (last_day(path), path.stat().st_size), default=None)
