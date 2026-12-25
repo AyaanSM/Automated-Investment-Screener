@@ -1,6 +1,7 @@
 """Checks the key numbers, descriptions and headlines on a stock's page. No network needed."""
 
 import io
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import company_news as news
+import company_panels as panels
 import company_text
 import fetch_about
 import fetch_estimates
@@ -121,6 +123,28 @@ def test_deepest_fall():
     assert fall == pytest.approx(-0.3) and (high, low) == (ends[3], ends[4])
     assert facts.deepest_fall(pd.Series([1.0, 2, 3], index=ends[:3])) is None
     assert facts.deepest_fall(pd.Series([np.nan], index=ends[:1])) is None
+
+
+def rows_of(table):
+    return [re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row) for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table)]
+
+
+def test_the_table_of_estimates():
+    row = expected(lastSales=80e9, thisSales=100e9, nextSales=120e9, thisSalesLow=90e9, thisSalesHigh=110e9)
+    _, head, last, this, _ = rows_of(panels._estimate_table(facts.estimates(row), []))
+    assert [re.sub("<.*>", "", name) for name in head] == ["Period", "Average", "Change", "Lowest", "Highest", "Average", "Change"]
+    assert last[1:] == ["80.00", "", "", "", "4.00", ""]
+    assert this[1:] == ["100.00", "+25.0%", "90.00", "110.00", "5.00", "+25.0%"]
+    nothing = expected(lastSales=0.0, thisSales=0.0, nextSales=0.0)
+    assert "Sales" not in panels._estimate_table(facts.estimates(nothing), [])
+
+
+def test_price_targets_and_ratings():
+    row = expected(targetLow=40.0, targetMean=60.0, targetHigh=75.0, targetAnalysts=12, buys=3, sells=1)
+    lines = rows_of(panels._targets(stock(), row))
+    assert lines[2:6] == [["Highest", "$75.00", "+50.0%"], ["Average", "$60.00", "+20.0%"], ["Lowest", "$40.00", "-20.0%"], ["Price today", "$50.00", ""]]
+    assert lines[8:] == [["Buy", "3", "75%"], ["Hold", "0", "0%"], ["Sell", "1", "25%"]]
+    assert panels._targets(stock(), expected()) == ""
 
 
 def test_reading_estimates():
