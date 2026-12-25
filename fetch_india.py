@@ -34,6 +34,7 @@ import yahoo_statements
 
 INDIA = countries.INDIA
 MOST_APART = 5  # Yahoo's yearly sales against the last reported year's. Beyond this, it has mixed up thousands or units
+WRONG_DAY = 1.8  # a close this many times the usual one of its week, or that small a part of it, is a mistake
 EPS_APART = 2.5  # the same for profit per share, where a different way of counting can explain a smaller gap
 RUPEES_FROM = 10  # a statement this many times the sales in dollars is in rupees, which are about ninety to the dollar
 FOLDER = source.DATA_DIR / INDIA.folder
@@ -302,6 +303,17 @@ def save_estimates():
     return None
 
 
+def drop_wrong_days(bars):
+    """Leaves out days on which Yahoo's price is a multiple or a fraction of the price just before and after.
+
+    Its older Indian prices have days that miss an adjustment for a split, such as December 19 and 20, 2019 for the Nifty 50 fund.
+    A real jump or crash stays, because the days after it are at the new price.
+    """
+    bars = bars.sort_values(["ticker", "date"], ignore_index=True)
+    usual = bars.groupby("ticker")["close"].transform(lambda closes: closes.rolling(7, center=True, min_periods=4).median())
+    return bars[(bars["close"] / usual).between(1 / WRONG_DAY, WRONG_DAY)]
+
+
 def save_bars():
     wanted = [*tickers(), *indian_markets.NAMES]
     daily = fetch_bars.fetch_all(wanted, fetch_bars.DAILY)
@@ -310,6 +322,7 @@ def save_bars():
         return "too few price bars"
     daily["date"] = pd.to_datetime(daily["date"]).dt.tz_localize(None)
     daily = source.drop_unfinished_day(daily.set_index("date").sort_index(), INDIA).reset_index()
+    daily = drop_wrong_days(daily)
     fetch_bars.save(daily, FOLDER / price_bars.LOCAL_FILE.name)
     intraday["date"] = pd.to_datetime(intraday["date"], utc=True)
     fetch_bars.save(intraday, FOLDER / price_bars.LOCAL_INTRADAY.name)

@@ -2,7 +2,8 @@
 
 resolve() runs once at the start of every page, and everything else asks current(). A link decides first: a stock in the
 address belongs to one country, and ?country=in names one. Otherwise it is the last pick, which stays in the visitor's
-browser for the next visit.
+browser for the next visit. It is kept in a cookie, because that is known before the page is drawn. What browser_store.py
+keeps arrives later, and the page would first be drawn for the wrong country.
 
 A country is offered only when its data is there. India's is left out of the public repository until there is permission to
 show it, so the published site has no choice to make and looks as it did before.
@@ -12,11 +13,11 @@ from pathlib import Path
 
 import streamlit as st
 
-import browser_store
 import countries
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-PARAM, KEY, PICKER, SAVED = "country", "country", "country_picker", "country"
+PARAM, KEY, PICKER, COOKIE = "country", "country", "country_picker", "offherd_country"
+YEAR = 365 * 24 * 3600  # seconds
 
 
 # Pages about something that only the USA's data has: filings, named owners, tested strategies, US funds and listings.
@@ -49,14 +50,12 @@ def resolve():
     if len(offered) == 1:
         st.session_state[KEY] = countries.US.code
         return
-    saved = browser_store.read(SAVED)
     asked = _from_address()
-    if asked is None and KEY not in st.session_state and saved is not None:
-        asked = countries.named(saved)
+    if asked is None and KEY not in st.session_state:
+        asked = countries.named(st.context.cookies.get(COOKIE))
     if asked in offered:
         st.session_state[KEY] = asked.code
-    elif browser_store.is_ready(SAVED):  # until the browser has answered, nothing is decided for good
-        st.session_state.setdefault(KEY, countries.US.code)
+    st.session_state.setdefault(KEY, countries.US.code)
 
 
 def stored(name):
@@ -67,13 +66,23 @@ def stored(name):
 
 def pick(code):
     st.session_state[KEY] = code
-    st.session_state["country_changed"] = True
-    browser_store.write(SAVED, code)
+    st.session_state["country_picked"] = code
+    # What the address names, such as a stock, belongs to the other country, and it would win over the pick
+    st.query_params.clear()
+    for name in ("last_stock", "chart_stock", "chart_address"):
+        st.session_state.pop(name, None)
 
 
-def just_changed():
-    """True once after a pick, so that the app can leave a page that belongs to the other country."""
-    return st.session_state.pop("country_changed", False)
+def just_picked():
+    return "country_picked" in st.session_state
+
+
+def remember():
+    """Tells the browser about a new pick, at the end of the page, so that a change of page can't get in between."""
+    code = st.session_state.pop("country_picked", None)
+    if code not in countries.COUNTRIES:
+        return
+    st.html(f'<script>document.cookie = "{COOKIE}={code}; path=/; max-age={YEAR}; samesite=lax"</script>', unsafe_allow_javascript=True)
 
 
 def draw():

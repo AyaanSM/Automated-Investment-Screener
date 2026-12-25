@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -17,20 +18,21 @@ from countries import INDIA, US
 @pytest.fixture
 def visit(monkeypatch, tmp_path):
     """A visit with an address and what the browser remembers, on a site with or without India's data."""
-    state, params, saved = {}, {}, {"value": None, "ready": True}
+    state, params, cookies = {}, {}, {}
     monkeypatch.setattr(choice.st, "session_state", state)
     monkeypatch.setattr(choice.st, "query_params", params)
-    monkeypatch.setattr(choice.browser_store, "read", lambda name, default=None: saved["value"])
-    monkeypatch.setattr(choice.browser_store, "is_ready", lambda name: saved["ready"])
+    monkeypatch.setattr(choice.st, "context", SimpleNamespace(cookies=cookies))
     monkeypatch.setattr(choice, "DATA_DIR", tmp_path)
 
-    def start(india=True, remembered=None, ready=True, **address):
+    def start(india=True, remembered=None, **address):
         if india:
             (tmp_path / "in").mkdir(exist_ok=True)
             (tmp_path / "in" / "stock_data.csv").write_text("ticker\n")
         params.clear()
         params.update(address)
-        saved.update(value=remembered, ready=ready)
+        cookies.clear()
+        if remembered:
+            cookies[choice.COOKIE] = remembered
         choice.resolve()
         return choice.current()
 
@@ -50,9 +52,17 @@ def test_a_link_wins_over_the_last_pick(visit):
     assert visit(stock="TITAN.NS") is INDIA
 
 
-def test_a_slow_browser_still_gets_its_last_pick(visit):
-    assert visit(ready=False) is US
-    assert visit(remembered="in") is INDIA
+def test_a_pick_wins_over_the_address_of_the_page(visit):
+    visit(country="us", stock="NKE")
+    choice.st.session_state["last_stock"] = "NKE"
+    choice.pick("in")
+    assert not choice.st.query_params and "last_stock" not in choice.st.session_state
+    choice.resolve()
+    assert choice.current() is INDIA
+
+
+def test_a_changed_cookie_does_no_harm(visit):
+    assert visit(remembered="<script>") is US
 
 
 def test_each_country_has_its_own_files():

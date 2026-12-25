@@ -138,3 +138,9 @@ def test_figures_for_each_share_after_a_split():
     close = row | {"trailingEps": 60.0}
     assert fetch_india.mend_per_share(close, periods) == close  # another way of counting, not a mistake
     assert fetch_india.mend_per_share(row, periods.iloc[:0]) == row
+
+
+def test_days_with_a_wrong_price_are_left_out():
+    closes = [100, 101, 102, 10.2, 10.3, 103, 104, 105, 104, 105, 106, 40, 41, 40, 39, 42]  # two wrong days, then a real crash
+    bars = pd.DataFrame({"ticker": "A.NS", "date": pd.date_range("2026-01-01", periods=len(closes)), "close": closes})
+    assert fetch_india.drop_wrong_days(bars)["close"].tolist() == [close for close in closes if close not in (10.2, 10.3)]

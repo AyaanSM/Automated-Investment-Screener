@@ -351,9 +351,12 @@ tool_data.keep_pages(PAGES)
 send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
 account.go_back_after_sign_in(PAGES, page)
+if country_choice.just_picked() and page is PAGES["Stock"]:  # the stock belongs to the other country
+    st.switch_page(PAGES["Screener"])
 go_to_stock(page)
 draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page is PAGES[OLD_SCREENER] else page)
 if page is not PAGES["Strategies"]:
     st.session_state.pop("view_first", None)  # so that the next link there decides again
 draw_page(page)
+country_choice.remember()
 keep_choices()

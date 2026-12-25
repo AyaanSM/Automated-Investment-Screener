@@ -8,6 +8,7 @@ import streamlit as st
 
 import account
 import blocks
+import country_choice
 import tool_data
 from settings import BRAND
 
@@ -22,6 +23,7 @@ def draw_privacy():
         st.markdown(
             "Your portfolio, watchlist, saved screens, recent searches and chart settings are saved by your own browser. While you use a page, our "
             "server works with them to draw it, and forgets them when your visit ends. We keep no copy and can't look them up."
+            + (" If you pick a country, a cookie remembers it for a year." if len(country_choice.available()) > 1 else "")
         )
         tool_data.link_to("Account", "Remove them from this browser")
     if accounts:

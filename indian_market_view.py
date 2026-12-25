@@ -230,6 +230,8 @@ def draw_movers(table, day):
 
 
 def draw_markets(colors):
+    # As wide as the Dashboard in every view, so that the buttons stay in place
+    st.html("<style>.block-container:has(.st-key-mk_views) {max-width: 1560px; padding-top: calc(var(--bar-full) + .9rem);}</style>")
     table = data.scan_table()
     day = data.load("prices").index.max()
     with st.container(key="mk_views"):
