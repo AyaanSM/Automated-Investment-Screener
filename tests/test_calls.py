@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import calls_view
 import earnings_calls as calls
-from countries import INDIA, US
 
 FOLDER = "https://www.sec.gov/Archives/edgar/data/320187/"
 
@@ -47,13 +46,15 @@ def test_nothing_filed():
     assert calls.history(reports()) == []
 
 
-def test_source_addresses():
-    assert calls.source("BRK-B", US)[1] == "https://stockanalysis.com/stocks/brk.b/transcripts/"
-    assert calls.source("M&M.NS", INDIA)[1] == "https://www.screener.in/company/M%26M/#documents"
-
-
 def test_box():
-    nike = calls_view.box("NKE", NIKE, US)
-    assert nike.count("<li>") == 3 and nike.count("Not out yet") == 1 and "StockAnalysis" in nike
-    titan = calls_view.box("TITAN.NS", reports(), INDIA)
-    assert "<li>" not in titan and "Screener.in" in titan and "Concalls" in titan
+    nike = calls_view.box(NIKE)
+    assert nike.count("<li>") == 3 and nike.count("Not out yet") == 1
+    assert "None on record" in calls_view.box(reports())
+
+
+def test_no_links_to_competing_sites():
+    """Samir's rule: visitors are never sent to another stock research site."""
+    root = Path(__file__).resolve().parent.parent
+    code = "".join(path.read_text() for path in root.glob("*.py")).lower()
+    for site in ("screener.in/", "stockanalysis.com", "simplywall.st", "finviz.com", "tipranks.com", "gurufocus.com", "macrotrends.net", "koyfin.com", "trendlyne.com", "tickertape.in"):
+        assert site not in code, site

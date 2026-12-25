@@ -389,7 +389,7 @@ _SCRIPT = """<script>
 def _nav(ticker, company):
     links = f'<a href="#top" target="_self">{html.escape(company)}</a>'
     links += "".join(f'<a href="#{key}" target="_self">{html.escape(name)}</a>' for key, name in SECTIONS.items()
-                     if country_choice.current().filings or key != "news")
+                     if country_choice.current().filings or key not in ("news", "documents"))
     # Only the ticker, checked against the saved list, comes from outside this file.
     st.html(f'<nav class="co-nav" aria-label="Sections">{links}</nav>{_SCRIPT.replace("FINANCIALS", json.dumps(list(FINANCIALS)))}', unsafe_allow_javascript=True)
 
@@ -873,13 +873,7 @@ def _filing_links(columns, reports):
 
 
 def draw_documents(ticker, reports, colors):
-    """The company's filings and its earnings calls. India's filings aren't collected, so only the calls are there."""
-    country = country_choice.current()
-    calls = calls_view.box(ticker, reports, country)
     st.html(calls_view.style(colors))
-    if not country.filings:
-        st.html(f'<div class="calls-alone">{calls}</div>')
-        return
     listed = data.load("filings")
     news = listed[listed["ticker"].eq(ticker) & listed["form"].str.startswith("8-K")] if len(listed) else listed
 
@@ -900,7 +894,7 @@ def draw_documents(ticker, reports, colors):
         box("Annual reports", [(f"Fiscal year {(pd.Timestamp(r.period) - pd.Timedelta(days=10)).year}", f"10-K, {day(r.filed)}", r.url) for r in of("annual")]),
         box("Quarterly reports", [(f"Quarter to {_month(r.period)}", f"10-Q, {day(r.filed)}", r.url) for r in of("quarterly")]),
     ]
-    st.html(f'<div class="co-papers"><div class="co-docs">{"".join(boxes)}</div>{calls}</div>')
+    st.html(f'<div class="co-papers"><div class="co-docs">{"".join(boxes)}</div>{calls_view.box(reports)}</div>')
 
 
 # ---------------------------------------------------------------- the page
@@ -999,8 +993,9 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         with blocks.block("investors", "Shareholding pattern", "Who owns the company. Press + to see the names."):
             shares = tables.share_table(periods) if has else none
             panels.draw_owners(ticker, row, table_html(_in_crores(shares) if country is countries.INDIA else shares) if shares.rows else "")
-        with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website, and its earnings calls." if country.filings else "The calls where managers explain the results."):
-            draw_documents(ticker, reports, colors)
+        if country.filings:
+            with blocks.block("documents", "Documents", "The company's own reports, on the SEC's website."):
+                draw_documents(ticker, reports, colors)
 
         # What Screener.in doesn't have comes after everything it does.
         with blocks.block("score", "Offherd score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):

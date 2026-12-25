@@ -3,16 +3,13 @@
 Pure logic: no Streamlit, no network and no file access. calls_view.py draws it.
 
 A US company reports each quarter's results to the SEC in a notice, and nearly always holds its call within a day of it, so
-the calls are dated by those notices. Nobody offers a free list of links to each call's transcript that may be shown on
-another site: Screener.in and StockAnalysis forbid copying theirs. So source() links to a company's page there instead.
+the calls are dated by those notices. Every link goes to the SEC, never to a site that competes with this one.
 """
 
 import re
 from typing import NamedTuple
 
 import pandas as pd
-
-from countries import INDIA
 
 BEFORE, AFTER = pd.Timedelta(days=7), pd.Timedelta(days=75)  # when a quarter's report can come, counted from its notice
 
@@ -55,10 +52,3 @@ def history(reports):
         last = waiting.loc[waiting["filed"].idxmax()]
         calls.append(Call(last["period"], with_attachments(last["url"]), ""))
     return sorted(calls, key=lambda call: call.day, reverse=True)
-
-
-def source(ticker, country):
-    """(site, address of the company's list of calls, what is there). Only linked to, never copied."""
-    if country is INDIA:
-        return "Screener.in", f"https://www.screener.in/company/{ticker.removesuffix(INDIA.suffix).replace('&', '%26')}/#documents", "Transcripts, slides, recordings"
-    return "StockAnalysis", f"https://stockanalysis.com/stocks/{ticker.lower().replace('-', '.')}/transcripts/", "Transcripts, recordings"
