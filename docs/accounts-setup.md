@@ -25,7 +25,8 @@ secret settings on Streamlit Cloud (share.streamlit.io, the three dots beside th
    with one, Google limits sign-ins to 100 until it has reviewed the app.
 3. Clients > Create client > Web application. Authorized JavaScript origin `https://YOUR_AUTH0_DOMAIN`, authorized redirect address
    `https://YOUR_AUTH0_DOMAIN/login/callback`. Copy the Client ID and Client Secret at once, because Google shows the full secret
-   only then. Changes can take from five minutes to a few hours.
+   only then. To replace a lost one, press Add secret on the client's page (in a narrow window, behind the information button at the
+   top right). Changes can take from five minutes to a few hours.
 4. Under Audience, press Publish app.
 5. In Auth0: Authentication > Social > Google. Paste Google's Client ID and Client Secret, keep only the basic profile, turn it on
    for Offherd, and press Try Connection.
