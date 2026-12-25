@@ -175,10 +175,10 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk, w_trend=0):
 
 
 # Strategies that go by one figure instead of the score. True means that the highest number comes first.
-# The last four come from technical_engine.measure, joined to the stocks beforehand.
+# The last five come from technical_engine.measure, joined to the stocks beforehand.
 FIGURES = {
     "fcfYield": True, "revenueGrowth": True, "trailingPE": False,
-    "yearTrend": True, "halfTrend": True, "smoothTrend": True, "volatility": False,
+    "yearTrend": True, "halfTrend": True, "smoothTrend": True, "balancedTrend": True, "volatility": False,
 }
 
 
@@ -195,11 +195,19 @@ def rank_by_figure(df, figure):
     return df.loc[values.index].assign(rankedBy=values, compositeScore=score).reset_index(drop=True)
 
 
-def run_strategy(df, filters, weights, rank_by=None):
-    """The stocks that pass a strategy's rules, best first, from its entry in settings.preset_rules."""
+def run_strategy(df, filters, weights, rank_by=None, shortlist=None):
+    """The stocks that pass a strategy's rules, best first, from its entry in settings.preset_rules.
+
+    shortlist is (figure, count): only that many of the stocks that pass, the best by the figure, go on to be ranked by
+    rank_by. The figure None means the score.
+    """
     if filters.get("core_only"):
         df = df[in_core(df)]  # ranks only compare with the core, so nothing changes except the time it takes
     ranked = compute_composite_score(df, *weights)
+    if shortlist:
+        figure, count = shortlist
+        first = rank_by_figure(ranked, figure) if figure else ranked
+        ranked = apply_hard_filters(first, **filters).head(count)
     if rank_by:
         ranked = rank_by_figure(ranked, rank_by)
     return apply_hard_filters(ranked, **filters)

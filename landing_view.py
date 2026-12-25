@@ -55,6 +55,7 @@ SPARE_SCREENS = {
 STRATEGY_WORDS = {
     "Quality Leaders": "The most profitable big firms",
     "Six-Month Trend": "Rose most over six months",
+    "Cash on the Rise": "Lots of spare cash, and a rising price",
     "Balanced GARP": "Solid growth without overpaying",
     "Deep Value": "Cheap for what they earn and own",
     "Quality Compounder": "Very profitable and still growing",

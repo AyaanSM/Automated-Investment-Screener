@@ -2,7 +2,7 @@
 
 Prices are daily closes with dividends included, one column per stock or fund. Everything is measured on the last row
 passed in, so a test passes the prices up to a date and the app passes the latest ones.
-The rules are those of docs/strategy-test-rules-2.md, fixed before they were tested. Don't tune them to the results.
+The rules are those of docs/strategy-test-rules-2.md and -3.md, fixed before they were tested. Don't tune them to the results.
 """
 
 import numpy as np
@@ -24,6 +24,7 @@ RULES = {
     "Near the High": {"by": "nearHigh", "highest": True, "holds": 20, "every": "quarter"},
     "Six-Month Trend": {"by": "halfTrend", "highest": True, "holds": 20, "every": "quarter"},
     "Smooth Trend": {"by": "smoothTrend", "highest": True, "holds": 20, "every": "quarter"},
+    "Balanced Trend": {"by": "balancedTrend", "highest": True, "holds": 20, "every": "quarter"},
     "Calm Stocks": {"by": "volatility", "highest": False, "holds": 20, "every": "quarter"},
     "Golden Cross": {"by": "goldenCross", "highest": True, "holds": None, "every": "quarter"},
     "Trend with a Brake": {"by": "yearTrend", "highest": True, "holds": 20, "every": "month", "brake": True},
@@ -41,8 +42,11 @@ def measure(prices):
     volatility = year.pct_change(fill_method=None).std() * np.sqrt(YEAR)
     trend = engine.price_trend(prices)
     half = prices.iloc[-1 - MONTH] / prices.iloc[-1 - HALF] - 1 if len(prices) > HALF else np.nan
+    steady = pd.DataFrame({"year": trend / volatility, "half": half / volatility}).where(enough, axis=0)
     return pd.DataFrame({
-        "yearTrend": trend, "halfTrend": half, "smoothTrend": trend / volatility, "nearHigh": last / year.max(),
+        "yearTrend": trend, "halfTrend": half, "smoothTrend": trend / volatility,
+        # The average place on both trends among the stocks passed in, from 0 to 1.
+        "balancedTrend": steady.rank(pct=True).mean(axis=1, skipna=False), "nearHigh": last / year.max(),
         "volatility": volatility,
         "goldenCross": prices.iloc[-SHORT_AVERAGE:].mean() / prices.iloc[-LONG_AVERAGE:].mean() - 1,
     }).where(enough)

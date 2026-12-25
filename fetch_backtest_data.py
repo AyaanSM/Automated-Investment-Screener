@@ -10,7 +10,7 @@ Sources, all free and without an API key
 Reads   data/sp500_companies.csv        sector and SEC number of past and present members
                                         (past members from github.com/datasets/s-and-p-500-companies)
 Writes  data/strategy_values.csv.gz  daily value of every tested strategy, SPY and the equal-weight index
-        data/strategy_results.csv    returns, risk and the four checks for each, with the rules that were run
+        data/strategy_results.csv    returns, risk and the five checks for each, with the rules that were run
         data/strategy_holdings.csv   what each strategy held after every quarter
         data/backtest_coverage.csv   how many index members had usable data on each date
 
@@ -35,7 +35,7 @@ import point_in_time as pit
 import screener_engine as screener
 import strategy_test
 import technical_engine as technical
-from settings import FUNDAMENTAL, MIXED, TECHNICAL, tested_rules
+from settings import BLENDS, FUNDAMENTAL, MIXED, TECHNICAL, tested_rules
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -234,9 +234,14 @@ def snapshots_for(job):
     return {date: pit.snapshot(facts, date, close, splits) for date, close in closes}
 
 
+def mixes_prices(rules):
+    """Whether a strategy that goes by company figures looks at the price trend too."""
+    return "blend" in rules or bool(rules["weights"][-1]) or rules.get("rank_by") == "halfTrend"
+
+
 def save_results(snapshots, closes, coverage):
     """Run every strategy and save what the app shows. The prices and past figures behind it stay in .cache/."""
-    strategies = tested_rules()
+    strategies = tested_rules() | {name: {"blend": parts} for name, parts in BLENDS.items()}
     values, holdings, results = strategy_test.run_tests(snapshots, closes, coverage, strategies)
     DATA_DIR.mkdir(exist_ok=True)
     gzip = {"method": "gzip", "mtime": 0}  # identical data gives an identical file
@@ -248,7 +253,7 @@ def save_results(snapshots, closes, coverage):
     results["rules"] = [json.dumps(tested.get(name)) for name in results.index]
     results["kind"] = [
         TECHNICAL if name in technical.RULES else None if name not in strategies
-        else MIXED if strategies[name]["weights"][-1] else FUNDAMENTAL for name in results.index
+        else MIXED if mixes_prices(strategies[name]) else FUNDAMENTAL for name in results.index
     ]
     results.round(5).to_csv(DATA_DIR / "strategy_results.csv")
     pd.DataFrame([
@@ -368,7 +373,7 @@ def main():
     closes[strategy_test.EQUAL_FUND] = equal[1]
     for name, fund in funds.items():
         closes[name] = fund[1]
-    closes = closes.reindex(days[days >= dates[0]])
+    closes = closes.reindex(days[days >= dates[0] - pd.Timedelta(days=400)])  # a year more, for the first trends
     # The bill yield is annual and in percent; the previous day's yield is earned today.
     daily = (1 + bill[1] / 100) ** (1 / 252) - 1
     closes["cash"] = daily.reindex(closes.index, method="ffill").shift(1).fillna(0).round(8)
