@@ -141,6 +141,7 @@ def style(c):
     .co-own tbody.more tr.head th {{font-weight: 500; color: {c["ink"]}; padding-top: 12px;}}
     .co-own tbody.more :is(th, td) {{font-size: var(--table);}}
     .co-own .co-split {{max-width: 720px;}}
+    .co-own .co-swipe {{display: none;}}
     @media (max-width: 1000px) {{
       .co-brief {{grid-template-columns: minmax(0, 1fr); gap: 10px;}}
       .co-grow {{grid-template-columns: 1fr 1fr;}}
@@ -151,6 +152,7 @@ def style(c):
       .co-grow section {{padding: 12px 12px 8px;}}
       .co-grow h3 {{min-height: 44px;}}
       .co-quarter {{grid-template-columns: 1fr 1fr; gap: 14px 16px;}}
+      .co-own .co-swipe {{display: block;}}
       .co-own .co-table :is(th, td) {{padding-left: 6px; padding-right: 6px;}}
       .co-own .co-table :is(th, td):first-child {{min-width: 146px; max-width: 146px; padding-left: 16px;}}
       .co-own .co-table :is(th, td):last-child {{padding-right: 16px;}}
@@ -414,7 +416,8 @@ def _pattern(row, groups):
 
     def person(one):
         change = "<td></td>" if pd.isna(one["change"]) else f'<td class="{_tone(one["change"]) if abs(one["change"]) >= 0.0005 else ""}">{one["change"] * 100:+,.1f}%</td>'.replace(">-0.0%", ">0.0%").replace(">+0.0%", ">0.0%")
-        return line(html.escape(one["name"]), one["note"], [*[float("nan")] * (len(quarters) - 1), one["share"]], change, one["share"])
+        values = [one["shares"].get(quarter, float("nan")) for quarter in quarters] if "shares" in one else [*[float("nan")] * (len(quarters) - 1), one["share"]]
+        return line(html.escape(one["name"]), one["note"], values, change, one["share"])
 
     def heading(text):
         return f'<tr class="head"><th scope="row">{text}</th>{"<td></td>" * (len(quarters) + 2)}</tr>'
@@ -423,13 +426,16 @@ def _pattern(row, groups):
     for i, group in enumerate(groups):
         name, note = names[group["key"]]
         values = [group["shares"][quarter] for quarter in quarters]
-        points = (values[-1] - values[-2]) * 100 if len(values) > 1 else float("nan")
+        points = (values[-1] - values[-2]) * 100 if len(values) > 1 and brief.next_to(*quarters[-2:]) else float("nan")
         change = "<td></td>" if pd.isna(points) else f'<td class="{_tone(points) if abs(points) >= 0.005 else ""}">{points:+.2f} points</td>'
         if group["count"] > 0:
             note = f"{group['count']:,.0f} funds, banks, insurers and pensions"
         inside = ""
         if group["people"]:
-            inside = (heading("Largest institutions") if group["funds"] else "") + "".join(map(person, group["people"]))
+            if len([quarter for quarter in quarters if group.get("counts", {}).get(quarter, 0) > 0]) > 1:
+                cells = "".join(f'<td>{group["counts"][quarter]:,.0f}</td>' if group["counts"].get(quarter, 0) > 0 else "<td></td>" for quarter in quarters)
+                inside = f'<tr><th scope="row">Number of institutions</th>{cells}<td></td><td></td></tr>'
+            inside += (heading("Largest institutions") if group["funds"] else "") + "".join(map(person, group["people"]))
         if group["funds"]:
             inside += heading("Largest funds, mostly run by these institutions") + "".join(map(person, group["funds"]))
         label = f'<label><input type="checkbox" aria-label="Show the names">{name}</label>' if inside else name
@@ -441,7 +447,8 @@ def _pattern(row, groups):
     kinds = [(kind, names[group["key"]][0], group["shares"][quarters[-1]]) for kind, group in zip("abc", groups)]
     split = '<div class="co-split" aria-hidden="true">' + "".join(f'<i class="{kind}" style="--part: {part * 1000:.0f}"></i>' for kind, _, part in kinds if part > 0) + "</div>"
     legend = '<div class="co-legend">' + "".join(f'<span class="{kind}"><i></i>{name} <b>{part:.1%}</b></span>' for kind, name, part in kinds) + "</div>"
-    return split + legend + table
+    hint = '<p class="co-note co-swipe">Swipe the table to the right for earlier quarters.</p>' if len(quarters) > 1 else ""  # on a phone only
+    return split + legend + hint + table
 
 
 def _trades(trades):
@@ -462,7 +469,8 @@ def draw_owners(ticker, row, share_count):
         return table[table["ticker"].eq(ticker)]
 
     trades, filed = of("trades"), country_choice.current().filings
-    groups = brief.owner_groups(row, of("ownership"), of("owners"), of("holders"), india=not filed)
+    past, named = data.past_owners(ticker)
+    groups = brief.owner_groups(row, of("ownership"), of("owners"), of("holders"), india=not filed, past=past, named=named)
     parts = [("Who owns it", _pattern(row, groups) if groups else '<p class="co-note">Not on record.</p>')]
     if filed:
         parts.append((f"Insider trades ({len(trades)})" if len(trades) else "Insider trades", _trades(trades) if len(trades) else '<p class="co-note">No trades in the past six months.</p>'))
@@ -471,5 +479,5 @@ def draw_owners(ticker, row, share_count):
     pick = "".join(f'<label><input type="radio" name="co-own" class="o{i}"{" checked" if i == 0 else ""}>{name}</label>' for i, (name, _) in enumerate(parts))
     st.html(f'<div class="co-own"><div class="co-groups" role="radiogroup" aria-label="What to show">{pick}</div>' + "".join(f'<div class="p{i}">{inside}</div>' for i, (_, inside) in enumerate(parts)) + "</div>")
     st.html('<p class="co-note">' + (
-        "Institutions report 45 days after a quarter ends. Insider trades are open-market buys and sales of the past six months. Shares lent to short sellers count twice, so the groups are rounded to fit 100%."
+        "Institutions come from their reports to the SEC, due 45 days after a quarter ends. Earlier quarters aren't known for insiders, funds and the public. Insider trades are open-market buys and sales of the past six months. Shares lent to short sellers count twice, so the groups are rounded to fit 100%."
         if filed else "Names come from each owner's last filing, so some are missing and some are a year old. The split into foreign, Indian and government institutions isn't in our source.") + "</p>")

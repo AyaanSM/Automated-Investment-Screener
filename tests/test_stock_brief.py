@@ -162,3 +162,15 @@ def test_the_closest_peers_are_alike_in_business_and_size():
     }, index=names)
     assert closest_peers(table, "GIANT", 6) == ["TWIN", "BIG", "SMALL"]  # not its own second share class, nor another sector
     assert closest_peers(table, "SMALL", 1) == ["TWIN"]
+
+
+def test_past_quarters_of_ownership():
+    latest = pd.DataFrame({"quarter": ["2026-09-30"], "insiders": [0.1], "institutions": [0.7], "institutionCount": [50]})
+    past = pd.DataFrame({"quarter": ["2026-06-30", "2026-09-30"], "institutions": [0.6, 0.66], "institutionCount": [40, 48]})
+    named = pd.DataFrame({"holder": ["Big Fund", "Gone Fund"], "2026-06-30": [0.1, 0.05], "2026-09-30": [0.12, np.nan]})
+    institutions, insiders, public = brief.owner_groups(company(), latest, OWNERS, HOLDERS, past=past, named=named)
+    assert institutions["shares"] == {"2026-06-30": 0.6, "2026-09-30": 0.66} and institutions["count"] == 48
+    assert np.isnan(insiders["shares"]["2026-06-30"]) and public["shares"]["2026-09-30"] == pytest.approx(0.24)
+    assert [one["name"] for one in institutions["people"]] == ["Big Fund", "Gone Fund"] and institutions["people"][0]["change"] == pytest.approx(0.2)
+    far = past.assign(institutions=[0.2, 0.3])  # counts something else, so only Yahoo's figure stays
+    assert brief.owner_groups(company(), latest, OWNERS, HOLDERS, past=far, named=named)[0]["shares"] == {"2026-09-30": 0.7}

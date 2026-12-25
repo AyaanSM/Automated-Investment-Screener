@@ -324,6 +324,16 @@ def load_periods(ticker):
     return _periods(ticker, str(path), Path(path).stat().st_mtime_ns) if path and Path(path).exists() else pd.DataFrame()
 
 
+def past_owners(ticker):
+    """(institutions by quarter, largest holders by quarter) from the SEC's 13F reports, or (None, None).
+
+    Only this company's rows are read, so the files take no memory."""
+    paths = [DATA_DIR / f"ownership_{name}.parquet" for name in ("history", "holders")]
+    if countries.of(ticker) is not countries.US or not all(path.exists() for path in paths):
+        return None, None
+    return tuple(pd.read_parquet(path, filters=[("ticker", "==", ticker)]) for path in paths)
+
+
 def _row_of(name, ticker):
     """A stock's row in a file with one row per stock, or None."""
     table = load(name)

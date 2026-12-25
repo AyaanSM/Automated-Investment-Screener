@@ -216,6 +216,7 @@ Files
 - scan_engine.py, price_signals.py, long_term.py, ownership_engine.py, filings_engine.py, valuation.py: the math (no UI, no network)
 - fetch_sec_scans.py: long-run numbers and filings from the SEC
 - fetch_ownership.py: insider trades and large owners from Yahoo Finance
+- fetch_institutions.py: what large investors owned at the end of each quarter, from Form 13F reports. Needs SEC_USER_AGENT with a real contact
 - tool_data.py: loads and joins the saved files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages
 - search_box.py and search_box/: the search in the top bar. It opens on what the visitor picked before, which is kept only in their own browser
