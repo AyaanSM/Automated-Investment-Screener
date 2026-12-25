@@ -49,7 +49,10 @@ def style(c):
     logo_url = "data:image/svg+xml;base64," + base64.b64encode(logo(c).encode()).decode()
     return f"""
 <style>
-.block-container {{max-width: 1240px; padding: 6.8rem 2.5rem 5rem;}}
+:root {{--bar-full: 4.8rem; --bar: var(--bar-full);}} /* the height of the top bar, and what shows of it right now */
+.block-container {{max-width: 1240px; padding: calc(var(--bar-full) + 1.4rem) 2.5rem 4rem;}}
+/* Parts that show nothing in the page itself must not leave a gap */
+[data-testid="stLayoutWrapper"]:is(:has(> .st-key-top_bar), :has(> [class*="st-key-browser-store"])) {{position: absolute;}}
 /* The headline font is for the logo and page titles. Everything else is Inter, which stays clear when small. */
 h1, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
 h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
@@ -60,7 +63,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .block-title {{font-size: 1.5rem; font-weight: 600; line-height: 1.25; margin: 0; padding: 0; color: {c["ink"]};}}
 .block-note {{color: {c["muted"]}; font-size: 1rem; line-height: 1.55; margin: .3rem 0 0; max-width: 46em;}}
 [data-testid="stElementContainer"]:has(> * > .block-anchor) {{position: absolute;}}
-.block-head, .block-anchor {{scroll-margin-top: 6rem;}}
+.block-head, .block-anchor {{scroll-margin-top: calc(var(--bar) + 1.2rem);}}
 
 /* On a tinted page, a part that opens is a white block of its own */
 [data-testid="stMain"]:has([class*="st-key-block_"]) [data-testid="stExpander"] details {{background: {c["surface"]};}}
@@ -80,9 +83,10 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 /* The "running" sign would cover the menu button while a page loads */
 [data-testid="stStatusWidget"] {{position: fixed; top: auto; bottom: 1rem; right: 1.2rem;}}
 .st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: 4.8rem; padding: 0 4rem 0 2.5rem; z-index: 999980;
-  background: {c["surface"]}; border-bottom: 1px solid {c["line"]}; flex-wrap: nowrap; gap: 1.6rem;}}
-/* The app's owner sees extra buttons on Streamlit Cloud, so make room for them */
-body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 16rem;}}
+  background: {c["surface"]}; border-bottom: 1px solid {c["line"]}; flex-wrap: nowrap; gap: clamp(.9rem, 1.6vw, 1.6rem);}}
+/* The app's owner sees extra buttons on Streamlit Cloud. They sit in a corner, so that the bar is the same for everyone. */
+[data-testid="stToolbarActions"]:not(:empty) {{position: fixed; bottom: 1rem; left: 1rem; background: {c["surface"]};
+  border: 1px solid {c["line"]}; border-radius: 12px; padding: .2rem;}}
 .st-key-top_bar > * {{width: auto; flex: 0 0 auto;}}
 .st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 400px; min-width: 0;}}
 .st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
@@ -90,29 +94,29 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 .st-key-logo a::before {{content: ""; width: 36px; height: 36px; background: url("{logo_url}") center / contain no-repeat;}}
 .st-key-logo a p {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.7rem; font-weight: 700;
   letter-spacing: -.03em; color: {c["ink"]};}}
-.st-key-main_pages {{flex-wrap: nowrap; gap: .3rem;}}
-.st-key-main_pages a {{padding: .6rem .95rem; border-radius: 12px;}}
+.st-key-main_pages {{flex-wrap: nowrap; gap: .1rem;}}
+.st-key-main_pages a {{padding: .6rem clamp(.5rem, 2.9vw - 1.8rem, .95rem); border-radius: 12px;}}
 .st-key-main_pages a:hover {{background: {c["panel"]};}}
-.st-key-main_pages a p {{white-space: nowrap; font-size: 1.2rem; font-weight: 600; color: {c["ink"]};}}
+.st-key-main_pages a p {{white-space: nowrap; font-size: clamp(1rem, 1.4vw - .06rem, 1.2rem); font-weight: 600; color: {c["ink"]};}}
 .st-key-open_page a, .st-key-open_page a:hover {{background: {c["tint"]};}}
 .st-key-main_pages .st-key-open_page a p {{color: {c["accent"]};}}
 
-/* All tools is the one solid button in the bar */
-.st-key-all_pages [data-testid="stPopoverButton"] {{background: {c["accent"]}; color: {c["on_accent"]};
+/* More, or Menu where the window is narrow, is the one solid button in the bar */
+:is(.st-key-more, .st-key-all_pages) [data-testid="stPopoverButton"] {{background: {c["accent"]}; color: {c["on_accent"]};
   padding: .6rem 1.1rem; border-radius: 12px;}}
-.st-key-all_pages [data-testid="stPopoverButton"]:is(:hover, :focus, :active) {{color: {c["on_accent"]};
+:is(.st-key-more, .st-key-all_pages) [data-testid="stPopoverButton"]:is(:hover, :focus, :active) {{color: {c["on_accent"]};
   filter: brightness(1.12);}}
-.st-key-all_pages [data-testid="stPopoverButton"] :is(p, span) {{color: inherit;}}
-.st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: 1.2rem; font-weight: 600; white-space: nowrap;}}
+:is(.st-key-more, .st-key-all_pages) [data-testid="stPopoverButton"] :is(p, span) {{color: inherit;}}
+:is(.st-key-more, .st-key-all_pages) [data-testid="stPopoverButton"] p {{font-size: 1.2rem; font-weight: 600; white-space: nowrap;}}
 
-/* The menu behind All tools */
+/* The menus behind them */
 .st-key-menu {{gap: 2.2rem; flex-wrap: nowrap; align-items: flex-start; padding: .3rem .4rem;}}
 .st-key-menu > div {{width: 235px; gap: .1rem;}}
-.st-key-menu :is([data-testid="stElementContainer"], [data-testid="stPageLink"]) {{width: 100%;}}
-.st-key-menu a {{width: 100%; padding: .3rem .5rem; border-radius: 9px;}}
-.st-key-menu a > span:last-child {{overflow: visible;}}
-.st-key-menu a:hover {{background: {c["panel"]};}}
-.st-key-menu a p {{font-size: 1.1rem; font-weight: 500;}}
+:is(.st-key-menu, .st-key-full_menu) :is([data-testid="stElementContainer"], [data-testid="stPageLink"]) {{width: 100%;}}
+:is(.st-key-menu, .st-key-full_menu) a {{width: 100%; padding: .3rem .5rem; border-radius: 9px;}}
+:is(.st-key-menu, .st-key-full_menu) a > span:last-child {{overflow: visible;}}
+:is(.st-key-menu, .st-key-full_menu) a:hover {{background: {c["panel"]};}}
+:is(.st-key-menu, .st-key-full_menu) a p {{font-size: 1.1rem; font-weight: 500;}}
 .menu-group {{color: {c["muted"]}; font-size: 1rem; padding: 0 .5rem; margin-bottom: .35rem;}}
 
 /* Titles */
@@ -138,14 +142,14 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 
 /* Buttons. type="primary" is the main one, at most one in each block. type="tertiary" and page links read as links. */
 [data-testid^="stBaseButton-"]:not(.st-key-top_bar *) p, [data-testid="stPopoverButton"]:not(.st-key-top_bar *) p,
-[data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) p {{font-size: 1rem;}}
+[data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *, .st-key-full_menu *) p {{font-size: 1rem;}}
 [data-testid="stMain"] :is(input, textarea):not(.st-key-top_bar *) {{font-size: 1rem;}}
 [data-testid="stMain"] :is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-secondary"]) p {{font-weight: 600;}}
 [data-testid="stMain"] [data-testid="stBaseButton-secondary"], [data-testid="stPopoverButton"]:not(.st-key-top_bar *) {{border-color: {c["edge"]};}}
 [data-testid="stMain"] [data-testid="stBaseButton-secondary"]:hover {{border-color: {c["accent"]}; background: {c["tint"]};}}
-[data-testid="stMain"] [data-testid="stBaseButton-tertiary"], [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) :is(a, p) {{color: {c["accent"]};}}
-[data-testid="stMain"] [data-testid="stBaseButton-tertiary"] p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *) p {{font-weight: 600;}}
-[data-testid="stMain"] [data-testid="stBaseButton-tertiary"]:hover p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *):hover p {{text-decoration: underline;}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"], [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *, .st-key-full_menu *) :is(a, p) {{color: {c["accent"]};}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"] p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *, .st-key-full_menu *) p {{font-weight: 600;}}
+[data-testid="stMain"] [data-testid="stBaseButton-tertiary"]:hover p, [data-testid="stPageLink"]:not(.st-key-top_bar *, .st-key-menu *, .st-key-full_menu *):hover p {{text-decoration: underline;}}
 
 /* White on the bright green of dark mode is hard to read */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{color: {c["on_accent"]};}}
@@ -169,27 +173,49 @@ body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar {{padding-right: 
 [data-testid="stTabs"] :is(.react-aria-SelectionIndicator, [data-baseweb="tab-highlight"],
   [data-baseweb="tab-border"]) {{display: none;}}
 
-/* With less room, the menu holds every page and the direct links go */
-@media (max-width: 1180px) {{
-  .st-key-top_bar > :has(> .st-key-main_pages) {{display: none;}}
-  .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: auto;}}
+/* With less room, one menu holds every page and the direct links go */
+.st-key-top_bar > :has(> .st-key-all_pages) {{display: none;}}
+@media (max-width: 1240px) {{
+  .st-key-top_bar > :is(:has(> .st-key-main_pages), :has(> .st-key-more)) {{display: none;}}
+  .st-key-top_bar > :has(> .st-key-all_pages) {{display: flex; margin-left: auto;}}
+  .st-key-full_menu {{display: grid; grid-template-columns: repeat(3, auto); gap: 1.6rem;}}
+  .st-key-full_menu > div {{gap: .1rem;}}
 }}
-@media (max-width: 1370px) {{ /* the owner's extra buttons take their share */
-  body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar > :has(> .st-key-main_pages) {{display: none;}}
-  body:has([data-testid="stToolbarActions"] > *) .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: auto;}}
-}}
+/* On a phone the bar has two rows, the logo with the menu and then the search. search_box/search.js sets data-scrolled
+   while someone reads on, and the first row then slides away until they scroll back up. */
 @media (max-width: 640px) {{
-  .block-container {{padding: 6.1rem 1.1rem 3rem;}}
-  .st-key-top_bar {{padding: 0 3.1rem 0 1rem; gap: .7rem;}}
-  .st-key-logo a p {{display: none;}}
-  .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .5rem .75rem;}}
+  :root {{--bar-full: 6.7rem;}}
+  :root[data-scrolled] {{--bar: 3.5rem;}}
+  .block-container {{padding: calc(var(--bar-full) + .75rem) .75rem 3rem;}}
+  [data-testid="stToolbar"] {{display: none;}} /* the theme follows the phone's own setting */
+  .st-key-top_bar {{height: var(--bar-full); padding: .45rem .9rem .6rem; flex-wrap: wrap; align-content: space-between; gap: 0;
+    transition: transform .2s;}}
+  :root[data-scrolled] .st-key-top_bar {{transform: translateY(calc(var(--bar) - var(--bar-full)));}}
+  .st-key-top_bar > :has(> .st-key-search) {{order: 3; flex: 0 0 100%;}}
+  .st-key-logo a::before {{width: 32px; height: 32px;}}
+  .st-key-logo a p {{font-size: 1.5rem;}}
+  .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .4rem .9rem; min-height: 2.7rem;}}
   .st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: 1.08rem;}}
-  .st-key-menu a p {{font-size: 1.05rem;}}
-  .st-key-menu {{gap: 1rem;}}
-  .st-key-menu > div {{width: 10.2rem;}}
+  /* The menu takes the screen under the first row */
+  [data-testid="stPopoverBody"]:has(.st-key-full_menu) {{position: fixed !important; transform: none !important; inset: 3.4rem 0 0 0 !important;
+    width: 100% !important; max-width: none !important; max-height: none !important; border-radius: 0; border-width: 1px 0 0; padding: 1rem .9rem 5rem;
+    overflow-y: auto; background: {c["surface"]};}}
+  .st-key-full_menu {{display: flex; flex-direction: column; gap: 1.1rem;}}
+  .st-key-full_menu > div > div {{display: grid; grid-template-columns: 1fr 1fr; gap: .4rem;}}
+  .st-key-full_menu [data-testid="stElementContainer"]:has(.menu-group) {{grid-column: 1 / -1;}}
+  .st-key-full_menu a {{background: {c["stripe2"]}; padding: .55rem .5rem; gap: .4rem;}}
+  .st-key-full_menu a p {{font-size: clamp(.86rem, 3.9vw, 1rem); font-weight: 600; white-space: nowrap;}}
+  .st-key-full_menu :is([data-testid="stElementContainer"], [data-testid="stPageLink"]) {{height: auto; margin: 0;}}
+  .menu-group {{margin-bottom: 0; padding: 0;}}
+  /* A row of choices stays one row that slides sideways, and fingers get enough to hit */
+  [data-testid="stButtonGroup"] [role="radiogroup"]:has([data-variant="segmented_control"]) {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}}
+  [data-testid="stButtonGroup"] button[data-variant] {{flex: none; min-height: 2.6rem;}}
+  /* The buttons of a table or drawing can't wait for a mouse on a phone, and would cover the words above */
+  [data-testid="stElementToolbar"], .modebar-container {{display: none !important;}}
+  [data-testid="stMarkdownContainer"] table {{display: block; overflow-x: auto;}}
   .st-key-kpis [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
   .st-key-kpis [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
-  [class*="st-key-block_"] {{padding: 1.25rem 1.1rem;}}
+  [class*="st-key-block_"] {{padding: 1.1rem 1rem; border-radius: 14px;}}
   .words dl {{grid-template-columns: 1fr; gap: 0;}}
   .words dd {{margin-bottom: .7rem;}}
   .hero {{padding: 1.5rem 1.3rem; border-radius: 18px;}}

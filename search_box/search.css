@@ -24,9 +24,9 @@ li span {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: n
 li small {flex: none; font-size: .92rem; opacity: .75;}
 .nothing {margin: 0; padding: .6rem .65rem; font-size: 1rem; line-height: 1.5;}
 
-/* On a phone the box is narrow, so the list takes the width of the screen */
+/* On a phone the search has a row of its own */
 @media (max-width: 640px) {
-  .field {padding: 0 .7rem; gap: .4rem;}
-  .panel {position: fixed; top: 4.6rem; left: .8rem; right: .8rem; width: auto; min-width: 0;}
-  li {padding: .7rem .65rem;}
+  .field {height: 2.75rem;}
+  .panel {min-width: 0;}
+  li {padding: .75rem .65rem;}
 }
