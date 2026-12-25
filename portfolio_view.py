@@ -342,7 +342,7 @@ def draw_worth(lots, stocks, example, colors, down):
         if change.button("Create my own" if example else "Edit holdings", icon=":material/edit:", type="primary" if example else "secondary", key="portfolio_edit", width="stretch"):
             editor.start([] if example else None)
             st.rerun()
-        if upload.button("Upload CSV", icon=":material/upload:", key="portfolio_upload_page", width="stretch"):
+        if upload.button("Import", icon=":material/upload:", key="portfolio_upload_page", width="stretch", help=editor.IMPORT_HELP):
             st.session_state["portfolio_open_upload"] = True
             st.rerun()
         if note := st.session_state.get(store.NOTE):
@@ -393,7 +393,7 @@ def _options(stocks):
 
 def draw_start(names, quotes):
     with blocks.block("start"):
-        st.html('<div class="pf-empty"><h1>Add positions to get started</h1><p>Add tickers one by one, or upload them all from a CSV file.</p></div>')
+        st.html('<div class="pf-empty"><h1>Add positions to get started</h1><p>Add tickers one by one, or import them all from a screenshot, a CSV file or a pasted list.</p></div>')
         with st.container(key="portfolio_start"):
             upload, add = st.columns(2)
             with upload:

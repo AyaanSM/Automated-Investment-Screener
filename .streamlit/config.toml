@@ -1,3 +1,6 @@
+[server]
+enableStaticServing = true # static/ holds the text reader that runs in the visitor's browser, see picture_reader.py
+
 [client]
 toolbarMode = "viewer" # no developer buttons on top of the app's own bar
 

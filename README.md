@@ -20,7 +20,7 @@ Concentration & Correlation Check: Visualizes pairwise 1-year daily return corre
 
 Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, with passing stocks highlighted) and a correlation heatmap.
 
-Portfolio: Search for the stocks and funds you own, or upload a CSV file from your broker, to see their value, gains and record against the S&P 500. Click any holding to open its page. The risk check shows how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
+Portfolio: Search for the stocks and funds you own, or import them from a screenshot or a CSV file from your broker, to see their value, gains and record against the S&P 500. Click any holding to open its page. The risk check shows how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
 
 AI-Analyst Ready Export: One-click Export CSV exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
@@ -179,10 +179,12 @@ Portfolio
 - portfolio_engine.py: measures overlap, risk and exposure (no UI, no network)
 - portfolio_store.py: the one saved portfolio that Home and the Portfolio page share
 - portfolio_editor.py: the screen for adding, uploading and changing holdings
+- picture_reader.py and picture_reader/: reads the words in a screenshot, inside the visitor's own browser. The picture is never sent anywhere. static/picture_reader/ holds the free reader it uses: Tesseract.js 7.0.0, its core 7.0.0 and English data (Apache License 2.0, see LICENSE-tesseract there; the data package is MIT)
+- portfolio_picture.py: turns those words into holdings (no UI, no network)
 - ticker_picker.py and ticker_picker/: the search box for tickers
 - portfolio_view.py: draws the page
 - fetch_funds.py: downloads sector weights, top holdings and prices for about 65 popular funds (the weekly refresh runs it)
-- tests/test_portfolio.py and tests/test_portfolio_book.py: run with pytest
+- tests/test_portfolio.py, tests/test_portfolio_book.py and tests/test_portfolio_picture.py: run with pytest
 
 Holdings are saved only in the visitor's own browser. The server uses them to draw the page and keeps no copy.
 
