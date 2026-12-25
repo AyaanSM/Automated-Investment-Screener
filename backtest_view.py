@@ -13,7 +13,9 @@ import backtest_engine as backtest
 import blocks
 import site_chart
 import strategy_test
+import technical_engine as technical
 import tool_data as data
+from settings import ABOUT_TESTED, PRESETS
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 VALUES_FILE = DATA_DIR / "strategy_values.csv.gz"
@@ -77,6 +79,10 @@ def years_ahead(values, name):
     return yearly.set_axis(yearly.index.year)
 
 
+def about_strategy(name):
+    return (PRESETS[name]["about"] if name in PRESETS else ABOUT_TESTED[name]).rstrip(".") + "."
+
+
 def draw_table(metrics):
     metrics = metrics.sort_values("cagr", ascending=False)
     spy = metrics.loc[backtest.BENCHMARK, "cagr"]
@@ -86,6 +92,7 @@ def draw_table(metrics):
     first, second = f"To end of {split}", f"Since {split + 1}"
     table = pd.DataFrame({
         "Strategy": [plain_name(name) for name in metrics.index],
+        "Kind": metrics["kind"].to_numpy(),
         "Yearly return": metrics["cagr"] * 100,
         "Against S&P 500": ((metrics["cagr"] - spy) * 100).where(metrics.index != backtest.BENCHMARK),
         first: metrics["firstReturn"] * 100,
@@ -98,6 +105,7 @@ def draw_table(metrics):
     number = st.column_config.NumberColumn
     st.dataframe(table, hide_index=True, placeholder="–", row_height=38, height=38 * (len(table) + 1) + 3, column_config={
         "Strategy": st.column_config.TextColumn(width=190),
+        "Kind": st.column_config.TextColumn(width=110, help="Fundamental goes by company figures, technical by price alone, mixed by both"),
         "Yearly return": number(format="%.1f%%", help="Average per year, dividends included"),
         "Against S&P 500": number(format="%+.1f pts", help="Yearly return minus the S&P 500's, in percentage points"),
         first: number(format="%.1f%%", help="Yearly return in the first period"),
@@ -107,7 +115,7 @@ def draw_table(metrics):
     })
 
 
-def draw_limits(coverage):
+def draw_limits(coverage, tried):
     first, last = coverage.iloc[0], coverage.iloc[-1]
     missing = sorted({
         name for names in coverage["missingCompanies"] for name in names.split("; ") if name
@@ -122,9 +130,10 @@ def draw_limits(coverage):
 - **Trailing P/E replaces forward P/E, and PEG is left out,** because past analyst forecasts aren't free.
   Growth compares the last twelve months with the twelve before, not the latest quarter.
 - **The test picks from the S&P 500 as it stood on each date.** The live list was chosen today, so testing it would
-  only include companies that did well. Quality Leaders sticks to the S&P 500 here too. The other four look at every stock.
-- **The strategies were picked recently,** by people who know how these years turned out. Trying twelve also gives luck
-  twelve chances.
+  only include companies that did well. The Strategies page keeps to the S&P 500 too, except for Balanced GARP, Deep Value,
+  Quality Compounder and Defensive / Low Beta, which look at every stock.
+- **The strategies were picked recently,** by people who know how these years turned out. Trying {tried} also gives luck
+  {tried} chances, so one or two good-looking results would be expected even if none of them worked.
 - **The period is short.** It starts in 2017, because before that too many companies are missing. It holds two sharp
   falls and one long rally led by a few very large companies.
 - **Today's list uses fresher figures.** It takes the operating margin of the latest quarter from Yahoo Finance, where
@@ -167,12 +176,14 @@ def draw_backtest(colors):
     with blocks.block("intro"):
         data.page_title("Backtest", f"How {len(names)} strategies would have done against the S&P 500, including the ones that failed.")
         st.markdown(
-            f"**{describe(metrics, names)}** Each strategy buys its top {TOP_N} S&P 500 stocks in equal amounts "
-            f"and refreshes them every quarter, using only numbers companies had already filed with the SEC. "
+            f"**{describe(metrics, names)}** Most strategies buy their top {TOP_N} S&P 500 stocks in equal amounts "
+            f"and refresh them every quarter, using only prices and SEC filings that were already out. "
             f"{values.index[0]:%B %Y} to {values.index[-1]:%B %Y}."
         )
     with blocks.block("table", "How each one did", "The rules and the pass mark were written down before any test was run, and every result is shown."):
         draw_table(metrics)
+        with st.expander("What each strategy does"):
+            st.markdown("\n".join(f"- **{name}:** {about_strategy(name)}" for name in sorted(names)))
         st.caption("A hypothetical test, not a record of real trades. Past results don't predict future returns.")
         blocks.words([
             ("S&P 500", "About 500 of the largest US companies. Its results here are those of SPY, a fund that follows it"),
@@ -192,20 +203,23 @@ def draw_backtest(colors):
 
     with blocks.block("checks", f"Did {plain_name(chosen)} beat the S&P 500?", "It had to pass all four checks to count."):
         draw_checks(metrics.loc[chosen], metrics.loc[backtest.BENCHMARK])
+        waits = " and ".join(str(days) for days in strategy_test.WAITS)
         st.caption(
+            f"Trading later means one and two months later, or {waits} trading days for a strategy that trades every month. "
             "The allowance is there because companies that failed or were bought are missing from free price data. It is how much "
-            "owning every stock in our data beat RSP, a real fund that owns the S&P 500 in equal amounts."
+            "owning every stock in our data beat RSP, a real fund that owns the S&P 500 in equal amounts. "
+            "Strategies that only own funds need none."
         )
 
     with blocks.block("held", "What the strategy held"):
         picks = results["holdings"][chosen]
         date = st.selectbox(
-            "Quarter end", sorted(picks, reverse=True), format_func=lambda d: f"{d:%B %d, %Y}",
+            "Date", sorted(picks, reverse=True), format_func=lambda d: f"{d:%B %d, %Y}",
             key="backtest_date",
         )
         held = picks[date]
-        st.write(", ".join(held) if held else "No stock passed the filters, so the strategy held Treasury bills.")
-        if 0 < len(held) * backtest.MAX_WEIGHT < 1:
+        st.write(", ".join(held) if held else "The strategy held Treasury bills.")
+        if "funds" not in technical.RULES.get(chosen, {}) and 0 < len(held) * backtest.MAX_WEIGHT < 1:
             cash = 1 - len(held) * backtest.MAX_WEIGHT
             st.caption(f"With so few stocks passing, {cash:.0%} sat in Treasury bills.")
         st.download_button(
@@ -214,4 +228,4 @@ def draw_backtest(colors):
         )
 
     with blocks.block("limits", "What this test can't tell you"):
-        draw_limits(coverage)
+        draw_limits(coverage, len(names))

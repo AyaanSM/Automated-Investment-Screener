@@ -43,6 +43,9 @@ about 90% of them. Ranks keep one extreme number from dominating the result.
 
 - A negative P/E, PEG or price/book ranks as the worst value, not the cheapest.
 - A missing metric scores a neutral 50.
+- **Some strategies go by one figure instead**, such as cash yield or the six-month trend. Their score is the rank on that figure
+  alone, and a stock without it is left out.
+- **A trend** is how much the price rose, dividends included, leaving out the latest month because short moves tend to reverse.
 - Scores always compare against the full universe, so moving a filter never changes a stock's score.
             """
         )

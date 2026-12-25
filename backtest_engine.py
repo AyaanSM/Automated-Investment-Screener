@@ -28,25 +28,24 @@ BENCHMARK = "SPY"
 UNIVERSE = "Equal-weight S&P 500"
 
 
-def pick_stocks(snapshot, filters, weights, top_n):
+def pick_stocks(snapshot, filters, weights, top_n, rank_by=None):
     """Tickers a strategy would have chosen from one date's snapshot, best first."""
     # Past analyst forecasts are not free, so trailing P/E stands in for forward P/E.
     # Every row is a company that was in the S&P 500 on the date.
     data = snapshot.assign(forwardPE=snapshot["trailingPE"], pegRatio=np.nan, indexes="S&P 500")
-    ranked = screener.compute_composite_score(data, *weights)
-    passing = screener.apply_hard_filters(ranked, **filters)
-    return passing["ticker"].head(top_n).tolist()
+    return screener.run_strategy(data, filters, weights, rank_by)["ticker"].head(top_n).tolist()
 
 
-def simulate(picks_by_date, prices, cash_returns, cost_bps=10, max_weight=MAX_WEIGHT):
+def simulate(picks_by_date, prices, cash_returns, cost_bps=10, max_weight=MAX_WEIGHT, wait=0):
     """Daily portfolio value (starting at 1.0) and the share of the portfolio traded each time.
 
     picks_by_date maps each signal date to a list of tickers. prices are total-return closes.
+    wait trades that many days later than the day after the signal.
     """
     days = prices.index
     trades = {}
     for date, picks in sorted(picks_by_date.items()):
-        position = days.searchsorted(pd.Timestamp(date), side="right")
+        position = days.searchsorted(pd.Timestamp(date), side="right") + wait
         if position < len(days):
             trades[position] = picks
     starts = sorted(trades)
@@ -108,12 +107,14 @@ def active_t_stat(values, benchmark):
     return gap.mean() / (gap.std() / np.sqrt(len(gap)))
 
 
-def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10):
+def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10, wait=0):
     """Test every strategy against SPY and against the equal-weight universe.
 
     snapshots   one row per rebalance date and stock, from fetch_backtest_data.py
     prices      daily total-return closes with SPY and a "cash" column of daily T-bill returns
     strategies  {name: {"filters": {...}, "weights": (value, quality, growth, risk, trend)}}
+                or, when chosen elsewhere, {name: {"picks": {date: tickers}, "max_weight": 1.0}}
+    wait        trading days to wait after the day a trade would normally happen
 
     Returns a dictionary: values (daily, one column each), metrics (one row each), holdings.
     """
@@ -123,13 +124,15 @@ def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10):
 
     values, turnover, holdings = {}, {}, {}
     for name, rules in strategies.items():
-        holdings[name] = {
-            date: pick_stocks(rows, rules["filters"], rules["weights"], top_n)
+        holdings[name] = rules["picks"] if "picks" in rules else {
+            date: pick_stocks(rows, rules["filters"], rules["weights"], top_n, rules.get("rank_by"))
             for date, rows in by_date.items()
         }
-        values[name], turnover[name] = simulate(holdings[name], stocks, cash, cost_bps)
+        values[name], turnover[name] = simulate(
+            holdings[name], stocks, cash, cost_bps, rules.get("max_weight", MAX_WEIGHT), wait
+        )
     everyone = {date: rows["ticker"].tolist() for date, rows in by_date.items()}
-    values[UNIVERSE], turnover[UNIVERSE] = simulate(everyone, stocks, cash, cost_bps, 1.0)
+    values[UNIVERSE], turnover[UNIVERSE] = simulate(everyone, stocks, cash, cost_bps, 1.0, wait)
     values = pd.DataFrame(values)
     spy = stocks[BENCHMARK].reindex(values.index).ffill()
     values[BENCHMARK] = spy / spy.iloc[0]
@@ -143,7 +146,7 @@ def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10):
             metrics.loc[name, "avgHoldings"] = np.mean([len(p) for p in holdings[name].values()])
         if name in turnover:
             # Leave out the first purchase. Halved, so 1.0 means the whole portfolio was replaced.
-            yearly = turnover[name].iloc[1:].mean() / 2 * len(by_date) / (
+            yearly = turnover[name].iloc[1:].mean() / 2 * len(turnover[name]) / (
                 (values.index[-1] - values.index[0]).days / 365.25
             )
             metrics.loc[name, "turnover"] = yearly

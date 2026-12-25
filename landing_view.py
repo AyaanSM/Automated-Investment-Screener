@@ -23,7 +23,7 @@ import today_view
 import tool_data
 import top_bar
 from forensic_view import load_flags
-from settings import BRAND, PRESETS, TAGLINE, preset_rules
+from settings import BRAND, HOME_PRESETS, PRESETS, TAGLINE, preset_rules
 
 # Short names, so that every group of market_board.py fits in one row of tabs.
 MARKET_TABS = {
@@ -334,6 +334,10 @@ def draw_screens(pages):
             st.page_link(pages["Screener"], label=f"See all {len(library.SCANS)} screeners")
 
 
+def home_rules():
+    return preset_rules({name: PRESETS[name] for name in HOME_PRESETS})
+
+
 def draw_presets(stocks, prices, open_view):
     with st.container(key="block_strategies"):
         heading(
@@ -342,9 +346,8 @@ def draw_presets(stocks, prices, open_view):
             f"stocks, with prices through {prices.index.max():%B} {prices.index.max().day}.",
         )
         with st.container(key="landing_presets"):
-            for number, (name, rules) in enumerate(preset_rules().items()):
-                ranked = engine.compute_composite_score(stocks, *rules["weights"])
-                passing = engine.apply_hard_filters(ranked, **rules["filters"])
+            for number, (name, rules) in enumerate(home_rules().items()):
+                passing = engine.run_strategy(stocks, **rules)
                 picks = ", ".join(passing["ticker"].head(TOP_PICKS)) or "None"
                 title = name
                 with st.container(key=f"preset_row_{number}"):
@@ -396,7 +399,7 @@ def draw_red_flags(open_view):
 
 
 def draw_backtest(open_view):
-    strategies = preset_rules()
+    strategies = HOME_PRESETS
     left, right = st.container(key="block_backtest").columns([1, 1.15], gap="large", vertical_alignment="center")
     with left:
         text = st.empty()

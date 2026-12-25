@@ -59,3 +59,35 @@ The four checks are those of the first round, on the same dates. Two details dif
 - With thirteen more tries there are now twenty-five. At that number, one or two t-statistics near 2 are expected from luck alone.
 - The first round's results were known when this list was written, and so was the general history of these ideas.
 - Taxes are left out. They matter most for the strategies that trade monthly.
+
+---
+
+## Results
+
+Added after the tests, on 2026-12-25. Nothing above this line was changed. Two of the twenty-five strategies have now passed all
+four checks, one of each kind: Quality Leaders from the first round, and **Six-Month Trend** with 20.2% a year against 14.3% for
+SPY. Its t-statistic is 0.9, so luck could explain the lead, and its worst fall was 38% against 34%.
+
+| New strategy | Yearly return | To 2018 | Since 2019 | Checks passed |
+|---|---|---|---|---|
+| Six-Month Trend | 20.2% | 14.2% | 21.6% | 4 |
+| Cash Machines | 17.3% | -1.1% | 21.8% | 3 |
+| Fast Growers | 16.7% | -1.7% | 21.2% | 3 |
+| Smooth Trend | 14.6% | 8.7% | 15.9% | 1 |
+| Low-Debt Quality | 13.3% | 11.8% | 13.7% | 1 |
+| Golden Cross | 12.4% | 5.3% | 14.0% | 0 |
+| Sector Leaders | 12.3% | 5.2% | 14.0% | 0 |
+| Low P/E | 10.0% | -1.8% | 12.8% | 0 |
+| Calm Stocks | 8.7% | 7.9% | 8.8% | 1 |
+| Strongest Market | 8.5% | 2.1% | 9.9% | 0 |
+| Market Switch | 8.1% | 4.3% | 8.9% | 0 |
+| Near the High | 6.8% | 4.3% | 7.4% | 0 |
+| Trend with a Brake | 5.2% | 5.2% | 5.3% | 0 |
+| SPY | 14.3% | 5.5% | 16.3% | |
+
+Six-Month Trend was then looked at more closely. These checks were not part of the pass mark, and nothing was changed after them.
+
+- A separate calculation of the same rule gave 20.8% a year.
+- Without its best stock (NVDA) it returned 18.8%, and without its best five 15.1%.
+- Trends of 3 to 10 months, also leaving out the latest month, returned 17% to 23%. Twelve months returned 14.5%.
+- Much of the lead came in 2026: 41% against 10%. It was behind SPY in 2019 and 2024.
