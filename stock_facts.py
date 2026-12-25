@@ -87,6 +87,13 @@ def valuation(row, expected, today):
     }
 
 
+def multiples(row):
+    """Today's price against the last twelve months, by the names in fundamentals.py, with the market value they start from."""
+    value = {name: number(row, column) for name, column in (("pe", "trailingPE"), ("pb", "priceToBook"), ("dividendYield", "dividendYield"), ("marketCap", "marketCap"))}
+    value = {name: figure if figure > 0 else np.nan for name, figure in value.items()}
+    return {**value, "ps": over(value["marketCap"], number(row, "totalRevenue")), "evEbitda": over(enterprise_value(row), number(row, "ebitda"))}
+
+
 def capital(row):
     """What the whole company would cost: {name: dollars}"""
     return {
@@ -123,6 +130,30 @@ def calendar_years(monthly, ticker, market):
     changes.index = changes.index.year
     changes.columns = ["stock", "market"]
     return changes[changes["stock"].notna()]
+
+
+def grown(rate, years, start):
+    """What an amount became at a yearly rate."""
+    return start * (1 + rate) ** years
+
+
+def longest(found):
+    """(years, stock's yearly return, market's) over the longest period that both cover, or None. found comes from returns()."""
+    for name in ("10Y", "5Y", "3Y", "1Y"):
+        _, own, market = found[name]
+        if pd.notna(own) and pd.notna(market):
+            return int(name[:-1]), own, market
+    return None
+
+
+def deepest_fall(monthly):
+    """(fall, month of the high, month of the low) between month-ends, or None if it never fell."""
+    monthly = monthly.dropna()
+    if len(monthly) < 2:
+        return None
+    falls = monthly / monthly.cummax() - 1
+    low = falls.idxmin()
+    return (falls[low], monthly[:low].idxmax(), low) if falls[low] < 0 else None
 
 
 def fiscal_year(end):

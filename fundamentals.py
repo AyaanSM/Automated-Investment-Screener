@@ -18,8 +18,10 @@ MONEY, PER_SHARE, PERCENT, TIMES, SHARES = "money", "perShare", "percent", "time
 MOST_PEG = 10  # above this, growth was close to zero
 GROWTH_YEARS = 3  # behind the PEG, long enough for one odd year not to decide it
 SHORTEST = 3  # points that make a trend
+MOST_COVER = 1000  # above this, interest is a rounding error
 FINANCIALS = "Financials"
-SHEET = ["assets", "equity", "debt", "cash", "shortInvestments", "longInvestments", "currentAssets", "currentLiabilities"]
+OF_A_YEAR = ("roe", "roce", "roa", "assetTurnover", "netDebtToEbitda")  # a quarter's results against everything put in would look four times off
+SHEET = ["assets", "equity", "debt", "cash", "shortInvestments", "longInvestments", "currentAssets", "currentLiabilities", "inventory"]
 
 
 class Measure(NamedTuple):
@@ -55,13 +57,22 @@ MEASURES = {
     "roe": Measure("Return on equity", "quality", PERCENT, "A year's profit as a share of the shareholders' money in the company. Buybacks and debt can push it very high."),
     "roce": Measure("Return on capital", "quality", PERCENT, "A year's operating income as a share of all the money put in, by owners and lenders."),
     "roa": Measure("Return on assets", "quality", PERCENT, "A year's profit as a share of everything the company owns."),
+    "freeCashMargin": Measure("Free cash flow margin", "quality", PERCENT, "Part of each dollar of revenue that ends up as free cash."),
+    "cashFromProfit": Measure("Cash from profit", "quality", PERCENT, "Cash the business brought in as a share of net profit. Well below 100% for years can be a warning sign."),
+    "assetTurnover": Measure("Asset turnover", "quality", TIMES, "A year's revenue for each dollar of what the company owns."),
     "equity": Measure("Book value", "safety", MONEY, "What the company owns less what it owes."),
     "debt": Measure("Debt", "safety", MONEY, "Money borrowed, short term and long term, without leases."),
     "cash": Measure("Cash and investments", "safety", MONEY, "Cash, and investments that could be sold."),
     "debtToEquity": Measure("Debt to equity", "safety", TIMES, "Debt divided by book value. Above 1, lenders have put in more than owners."),
     "currentRatio": Measure("Current ratio", "safety", TIMES, "What comes in within a year divided by the bills due within a year. Below 1 can mean money is tight."),
+    "quickRatio": Measure("Quick ratio", "safety", TIMES, "The current ratio without products that still have to be sold."),
+    "interestCover": Measure("Interest cover", "safety", TIMES, "How many times operating income pays the interest on debt. Below 3 leaves little room for a bad year."),
+    "netDebtToEbitda": Measure("Net debt to EBITDA", "safety", TIMES, "Years of EBITDA it would take to pay off the debt, after using cash and investments. Below zero, the company has more of those than debt."),
+    "equityToAssets": Measure("Equity to assets", "safety", PERCENT, "Share of the company paid for with the owners' money. Higher is safer."),
     "bookPerShare": Measure("Book value per share", "owners", PER_SHARE, "Book value divided by the number of shares."),
     "dividendPerShare": Measure("Dividends per share", "owners", PER_SHARE, "Cash paid out for each share."),
+    "payout": Measure("Dividend payout", "owners", PERCENT, "Share of the net profit paid out as dividends."),
+    "freeCashPerShare": Measure("Free cash flow per share", "owners", PER_SHARE, "Free cash flow divided by the number of shares."),
     "buybacks": Measure("Share buybacks", "owners", MONEY, "Money spent on buying back its own shares."),
     "shares": Measure("Number of shares", "owners", SHARES, "Fewer shares over time means each one owns more of the company."),
 }
@@ -85,9 +96,14 @@ def _by_period(frame, financial):
         "roe": over(frame["netIncome"], equity), "roce": over(lines["ebit"], equity + frame["debt"]), "roa": over(frame["netIncome"], frame["assets"]),
         "equity": equity, "debt": frame["debt"], "cash": held.where(frame["cash"].notna()), "debtToEquity": over(frame["debt"], equity), "currentRatio": over(frame["currentAssets"], frame["currentLiabilities"]),
         "bookPerShare": equity / shares.where(shares > 0), "dividendPerShare": frame["dividends"] / shares.where(shares > 0), "buybacks": frame["buybacks"], "shares": shares,
+        "freeCashMargin": over(free, sales), "cashFromProfit": over(frame["operatingCash"], frame["netIncome"]), "assetTurnover": over(sales, frame["assets"]),
+        "quickRatio": over(frame["currentAssets"] - frame["inventory"].fillna(0), frame["currentLiabilities"]),
+        "interestCover": over(lines["ebit"], frame["interest"]).pipe(lambda cover: cover.where(cover.abs() <= MOST_COVER)),
+        "netDebtToEbitda": over(frame["debt"] - held, lines["ebitda"]), "equityToAssets": over(equity, frame["assets"]),
+        "payout": over(frame["dividends"], frame["netIncome"]), "freeCashPerShare": free / shares.where(shares > 0),
     }, index=frame.index)
     if basis == "bank" or financial:
-        out[["cash", "debtToEquity", "currentRatio", "roce"]] = np.nan  # a bank's debt is its raw material
+        out[["cash", "debtToEquity", "currentRatio", "roce", "cashFromProfit", "assetTurnover", "quickRatio", "interestCover", "netDebtToEbitda"]] = np.nan  # a bank's debt is its raw material
     for name, column in out.items():
         if MEASURES[name].unit in (MONEY, SHARES):
             out[name] = column * 1e6
@@ -167,7 +183,7 @@ def trends(periods, closes, sector=""):
         values = _by_period(frame, financial) if len(frame) else pd.DataFrame()
         kept = {key: _plain(column) for key, column in values.items() if column.notna().sum() >= SHORTEST and column.abs().sum() > 0}
         out[name] = {"t": _seconds(pd.to_datetime(frame["periodEnd"])), "latest": bool(name == "yearly" and newer), "values": kept}
-    for key in ("roe", "roce", "roa"):  # a quarter's profit against everything put in would look four times too low
+    for key in OF_A_YEAR:
         out["quarterly"]["values"].pop(key, None)
     months = _by_month(periods, closes, financial) if closes is not None and len(closes.dropna()) else pd.DataFrame()
     out["monthly"] = {
