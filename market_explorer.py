@@ -66,10 +66,15 @@ def draw(key, colors, height=340):
     tab_key, pick_key = f"{key}_tab", f"{key}_pick"
     state = st.session_state
 
-    def show(symbol):
-        state[pick_key] = None if symbol == state.get(pick_key) else symbol
-        if tab_of(symbol):
-            state[tab_key] = tab_of(symbol)
+    def open_choice(choice):
+        """A tab's key opens its comparison, and a symbol shows that one alone."""
+        state[pick_key] = None if choice in TABS else choice
+        tab = choice if choice in TABS else tab_of(choice)
+        if tab:
+            state[tab_key] = tab
+
+    def click(symbol):
+        open_choice(state[tab_key] if symbol == state.get(pick_key) else symbol)
 
     _styles(colors)
     with st.container(key=f"explorer_{key}"):
@@ -86,20 +91,36 @@ def draw(key, colors, height=340):
             for number, group in enumerate(tab.groups):
                 if number:
                     st.html(f'<h3 class="me-title">{html.escape(market_board.GROUPS[group])}</h3>')
-                market_board.draw_picker(f"{key}_{group}", group, colors, lines, show, f".st-key-chart_{key}")
+                market_board.draw_picker(f"{key}_{group}", group, colors, lines, click, f".st-key-chart_{key}")
         with right, st.container(key=f"chart_{key}"):
-            _draw_chart(key, chosen, shown, colors, height, show)
+            _draw_chart(key, chosen, shown, colors, height, open_choice)
     snapshot = today.latest()
     if snapshot:
         today.watch_for_news(snapshot["taken"])
 
 
-def _draw_chart(key, tab, shown, colors, height, show):
+def _choices():
+    """What the list under the chart's title offers: every market, and each tab's comparison."""
+    return {
+        tab.title: {key: f"{tab.title}, compared"} | {
+            market.symbol: market.name if group != "yields" else f"US rate, {market.name}"
+            for group in tab.groups for market in market_groups.GROUPS[group].markets
+        }
+        for key, tab in TABS.items()
+    }
+
+
+def _draw_chart(key, tab, shown, colors, height, open_choice):
+    name, choices = f"{key}_chart", _choices()
     if len(shown) == 1:
         start = {"type": "line", "range": "1Y", "indicators": []}
-        drawn = site_chart.stock(shown[0], colors, f"{key}_one", change=show, height=height, store=f"{key}_one", start=start)
+        drawn = site_chart.stock(
+            shown[0], colors, name, change=open_choice, height=height, store=f"{key}_one", start=start, choices=choices, search=True,
+        )
     else:
-        names = {symbol: market.name for symbol, market in market_groups.MARKETS.items()}
-        drawn = site_chart.compare(shown, colors, f"{key}_{tab}_lines", labels=names, height=height)
+        labels = {symbol: market.name for symbol, market in market_groups.MARKETS.items()}
+        drawn = site_chart.compare(
+            shown, colors, name, labels=labels, height=height, choices=choices, chosen=tab, pick=open_choice, search=True,
+        )
     if not drawn:
         st.caption("There are no past prices for this one yet. Pick another.")

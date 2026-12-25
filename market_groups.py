@@ -27,8 +27,8 @@ GROUPS = {
         Market("^GSPC", "S&P 500", "500 of the biggest US companies", "groups", "number"),
         Market("^DJI", "Dow 30", "30 famous US companies", "star", "number"),
         Market("^NDX", "Nasdaq 100", "100 big ones, mostly tech", "memory", "number"),
-        Market("^RUT", "Small companies", "About 2,000 smaller US companies", "storefront", "number"),
-        Market("^VIX", "Fear gauge (VIX)", "Goes up when people are nervous", "speed", "number"),
+        Market("^RUT", "Small companies", "About 2,000 smaller ones", "storefront", "number"),
+        Market("^VIX", "Fear gauge (VIX)", "Up when people worry", "speed", "number"),
     )),
     "sectors": Group("Sectors", "The kinds of companies that went up or down.", (
         Market("XLK", "Technology", "Computers, chips and software", "computer"),

@@ -159,14 +159,10 @@ def draw_movers_view(colors):
         return
     today.draw_styles(colors)
     table = market.stock_table(snapshot)
-    title, detail = market.summarize(snapshot, table, today.now())
-    with blocks.block("intro"):
-        data.page_title("Big movers", f"{title} {detail}")
+    with blocks.block("movers"):
+        data.page_title("Big movers", " ".join(market.summarize(snapshot, table, today.now())))
         today.draw_freshness(market.freshness(snapshot, today.now()))
-    with blocks.block("movers", "Stocks on the move", "Which stocks changed most, and the news about them."):
         today.draw_movers(snapshot, table)
-    with blocks.block("sectors", "Sectors", "Which kinds of companies rose or fell."):
-        today.draw_sectors(snapshot, colors)
     today.watch_for_news(snapshot["taken"])
 
 
@@ -176,10 +172,9 @@ def draw_news_view(colors):
         no_prices()
         return
     today.draw_styles(colors)
-    with blocks.block("intro"):
-        data.page_title("News and dates", "What people are writing about the market, and what is coming up.")
     left, right = st.columns(2)
-    with left, blocks.block("news", "In the news", fill=True):
+    with left, blocks.block("news", fill=True):
+        data.page_title("In the news", "What people are writing about the market.")
         if snapshot["headlines"]:
             today.headline_items([(None, item) for item in snapshot["headlines"]])
         else:

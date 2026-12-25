@@ -4,6 +4,7 @@ import pandas as pd
 
 import fetch_market
 import market_board as board
+import market_explorer as explorer
 import market_groups as groups
 import market_today as market
 from look import LIGHT, colors
@@ -74,3 +75,24 @@ def test_plain_title_names_the_day():
     assert market.plain_title(snapshot, table, "2026-12-27T15:00:00+00:00") == "The market went up on Thursday"
     snapshot |= {"state": "REGULAR", "indexes": [{"symbol": "^GSPC", "change": -0.01}]}
     assert market.plain_title(snapshot, table, "2026-12-24T18:01:00+00:00") == "The market is down today"
+
+
+def test_every_market_has_one_tab():
+    shown = [group for tab in explorer.TABS.values() for group in tab.groups]
+    assert sorted(shown) == sorted(groups.GROUPS)
+    for key, tab in explorer.TABS.items():
+        assert 1 < len(tab.compared) <= 4 and all(explorer.tab_of(symbol) == key for symbol in tab.compared)
+        assert not any(groups.MARKETS[symbol].kind == "yield" for symbol in tab.compared)
+    assert explorer.tab_of("AAPL") is None
+
+
+def test_the_chart_offers_every_market_and_comparison():
+    offered = [choice for choices in explorer._choices().values() for choice in choices]
+    assert sorted(offered) == sorted([*groups.MARKETS, *explorer.TABS])
+
+
+def test_long_lists_have_a_button_for_phones():
+    world = groups.GROUPS["world"]
+    everything = {market.symbol: ROW for market in world.markets}
+    assert f"Show all {len(world.markets)}" in board.table_html(world, everything, lines={})
+    assert "mb-more" not in board.table_html(world, everything)

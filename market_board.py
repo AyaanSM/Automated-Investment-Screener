@@ -103,8 +103,8 @@ def styles(colors):
       .mb-box:not(.mb-all):has(.mb-more) tr:nth-child(n+{ROWS_ON_PHONE + 1}):not(.mb-on) {{display: none;}}
     }}
     @media (max-width: 640px) {{
-      .mb {{font-size: .97rem;}} .mb td {{padding-left: .5rem;}} .mb .mb-name {{gap: .45rem;}} .mb th:has(.mb-pick) .mb-name {{padding-left: .5rem;}}
-      .mb-icon {{flex-basis: 1.5rem; width: 1.5rem; height: 1.5rem; font-size: 1rem;}} .mb-move {{min-width: 4.5rem;}} .mb-move i {{margin-right: .2rem;}}
+      .mb {{font-size: .95rem;}} .mb .mb-name {{gap: .45rem;}} .mb th:has(.mb-pick) .mb-name {{padding-left: .5rem;}}
+      .mb-icon {{flex-basis: 1.5rem; width: 1.5rem; height: 1.5rem; font-size: 1rem;}} .mb-move {{min-width: 4.6rem;}} .mb td:last-child {{padding-left: .7rem;}} .mb-move i {{margin-right: .2rem;}}
     }}
     @media (pointer: coarse) {{.mb :is(td, th) {{padding: .5rem 0;}}}}
     """
