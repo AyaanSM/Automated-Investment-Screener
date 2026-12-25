@@ -28,18 +28,19 @@ BENCHMARK = "SPY"
 UNIVERSE = "Equal-weight S&P 500"
 
 
-def pick_stocks(snapshot, filters, weights, top_n, rank_by=None):
+def pick_stocks(snapshot, filters, weights, top_n, rank_by=None, shortlist=None):
     """Tickers a strategy would have chosen from one date's snapshot, best first."""
     # Past analyst forecasts are not free, so trailing P/E stands in for forward P/E.
     # Every row is a company that was in the S&P 500 on the date.
     data = snapshot.assign(forwardPE=snapshot["trailingPE"], pegRatio=np.nan, indexes="S&P 500")
-    return screener.run_strategy(data, filters, weights, rank_by)["ticker"].head(top_n).tolist()
+    return screener.run_strategy(data, filters, weights, rank_by, shortlist)["ticker"].head(top_n).tolist()
 
 
 def simulate(picks_by_date, prices, cash_returns, cost_bps=10, max_weight=MAX_WEIGHT, wait=0):
     """Daily portfolio value (starting at 1.0) and the share of the portfolio traded each time.
 
-    picks_by_date maps each signal date to a list of tickers. prices are total-return closes.
+    picks_by_date maps each signal date to a list of tickers, where one named twice gets twice the money.
+    prices are total-return closes.
     wait trades that many days later than the day after the signal.
     """
     days = prices.index
@@ -60,7 +61,8 @@ def simulate(picks_by_date, prices, cash_returns, cost_bps=10, max_weight=MAX_WE
         # A stock with no price on the trading day cannot be bought.
         held = [t for t in trades[start] if t in window and pd.notna(window[t].iloc[0])]
         share = min(1 / len(held), max_weight) if held else 0.0
-        target = pd.Series(share, index=held, dtype=float)
+        target = pd.Series(share, index=held, dtype=float).groupby(level=0, sort=False).sum()
+        held = target.index.tolist()
         traded = target.sub(weights, fill_value=0).abs().sum()
         turnover[days[start]] = traded
         value *= 1 - traded * cost_bps / 10_000
@@ -113,6 +115,8 @@ def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10, wait=0):
     snapshots   one row per rebalance date and stock, from fetch_backtest_data.py
     prices      daily total-return closes with SPY and a "cash" column of daily T-bill returns
     strategies  {name: {"filters": {...}, "weights": (value, quality, growth, risk, trend)}}
+                with "rank_by" and "shortlist" as in screener_engine.run_strategy,
+                or {name: {"blend": [names]}} for equal parts of strategies that come before it,
                 or, when chosen elsewhere, {name: {"picks": {date: tickers}, "max_weight": 1.0}}
     wait        trading days to wait after the day a trade would normally happen
 
@@ -124,10 +128,16 @@ def run_backtest(snapshots, prices, strategies, top_n=20, cost_bps=10, wait=0):
 
     values, turnover, holdings = {}, {}, {}
     for name, rules in strategies.items():
-        holdings[name] = rules["picks"] if "picks" in rules else {
-            date: pick_stocks(rows, rules["filters"], rules["weights"], top_n, rules.get("rank_by"))
-            for date, rows in by_date.items()
-        }
+        if "picks" in rules:
+            holdings[name] = rules["picks"]
+        elif "blend" in rules:
+            # Every part names the same number of stocks, so putting the lists together gives each part the same money.
+            holdings[name] = {date: [t for part in rules["blend"] for t in holdings[part][date]] for date in by_date}
+        else:
+            holdings[name] = {
+                date: pick_stocks(rows, rules["filters"], rules["weights"], top_n, rules.get("rank_by"), rules.get("shortlist"))
+                for date, rows in by_date.items()
+            }
         values[name], turnover[name] = simulate(
             holdings[name], stocks, cash, cost_bps, rules.get("max_weight", MAX_WEIGHT), wait
         )

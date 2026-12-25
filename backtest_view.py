@@ -65,7 +65,8 @@ def describe(metrics, names):
     winners = [name for name in names if metrics.loc[name, "passed"]]
     if not winners:
         return f"None of the {len(names)} strategies beat the S&P 500 in every check."
-    listed = " and ".join(plain_name(name) for name in winners)
+    *others, last = [plain_name(name) for name in winners]
+    listed = f"{', '.join(others)} and {last}" if others else last
     text = f"{len(winners)} of {len(names)} strategies beat the S&P 500 in every check: {listed}."
     if (metrics.loc[winners, "tStatVsSPY"] < LUCK_LIMIT).any():
         text += " The lead is small enough that luck could explain it."
@@ -136,7 +137,11 @@ def draw_limits(coverage, tried):
 - **The strategies were picked recently,** by people who know how these years turned out. Trying {tried} also gives luck
   {tried} chances, so one or two good-looking results would be expected even if none of them worked.
 - **The period is short.** It starts in 2017, because before that too many companies are missing. It holds two sharp
-  falls and one long rally led by a few very large companies.
+  falls and one long rally led by a few very large companies. The years 2012 to 2017 are only used as an extra check, since a
+  quarter to a third of the companies are missing there.
+- **Real funds with the same ideas did about as well as the S&P 500.** Of five we compared with it since they opened, two finished
+  ahead (MTUM slightly, SPMO clearly) and three behind (QUAL, SPHQ and COWZ). They charge fees and follow other rules than ours,
+  but it shows how hard a lead is to keep.
 - **Today's list uses fresher figures.** It takes the operating margin of the latest quarter from Yahoo Finance, where
   the test used twelve months from SEC filings, so the two can pick slightly different stocks.
 - **Taxes are ignored,** and trading costs are assumed to be {COST_BPS / 100:.2f}% of each trade.
@@ -146,6 +151,19 @@ def draw_limits(coverage, tried):
     )
     with st.popover(f"Companies without price history ({len(missing)})"):
         st.write(", ".join(missing))
+
+
+def after_missing(row):
+    """The return in the years before the first test date, less the allowance for missing companies."""
+    return row["earlyReturn"] - max(row["earlyAllowance"], 0)
+
+
+def early_years(row, market):
+    """The fifth check in numbers. It has two parts, so a strategy can be ahead of the S&P 500 and still fail."""
+    text = f"{after_missing(row):.1%} a year against {market['earlyReturn']:.1%} from 2012 to early 2017, after taking off {max(row['earlyAllowance'], 0):.1%}"
+    if not row["earlyYears"] and after_missing(row) > market["earlyReturn"]:
+        text += ", but behind owning every stock in our data"
+    return text
 
 
 def draw_checks(row, market):
@@ -158,6 +176,7 @@ def draw_checks(row, market):
         "afterAllowance": f"{row['costlyReturn'] - allowance:.1%} a year against {market['cagr']:.1%}, after taking off {allowance:.1%}",
         "otherMonths": f"The weaker of the two finished {abs(row['worstOtherGap']) * 100:.1f} points a year "
                        f"{'ahead' if row['worstOtherGap'] > 0 else 'behind'}",
+        "earlyYears": early_years(row, market),
     }
     for key, title in strategy_test.CHECKS.items():
         icon = ":material/check_circle:" if row[key] else ":material/cancel:"
@@ -202,7 +221,7 @@ def draw_backtest(colors):
         st.markdown("**Drop from the previous high**")
         site_chart.lines(backtest.drawdown(shown) * 100, colors, "backtest_falls", unit="%", together=False, height=300)
 
-    with blocks.block("checks", f"Did {plain_name(chosen)} beat the S&P 500?", "It had to pass all four checks to count."):
+    with blocks.block("checks", f"Did {plain_name(chosen)} beat the S&P 500?", "It had to pass all five checks to count."):
         draw_checks(metrics.loc[chosen], metrics.loc[backtest.BENCHMARK])
         waits = " and ".join(str(days) for days in strategy_test.WAITS)
         st.caption(

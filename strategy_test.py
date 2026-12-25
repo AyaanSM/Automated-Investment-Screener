@@ -3,7 +3,8 @@
 The rules were written down in docs/strategy-test-rules.md before any result was seen, and this file applies them
 as written. Each strategy is run by backtest_engine.py on three calendars: trading after each quarter ends, and one
 and two months later, because a lead that depends on the month of trading is luck. Strategies that trade every month
-wait one and two weeks instead. docs/strategy-test-rules-2.md adds the technical strategies.
+wait one and two weeks instead. docs/strategy-test-rules-2.md adds the technical strategies, and -3.md the mixes and a
+fifth check on the years before the first test date.
 """
 
 import numpy as np
@@ -22,6 +23,7 @@ CHECKS = {
     "secondPeriod": "Ahead of SPY in the second period",
     "afterAllowance": "Still ahead with doubled costs, after an allowance for missing companies",
     "otherMonths": "Still ahead when it trades later",
+    "earlyYears": "Ahead in the years before, which no earlier test had used",
 }
 WAITS = (5, 10)  # trading days, for strategies that trade every month
 
@@ -50,6 +52,28 @@ def windows_ahead(values, benchmark, months=36):
     monthly = pd.concat([values, benchmark], axis=1).resample("ME").last()
     growth = (monthly / monthly.shift(months)).dropna()
     return (growth.iloc[:, 0] > growth.iloc[:, 1]).mean()
+
+
+def longest_behind(values, benchmark):
+    """Months from the furthest lead over the benchmark until the next one, at its longest. A wait that is still going on counts."""
+    lead = pd.concat([values, benchmark], axis=1).resample("ME").last().pipe(lambda both: both.iloc[:, 0] / both.iloc[:, 1])
+    return int((lead < lead.cummax()).groupby((lead == lead.cummax()).cumsum()).sum().max())
+
+
+def worst_window(values, benchmark, months=36):
+    """Yearly return minus the benchmark's in the stretch of this many months, one starting each month, where that was lowest."""
+    monthly = pd.concat([values, benchmark], axis=1).resample("ME").last()
+    yearly = (monthly / monthly.shift(months)).dropna() ** (12 / months)
+    return (yearly.iloc[:, 0] - yearly.iloc[:, 1]).min()
+
+
+def with_half_trend(snapshots, prices):
+    """The snapshots with each stock's six-month trend on the day, for the strategies that mix it with company figures."""
+    parts = []
+    for date, rows in snapshots.groupby("date"):
+        measured = technical.measure(prices.loc[:date, rows["ticker"].tolist()].iloc[-technical.YEAR - 1:])
+        parts.append(rows.assign(halfTrend=measured["halfTrend"].reindex(rows["ticker"]).to_numpy()))
+    return pd.concat(parts)
 
 
 def technical_picks(name, snapshots, prices, start, months_later=0):
@@ -82,15 +106,21 @@ def run_tests(snapshots, prices, coverage, strategies, top_n=20):
 
     values    daily value of each strategy on the main calendar, of SPY and of the equal-weight index
     holdings  {strategy: {date: tickers}} on the main calendar
-    results   one row per portfolio: returns by period, risk, the four checks and "passed"
-    prices needs the funds in technical_engine.FUNDS too.
+    results   one row per portfolio: returns by period, risk, the five checks and "passed"
+    prices needs the funds in technical_engine.FUNDS too, and a year of prices before the first snapshot.
+    A strategy that is a blend of others comes after them, also when they are technical.
     """
     start = first_date(coverage)
+    dates = pd.to_datetime(snapshots["date"])
+    earliest = dates[dates.dt.month % 3 == 0].min()
+    snapshots = with_half_trend(snapshots, prices)
+    blends = {name: rules for name, rules in strategies.items() if "blend" in rules}
+    strategies = {name: rules for name, rules in strategies.items() if name not in blends}
     stocks = prices.drop(columns=EQUAL_FUND)
     monthly = [name for name, rules in technical.RULES.items() if rules["every"] == "month"]
     funds_only = [name for name, rules in technical.RULES.items() if "funds" in rules]
 
-    def with_technical(later, names):
+    def with_technical(later, names, start=start):
         return {
             name: {
                 "picks": technical_picks(name, snapshots, prices, start, later),
@@ -98,14 +128,22 @@ def run_tests(snapshots, prices, coverage, strategies, top_n=20):
             } for name in names
         }
 
-    def run(later, chosen, cost=COST_BPS, wait=0):
+    def run(later, chosen, cost=COST_BPS, wait=0, start=start):
         return backtest.run_backtest(calendar(snapshots, start, later), stocks, chosen, top_n, cost, wait)
 
     quarterly = [name for name in technical.RULES if name not in monthly]
-    everything = strategies | with_technical(0, technical.RULES)
-    main, costly = run(0, everything), run(0, everything, DOUBLE_COST_BPS)
-    later_runs = [run(later, strategies | with_technical(later, quarterly)) for later in (1, 2)]
-    waiting_runs = [run(0, {name: everything[name] for name in monthly}, wait=days) for days in WAITS]
+    everything = strategies | with_technical(0, technical.RULES) | blends
+    main = run(0, everything)
+    # The same choices again, so they needn't be worked out twice.
+    chosen = {
+        name: {"picks": picks, "max_weight": everything[name].get("max_weight", backtest.MAX_WEIGHT)}
+        for name, picks in main["holdings"].items()
+    }
+    costly = run(0, chosen, DOUBLE_COST_BPS)
+    later_runs = [run(later, strategies | with_technical(later, quarterly) | blends) for later in (1, 2)]
+    waiting_runs = [run(0, {name: chosen[name] for name in monthly}, wait=days) for days in WAITS]
+
+    long = run(0, strategies | with_technical(0, technical.RULES, earliest) | blends, start=earliest)
 
     values, results = main["values"], main["metrics"].copy()
     spy = values[backtest.BENCHMARK]
@@ -124,11 +162,30 @@ def run_tests(snapshots, prices, coverage, strategies, top_n=20):
         results.loc[name, "worstOtherGap"] = min(
             yearly_return(other[name]) - yearly_return(other[backtest.BENCHMARK]) for other in others
         )
+    early = long["values"].loc[:start]
+    early_fund = prices[EQUAL_FUND].reindex(early.index).ffill()
+    results["earlyReturn"] = pd.Series({name: yearly_return(early[name]) for name in early})
+    early_allowance = results.loc[backtest.UNIVERSE, "earlyReturn"] - (yearly_return(early_fund) + EQUAL_FUND_FEE)
+    results["earlyAllowance"] = early_allowance
+    results.loc[funds_only, "earlyAllowance"] = 0.0
+    for column, name in {"cagr": "longReturn", "sharpe": "longSharpe", "maxDrawdown": "longDrawdown", "tStatVsSPY": "longTStat"}.items():
+        results[name] = long["metrics"][column]
+    for name in results.index.drop(backtest.BENCHMARK):
+        both = long["values"][name], long["values"][backtest.BENCHMARK]
+        results.loc[name, "longestBehind"], results.loc[name, "worstThreeYears"] = longest_behind(*both), worst_window(*both)
     market = results.loc[backtest.BENCHMARK]
     results["firstPeriod"] = results["firstReturn"] > market["firstReturn"]
     results["secondPeriod"] = results["secondReturn"] > market["secondReturn"]
     results["afterAllowance"] = results["costlyReturn"] - results["allowance"].clip(lower=0) > market["cagr"]
     results["otherMonths"] = results["worstOtherGap"] > 0
+    results["earlyYears"] = results["earlyReturn"] - results["earlyAllowance"].clip(lower=0) > market["earlyReturn"]
+    results.loc[~results.index.isin(funds_only), "earlyYears"] &= results["earlyReturn"] > results.loc[backtest.UNIVERSE, "earlyReturn"]
     results["passed"] = results[list(CHECKS)].all(axis=1)
     results.loc[[backtest.BENCHMARK, backtest.UNIVERSE], [*CHECKS, "passed"]] = False
     return values, main["holdings"], results
+
+
+def best_first(results):
+    """Strategy names of one kind in the order of docs/strategy-test-rules-3.md: most checks passed, then the Sharpe ratio since 2011."""
+    count = results[list(CHECKS)].astype(int).sum(axis=1)
+    return results.assign(count=count).sort_values(["count", "longSharpe"], ascending=False).index.tolist()

@@ -10,7 +10,7 @@ Live Demo: https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamli
 
 Key Features
 
-Preset Quantitative Strategies: Fundamental strategies (Quality Leaders, Cash Machines, Fast Growers, Low-Debt Quality, Balanced GARP, Deep Value, Quality Compounder, Defensive) and technical ones (Six-Month Trend, Trend, Smooth Trend, Calm Stocks). Quality Leaders and Six-Month Trend are the two of 25 tested that beat the S&P 500 in every check.
+Preset Quantitative Strategies: Fundamental strategies (Quality Leaders, Cash Machines, Fast Growers, Balanced GARP, Deep Value, Quality Compounder, Defensive) and technical ones (Six-Month Trend, Trend) and one that combines both (Cash on the Rise). Of 31 tested, Quality Leaders, Cash on the Rise and a mix called Three Ways beat the S&P 500 in every check.
 
 Interactive Hard Filters: Dynamically screen out weak candidates using rules you open and change in place: Forward P/E, Debt-to-Equity, Return on Equity (ROE), Revenue Growth, and Free Cash Flow (FCF).
 
@@ -130,12 +130,12 @@ The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds
 
 Backtest
 
-The Backtest page compares 25 strategies with SPY and with an equal-weight S&P 500 from March 2017, using only numbers already filed with the SEC on each date. The rules and the four checks a strategy must pass were fixed first, in docs/strategy-test-rules.md and docs/strategy-test-rules-2.md. The page reports yearly return, maximum drawdown and whether the gap could be luck, for the strategies that failed too. The page also lists the known limits, including survivorship bias.
+The Backtest page compares 31 strategies with SPY and with an equal-weight S&P 500 from March 2017, using only numbers already filed with the SEC on each date. The rules and the five checks a strategy must pass were fixed first, in docs/strategy-test-rules.md, -2.md and -3.md. The page reports yearly return, maximum drawdown and whether the gap could be luck, for the strategies that failed too. The page also lists the known limits, including survivorship bias.
 
 - backtest_engine.py: trading simulation and performance metrics (no UI, no network)
 - technical_engine.py: the strategies that choose by price alone (no UI, no network)
 - point_in_time.py: rebuilds past fundamentals from SEC filings (no UI, no network)
-- strategy_test.py: the two periods and the four checks (no UI, no network)
+- strategy_test.py: the periods and the five checks (no UI, no network)
 - fetch_backtest_data.py: downloads SEC filings, S&P 500 membership history and prices, runs the tests and saves the results (about 15 minutes)
 - backtest_view.py: draws the page
 - tests/test_backtest.py and tests/test_strategies.py: run with pytest
