@@ -25,10 +25,10 @@ const TYPES = {
   heikin: { name: 'Heikin Ashi', style: 'candle_solid', about: 'Averaged candles that make trends easier to see. Their prices are not real ones.' },
 };
 const MODES = {
-  technical: { name: 'Technical', about: 'The price, with indicators and drawing tools' }, fundamental: { name: 'Fundamental', about: 'Sales, profit, P/E and the rest of the business over time' },
+  technical: { name: 'Technical', about: 'The price, with indicators and drawing tools' }, fundamental: { name: 'Fundamental', about: 'The price with sales, profit, P/E and the rest of the business' },
 };
 const SCALES = {
-  normal: { name: 'Dollars', axis: 'normal' }, percentage: { name: 'Percent', axis: 'offherdPercent', about: 'Change since the first bar in view' },
+  normal: { name: 'Price', axis: 'normal' }, percentage: { name: 'Percent', axis: 'offherdPercent', about: 'Change since the first bar in view' },
   logarithm: { name: 'Log', axis: 'logarithm', about: 'Equal steps are equal percentage gains' },
 };
 // The bars that suit each stretch of time, with a coarser choice for narrow screens
@@ -39,7 +39,7 @@ const RANGES = {
   '20Y': { period: 'W', months: 240, narrow: 'M', about: '20 years' }, All: { period: 'M', all: true, about: 'Everything on file' },
 };
 const START = {
-  mode: 'technical', figure: 'revenue', every: 'yearly', price: false,
+  mode: 'technical', figures: ['revenue', 'grossProfit', 'netIncome', 'netMargin'], every: 'yearly', other: { period: 'W', range: '10Y' },
   period: 'D', type: 'candles', scale: 'normal', magnet: false, compare: [], range: '6M',
   indicators: [{ key: 'SMA', settings: [50] }, { key: 'SMA', settings: [200] }, { key: 'VOLUME', settings: [20] }],
 };
@@ -56,7 +56,7 @@ const SETUPS = {
 const icon = path => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.8"/>`;
 const ICONS = {
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', down: '<path d="m7 10 5 5 5-5"/>', tools: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', down: '<path d="m7 10 5 5 5-5"/>', tools: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
   candles: '<path d="M7 4v3m0 9v4M17 3v4m0 7v5"/><rect x="4.5" y="7" width="5" height="9"/><rect x="14.5" y="7" width="5" height="7"/>',
   indicators: '<path d="M3 17c3 0 3-10 6-10s3 8 6 8 3-9 6-9"/><path d="M3 21h18" opacity=".45"/>',
   compare: '<path d="m3 17 6-6 4 3 8-9"/><path d="m3 9 6 2 5 6 7-1" opacity=".5"/>', scale: '<path d="M8 4v16m0-16L5 7m3-3 3 3m5 13V4m0 16-3-3m3 3 3-3"/>',
@@ -162,7 +162,7 @@ function registerTools() {
       return [
         { type: 'rect', attrs: area, styles: { style: 'stroke_fill' } },
         { type: 'text', attrs: { x: area.x + area.width / 2, y: up ? area.y - 6 : area.y + area.height + 6, align: 'center', baseline: up ? 'bottom' : 'top',
-          text: `${part}(${sign}$${Math.abs(change).toFixed(2)}), ${count} bar${count === 1 ? '' : 's'}` } },
+          text: `${part}(${sign}${Math.abs(change).toFixed(2)}), ${count} bar${count === 1 ? '' : 's'}` } },
       ];
     },
   });
@@ -286,14 +286,16 @@ function cleanLayout(saved, start = START) {
   const layout = structuredClone(start);
   if (!isObject(saved)) return layout;
   if (Object.hasOwn(PERIODS, saved.period)) layout.period = saved.period;
-  if (Object.hasOwn(TYPES, saved.type)) layout.type = saved.type;
+  // Only a type that the visitor picked counts. Older versions also saved the one a page began with.
+  if (saved.picked === true && Object.hasOwn(TYPES, saved.type)) [layout.type, layout.picked] = [saved.type, true];
   if (Object.hasOwn(SCALES, saved.scale)) layout.scale = saved.scale;
   if ('range' in saved) layout.range = Object.hasOwn(RANGES, saved.range) ? saved.range : null;
   if (Object.hasOwn(MODES, saved.mode)) layout.mode = saved.mode;
-  if (typeof saved.figure === 'string') layout.figure = saved.figure.slice(0, 30);
+  if (Array.isArray(saved.figures)) layout.figures = [...new Set(saved.figures.filter(key => typeof key === 'string' && key.length < 30))].slice(0, MOST_FIGURES);
+  if (isObject(saved.other) && Object.hasOwn(PERIODS, saved.other.period) && Object.hasOwn(RANGES, saved.other.range)) layout.other = { period: saved.other.period, range: saved.other.range };
   if (Object.hasOwn(EVERY, saved.every)) layout.every = saved.every;
-  layout.price = saved.price === true;
   layout.magnet = saved.magnet === true;
+  if (layout.mode === 'fundamental' && !isObject(saved.other)) Object.assign(layout, layout.other, { other: { period: layout.period, range: layout.range || '6M' } });
   if (Array.isArray(saved.compare)) layout.compare = [...new Set(saved.compare.filter(isTicker))].slice(0, MOST_CHOSEN);
   if (Array.isArray(saved.indicators)) {
     layout.indicators = saved.indicators.filter(item => isObject(item) && Object.hasOwn(INDICATORS, item.key)).slice(0, MOST_INDICATORS)
@@ -354,6 +356,8 @@ class ChartTool {
     registerIndicators(this.colors);
     registerCompare();
     registerPercentScale();
+    this.money = this.options.currency;
+    registerFigures(this.money);
     this.chart = KLine.init(this.canvas, {
       timezone: 'America/New_York', styles: this.styles(), hotkey: { enabled: false }, zoomAnchor: { main: 'cursor', xAxis: 'last_bar' },
       layout: { barSpaceLimit: { min: 0.05, max: 60 } }, thousandsSeparator: { sign: ',' }, formatter: { formatDate: params => this.dateText(params), formatBigNumber: bigNumber },
@@ -413,7 +417,6 @@ class ChartTool {
     document.removeEventListener('pointerdown', this.onOutside, true);
     document.removeEventListener('keydown', this.onEscape, true);
     this.sizes.disconnect();
-    this.figures.destroy();
     KLine.dispose(this.canvas);
     this.root.remove();
   }
@@ -628,12 +631,14 @@ class ChartTool {
     this.indicatorIds.filter(Boolean).forEach(id => this.chart.removeIndicator({ id }));
     this.indicatorIds = [];
     let used = 0, below = 0;
+    const business = this.isBusiness();
     this.under = {};
     this.lineKeys.hidden = true;
     this.lineKeys.replaceChildren();
     const { lines } = this.colors;
     this.drawCompare();
-    this.layout.indicators.forEach(({ key, settings }, place) => {
+    if (business) this.drawFigures();
+    (business ? [] : this.layout.indicators).forEach(({ key, settings }, place) => {
       const spec = INDICATORS[key];
       const figures = spec.where === 'company' ? this.figureLine(key) : null;
       if (figures && !figures.length) return; // an index, or a company without this figure
@@ -653,7 +658,7 @@ class ChartTool {
       this.indicatorIds[place] = id;
     });
     // Parts below the price make the chart taller, so that the price never gets squeezed
-    this.canvas.style.setProperty('--extra', `${Math.max(below - 2, 0) * 104}px`);
+    if (!business) this.canvas.style.setProperty('--extra', `${Math.max(below - 2, 0) * 104}px`);
   }
 
   // One of the company's own figures by the time it was known, such as FIGURE_pe
@@ -662,25 +667,62 @@ class ChartTool {
     return t.map((second, i) => ({ timestamp: second * 1000, close: list[i] })).filter(({ close }) => close !== null && close !== undefined);
   }
 
+  // Each side keeps its own range, as results take years and indicators mostly months
   setMode(mode) {
+    if (mode === this.layout.mode) return;
+    const { other, period, range } = this.layout;
     this.layout.mode = mode;
+    this.layout.other = { period, range: range || (mode === 'technical' ? '10Y' : '6M') };
     this.closeMenu();
-    this.stopDrawing();
     this.showMode();
-    this.save();
+    this.drawIndicators();
+    this.showRange(this.reaches(other.range) ? other.range : 'All');
   }
 
-  // The Fundamental side takes the place of the price for a company, and the price is all there is for the rest
+  isBusiness() {
+    return Boolean(this.data.figures) && this.layout.mode === 'fundamental';
+  }
+
+  // The chosen figures in parts below the price, on the price's own time line
+  drawFigures() {
+    const narrow = this.root.classList.contains('narrow'), height = narrow ? 118 : 130;
+    this.figureParts = this.figures.parts();
+    this.figureParts.forEach(({ unit, series }, i) => {
+      const id = `figures_${i}`, paneId = `pane_figures_${i}`;
+      this.chart.createIndicator({
+        name: 'OFFHERD_FIGURES', id, paneId, extendData: { series, unit, colors: this.colors },
+        figures: [{ key: 'zero' }, ...series.map(line => ({ key: line.id }))],
+        createTooltipDataSource: ({ indicator, crosshair }) => {
+          const row = indicator.result[Math.min(crosshair.dataIndex ?? Infinity, indicator.result.length - 1)] || {}, known = series.filter(line => row[line.id] !== undefined), periods = new Set(known.map(line => row[`${line.id} period`]));
+          if (narrow) {
+            if (crosshair.dataIndex !== undefined && crosshair.paneId) this.figures.writeAt(row);
+            return { name: '', calcParamsText: '', features: [], legends: series.map(line => ({ title: { text: '', color: line.color }, value: { text: line.name, color: line.color } })) };
+          }
+          return { name: '', calcParamsText: '', features: [], legends: [
+            ...series.map(line => ({ title: { text: `${line.name} `, color: line.color }, value: { text: row[line.id] === undefined ? 'n/a' : writeFigure(row[line.id], unit, false, this.money), color: line.color } })),
+            ...(periods.size === 1 ? [{ title: { text: '', color: this.colors.muted }, value: { text: [...periods][0], color: this.colors.muted } }] : []),
+          ] };
+        },
+      }, true);
+      this.chart.setPaneOptions({ id: paneId, height, minHeight: 60 });
+      this.chart.overrideYAxis({ paneId, name: `offherd ${unit} ${this.money}`, gap: { top: 0.32, bottom: series.some(line => line.form === 'bars') ? 0.02 : 0.22 } });
+      this.indicatorIds[i] = id;
+    });
+    this.canvas.style.setProperty('--extra', `${Math.max(this.figureParts.length * height - (narrow ? height : 200), 0)}px`);
+    this.figures.draw();
+  }
+
   showMode() {
-    const has = Boolean(this.data.figures), on = has && this.layout.mode === 'fundamental';
+    const has = Boolean(this.data.figures), on = this.isBusiness();
     this.modes.hidden = !has;
-    this.root.classList.toggle('company', on);
+    this.root.classList.toggle('business', on);
     [...this.modes.children].forEach((button, i) => {
       const chosen = Object.keys(MODES)[i] === (on ? 'fundamental' : 'technical');
       button.classList.toggle('on', chosen);
       button.setAttribute('aria-pressed', chosen);
     });
-    if (on) this.figures.draw();
+    this.drawBarButtons();
+    this.drawFooter();
   }
 
   removeById(id) {
@@ -1016,7 +1058,7 @@ class ChartTool {
     else this.symbolButton = el('b', {}, el('span', { class: 'words' }, this.heading()));
     this.symbolButton.classList.add('symbol');
     if (choices || search) this.symbolButton.append(el('span', { class: 'icon', svg: 'down' }));
-    this.periods = el('div', { class: 'group', role: 'group', 'aria-label': 'Length of each bar' });
+    this.periods = el('div', { class: 'group periods', role: 'group', 'aria-label': 'Length of each bar' });
     this.typeButton = menu('candles', 'Chart type', () => this.typeMenu(), null);
     this.scaleButton = menu('scale', 'Price scale', () => this.choiceMenu('Price scale', SCALES, this.layout.scale, key => { this.layout.scale = key; this.drawScale(); this.save(); }), null);
     this.undoButton = this.button('undo', 'Undo', () => this.step(this.steps, this.undone));
@@ -1028,6 +1070,8 @@ class ChartTool {
       this.closeMenu();
     }, 'Tools');
     this.toolsButton.classList.add('tools');
+    this.indicatorButton = menu('indicators', 'Indicators', () => this.indicatorMenu());
+    this.indicatorButton.classList.add('indicators');
     this.compareButton = this.options.choose ? menu('compare', 'Compare', () => this.compareMenu()) : null;
     if (this.compareButton) this.compareButton.classList.add('compare');
     this.toolsButton.setAttribute('aria-expanded', false);
@@ -1038,7 +1082,7 @@ class ChartTool {
     }));
     this.figures = new Figures(this);
     this.bar = el('div', { class: 'bar' }, this.symbolButton, this.modes, this.toolsButton, this.periods, el('div', { class: 'group' }, this.typeButton,
-      menu('indicators', 'Indicators', () => this.indicatorMenu()), this.compareButton, this.options.rebase ? this.scaleButton : null),
+      this.indicatorButton, this.compareButton, this.options.rebase ? this.scaleButton : null),
       el('div', { class: 'group end' }, this.undoButton, this.redoButton, this.button('picture', 'Save as a picture', () => this.savePicture()), this.expandButton));
 
     this.toolButtons = { '': this.button('cursor', 'Move around, and select drawings', () => this.start(null)) };
@@ -1058,7 +1102,7 @@ class ChartTool {
     this.lineKeys = el('div', { class: 'keys', hidden: true });
     this.footer = el('div', { class: 'footer' });
     this.menu = el('div', { class: 'menu', hidden: true });
-    this.root = el('div', { class: 'tool', tabindex: -1, onkeydown: event => this.keys(event) }, this.bar, el('div', { class: 'middle' }, this.rail, this.stage), this.lineKeys, this.footer, this.figures.root, this.menu);
+    this.root = el('div', { class: 'tool', tabindex: -1, onkeydown: event => this.keys(event) }, this.bar, this.figures.top, el('div', { class: 'middle' }, this.rail, this.stage), this.lineKeys, this.footer, this.figures.words, this.menu);
     parent.append(this.root);
     this.fit();
     this.paint();
@@ -1079,6 +1123,15 @@ class ChartTool {
   }
 
   drawBarButtons() {
+    if (this.isBusiness()) {
+      this.periods.replaceChildren(...Object.entries(EVERY).map(([key, { name }]) => {
+        const node = this.button(null, `${name} results`, () => this.setEvery(key), name);
+        node.classList.toggle('on', key === this.layout.every);
+        node.setAttribute('aria-pressed', key === this.layout.every);
+        return node;
+      }));
+      return;
+    }
     this.periods.replaceChildren(...Object.entries(PERIODS).filter(([, period]) => !this.options.only || period.from === 'daily').map(([key, period]) => {
       const node = this.button(null, `${period.name} bars`, () => this.setPeriod(key), period.short);
       node.disabled = period.from === 'intraday' && !this.intraday.length;
@@ -1088,8 +1141,16 @@ class ChartTool {
     }));
   }
 
+  // Quarterly results are on file for about three years, and yearly ones for ten or more
+  setEvery(every) {
+    this.layout.every = every;
+    this.drawIndicators();
+    this.showRange(every === 'quarterly' && this.reaches('3Y') ? '3Y' : this.reaches('10Y') ? '10Y' : 'All');
+    this.drawBarButtons();
+  }
+
   drawFooter() {
-    const ranges = Object.entries(RANGES).filter(([name, range]) => this.reaches(name) && !(this.options.only && range.days)).map(([key, range]) => {
+    const ranges = Object.entries(RANGES).filter(([name, range]) => this.reaches(name) && !(this.options.only && range.days) && !(this.isBusiness() && (range.days || !range.all && !(range.months >= 12 && range.months <= 120)))).map(([key, range]) => {
       const node = this.button(null, range.about, () => this.showRange(key), key);
       node.classList.toggle('on', key === this.layout.range && !this.moved);
       node.disabled = Boolean(range.days) && !this.intraday.length; // longer ones can use daily bars
@@ -1153,6 +1214,7 @@ class ChartTool {
     return this.choiceMenu('Chart type', types, this.layout.type, key => {
       const rebuilt = (key === 'heikin') !== (this.layout.type === 'heikin');
       this.layout.type = key;
+      this.layout.picked = true;
       this.chart.setStyles(this.styles());
       if (rebuilt) {
         this.reload(false);
@@ -1291,8 +1353,8 @@ class ChartTool {
 
   // The chart with a line on top that says what it shows, as a picture is often passed on without the page
   async savePicture() {
-    const c = this.colors, business = this.root.classList.contains('company'), period = PERIODS[this.layout.period], picture = new Image();
-    picture.src = business ? this.figures.picture() : this.chart.getConvertPictureUrl(true, 'png', c.surface);
+    const c = this.colors, business = this.isBusiness(), period = PERIODS[this.layout.period], picture = new Image();
+    picture.src = this.chart.getConvertPictureUrl(true, 'png', c.surface);
     await picture.decode();
     const scale = window.devicePixelRatio || 1, top = 40, canvas = el('canvas', { width: picture.width, height: picture.height + top * scale }), ctx = canvas.getContext('2d');
     ctx.fillStyle = c.surface;
@@ -1306,8 +1368,8 @@ class ChartTool {
     ctx.fillStyle = c.muted;
     ctx.font = `500 13px ${FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillText(`${business ? this.figures.title() : `${period.name} bars`}, ${this.data.brand}`, picture.width / scale - 12, top / 2 + 2);
-    el('a', { href: canvas.toDataURL('image/png'), download: `${this.title().replace(/[^\w. -]/g, '')}-${business ? this.figures.title() : period.short}.png` }).click();
+    ctx.fillText(`${business ? `${EVERY[this.layout.every].name} results` : `${period.name} bars`}, ${this.data.brand}`, picture.width / scale - 12, top / 2 + 2);
+    el('a', { href: canvas.toDataURL('image/png'), download: `${this.title().replace(/[^\w. -]/g, '')}-${business ? 'results' : period.short}.png` }).click();
   }
 
   keys(event) {
