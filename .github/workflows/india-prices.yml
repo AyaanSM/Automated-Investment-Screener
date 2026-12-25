@@ -23,9 +23,6 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python fetch_india.py live prices bars
-      - run: python fetch_calls.py in --recent # results, forecasts and dates of the earnings calls
-        if: always()
-        continue-on-error: true
       - name: Commit the Indian data
         if: always()
         run: |

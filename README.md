@@ -167,8 +167,7 @@ Click a stock in any table, or search for it, to see its page of framed blocks, 
 - fetch_statements.py: runs statements.py on every stock and writes data/statements.parquet
 - stock_facts.py: valuation, capital, returns and analyst estimates for the key number cards (no UI, no network)
 - fetch_estimates.py: analyst forecasts and chief executives from Yahoo, in data/estimates.csv
-- earnings_calls.py: each earnings call's results against the forecast, the stock's move and questions to look into (no UI, no network). calls_view.py draws them
-- fetch_calls.py: dates, results and forecasts of the latest quarters from Yahoo, in data/calls.csv and data/next_call.csv. Transcripts belong to others, so the page only links to them
+- earnings_calls.py: a company's earnings calls and what can be opened for each (no UI, no network). calls_view.py draws them among the documents. Transcripts belong to others, so the page only links to them
 - company_text.py and fetch_about.py: find each company's Wikipedia article and shorten its opening (CC BY-SA 4.0, credited on the page), in data/about.csv
 - company_news.py and fetch_news.py: headlines about each company from the GDELT Project, which has to be credited with a link. .github/workflows/company-news.yml publishes them to the "market-data" release every hour, and data/company_news.json.gz is a starting copy
 - stock_detail.py: score breakdown and correlations (no UI, no network)
