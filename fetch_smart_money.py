@@ -5,12 +5,13 @@ Output: data/smart_money.parquet          each investor's latest holdings beside
         data/smart_money_quarters.csv     how much each investor reported in the past quarters, and when
 
 www.sec.gov answers only programs that give a real contact, so this runs where SEC_USER_AGENT is set (the repository's
-secret). The value is never printed. The math is in smart_money.py. It takes about five minutes.
+secret). The value is never printed. The math is in smart_money.py. It takes about four minutes.
 """
 
 import re
 import sys
 import xml.etree.ElementTree as ElementTree
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
@@ -25,6 +26,7 @@ HOLDINGS_FILE, QUARTERS_FILE = DATA_DIR / "smart_money.parquet", DATA_DIR / "sma
 FILINGS_URL = "https://data.sec.gov/submissions/CIK{:010d}.json"
 FOLDER = institutions.SITE + "/Archives/edgar/data/{}/{}/"
 QUARTERS = 4
+AT_ONCE = 3  # investors. The SEC allows 10 requests a second
 FAILS_FILES = 24  # a year of lists, two a month, which name nearly every security
 
 
@@ -98,25 +100,29 @@ def main():
     fails = institutions.read_fails(institutions.links(institutions.FAILS_PAGE)[:FAILS_FILES])
     ours = history.symbols_of(fails, stocks)
     symbols = fails.sort_values("date").drop_duplicates("cusip", keep="last").set_index("cusip")["symbol"].to_dict()
-    tables, quarters, failed = [], [], []
-    for key, investor in INVESTORS.items():
+
+    def read(key):
+        """(the holdings, a row per quarter) of one investor, or None if a report can't be read."""
         try:
-            found = collect(investor)
+            found, ready, rows = collect(INVESTORS[key]), {}, []
+            for period, (filed, lines) in sorted(found.items()):
+                day = closes[:period].iloc[-1].dropna().to_dict()
+                lines = smart_money.in_dollars(label(lines, ours, symbols), day)
+                ready[period] = smart_money.in_todays_shares(lines, day)
+                own = lines[lines["kind"].eq(smart_money.STOCK)]
+                rows.append((key, period, filed, own["value"].sum(), own["cusip"].nunique()))
+            last = max(ready)
+            before = f"{pd.Timestamp(last) - pd.offsets.QuarterEnd():%Y-%m-%d}"
+            print(f"{INVESTORS[key].name}: {last}, ${rows[-1][3] / 1e9:,.2f}B in {rows[-1][4]:,} stocks", flush=True)
+            return smart_money.compare(ready[last], ready.get(before)).assign(investor=key), rows
         except Exception as error:  # one investor's odd report must not cost all the others
-            failed.append(key)
-            print(f"{investor.name}: {type(error).__name__} {str(error)[:120]}", flush=True)
-            continue
-        ready = {}
-        for period, (filed, lines) in sorted(found.items()):
-            day = closes[:period].iloc[-1].dropna().to_dict()
-            lines = smart_money.in_dollars(label(lines, ours, symbols), day)
-            ready[period] = smart_money.in_todays_shares(lines, day)
-            own = lines[lines["kind"].eq(smart_money.STOCK)]
-            quarters.append((key, period, filed, own["value"].sum(), own["cusip"].nunique()))
-        last = max(ready)
-        before = f"{pd.Timestamp(last) - pd.offsets.QuarterEnd():%Y-%m-%d}"
-        tables.append(smart_money.compare(ready[last], ready.get(before)).assign(investor=key))
-        print(f"{investor.name}: {last}, ${quarters[-1][3] / 1e9:,.2f}B in {quarters[-1][4]:,} stocks", flush=True)
+            print(f"{INVESTORS[key].name}: {type(error).__name__} {str(error)[:120]}", flush=True)
+            return None
+
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        results = dict(zip(INVESTORS, pool.map(read, INVESTORS)))
+    failed = [key for key, found in results.items() if found is None]
+    tables, quarters = [found[0] for found in results.values() if found], [row for found in results.values() if found for row in found[1]]
     if len(failed) > len(INVESTORS) / 5:
         sys.exit("Too many reports failed, so the old files stay.")
     table = pd.concat(tables, ignore_index=True)[smart_money.HOLDING_COLUMNS]

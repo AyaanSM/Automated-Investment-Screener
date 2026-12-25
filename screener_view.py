@@ -16,6 +16,8 @@ import backtest_view
 import blocks
 import countries
 import country_choice
+import options_view
+import option_strategies
 import scan_engine
 import scans_view
 import screener_engine as engine
@@ -31,6 +33,7 @@ from settings import (
 )
 from usage import count_event
 
+OPTIONS = "Options"  # the third kind of strategy, which picks no stocks
 FLAG_STOCKS = 20  # how many of the top stocks the Red flags view opens with
 CONTROL_KEYS = [key for key in PRESETS[DEFAULT_PRESET] if key not in ("about", "kind", "rank_by")]
 WEIGHTS = {"w_val": "Value", "w_qual": "Quality", "w_growth": "Growth", "w_risk": "Low risk"}
@@ -64,8 +67,13 @@ def choose_preset():
 
 
 def choose_kind():
-    """Open the best strategy of the kind that was picked."""
+    """Open the best strategy of the kind that was picked, or the option strategies."""
     kind = st.session_state["strategy_kind"]
+    if kind == OPTIONS:
+        options_view.open_strategy()
+        return
+    for name in ("kind", options_view.PARAM):
+        st.query_params.pop(name, None)
     st.session_state["preset"] = next(name for name, rules in PRESETS.items() if rules["kind"] == kind)
     choose_preset()
 
@@ -212,12 +220,17 @@ def load_record():
         return None
 
 
-def draw_strategies(record):
-    kind = st.session_state["strategy_kind"] = PRESETS[st.session_state["preset"]]["kind"]
+def draw_kinds(kind):
+    st.session_state["strategy_kind"] = kind
     st.segmented_control(
-        "Kind of strategy", list(KINDS), key="strategy_kind", on_change=choose_kind, required=True, label_visibility="collapsed",
+        "Kind of strategy", [*KINDS, OPTIONS], key="strategy_kind", on_change=choose_kind, required=True, label_visibility="collapsed",
         width="stretch",
     )
+
+
+def draw_strategies(record):
+    kind = PRESETS[st.session_state["preset"]]["kind"]
+    draw_kinds(kind)
     st.markdown(f"**{kind}.** {KINDS[kind]}")
     captions, names = [], [name for name, rules in PRESETS.items() if rules["kind"] == kind]
     for name in names:
@@ -810,6 +823,17 @@ def draw_closer(screen, prices, matrix, pairs, c):
 def draw_screener(stocks, prices, c):
     draw_style(c)
     scans_view.draw_style(c)
+    if st.query_params.get("kind") == "options":
+        options_view.draw_style(c)
+        key = st.query_params.get(options_view.PARAM)
+        if key in option_strategies.STRATEGIES:
+            options_view.draw_strategy(key, c)
+            return
+        with blocks.block("intro"):
+            tool_data.page_title("Strategies", "Option strategies, each explained in a few words with a small example.")
+            draw_kinds(OPTIONS)
+        options_view.draw_list(c)
+        return
     with st.container(key="screener"):
         screen, record, country = run_screen(stocks), load_record(), country_choice.current()
         # A link that names a view of the list came for that view, so it is shown before the rest.

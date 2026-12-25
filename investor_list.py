@@ -1,4 +1,4 @@
-"""The well-known US investors on the Smart Money page, and the numbers they report to the SEC under.
+"""The well-known investors on the Smart Money page. Those of the USA have the numbers they report to the SEC under.
 
 Each number was looked up at the SEC on December 25, 2026. An investor who moved to a new company has both numbers, the
 newest first. To add one, look up its CIK at sec.gov, add a line here and run fetch_smart_money.py.
@@ -156,3 +156,24 @@ _ROWS = [
 ]
 INVESTORS = {row[0]: Investor(*row[:4], row[4] if isinstance(row[4], tuple) else (row[4],), row[5]) for row in _ROWS}
 FAMOUS = ("buffett", "druckenmiller", "ackman", "tepper", "cohen", "dalio", "coleman", "mandel", "burry", "wood", "klarman", "icahn")
+
+# India has no such reports. Companies there name whoever holds 1% or more of them, and the news reports on the known names.
+# data/in/smart_money.csv has what dated news articles said, copied by hand. fetch_smart_money.py doesn't touch it.
+_INDIAN_ROWS = [
+    ("jhunjhunwala", "Rekha Jhunjhunwala", "Rare Enterprises", "The family of the late Rakesh Jhunjhunwala", "Rakesh, Big Bull, and family"),
+    ("damani", "Radhakishan Damani", "Bright Star Investments", "Founder of DMart, holds for decades", "RK Damani, Radhakrishna, DMart"),
+    ("agrawal", "Mukul Agrawal", "Param Capital", "Buys many smaller companies", "Mukul Mahavir Agarwal, Aggarwal"),
+    ("kacholia", "Ashish Kacholia", "Lucky Investment Managers", "Buys small, growing companies", "Kacholiya"),
+    ("kedia", "Vijay Kedia", "Kedia Securities", "Holds a few small companies for years", "Vijay Kishanlal"),
+    ("kela", "Madhusudan Kela", "MK Ventures", "Buys turnarounds and growing companies", "MKVentures, Madhu, Madhusudhan"),
+    ("singhania", "Sunil Singhania", "Abakkus", "Buys mid-size and small companies at fair prices", "Abakus Asset Management"),
+    ("dhawan", "Ashish Dhawan", "ChrysCapital founder", "Holds a few stocks, many of them lenders", "Chrys Capital, Ashoka University"),
+    ("bhanshali", "Akash Bhanshali", "Enam", "Buys growing companies and holds them", "Bhansali"),
+    ("shah", "Nemish Shah", "Enam founder", "Holds a handful of companies for years", "Nemish S Shah"),
+    ("khanna", "Dolly Khanna", "Managed by Rajiv Khanna", "Buys little-known small companies", "Rajiv"),
+]
+INDIAN_INVESTORS = {key: Investor(key, person, firm, style, (), also) for key, person, firm, style, also in _INDIAN_ROWS}
+
+
+def of_country(code):
+    return INDIAN_INVESTORS if code == "in" else INVESTORS

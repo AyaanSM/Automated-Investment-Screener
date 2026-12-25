@@ -27,7 +27,7 @@ def in_dollars(lines, closes):
 
     closes maps a ticker to its price that day. lines has ticker, shares and value."""
     price = lines["value"] / lines["shares"]
-    ratio = (price / lines["ticker"].map(closes)).where(lambda r: r > 0).dropna()
+    ratio = (price / lines["ticker"].map(closes).astype(float)).where(lambda r: r > 0).dropna()
     thousands = len(ratio) > 0 and abs(np.log(ratio.median() * history.THOUSANDS)) < np.log(3)
     return lines.assign(value=lines["value"] * (history.THOUSANDS if thousands else 1))
 
@@ -37,7 +37,7 @@ def in_todays_shares(lines, closes):
     stock = lines[lines["shares"] > 0]
     prices = (stock["value"] / stock["shares"]).groupby(stock["ticker"]).median()
     splits = {ticker: history.split_since(price, closes.get(ticker, np.nan)) or 1.0 for ticker, price in prices.items() if ticker}
-    return lines.assign(shares=lines["shares"] * lines["ticker"].map(splits).fillna(1.0))
+    return lines.assign(shares=lines["shares"] * lines["ticker"].map(splits).astype(float).fillna(1.0))
 
 
 def compare(now, before):

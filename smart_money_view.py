@@ -1,0 +1,394 @@
+"""The Smart Money page: what well-known investors own, what they just bought and sold, and where they agree.
+
+?investor=buffett in the address opens one of them. The USA's figures come from the SEC (fetch_smart_money.py) and India's
+from dated news reports, because India has no list of what one investor owns. The math is in smart_money.py.
+"""
+
+import html
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+import blocks
+import browser_store
+import countries
+import country_choice
+import investor_list
+import scans_view
+import search_box
+import smart_money as smart
+import stock_view
+import tables
+import tool_data as data
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
+HOLDINGS_FILE, QUARTERS_FILE, INDIAN_FILE = DATA_DIR / "smart_money.parquet", DATA_DIR / "smart_money_quarters.csv", DATA_DIR / "in" / "smart_money.csv"
+PARAM = "investor"
+SEARCH = "investor_search"
+MISSING = "No investor here has a name like that. Try the last name, or the name of the firm."
+NAMED = 3  # stocks named in a sentence
+OPTION_NAMES = {smart.CALL: "Calls (gain if it rises)", smart.PUT: "Puts (gain if it falls)"}
+OFF_LIST = "Off the list"
+GONE = (smart.SOLD, OFF_LIST)
+
+
+@st.cache_resource(show_spinner=False, max_entries=2)
+def _read(modified):
+    holdings = pd.read_parquet(HOLDINGS_FILE)
+    return holdings.assign(action=smart.action(holdings), change=smart.change(holdings)), pd.read_csv(QUARTERS_FILE)
+
+
+def load():
+    """(holdings, quarters) of the US investors."""
+    holdings, quarters = _read(tuple(path.stat().st_mtime_ns for path in (HOLDINGS_FILE, QUARTERS_FILE)))
+    return holdings.copy(deep=False), quarters.copy(deep=False)
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _read_indian(modified):
+    return pd.read_csv(INDIAN_FILE, keep_default_na=False, na_values={name: [""] for name in ("stake", "stakeBefore", "shares")})
+
+
+def load_indian():
+    """What news reports said the Indian investors own, with their share of each company and what it is worth today."""
+    table, stocks = _read_indian(INDIAN_FILE.stat().st_mtime_ns), data.scan_table()
+    counted = table["shares"] / table["ticker"].map(stocks["sharesOutstanding"]) * 100
+    stake = table["stake"].fillna(counted)
+    return table.assign(stake=stake, value=stake / 100 * table["ticker"].map(stocks["marketCap"]))
+
+
+def open_investor(key=None):
+    st.query_params.clear()
+    if key:
+        st.query_params[PARAM] = key
+
+
+def _open_found(labels):
+    if found := search_box.picked(labels, SEARCH):
+        open_investor(found[1])
+
+
+def draw_search(investors, first, hint):
+    labels = {("investor", key): f"{item.person}, {item.firm}" if item.person else item.firm for key, item in investors.items()}
+    with st.container(key="sm_search"):
+        search_box.draw(
+            labels, lambda: _open_found(labels), also={("investor", key): item.also for key, item in investors.items()}, key=SEARCH,
+            place=browser_store.PREFIX + country_choice.stored("investors"), hint=hint, first=[("investor", key) for key in first], missing=MISSING,
+        )
+
+
+def draw_style(c):
+    scans_view.draw_style(c)
+    st.html(f"""
+<style>
+.st-key-sm_search {{max-width: 34rem;}}
+.sc-card .sm-firm {{color: {c["muted"]}; font-size: var(--table); margin: -.45rem 0 .7rem;}}
+.sc-card .sm-worth {{color: {c["ink"]}; font-size: var(--table); margin: 0 0 1rem;}}
+.sm-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .8rem; margin: .2rem 0;}}
+.sm-facts div {{background: {c["stripe"]}; border-radius: 12px; padding: .8rem 1rem;}}
+.sm-facts b {{display: block; font-size: var(--block-title); font-weight: 600; line-height: 1.35;}}
+.sm-facts span {{color: {c["muted"]}; font-size: var(--table);}}
+.sm-news {{margin: .3rem 0 0; padding: 0; list-style: none; line-height: 1.6;}}
+.sm-news b {{font-weight: 600;}}
+@media (max-width: 640px) {{.sm-facts {{grid-template-columns: 1fr 1fr; gap: .5rem;}}}}
+</style>
+""")
+
+
+def _cards(investors, keys, worth):
+    """One card per investor. worth says in a few words what they own."""
+    with st.container(key="sc-grid-investors"):
+        for key in keys:
+            item = investors[key]
+            with st.container(key=f"sc-card-{key}"):
+                firm = f'<span class="sm-firm">{html.escape(item.firm)}</span>' if item.person else ""
+                st.html(f'<div class="sc-card"><b>{html.escape(item.name)}</b>{firm}<p>{html.escape(item.style)}.</p>'
+                        f'<span class="sm-worth">{html.escape(worth(key))}</span><span class="sc-count">See what they own</span></div>')
+                st.button(f"Open {item.name}", on_click=open_investor, args=(key,), key=f"sm_open_{key}")
+
+
+def _facts(pairs):
+    st.html('<div class="sm-facts">' + "".join(f"<div><b>{html.escape(value)}</b><span>{html.escape(name)}</span></div>" for name, value in pairs) + "</div>")
+
+
+def _table_height(count, most=15):
+    return 36 * (min(count, most) + 1) + 3
+
+
+def _investor_table(investors, table, config):
+    """A list of investors where a click opens one. table is indexed by investor."""
+    def follow():
+        if cells := st.session_state["sm_investors"].selection.cells:
+            open_investor(table.index[cells[0][0]])
+
+    shown = pd.DataFrame({"Name": [investors[key].name for key in table.index], "Firm": [investors[key].firm for key in table.index],
+                          "Style": [investors[key].style for key in table.index]}, index=table.index).join(table)
+    tables.draw(shown, hide_index=True, key="sm_investors", on_select=follow, selection_mode="single-cell", row_height=36,
+                height=_table_height(len(shown)), column_config={"Name": st.column_config.TextColumn(width=170), "Firm": st.column_config.TextColumn(width=190), **config})
+
+
+def _back():
+    st.button("All investors", icon=":material/arrow_back:", type="tertiary", on_click=open_investor, key="sm_back")
+
+
+def _day(text, short=False):
+    day = pd.Timestamp(text)
+    return f"{day:%b}" * short + f"{day:%B}" * (not short) + f" {day.day}, {day.year}"
+
+
+# ---------------------------------------------------------------- the USA
+
+
+def _named(table, stocks):
+    """Names of the first few holdings, as people say them."""
+    names = [stocks.at[ticker, "company"] if ticker in stocks.index else name for ticker, name in zip(table["ticker"], table["name"])]
+    rest = len(names) - NAMED
+    return ", ".join(names[:NAMED]) + (f" and {rest:,} more" if rest > 0 else "")
+
+
+def _since(tickers, quarter, stocks):
+    """How far each price moved since the report's date."""
+    closes = data.load("monthly_closes")
+    then = closes[:quarter].iloc[-1]
+    return (stocks["price"].reindex(tickers).to_numpy() / then.reindex(tickers).to_numpy() - 1) * 100
+
+
+def _company(table, stocks):
+    return table["ticker"].map(stocks["company"]).fillna(table["name"])
+
+
+def _money_column(help=None):
+    return st.column_config.NumberColumn(format="$%,.0f", help=help)
+
+
+MOVED = st.column_config.NumberColumn(format="%+.0f%%", help="Change in the number of shares since the quarter before")
+
+
+def _draw_owned(table, quarter, stocks):
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": _company(table, stocks).to_numpy(), "Part of portfolio": table["weight"].to_numpy() * 100,
+        "Value": table["value"].to_numpy(), "Last quarter": table["action"].to_numpy(), "Shares changed": table["change"].to_numpy() * 100,
+        "Price since": _since(table["ticker"], quarter, stocks), "Sector": table["ticker"].map(stocks["sector"]).to_numpy(),
+    })
+    stock_view.draw_clickable(shown, "sm_owned", row_height=36, height=_table_height(len(shown)), placeholder="", column_config={
+        "Company": st.column_config.TextColumn(width=210), "Value": _money_column("On the date of the report"), "Shares changed": MOVED,
+        "Part of portfolio": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=max(float(shown["Part of portfolio"].max()), 1.0), help="Share of all the stocks in the report"),
+        "Price since": st.column_config.NumberColumn(format="%+.0f%%", help=f"How far the price moved since {_day(quarter)}"),
+    })
+
+
+def _draw_sold(table, quarter, stocks):
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": _company(table, stocks).to_numpy(), "Value before": table["valueBefore"].to_numpy(),
+        "Price since": _since(table["ticker"], quarter, stocks), "Sector": table["ticker"].map(stocks["sector"]).to_numpy(),
+    })
+    stock_view.draw_clickable(shown, "sm_sold", row_height=36, height=_table_height(len(shown)), placeholder="", column_config={
+        "Company": st.column_config.TextColumn(width=210), "Value before": _money_column("One quarter earlier"), "Price since": st.column_config.NumberColumn(format="%+.0f%%")})
+
+
+def _draw_options(table, stocks):
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": _company(table, stocks).to_numpy(), "Kind": table["kind"].map(OPTION_NAMES).to_numpy(),
+        "Shares behind them": table["shares"].to_numpy(), "Value of those shares": table["value"].to_numpy(),
+    })
+    stock_view.draw_clickable(shown, "sm_options", row_height=36, height=_table_height(len(shown)), placeholder="", column_config={
+        "Company": st.column_config.TextColumn(width=210), "Kind": st.column_config.TextColumn(width=190),
+        "Shares behind them": st.column_config.NumberColumn(format="%,.0f"), "Value of those shares": _money_column()})
+    st.caption("The value is that of the shares behind the options, not what the investor paid. The options themselves cost much less. "
+               "A put can also protect shares the investor owns elsewhere.")
+
+
+def draw_investor(key, investors, holdings, quarters):
+    item, stocks = investors[key], data.scan_table()
+    last = smart.latest(quarters).loc[key]
+    own = holdings[holdings["investor"].eq(key)]
+    shares, options = own[own["kind"].eq(smart.STOCK)], own[own["kind"].ne(smart.STOCK) & (own["shares"] > 0)]
+    held, sold = shares[shares["shares"] > 0], shares[shares["action"].eq(smart.SOLD)]
+    newest = quarters["quarter"].max()
+    with blocks.block("intro"):
+        _back()
+        data.page_title(item.name, f"{item.firm}. {item.style}." if item.person else f"{item.style}.")
+        if last["quarter"] < newest:
+            st.warning(f"This is an old report. {item.name}'s last one shows {_day(last['quarter'])}, and there was none for {_day(newest)}.", icon=":material/schedule:")
+        past = quarters[quarters["investor"].eq(key)].sort_values("quarter")
+        before = past["value"].iloc[-2] if len(past) > 1 else None
+        _facts([
+            ("US stocks they reported", countries.money(last["value"])), ("Different stocks", f"{last['positions']:,}"),
+            ("In the ten largest", f"{held['weight'].nlargest(10).sum():.0%}"),
+            ("Value against the quarter before", f"{last['value'] / before - 1:+.0%}" if before else "n/a"),
+        ])
+        lines = [("New", held[held["action"].eq(smart.NEW)]), ("Bought more", held[held["action"].eq(smart.ADDED)]),
+                 ("Trimmed", held[held["action"].eq(smart.TRIMMED)]), ("Sold out", sold)]
+        told = "".join(f"<li><b>{name}:</b> {html.escape(_named(part, stocks))}</li>" for name, part in lines if len(part))
+        if told:
+            st.html(f'<ul class="sm-news">{told}</ul>')
+        st.caption(f"As of {_day(last['quarter'])}, reported to the SEC on {_day(last['filed'])}. They may have traded since.")
+    with blocks.block("holdings", "What they own", "Click a row to open that stock's page."):
+        parts = {f"Stocks ({last['positions']:,})": lambda: _draw_owned(held, last["quarter"], stocks)}
+        if len(sold):
+            parts[f"Sold out ({len(sold):,}{'+' if len(sold) == smart.KEPT_SOLD else ''})"] = lambda: _draw_sold(sold, last["quarter"], stocks)
+        if len(options):
+            parts[f"Options ({len(options):,})"] = lambda: _draw_options(options, stocks)
+        for tab, draw in zip(st.tabs(list(parts)), parts.values()):
+            with tab:
+                draw()
+        if last["positions"] > len(held):
+            st.caption(f"The {len(held):,} largest of {last['positions']:,} are listed.")
+    draw_limits()
+
+
+def draw_limits():
+    blocks.words([
+        ("Where this comes from", "Investors with $100 million or more in US stocks send a list to the SEC every quarter, called a 13F report"),
+        ("It is late", "The list shows the last day of a quarter and arrives up to 45 days later"),
+        ("It is not everything", "Bets against stocks, cash, bonds and most foreign stocks are not in it. A buy can be one half of a bet we can't see"),
+        ("Who decided", "The report covers the whole firm. A famous founder may not have picked a stock, or may have left"),
+        ("It is not advice", "They can be wrong, and they won't tell you when they sell"),
+    ], "What this can't tell you")
+
+
+def draw_shared(holdings, quarters, stocks):
+    picked = smart.comparable(quarters)
+    together = smart.shared(holdings, picked)
+    together = together[together.index.isin(stocks.index)]
+    with blocks.block("together", "Where they agree", f"The {len(picked)} investors here who own up to {smart.PICKY} stocks each and reported for {_day(quarters['quarter'].max())}. Click a row to open that stock's page."):
+        key = st.segmented_control("List", list(smart.SCREENS), format_func=lambda key: smart.SCREENS[key][0], default="owned", required=True, key="sm_list", label_visibility="collapsed")
+        st.markdown(smart.SCREENS[key][1])
+        found = smart.screen(together, key)
+        if found.empty:
+            st.info("No stock fits right now.")
+            return
+        table = stocks.loc[found.index]
+        shown = pd.DataFrame({
+            "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), "Own it": found["owners"].to_numpy(), "Bought": found["bought"].to_numpy(),
+            "of them new": found["new"].to_numpy(), "Sold": found["sold"].to_numpy(), "Largest bet": found["weight"].to_numpy() * 100,
+            "3-month return": table["return3m"].to_numpy() * 100, "Sector": table["sector"].to_numpy(),
+        })
+        if key == "bets":
+            shown.insert(2, "Big bets", found["bets"].to_numpy())
+        stock_view.draw_clickable(shown, f"sm_shared_{key}", row_height=36, height=_table_height(len(shown)), placeholder="n/a", column_config={
+            "Company": st.column_config.TextColumn(width=190), "Own it": st.column_config.NumberColumn(help="How many of these investors own it"),
+            "Big bets": st.column_config.NumberColumn(help="How many of them have 5% or more of their portfolio in it"),
+            "Bought": st.column_config.NumberColumn(help="How many bought it last quarter, new or more"), "Sold": st.column_config.NumberColumn(help="How many sold some or all of it"),
+            "Largest bet": st.column_config.NumberColumn(format="%.1f%%", help="The largest part of a portfolio that one of them has in it"),
+            "3-month return": st.column_config.NumberColumn(format="%.1f%%")})
+
+
+def draw_who_owns(holdings, quarters, investors, stocks):
+    with blocks.block("who", "Who owns a stock?", "Pick a stock to see which of these investors own it."):
+        ticker = st.selectbox("Stock", stocks["ticker"].tolist(), index=None, placeholder="Search a ticker or company", format_func=data.name_of(), key="sm_stock", label_visibility="collapsed")
+        if not ticker:
+            return
+        found, last = smart.owners_of(holdings, ticker), smart.latest(quarters)
+        if found.empty:
+            st.info("None of them reported owning it.")
+            return
+        _table = pd.DataFrame({
+            "Name": [investors[key].name for key in found["investor"]], "Firm": [investors[key].firm for key in found["investor"]], "Value": found["value"].to_numpy(),
+            "Part of portfolio": found["weight"].to_numpy() * 100, "Last quarter": found["action"].to_numpy(), "Shares changed": found["change"].to_numpy() * 100,
+            "As of": pd.to_datetime(found["investor"].map(last["quarter"])).to_numpy(),
+        })
+        st.markdown(f"**{len(found)} of these investors own {html.escape(stocks.at[ticker, 'company'])}.**")
+        tables.draw(_table, hide_index=True, row_height=36, height=_table_height(len(_table), 12), placeholder="", column_config={
+            "Value": _money_column(), "Part of portfolio": st.column_config.NumberColumn(format="%.1f%%"), "Shares changed": MOVED, "As of": st.column_config.DateColumn(format="MMM D, YYYY")})
+
+
+def draw_american(investors):
+    if not HOLDINGS_FILE.exists():
+        with blocks.block("intro"):
+            data.page_title("Smart Money", "What well-known investors own, and what they just bought and sold.")
+            data.missing("fetch_smart_money.py")
+        return
+    holdings, quarters = load()
+    last = smart.latest(quarters)
+    investors = {key: item for key, item in investors.items() if key in last.index}
+    if (key := st.query_params.get(PARAM)) in investors:
+        draw_investor(key, investors, holdings, quarters)
+        return
+    stocks = data.scan_table()
+    held = holdings[holdings["kind"].eq(smart.STOCK) & (holdings["shares"] > 0)]
+    largest = held.sort_values("value", ascending=False).drop_duplicates("investor").set_index("investor")
+    famous = [key for key in investor_list.FAMOUS if key in investors]
+    names = _company(largest, stocks)
+    with blocks.block("intro"):
+        data.page_title("Smart Money", f"What {len(investors)} well-known investors own, and what they just bought and sold.")
+        draw_search(investors, famous[:8], "Type a name or a firm, such as Buffett or Pershing Square")
+    with blocks.block("famous", "Investors people ask about", "Pick one to see every stock they reported."):
+        _cards(investors, famous, lambda key: f"{countries.money(last.at[key, 'value'])} in {last.at[key, 'positions']:,} stocks. Largest: {names[key]}")
+    draw_shared(holdings, quarters, stocks)
+    draw_who_owns(holdings, quarters, investors, stocks)
+    with blocks.block("everyone", f"All {len(investors)} investors", "Click a row to see what that investor owns."):
+        ordered = last.loc[list(investors)].sort_values("value", ascending=False)
+        _investor_table(investors, pd.DataFrame({"US stocks": ordered["value"], "Stocks": ordered["positions"], "Largest": names.reindex(ordered.index), "As of": pd.to_datetime(ordered["quarter"])}), {
+            "US stocks": _money_column("What they reported to the SEC"), "Style": st.column_config.TextColumn(width=250), "As of": st.column_config.DateColumn(format="MMM D, YYYY")})
+        draw_limits()
+
+
+# ---------------------------------------------------------------- India
+
+PARTIAL = ("India has no public list of everything an investor owns. Companies name whoever holds 1% or more of them, and newspapers report on "
+           "the well-known names. We collected these stakes from dated news reports, so the lists are incomplete, and each row says how old it is.")
+
+
+def _indian_table(table, key, names=None):
+    """Stakes as a clickable table. names adds who holds each."""
+    shown = pd.DataFrame({
+        "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), "Owns": table["stake"].to_numpy(),
+        "Worth today": [countries.money(value, countries.INDIA, blank="") for value in table["value"]],
+        "Last change": table["action"].to_numpy(), "As of": pd.to_datetime(table["quarter"]).to_numpy(), "Reported by": table["source"].to_numpy(),
+    })
+    if names is not None:
+        shown.insert(2, "Investor", names)
+    stock_view.draw_clickable(shown, key, row_height=36, height=_table_height(len(shown)), placeholder="", column_config={
+        "Company": st.column_config.TextColumn(width=210), "Owns": st.column_config.NumberColumn(format="%.2f%%", help="Share of the company"),
+        "Worth today": st.column_config.TextColumn(help="The stake at today's market value, if they still hold it"), "As of": st.column_config.DateColumn(format="MMM D, YYYY"),
+        "Reported by": st.column_config.TextColumn(width=240)})
+
+
+def draw_indian_investor(key, investors, table):
+    item, own = investors[key], table[table["investor"].eq(key)]
+    held, gone = own[~own["action"].isin(GONE)], own[own["action"].isin(GONE)]
+    held = held.sort_values(["value", "stake"], ascending=False, na_position="last")
+    with blocks.block("intro"):
+        _back()
+        data.page_title(item.name, f"{item.firm}. {item.style}.")
+        known = held["value"].sum()
+        _facts([("Stakes we found in the news", f"{len(held)}"), ("Worth today, where the size is known", countries.money(known, countries.INDIA) if known else "n/a"),
+                ("New stakes", f"{held['action'].eq(smart.NEW).sum()}"), ("Newest report", _day(own["quarter"].max(), short=True))])
+        st.info(PARTIAL, icon=":material/info:")
+    with blocks.block("holdings", "What they own", "Click a row to open that stock's page. Rows without a ticker are small companies we don't cover."):
+        _indian_table(held, "sm_owned")
+        if len(gone):
+            st.markdown(f"**No longer on the company's list:** {html.escape(', '.join(gone['company']))}. The stake was sold, or fell below 1%.")
+
+
+def draw_indian(investors):
+    table = load_indian()
+    if (key := st.query_params.get(PARAM)) in investors:
+        draw_indian_investor(key, investors, table)
+        return
+    held = table[~table["action"].isin(GONE)]
+    with blocks.block("intro"):
+        data.page_title("Smart Money", f"What {len(investors)} of India's best-known investors own, as far as the news reported it.")
+        draw_search(investors, list(investors)[:8], "Type a name or a firm, such as Kedia or Abakkus")
+        st.info(PARTIAL, icon=":material/info:")
+
+    def worth(key):
+        own = held[held["investor"].eq(key)].sort_values(["value", "stake"], ascending=False, na_position="last")
+        return f"{len(own)} {'stake' if len(own) == 1 else 'stakes'} found, such as {own['company'].iloc[0]}"
+
+    with blocks.block("famous", "The investors", "Pick one to see the stakes that were reported."):
+        _cards(investors, list(investors), worth)
+    with blocks.block("together", "Every reported stake", "Click a row to open that stock's page."):
+        lists = {"All": held, "New": held[held["action"].eq(smart.NEW)], "Bought more": held[held["action"].eq(smart.ADDED)], "Trimmed": held[held["action"].eq(smart.TRIMMED)]}
+        chosen = st.segmented_control("List", list(lists), default="All", required=True, key="sm_list_in", label_visibility="collapsed")
+        found = lists[chosen].sort_values(["quarter", "value"], ascending=False, na_position="last")
+        _indian_table(found, f"sm_all_{chosen}", [investors[key].name for key in found["investor"]])
+
+
+def draw_smart_money(c):
+    draw_style(c)
+    country = country_choice.current()
+    investors = investor_list.of_country(country.code)
+    (draw_american if country is countries.US else draw_indian)(investors)
