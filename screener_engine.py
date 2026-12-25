@@ -12,10 +12,15 @@ TREND_DAYS, SKIPPED_DAYS = 252, 21  # the past year without its latest month
 SHORTEST_TREND = 240  # days of history below which a trend is left blank
 
 
-FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf")
+FILTERS = ("max_pe", "max_de", "min_roe", "min_rev_growth", "require_positive_fcf", "sp500_only")
 
 
-def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+def in_sp500(df):
+    """True for each member of the S&P 500. indexes lists what a stock belongs to, such as "S&P 500; Dow 30"."""
+    return df["indexes"].fillna("").map(lambda text: "S&P 500" in text.split("; "))
+
+
+def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False):
     """One True/False column per rule that is switched on, named as in FILTERS.
 
     Pass None for any limit to switch that rule off. min_roe and min_rev_growth are decimals.
@@ -42,12 +47,14 @@ def check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_posi
         checks["require_positive_fcf"] = df["freeCashflow"].gt(0) | (
             is_financial & df["freeCashflow"].isna()
         )
+    if sp500_only:
+        checks["sp500_only"] = in_sp500(df)
     return checks
 
 
-def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf):
+def apply_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only=False):
     """Keep only the stocks that pass every rule. See check_hard_filters for the rules."""
-    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf)
+    checks = check_hard_filters(df, max_pe, max_de, min_roe, min_rev_growth, require_positive_fcf, sp500_only)
     return df[checks.all(axis=1)].copy()
 
 

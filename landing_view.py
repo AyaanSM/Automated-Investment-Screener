@@ -303,7 +303,7 @@ def draw_presets(stocks, prices, open_view):
     with st.container(key="block_strategies"):
         heading(
             "Popular strategies",
-            f"A strategy gives every company a score from 0 to 100, then ranks them. All four were run on {len(stocks):,} US "
+            f"A strategy gives every company a score from 0 to 100, then ranks them. Each one was run on {len(stocks):,} US "
             f"stocks, with prices through {prices.index.max():%B} {prices.index.max().day}.",
         )
         with st.container(key="landing_presets"):
@@ -370,8 +370,7 @@ def draw_backtest(open_view):
             open_view("Backtest")
     with right:
         try:
-            modified = (backtest_view.SNAPSHOTS_FILE.stat().st_mtime_ns, backtest_view.PRICES_FILE.stat().st_mtime_ns)
-            results = backtest_view.load_results(modified, strategies)
+            results = backtest_view.load_results()
         except FileNotFoundError:
             return
         metrics, dates = results["metrics"], results["values"].index
@@ -389,7 +388,7 @@ def draw_backtest(open_view):
             "returns.</p>"
         )
     # The Backtest page's own sentence, in this page's words.
-    verdict = backtest_view.describe(metrics, list(strategies)).replace("SPY", "the S&P 500")
+    verdict = backtest_view.describe(metrics, list(results["holdings"]))
     text.html(
         "<h2 class='block-title'>We test our own strategies, and show the result</h2>"
         f"<p class='block-note'>{html.escape(verdict)} Use {BRAND} to "

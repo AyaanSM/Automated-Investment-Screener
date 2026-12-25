@@ -9,9 +9,10 @@ Sources, all free and without an API key
 
 Reads   data/sp500_companies.csv        sector and SEC number of past and present members
                                         (past members from github.com/datasets/s-and-p-500-companies)
-Writes  data/backtest_snapshots.csv.gz  metrics per rebalance date and stock, as known that day
-        data/backtest_prices.csv.gz     daily total-return closes, plus SPY and a "cash" column
-        data/backtest_coverage.csv      how many index members had usable data on each date
+Writes  data/strategy_values.csv.gz  daily value of every tested strategy, SPY and the equal-weight index
+        data/strategy_results.csv    returns, risk and the four checks for each, with the rules that were run
+        data/strategy_holdings.csv   what each strategy held after every quarter
+        data/backtest_coverage.csv   how many index members had usable data on each date
 
 Downloads are kept in .cache/ (not committed) so an interrupted run can continue.
 The SEC asks automated tools to identify themselves: set SEC_USER_AGENT to your own
@@ -33,6 +34,7 @@ import requests
 import point_in_time as pit
 import screener_engine as screener
 import strategy_test
+from settings import CANDIDATES, PRESETS, preset_rules
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -231,6 +233,28 @@ def snapshots_for(job):
     return {date: pit.snapshot(facts, date, close, splits) for date, close in closes}
 
 
+def save_results(snapshots, closes, coverage):
+    """Run every strategy and save what the app shows. The prices and past figures behind it stay in .cache/."""
+    strategies = preset_rules({**CANDIDATES, **PRESETS})
+    values, holdings, results = strategy_test.run_tests(snapshots, closes, coverage, strategies)
+    DATA_DIR.mkdir(exist_ok=True)
+    gzip = {"method": "gzip", "mtime": 0}  # identical data gives an identical file
+    values.index.name = "date"
+    values.map("{:.5f}".format).to_csv(DATA_DIR / "strategy_values.csv.gz", compression=gzip)
+    results.index.name = "name"
+    # The rules are saved too, so that a test can tell when they were changed and not run again.
+    results["rules"] = [json.dumps(strategies.get(name)) for name in results.index]
+    results.round(5).to_csv(DATA_DIR / "strategy_results.csv")
+    pd.DataFrame([
+        {"name": name, "date": f"{date:%Y-%m-%d}", "tickers": " ".join(picks)}
+        for name, by_date in holdings.items() for date, picks in by_date.items()
+    ]).to_csv(DATA_DIR / "strategy_holdings.csv", index=False)
+    tested = pd.to_datetime(coverage["date"])
+    quarters = tested.dt.month.isin([3, 6, 9, 12]) & (tested >= strategy_test.first_date(coverage))
+    coverage[quarters].to_csv(DATA_DIR / "backtest_coverage.csv", index=False)
+    print(results[["cagr", "firstReturn", "secondReturn", "passed"]].to_string())
+
+
 def main():
     intervals, renames, current = load_members()
     spy = load_prices(BENCHMARK)
@@ -343,12 +367,9 @@ def main():
     if closes.index[-1].date() == now.date() and now.hour < 17:
         closes = closes.iloc[:-1]  # today's session has not closed
     closes.index.name = "date"
-    CACHE_DIR.mkdir(exist_ok=True)
-    snapshots.to_pickle(CACHE_DIR / "snapshots.pkl")
-    closes.to_pickle(CACHE_DIR / "closes.pkl")
-    coverage.to_pickle(CACHE_DIR / "coverage.pkl")
     companies.to_csv(COMPANIES_FILE)
-    print(f"Rebuilt {len(snapshots)} rows and {len(closes)} days of prices")
+    print(f"Testing the strategies on {len(snapshots)} rows and {len(closes)} days of prices")
+    save_results(snapshots, closes, coverage)
     return 0
 
 

@@ -46,3 +46,12 @@ All twelve results are published, whether they pass or not. No weights, limits o
 - Twelve tries give luck twelve chances. The page must say whether each lead is larger than luck usually explains.
 - The ideas are old, but whoever picked them in 2026 already knew roughly which styles had done well.
 - Taxes are left out, and strategies that trade a lot would owe more of them.
+
+---
+
+## Results
+
+Added after the tests, on 2026-12-25. Nothing above this line was changed. The coverage rule set the first test date to
+March 31, 2017. One strategy of twelve passed all four checks: **Quality only**, called Quality Leaders in the app, with
+15.6% a year against 14.3% for SPY. Its t-statistic is 0.6, so luck could explain the lead. Trend was ahead in both
+periods and failed the third check. Every number is in data/strategy_results.csv and on the Backtest page.
