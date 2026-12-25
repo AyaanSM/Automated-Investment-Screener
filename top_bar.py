@@ -42,8 +42,8 @@ MENU = {  # everything else
     "Find stocks": [
         Item("Build your own", "edit_note", "Screener", {"view": "build"}),
         Item("Scan match", "join_inner", "Screener", {"view": "match"}),
-        Item("Smart Money", "account_balance", "Smart Money"),
-        Item("Unusual options", "bolt", "Unusual options"),
+        Item("Smart Investors", "account_balance", "Screener", {"kind": "smart-investors"}),
+        Item("Unusual options", "bolt", "Screener", {"kind": "unusual-options"}),
         Item("Option strategies", "call_split", "Strategies", {"kind": "options"}),
         Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),
@@ -69,7 +69,7 @@ def other_names():
 
 def search_options(companies):
     """What the search finds: tools first, then investors, option strategies, ready-made screens and stocks. Maps each choice to its label."""
-    tools = {("tool", item.name): item.name for item in ITEMS if country_choice.has(item.page)}
+    tools = {("tool", item.name): item.name for item in ITEMS if country_choice.has(item.page) and country_choice.has(item.name)}
     screens = {("screen", key): scan.name for key, scan in tool_data.screens().items()}
     stocks = {("stock", ticker): f"{countries.short(ticker)}, {companies[ticker]}" for ticker in sorted(companies)}
     investors = {("investor", key): label for key, label in investor_list.labels(country_choice.current().code).items()}
@@ -99,7 +99,7 @@ def _go_to_found(pages):
     if kind == "screen":
         st.switch_page(pages["Screener"], query_params={"scan": name})
     if kind == "investor":
-        st.switch_page(pages["Smart Money"], query_params={"investor": name})
+        st.switch_page(pages["Screener"], query_params={"investor": name})
     if kind == "option":
         st.switch_page(pages["Strategies"], query_params={"kind": "options", "strategy": name})
     if kind == "tool":
@@ -112,7 +112,7 @@ def _draw_links(groups, pages):
         with st.container():
             st.html(f'<div class="menu-group">{title}</div>')
             for item in items:
-                if country_choice.has(item.page):
+                if country_choice.has(item.page) and country_choice.has(item.name):
                     st.page_link(
                         pages[item.page], label=item.name, icon=f":material/{item.icon}:", query_params=item.params or None,
                     )

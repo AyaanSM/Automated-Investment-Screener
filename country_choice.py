@@ -21,7 +21,7 @@ PARAM, KEY, PICKER, COOKIE = "country", "country", "country_picker", "offherd_co
 YEAR = 365 * 24 * 3600  # seconds
 
 
-# Pages about something that only the USA's data has: filings, named owners, tested strategies, US funds and listings.
+# Pages, and tabs of the Screener, about something that only the USA's data has: filings, named owners, tested strategies, US funds and listings.
 US_PAGES = {"New listings", "Funds", "Results and filings", "Owners", "Backtest", "Unusual options"}
 
 

@@ -1,4 +1,4 @@
-"""The Unusual options page: contracts that traded far more than usual, for the last ten finished trading days.
+"""The Unusual options tab of the Screener (?kind=unusual-options): contracts that traded far more than usual, for the last ten finished trading days.
 
 A day appears once the next trading day opens, because showing it earlier costs a license (see fetch_options.py). The rules
 are in option_activity.py.
@@ -15,6 +15,8 @@ import stock_view
 import tables
 import tool_data as data
 
+TITLE, SLUG = "Unusual options", "unusual-options"
+ABOUT = "Option contracts that traded more in one day than were open before it, and which stocks they are about."
 TOP, FIRST = 10, 50  # stocks in the summary, and contracts before all of them are asked for
 SHARES, FUNDS = "Stocks", "Funds"
 ANY, SOON, LATER = "Any end date", "Ends within a week", "Ends later"
@@ -138,33 +140,39 @@ def _draw_limits():
     ], "What this can and can't tell you")
 
 
-def draw_option_activity():
+def _days():
+    """The saved days by name, newest first, and when they were collected."""
     book = _live().current()
-    lead = "Option contracts that traded more in one day than usual, and which stocks they are about."
-    if not book:
-        with blocks.block("intro"):
-            data.page_title("Unusual options", lead)
+    return ({session["day"]: session for session in book["sessions"]}, book["taken"]) if book else ({}, "")
+
+
+def draw_tab_day():
+    """Which day the tab shows, where the other tabs have their search."""
+    sessions, _ = _days()
+    if st.session_state.get("oa_day") not in sessions:
+        st.session_state.pop("oa_day", None)
+    if len(sessions) > 1:
+        st.segmented_control("Day", list(sessions), format_func=_day_name, default=next(iter(sessions)), required=True, key="oa_day", label_visibility="collapsed")
+
+
+def draw_tab():
+    """The tab of the Screener, below the row of tabs."""
+    sessions, taken = _days()
+    if not sessions:
+        with blocks.block("option_none"):
             st.info("The first day appears here once the next trading day opens, at 9:30 AM New York time.")
         return
-    sessions = {session["day"]: session for session in book["sessions"]}
-    with blocks.block("intro"):
-        data.page_title("Unusual options", lead)
-        if st.session_state.get("oa_day") not in sessions:
-            st.session_state.pop("oa_day", None)
-        day = next(iter(sessions))
-        if len(sessions) > 1:
-            day = st.segmented_control("Day", list(sessions), format_func=_day_name, default=day, required=True, key="oa_day", label_visibility="collapsed")
-        session = sessions[day]
-        st.html(f'<p class="block-note">All of {_day_name(day)}. Each day appears here once the next trading day opens.</p>')
+    day = st.session_state.get("oa_day") or next(iter(sessions))
+    with blocks.block("option_choices", _day_name(day), "Each day appears here once the next trading day opens."):
         with st.container(horizontal=True, vertical_alignment="center"):
             kind = st.segmented_control("Kind", [SHARES, FUNDS], default=SHARES, required=True, key="oa_kind", label_visibility="collapsed")
             side = st.segmented_control("Calls or puts", ["Both", "Calls", "Puts"], default="Both", required=True, key="oa_side", label_visibility="collapsed")
             ends = st.selectbox("End date", [ANY, SOON, LATER], key="oa_ends", label_visibility="collapsed", width=200, filter_mode=None)
         _draw_limits()
-    table = _pick(_measure(book["taken"], day, session), kind, side, ends)
+    table = _pick(_measure(taken, day, sessions[day]), kind, side, ends)
     if table.empty:
         with blocks.block("option_none"):
             st.info("Nothing unusual with these choices.")
-    else:
-        _draw_stocks(table, kind)
-        _draw_contracts(table, kind)
+        return
+    _draw_stocks(table, kind)
+    _draw_contracts(table, kind)

@@ -31,6 +31,7 @@ import look
 import memory
 import screener_engine
 import screener_view
+import smart_money_view
 import stock_view
 import technical_engine
 import tool_data
@@ -45,14 +46,12 @@ from landing_view import draw_landing
 from listings_view import draw_listings
 from markets_view import draw_markets
 from methodology_view import draw_methodology
-from option_activity_view import draw_option_activity
 from owners_view import draw_owners
 from portfolio_view import draw_portfolio
 from privacy_view import draw_privacy
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE
-from smart_money_view import draw_smart_money
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
@@ -252,14 +251,6 @@ def owners_page():
     draw_owners()
 
 
-def smart_money_page():
-    draw_smart_money(COLORS)
-
-
-def option_activity_page():
-    draw_option_activity()
-
-
 def filings_page():
     draw_filings_page()
 
@@ -272,6 +263,12 @@ def old_scans_page():
     draw_scans(CHART_COLORS)
 
 
+def old_smart_money_page():
+    if not smart_money_view.is_open():
+        smart_money_view.open_list()
+    draw_scans(CHART_COLORS)
+
+
 def account_page():
     account.draw_account()
 
@@ -280,7 +277,7 @@ def privacy_page():
     draw_privacy()
 
 
-OLD_SCREENER = "Old screener"
+OLD_SCREENER, OLD_SMART_MONEY = OLD = ("Old screener", "Old smart money")
 
 # Every page, by the name the menu and the search show. The logo leads Home, and tables lead to a Stock.
 PAGES = {
@@ -297,16 +294,15 @@ PAGES = {
     "Returns": st.Page(returns_page, title="Returns", url_path="returns"),
     "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
     "Owners": st.Page(owners_page, title="Owners", url_path="owners"),
-    "Smart Money": st.Page(smart_money_page, title="Smart Money", url_path="smart-money"),
-    "Unusual options": st.Page(option_activity_page, title="Unusual options", url_path="unusual-options"),
     "Results and filings": st.Page(filings_page, title="Results and filings", url_path="filings"),
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
     "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),
     "How it works": st.Page(methodology_page, title="How it works", url_path="methodology"),
     "Account": st.Page(account_page, title="Account", url_path="account"),
     "Privacy": st.Page(privacy_page, title="Privacy", url_path="privacy"),
-    # The Screener's address before December 2026. It shows the same page, so that saved links keep working.
+    # Addresses that moved to the Screener in December 2026. They show the same page, so that saved links keep working.
     OLD_SCREENER: st.Page(old_scans_page, title="Screener", url_path="scans"),
+    OLD_SMART_MONEY: st.Page(old_smart_money_page, title="Smart Investors", url_path="smart-money"),
 }
 
 
@@ -353,7 +349,7 @@ def go_to_stock(page):
     # Remembered so that the page's own Back button returns to the same page, view and scan.
     params = {key: value for key, value in st.query_params.items() if key != stock_view.PARAM}
     name = page_name(page)
-    st.session_state["came_from"] = ("Screener" if name == OLD_SCREENER else name, params)
+    st.session_state["came_from"] = ("Screener" if name in OLD else name, params)
     # The stock page writes the ticker into its address itself. Passing it here would first add it to this
     # page's address, and the browser's Back button would then bounce straight forward again.
     st.session_state["last_stock"], st.session_state["name_stock"] = ticker, True
@@ -369,7 +365,7 @@ account.go_back_after_sign_in(PAGES, page)
 if country_choice.just_picked() and page is PAGES["Stock"]:  # the stock belongs to the other country
     st.switch_page(PAGES["Screener"])
 go_to_stock(page)
-draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page is PAGES[OLD_SCREENER] else page)
+draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page_name(page) in OLD else page)
 if page is not PAGES["Strategies"]:
     st.session_state.pop("view_first", None)  # so that the next link there decides again
 draw_page(page)
