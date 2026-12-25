@@ -24,6 +24,8 @@ def draw_privacy():
             "Your portfolio, watchlist, saved screens, recent searches and chart settings are saved by your own browser. While you use a page, our "
             "server works with them to draw it, and forgets them when your visit ends. We keep no copy and can't look them up."
             + (" If you pick a country, a cookie remembers it for a year." if len(country_choice.available()) > 1 else "")
+            + "\n\nIf you add holdings from a screenshot, your own browser reads the picture, and the picture is never sent to us or anyone else. Our server gets "
+            "the words and numbers in it, with long numbers such as an account number left out, only to fill in your list."
         )
         tool_data.link_to("Account", "Remove them from this browser")
     if accounts:

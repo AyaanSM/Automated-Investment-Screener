@@ -333,7 +333,7 @@ def draw_holdings(table, names, known, colors, down):
         styled, hide_index=True, key=key, on_select=lambda: _open_holding(key, list(table.index), known), selection_mode="single-cell",
         row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="",
         column_config={
-            "Ticker": text(width=80), "Name": text(width=190), "Shares": number(format="%,.6g"),
+            "Ticker": text(width=125 if table.index.map(lambda ticker: len(countries.short(ticker))).max() > 7 else 80), "Name": text(width=190), "Shares": number(format="%,.6g"),
             "Cost": number(format=plain, help="What you paid for one share, on average"), "Price": number(format=plain),
             "Today": number(format="%+.2f%%"), "Value": number(format=plain), "Gain or loss": number(help="Since you bought, without dividends"),
             "Gain %": number(format="%+.1f%%"),
@@ -357,7 +357,7 @@ def draw_worth(lots, stocks, example, colors, down):
         if change.button("Create my own" if example else "Edit holdings", icon=":material/edit:", type="primary" if example else "secondary", key="portfolio_edit", width="stretch"):
             editor.start([] if example else None)
             st.rerun()
-        if upload.button("Upload CSV", icon=":material/upload:", key="portfolio_upload_page", width="stretch"):
+        if upload.button("Import", icon=":material/upload:", key="portfolio_upload_page", width="stretch", help=editor.IMPORT_HELP):
             st.session_state["portfolio_open_upload"] = True
             st.rerun()
         if note := st.session_state.get(store.NOTE):
@@ -411,7 +411,7 @@ def _options(stocks):
 
 def draw_start(names, quotes):
     with blocks.block("start"):
-        st.html('<div class="pf-empty"><h1>Add positions to get started</h1><p>Add tickers one by one, or upload them all from a CSV file.</p></div>')
+        st.html('<div class="pf-empty"><h1>Add positions to get started</h1><p>Add tickers one by one, or import them all from a screenshot, a CSV file or a pasted list.</p></div>')
         with st.container(key="portfolio_start"):
             upload, add = st.columns(2)
             with upload:

@@ -14,7 +14,9 @@ import blocks
 import countries
 import country_choice
 import portfolio_book as book
+import picture_reader
 import portfolio_engine as xray
+import portfolio_picture
 import portfolio_store as store
 import tables
 import ticker_picker
@@ -22,6 +24,7 @@ import ticker_picker
 DRAFT, EDITING = "portfolio_draft", "portfolio_editing"
 PICKER = "portfolio_picker"
 PER_PAGE = 15
+IMPORT_HELP = "Add many holdings at once from a screenshot, a CSV file or a pasted list."
 SHOWN_PROBLEMS = 8
 COLUMNS = [2.6, 1.6, 1.6, 1.6, 1.3]
 OLDEST = datetime.date(1950, 1, 1)
@@ -310,7 +313,8 @@ def draw_editor(options, names, quotes, on_save):
 # ---------------------------------------------------------------- files
 
 def upload_button(names, quotes, place, **options):
-    if st.button("Upload CSV", icon=":material/upload:", key=f"portfolio_upload_{place}", width="stretch", **options):
+    options = {"help": IMPORT_HELP, **options}
+    if st.button("Import", icon=":material/upload:", key=f"portfolio_upload_{place}", width="stretch", **options):
         open_upload(names, quotes)
 
 
@@ -338,14 +342,15 @@ def _preview(lots, problems, notes, names, place):
     if not lots:
         st.markdown("None of these lines could be used.")
         return
+    dated = any(lot["date"] for lot in lots)
     tables.draw(
         pd.DataFrame({
             "Ticker": [countries.short(lot["ticker"]) for lot in lots], "Name": [lot.get("name") or names.get(lot["ticker"], "") for lot in lots],
-            "Quantity": [lot["shares"] for lot in lots], "Cost per share": pd.Series([lot["cost"] for lot in lots], dtype=float),
-            "Purchase date": [lot["date"] for lot in lots],
+            "Quantity": pd.Series([lot["shares"] for lot in lots], dtype=float), "Cost per share": pd.Series([lot["cost"] for lot in lots], dtype=float),
+            **({"Purchase date": [lot["date"] for lot in lots]} if dated else {}),
         }),
         hide_index=True, height=36 * min(len(lots) + 1, 8) + 3, row_height=36, placeholder="",
-        column_config={"Quantity": st.column_config.NumberColumn(format="%,.4g"), "Cost per share": st.column_config.NumberColumn(format=f"{country_choice.current().sign}%,.2f")},
+        column_config={"Quantity": st.column_config.NumberColumn(format="%,.10g"), "Cost per share": st.column_config.NumberColumn(format=f"{country_choice.current().sign}%,.2f")},
     )
     replace = True
     if _draft() if is_open() else store.lots():
@@ -360,8 +365,19 @@ def _preview(lots, problems, notes, names, place):
 
 @st.dialog("Add your holdings", width="medium")
 def open_upload(names, quotes):
-    """The window for a file or a pasted list. What it finds goes to the editor, to be checked and saved."""
-    file_tab, list_tab = st.tabs(["Upload a CSV file", "Paste a list"])
+    """The window for a screenshot, a file or a pasted list. What it finds goes to the editor, to be checked and saved."""
+    picture_tab, file_tab, list_tab = st.tabs(["Screenshot", "CSV file", "Paste a list"])
+    with picture_tab:
+        st.markdown("Take a screenshot of the list of holdings in your broker's app or website. We read the stocks, quantities and costs from it.")
+        if pictures := picture_reader.draw("portfolio_picture"):
+            try:
+                lots, problems, notes = portfolio_picture.read_pictures(pictures, names, quotes["price"].to_dict(), country_choice.current().suffix)
+            except portfolio_picture.NothingFound as error:
+                st.warning(str(error), icon=":material/info:")
+            else:
+                if lots:
+                    st.markdown("**Compare this with your picture.** Reading isn't perfect. You can correct every number in the next step, before anything is saved.")
+                _preview(lots, problems, notes, names, "picture")
     with file_tab:
         st.markdown("Download your positions as a CSV from your broker, then choose that file here. You can check everything before it's saved.")
         file = st.file_uploader("CSV file", type=["csv", "txt"], max_upload_size=1, key="portfolio_file", label_visibility="collapsed")
