@@ -19,7 +19,7 @@ CHART_HEIGHT = 350
 def draw_styles(colors):
     down = market_board.FALLING["dark"]
     st.html(f"""<style>
-    .block-container:has(.st-key-dashboard) {{max-width: 1560px; padding-top: 5.7rem;}}
+    .block-container:has(.st-key-dashboard) {{max-width: 1560px; padding-top: calc(var(--bar-full) + .9rem);}}
     .st-key-dashboard {{gap: .75rem;}}
     .st-key-dashboard [class*="st-key-block_"] {{padding: 1rem 1.1rem; gap: .5rem;}}
     .st-key-dashboard .block-title {{font-size: 1.15rem;}}
