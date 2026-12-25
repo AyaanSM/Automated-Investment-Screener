@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 import streamlit as st
 
+import account
 import scan_engine as scans
 import search_box
 import stock_view
@@ -110,4 +111,6 @@ def draw_top_bar(stocks, pages, current):
         with st.container(key="all_pages"):
             with st.popover("Menu", type="tertiary", icon=":material/menu:", key=f"menu_on_{current.url_path}"):
                 with st.container(key="full_menu"):
+                    account.draw_in_menu(pages)
                     _draw_links({"Main pages": [Item("Home", "home", "Home"), *MAIN], **MENU}, pages)
+        account.draw_in_bar(pages)

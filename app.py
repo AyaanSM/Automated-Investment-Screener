@@ -21,6 +21,7 @@ if fresh_code.forget_changed_modules():
     exec(compile(Path(__file__).read_text(encoding="utf-8"), __file__, "exec"))
     st.stop()
 
+import account
 import blocks
 import look
 import screener_engine
@@ -41,6 +42,7 @@ from markets_view import draw_markets
 from methodology_view import draw_methodology
 from owners_view import draw_owners
 from portfolio_view import draw_portfolio
+from privacy_view import draw_privacy
 from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE
@@ -259,6 +261,14 @@ def old_scans_page():
     draw_scans(CHART_COLORS)
 
 
+def account_page():
+    account.draw_account()
+
+
+def privacy_page():
+    draw_privacy()
+
+
 OLD_SCREENER = "Old screener"
 
 # Every page, by the name the menu and the search show. The logo leads Home, and tables lead to a Stock.
@@ -280,9 +290,29 @@ PAGES = {
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
     "Backtest": st.Page(backtest_page, title="Backtest", url_path="backtest"),
     "How it works": st.Page(methodology_page, title="How it works", url_path="methodology"),
+    "Account": st.Page(account_page, title="Account", url_path="account"),
+    "Privacy": st.Page(privacy_page, title="Privacy", url_path="privacy"),
     # The Screener's address before December 2026. It shows the same page, so that saved links keep working.
     OLD_SCREENER: st.Page(old_scans_page, title="Screener", url_path="scans"),
 }
+
+
+def page_name(page):
+    return next(name for name, other in PAGES.items() if other is page)
+
+
+def draw_page(page):
+    """The page, or an invitation to create an account if it needs one and the visitor has none."""
+    name = page_name(page)
+    if not account.needs_account(name):
+        page.run()
+    else:
+        params = st.query_params.to_dict()
+        if name == "Stock" and (ticker := stock_view.requested_stock() or st.session_state.get("last_stock")):
+            params[stock_view.PARAM] = ticker
+        account.draw_invitation(name, params)
+    with st.container(key="footer"):
+        st.page_link(PAGES["Privacy"], label="Privacy")
 
 
 def go_to_stock(page):
@@ -301,7 +331,7 @@ def go_to_stock(page):
         st.switch_page(PAGES["Charts"])
     # Remembered so that the page's own Back button returns to the same page, view and scan.
     params = {key: value for key, value in st.query_params.items() if key != stock_view.PARAM}
-    name = next(name for name, other in PAGES.items() if other is page)
+    name = page_name(page)
     st.session_state["came_from"] = ("Screener" if name == OLD_SCREENER else name, params)
     # The stock page writes the ticker into its address itself. Passing it here would first add it to this
     # page's address, and the browser's Back button would then bounce straight forward again.
@@ -313,9 +343,10 @@ restore_choices()
 tool_data.keep_pages(PAGES)
 send_events()
 page = st.navigation(list(PAGES.values()), position="hidden")  # top_bar.py draws the menu
+account.go_back_after_sign_in(PAGES, page)
 go_to_stock(page)
 draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page is PAGES[OLD_SCREENER] else page)
 if page is not PAGES["Strategies"]:
     st.session_state.pop("view_first", None)  # so that the next link there decides again
-page.run()
+draw_page(page)
 keep_choices()

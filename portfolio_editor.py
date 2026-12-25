@@ -292,7 +292,7 @@ def draw_editor(options, names, quotes, on_save):
             "Create portfolio" if first_time else "Save changes", type="primary", key="portfolio_save", on_click=_save, args=(on_save,),
             disabled=first_time and not draft, width="stretch",
         )
-        st.caption("Your holdings stay in this browser. There's no account, and we don't keep a copy.")
+        st.caption("Your holdings stay in this browser. We don't keep a copy.")
 
 
 # ---------------------------------------------------------------- files

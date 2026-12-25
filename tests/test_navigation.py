@@ -28,7 +28,7 @@ def test_every_link_leads_to_a_page():
 
 def test_every_page_is_in_the_menu():
     in_menu = {item.page for item in top_bar.ITEMS}
-    assert page_names() - in_menu == {"Home", "Stock", "OLD_SCREENER"}  # the logo, the tables and old links lead to these
+    assert page_names() - in_menu == {"Home", "Stock", "OLD_SCREENER", "Account", "Privacy"}  # the logo, tables, old links, Sign in and the footer lead to these
 
 
 def test_more_repeats_nothing_from_the_bar():
