@@ -140,7 +140,7 @@ def _choices(tabs=TABS):
 def _draw_chart(key, tab, shown, colors, height, open_choice, tabs):
     name, choices = f"{key}_chart", _choices(tabs)
     if len(shown) == 1:
-        start = {"type": "candles", "range": "1Y", "indicators": []}
+        start = {"range": "1Y", "indicators": []}
         drawn = site_chart.stock(
             shown[0], colors, name, change=open_choice, height=height, store=f"{key}_one", start=start, choices=choices, search=True,
         )
