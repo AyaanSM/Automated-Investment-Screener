@@ -162,9 +162,13 @@ Click any row in a table, or use the search at the top of every page. The page h
   comes from Yahoo Finance, where profit growth can be measured per share.
 - **ROE** is a year's profit divided by the average of the owners' money at the start and the end of that year.
 - **Analyst estimates, price targets and ratings** come from Yahoo Finance and are the analysts' views, not ours.
-- **Shareholding pattern** comes from Yahoo Finance. Yahoo only gives the latest quarter, so earlier quarters appear as we
-  collect them, from September 2026 on. India's owners come
-  in three groups, with the names that recent filings give for about half of the companies.
+- **Shareholding pattern** of a US company: institutions come from the reports that investors with $100 million or more send
+  the SEC every quarter (Form 13F), divided by the company's number of shares at the time and adjusted for splits. A quarter is
+  left out when the number of shares isn't known or the result is impossible. Vanguard's reporting companies are added up. Where
+  the reports are more than 15 points away from Yahoo's figure, only Yahoo's figure is shown. The filter "Institutional
+  ownership" uses Yahoo's figure, which is about three points higher for most companies. Insiders and funds come from Yahoo,
+  which only gives the latest quarter. India's owners come in three groups, with the names that recent filings give for
+  about half of the companies.
 - **What changed this quarter** compares sales, profit and margin with the same quarter a year before, and debt with the
   balance sheet before it. A change after a loss, or above 1,000%, is shown as the amount before instead.
 - **Historical returns** show growth per year. Under "Compare with", they use the same days for the price and dividend rows, so the gap between them is what dividends
