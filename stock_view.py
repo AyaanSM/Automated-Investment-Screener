@@ -157,7 +157,9 @@ def nice_step(span):
 
 
 def draw_neighbors(ticker, stocks, passing, prices, limit):
-    found = _correlations(ticker, prices.index.max(), prices)
+    # Only the core: with 5,000 stocks, a tiny one would often come closest by chance, and few people own it
+    compared = set(stocks.loc[engine.in_core(stocks), "ticker"]) | {ticker}
+    found = _correlations(ticker, prices.index.max(), prices[[name for name in prices if name in compared]])
     if found.empty:
         notice("Too little price history to compare.", "This needs about three months of trading.")
         return

@@ -245,3 +245,9 @@ def test_reading_a_gdelt_file():
         ]))
     [item] = fetch_news.parse(raw.getvalue())
     assert item["title"] == "Levi’s profit rises" and pd.Timestamp(item["time"], unit="s") == pd.Timestamp("2026-12-24 10:30")
+
+
+def test_a_little_known_company_needs_more_proof_in_a_headline():
+    finder = news.Finder({"NXTT": "Next Technology Holding", "ALLT": "Allot"}, {"NXTT", "ALLT"})
+    assert not finder.find("Netflix Could Be the Next Big Winner in 2027") and not finder.find("Allot more time for tax season")
+    assert finder.find("Next Technology Holding Buys More Bitcoin") == {"NXTT"} and finder.find("Allot's Q3 Call: 3 Takeaways") == {"ALLT"}

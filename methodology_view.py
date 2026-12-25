@@ -13,13 +13,13 @@ def draw_methodology(counts_visits):
     with st.expander("Which stocks are covered"):
         st.markdown(
             """
-The list holds about 5,200 companies: nearly every one with shares on the NYSE, Nasdaq or NYSE American.
+The list holds about 5,100 companies: nearly every one with shares on the NYSE, Nasdaq or NYSE American.
 It has two parts.
 
 - **The core** is every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30, topped up to about
   1,200 with the most-traded other US companies. Most traded means average daily volume over three
   months times share price.
-- **The other 4,000 or so** are smaller or less traded. About 1,400 of them are foreign companies whose shares
+- **The other 3,900 or so** are smaller or less traded. About 1,400 of them are foreign companies whose shares
   trade in New York.
 
 What is different for the companies outside the core:
@@ -28,7 +28,7 @@ What is different for the companies outside the core:
   companies don't change what a good score means.
 - **They have more gaps.** Many have no analyst estimates, and most foreign ones don't file the reports that the
   yearly figures come from.
-- **Their prices are slower**, about every 15 minutes while the market is open.
+- **Their prices are slower**, about every 5 minutes while the market is open.
 - **They are riskier.** Many are losing money, and some trade so little that a small order moves the price.
 
 About the list as a whole:

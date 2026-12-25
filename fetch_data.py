@@ -184,9 +184,18 @@ def dividend_yield(info):
     rate = first_number(info, "dividendRate", "trailingAnnualDividendRate")
     price = first_number(info, "currentPrice", "regularMarketPrice", "previousClose")
     if rate is not None and price:
-        return rate / price
+        # More than the share costs is a payout from before a reverse split, or in another currency.
+        return rate / price if rate <= price else None
     # No dividend fields at all means the company does not pay one.
     return first_number(info, "trailingAnnualDividendYield") or 0.0
+
+
+def believable_multiple(number):
+    """A P/E between 0 and 1 would mean that the company earns more in a year than it costs.
+
+    Among tiny companies it nearly always means that Yahoo's profit per share is from before a reverse split.
+    """
+    return None if number is not None and 0 < number < 1 else number
 
 
 def to_date(seconds):
@@ -209,8 +218,8 @@ def parse_info(ticker, info, company="", sector=""):
         "company": company or info.get("longName") or info.get("shortName") or ticker,
         "sector": sector or YAHOO_TO_GICS.get(yahoo_sector, yahoo_sector) or "Unknown",
         "marketCap": first_number(info, "marketCap"),
-        "forwardPE": first_number(info, "forwardPE"),
-        "trailingPE": first_number(info, "trailingPE"),
+        "forwardPE": believable_multiple(first_number(info, "forwardPE")),
+        "trailingPE": believable_multiple(first_number(info, "trailingPE")),
         "pegRatio": first_number(info, "pegRatio", "trailingPegRatio"),
         "priceToBook": first_number(info, "priceToBook") if in_dollars else None,
         # Yahoo reports debt/equity as a percentage: 150 means 1.5x.
@@ -299,6 +308,13 @@ def fetch_fundamentals(universe):
     # Second tries come last, so put the rows back in the order of tickers.csv.
     ordered = [rows[item.ticker] for item in items if item.ticker in rows]
     return pd.DataFrame(ordered, columns=STOCK_COLUMNS)
+
+
+def without_shells(stocks):
+    """Leaves out listed companies that only hold cash while they look for a business to buy. Their price hardly moves,
+    so they would fill every list of calm stocks."""
+    core = stocks["ticker"].isin(core_of(stocks["ticker"]))
+    return stocks[core | stocks["industry"].ne("Shell Companies")].reset_index(drop=True)
 
 
 def download_closes(tickers, interval="1d", dividends=True, **span):
@@ -487,7 +503,7 @@ def main():
         print("\nNOT SAVED: Yahoo is refusing all requests. Existing files were left untouched. "
               "Try again in an hour.")
         return 1
-    stocks = fetch_fundamentals(universe)
+    stocks = without_shells(fetch_fundamentals(universe))
     # Only the second year is saved. The first is there for the averages and yearly highs.
     prices = fetch_prices(stocks["ticker"].tolist(), "2y") if len(stocks) else pd.DataFrame()
 

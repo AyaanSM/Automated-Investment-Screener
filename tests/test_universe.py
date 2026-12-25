@@ -128,3 +128,9 @@ def test_only_the_core_decides_whether_a_download_is_complete(monkeypatch):
     monkeypatch.setattr(fetch_data, "load_universe", lambda: universe)
     assert fetch_data.enough(["A", "B"], universe["ticker"])
     assert not fetch_data.enough(["A", "TINY", "MINI"], universe["ticker"])
+
+
+def test_shell_companies_outside_the_core_are_left_out(monkeypatch):
+    monkeypatch.setattr(fetch_data, "core_of", lambda tickers: ["OLD"])
+    stocks = pd.DataFrame({"ticker": ["OLD", "SPAC", "SHOP"], "industry": ["Shell Companies", "Shell Companies", None]})
+    assert fetch_data.without_shells(stocks)["ticker"].tolist() == ["OLD", "SHOP"]

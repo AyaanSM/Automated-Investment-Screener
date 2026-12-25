@@ -24,7 +24,8 @@ Limits to know about
     - The core's top-up covers companies that Nasdaq's listing data places in the United States and that
       report in US dollars. Index members are always kept, including the few foreign companies in the Nasdaq-100.
     - Preferred shares, warrants, rights, notes, closed-end funds and shell companies looking for a business to
-      buy (SPACs) are left out by their names, so a few can slip through or be missed.
+      buy (SPACs) are left out by their names, so a few can slip through or be missed. fetch_data.py leaves out the
+      shell companies that only Yahoo recognizes.
     - Shares that trade off the exchanges (over the counter) are left out.
 """
 
@@ -76,7 +77,7 @@ FUNDS = re.compile(
     r"\bFund\b|Municipal|Term Trust|Tax.Free|Portfolio\b|Oxford Lane|Eagle Point|OFS Credit|FS Credit Opp|Calamos L|Royce |abrdn"
     r"|Gabelli .*(?:Trust|Utility)|GAMCO N|Blackrock .*(?:Trust|Resources|Term)|Eaton Vance|Invesco .*Trust|Western Asset Inv"
     r"|Sprott Focus|Corporate Investors|Participation Investors|General American Investors|Tortoise Energy Inf|XAI |Thornburg Inc|ArrowMark"
-    r"|Equus Total|Angel Oak Fin|Ives Ultra", re.IGNORECASE)
+    r"|Equus Total|Angel Oak Fin|Ives Ultra|Destiny Tech100|Pershing Square USA|Powerlaw|Robostrategy|Pearl Diver|ASA Gold", re.IGNORECASE)
 
 HEADER = """\
 # Stocks covered: {count} on US exchanges, built by build_universe.py on {date}.

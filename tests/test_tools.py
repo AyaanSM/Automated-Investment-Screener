@@ -271,3 +271,24 @@ def test_the_small_price_copy_never_beats_a_full_one(tmp_path, monkeypatch):
         raise ConnectionError
     monkeypatch.setattr(tool_data, "_downloaded_bars", fail)
     assert find(price_bars.LOCAL_FILE) == small
+
+
+def test_changing_a_shared_table_never_reaches_the_next_visitor():
+    first = tool_data.load("stocks")
+    first["price"], first["mine"] = 0.0, 1
+    first.loc[0, "company"] = "Changed"
+    second = tool_data.load("stocks")
+    assert "mine" not in second and second["price"].max() > 0 and second.at[0, "company"] != "Changed"
+
+
+def test_small_companies_have_their_own_price_files(tmp_path, monkeypatch):
+    core, more = tmp_path / "price_history.parquet", price_bars.part_of(tmp_path / "price_history.parquet", "TINY")
+    assert more.name.startswith("price_history_more_") and price_bars.part_of(core, "TINY") == more
+    price_bars.save(bars(300).reset_index().assign(ticker="AAPL"), core)
+    price_bars.save(bars(200).reset_index().assign(ticker="TINY"), more)
+    monkeypatch.setattr(price_bars, "LOCAL_FILE", core)
+    monkeypatch.setattr(price_bars, "download", lambda url: None)
+    monkeypatch.setattr(tool_data, "_outside_core", lambda modified: {"TINY"})
+    tool_data._bars_file.clear()
+    assert len(tool_data.load_bars("AAPL")) == 300 and len(tool_data.load_bars("TINY")) == 200
+    tool_data._bars_file.clear()

@@ -1235,7 +1235,7 @@ class ChartTool {
       if (typed) found.sort((a, b) => rank(a) - rank(b));
       found = found.slice(0, 40);
       list.replaceChildren(...(found.length ? found.map(([ticker, name]) => el('button', { type: 'button', class: 'choice row', onclick: () => { this.closeMenu(); pick(ticker); } }, el('b', {}, isTicker(ticker) ? ticker : name), isTicker(ticker) ? el('small', {}, name) : null))
-        : [el('p', {}, 'Nothing found. This chart covers about 5,200 companies listed in the US, and the main indexes, funds, currencies and commodities.')]));
+        : [el('p', {}, 'Nothing found. This chart covers about 5,100 companies listed in the US, and the main indexes, funds, currencies and commodities.')]));
     };
     input.addEventListener('input', show);
     input.addEventListener('keydown', event => {

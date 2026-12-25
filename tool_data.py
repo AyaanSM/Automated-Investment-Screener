@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 import company_news
+import memory
 import ownership_engine as ownership
 import price_bars
 import price_signals as signals
@@ -119,7 +120,7 @@ def _table(modified, today):
     if "lastEarnings" in stocks:
         measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
     trades, owners = load("trades"), load("owners")
-    return scans.build_table(
+    out = scans.build_table(
         stocks, measured,
         long_term.set_index("ticker") if len(long_term) else pd.DataFrame(),
         flags.set_index("ticker") if len(flags) else pd.DataFrame(),
@@ -127,6 +128,8 @@ def _table(modified, today):
         ownership.institution_changes(owners) if len(owners) else pd.DataFrame(),
         today,
     )
+    memory.give_back()  # the averages of 5,000 price histories are no longer needed
+    return out
 
 
 @shared(max_entries=1)

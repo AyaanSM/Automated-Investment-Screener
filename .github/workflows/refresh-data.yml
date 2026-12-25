@@ -11,7 +11,7 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 350 # GitHub allows six hours, and 5,200 companies take about four
+    timeout-minutes: 350 # GitHub allows six hours, and 5,100 companies take about four
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

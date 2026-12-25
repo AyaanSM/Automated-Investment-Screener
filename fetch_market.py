@@ -8,7 +8,7 @@ Writes  data/market_today.json.gz   quotes for every stock, index moves, headlin
         data/prices.csv, breadth.csv, fund_prices.csv and commodities.csv, with --closes
 
 Yahoo answers 300 symbols in one request, so a snapshot takes about 40 requests, half of them for
-headlines. While watching, the 1,200 core stocks are renewed every minute and the 4,000 smaller ones every 15 minutes.
+headlines. While watching, the 1,200 core stocks are renewed every minute and the 4,000 smaller ones every 5 minutes.
 Measured on 2026-12-24: Yahoo gives most US stocks within seconds, but about 300 of the 1,200 in the core, nearly all listed on the New York Stock Exchange, about 15 minutes late. The "time" column has the time of each price.
 """
 
@@ -33,7 +33,7 @@ QUOTES_PER_REQUEST = 300
 WAITS = (5, 20, 60)
 WATCH_WAITS = (2, 5)  # shorter while watching, since the next round comes within a minute anyway
 WATCH_EVERY = 60  # seconds between snapshots
-LINES_EVERY, NEWS_EVERY, MORE_EVERY = 5 * 60, 15 * 60, 15 * 60
+LINES_EVERY, NEWS_EVERY, MORE_EVERY = 5 * 60, 15 * 60, 5 * 60
 WATCH_LIMIT = 5.6 * 3600  # GitHub stops a job after six hours, and the next one in line takes over
 MOST_FAILURES = 20  # in a row. After that the job ends with an error, which GitHub reports by email
 

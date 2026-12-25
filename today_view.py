@@ -182,7 +182,7 @@ def draw_market_method():
         "every 15 minutes. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
         "day trading.\n\n"
         "**What is ranked.** Only the 1,200 or so most-traded stocks and index members. The other companies in Offherd get new prices "
-        "about every 15 minutes on their own pages, and a very small one that jumped today isn't ranked here.\n\n"
+        "about every 5 minutes on their own pages, and a very small one that jumped today isn't ranked here.\n\n"
         "**Volume.** Today's shares traded are compared with a normal full day, so the number starts near zero in the "
         "morning and grows until the close.\n\n"
         "**Longer periods.** Returns over a week or more use closing prices adjusted for dividends and splits. "

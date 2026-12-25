@@ -24,6 +24,7 @@ if fresh_code.forget_changed_modules():
 import account
 import blocks
 import look
+import memory
 import screener_engine
 import screener_view
 import stock_view
@@ -49,6 +50,8 @@ from settings import BRAND, CORRELATION_LIMIT, TAGLINE
 from top_bar import draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
+
+memory.keep_low()
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STOCKS_FILE = DATA_DIR / "stock_data.csv"
