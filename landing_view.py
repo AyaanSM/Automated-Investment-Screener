@@ -172,7 +172,7 @@ def draw_style(c):
   :is(.st-key-landing_start, .st-key-landing_checks) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{width: 100%; flex: 1 1 auto;}}
 }}
 @media (max-width: 640px) {{
-  .block-container:has(.st-key-landing) {{padding: 5.4rem .7rem 1.5rem;}}
+  .block-container:has(.st-key-landing) {{padding: calc(var(--bar-full, 4.8rem) + .6rem) .7rem 1.5rem;}}
   .st-key-landing {{gap: .6rem;}}
   .st-key-landing [class*="st-key-block_"] {{padding: .85rem .9rem;}}
   .st-key-landing::before {{height: 9rem;}}
