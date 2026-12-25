@@ -27,7 +27,7 @@ GROUPS = {
         Market("^BSESN", "Sensex", "30 famous companies", "star", "number"),
         Market("NIFTYMIDCAP150.NS", "Midcap 150", "Medium-sized companies", "storefront", "number"),
         Market("^CRSLDX", "Nifty 500", "Nearly the whole market", "public", "number"),
-        Market("^INDIAVIX", "Fear gauge (India VIX)", "Up when people worry", "speed", "number"),
+        Market("^INDIAVIX", "Fear gauge (VIX)", "India's, up when people worry", "speed", "number"),
     )),
     "sectors": Group("Sectors", "", (
         Market("^NSEBANK", "Banks", "Lending and saving", "account_balance", "number"),
