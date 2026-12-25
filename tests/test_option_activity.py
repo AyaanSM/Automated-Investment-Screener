@@ -7,6 +7,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import fetch_options
 import option_activity as activity
+import rebuild_options
 
 DAY = "2026-12-24"
 TRADED = pd.Timestamp("2026-12-24 12:30", tz="America/New_York").timestamp()
@@ -128,3 +129,24 @@ def test_only_a_complete_day_is_held(monkeypatch, tmp_path, opened, complete, ho
     fetch_options.main()
     assert not shown.exists()  # the day that just ended is never in the file the app reads
     assert (activity.unpack_held(kept.read_bytes())["day"] if kept.exists() else None) == holds
+
+
+def test_a_rebuilt_day_needs_more_trades_than_all_days_before(monkeypatch):
+    past = pd.DataFrame({"volume": [100.0, 600.0, 650.0, 2000.0], "price": [1.0, 2.0, 3.0, 4.0]}, index=["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"])
+    monkeypatch.setattr(rebuild_options, "history", lambda symbol: past)
+    found = rebuild_options.found_days({"symbol": "A"}, ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"])
+    assert [(day, row["volume"], row["open"], row["price"]) for day, row in found] == [("2026-12-21", 600, 100, 2), ("2026-12-23", 2000, 1350, 4)]
+
+
+def test_a_rebuilt_day_uses_that_days_share_price():
+    prices = pd.DataFrame({"ABC": [100.0, 110.0]}, index=["2026-12-22", "2026-12-23"])
+    names = pd.DataFrame({"company": ["Abc"], "type": ["EQUITY"]}, index=["ABC"])
+    row = contract(time=pd.Timestamp("2026-12-23 16:00", tz="America/New_York").timestamp())
+    day = rebuild_options.rebuild([row], "2026-12-23", prices, names)
+    assert day["rebuilt"] and day["shares"]["ABC"] == {"name": "Abc", "type": "EQUITY", "price": 110.0, "change": 0.1}
+    assert activity.measure(day)["away"].tolist() == [0]
+
+
+def test_open_contracts_of_a_rebuilt_day_are_never_compared(opened):
+    day = session(contract()) | {"rebuilt": True}
+    assert fetch_options.release({"taken": "", "sessions": [day]}, None, "2026-12-28")["sessions"] == [day]
