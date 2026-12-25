@@ -1,6 +1,6 @@
 """Collects what large investors owned at the end of the past quarters, from the SEC's Form 13F data sets.
 
-Usage:  SEC_USER_AGENT="..." python fetch_institutions.py
+Usage:  SEC_USER_AGENT="..." python fetch_institutions.py [--again]
 Output: data/ownership_history.parquet   the share of each company that institutions held, and how many, by quarter
         data/ownership_holders.parquet   the largest holders of each company, with their share by quarter
 
@@ -9,7 +9,8 @@ Everything comes from the SEC, whose data is free to use:
     fails-to-deliver lists      which symbol a CUSIP number belongs to
     XBRL frames                 how many shares each company had, one request per quarter
 www.sec.gov answers only programs that give a real contact, so this runs where SEC_USER_AGENT is set (the repository's
-secret). The value is never printed. The math is in institution_history.py. It takes about ten minutes.
+secret). The value is never printed. The math is in institution_history.py. It takes about
+ten minutes, and only when a new quarter is out: every three months, two weeks after the reports were due.
 """
 
 import io
@@ -20,6 +21,7 @@ import zipfile
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import requests
 
 import institution_history as history
@@ -35,7 +37,7 @@ FRAMES_URL = "https://data.sec.gov/api/xbrl/frames/{}/shares/CY{}Q{}I.json"
 COUNTS = ("us-gaap/CommonStockSharesOutstanding", "dei/EntityCommonStockSharesOutstanding")
 QUARTERS = 8
 NEAR_DAYS = 46  # between the end of a fiscal quarter and of a calendar one
-REPORTING_DAYS = 46  # a quarter counts as known this long after its end
+REPORTING_DAYS = 46  # investors have 45 days to report
 FAILS_FILES = 2 * 3 * (QUARTERS + 1)  # two a month
 LINES = 1_000_000
 PART = 5000  # rows the app has to read to find one company
@@ -60,9 +62,12 @@ def links(page):
     return [SITE + link if link.startswith("/") else link for link in dict.fromkeys(re.findall(r'href="([^"]+\.zip)"', download(page).decode("utf8", "replace")))]
 
 
-def past_quarters(today):
-    """The ends of the last QUARTERS quarters whose reports are due, oldest first."""
-    return pd.date_range(end=today - pd.Timedelta(days=REPORTING_DAYS), periods=QUARTERS, freq="QE").normalize()
+def past_quarters(newest):
+    """The ends of the last QUARTERS quarters covered by the newest data set, oldest first.
+
+    A set is named after the days its reports came in, as in 01sep2026-30nov2026_form13f.zip. It appears some days later."""
+    until = pd.to_datetime(re.search(r"-(\d{2}[a-z]{3}\d{4})_form13f", newest).group(1), format="%d%b%Y")
+    return pd.date_range(end=until - pd.Timedelta(days=REPORTING_DAYS), periods=QUARTERS, freq="QE")
 
 
 def read_fails(files):
@@ -169,8 +174,7 @@ def combine(sent, lines, tickers, closes, now, counts, quarters):
 
     total = held.groupby(["ticker", "period"])["share"].agg(["sum", "size"]).reset_index()
     total.columns = ["ticker", "quarter", "institutions", "institutionCount"]
-    usual_count = total.groupby("ticker")["institutionCount"].transform("median")
-    possible = (total["institutions"] <= history.MOST_OWNED) & (total["institutionCount"] >= history.FEWEST_OF_USUAL * usual_count)
+    possible = history.possible(total)
     print(f"{len(total):,} quarters of {total['ticker'].nunique():,} stocks, {(~possible).sum():,} left out as impossible", flush=True)
     total = total[possible]
     held = held.merge(total[["ticker", "quarter"]], left_on=["ticker", "period"], right_on=["ticker", "quarter"])
@@ -187,7 +191,11 @@ def combine(sent, lines, tickers, closes, now, counts, quarters):
 
 
 def main():
-    quarters = past_quarters(pd.Timestamp.now().normalize())
+    offered = links(HOLDINGS_PAGE)
+    quarters = past_quarters(offered[0])
+    if HOLDERS_FILE.exists() and "--again" not in sys.argv and f"{quarters[-1]:%Y-%m-%d}" in pq.read_schema(HOLDERS_FILE).names:
+        print(f"The quarter to {quarters[-1]:%B %Y} is already saved. --again reads it once more.")
+        return
     stocks = pd.read_csv(DATA_DIR / "stock_data.csv", keep_default_na=False, na_values=[""]).set_index("ticker")
     closes = pd.read_csv(DATA_DIR / "monthly_closes.csv.gz", index_col="date", parse_dates=["date"])
     tickers = history.symbols_of(read_fails(links(FAILS_PAGE)[:FAILS_FILES]), stocks.index)
@@ -195,7 +203,7 @@ def main():
     more = DATA_DIR / "statements_more.parquet"  # the smaller companies, published with the market data
     statements = pd.concat(pd.read_parquet(path, columns=["ticker", "kind", "periodEnd", "shares"]) for path in (DATA_DIR / "statements.parquet", more) if path.exists()).reset_index(drop=True)
     counts = [*shares_outstanding(quarters), average_shares(statements, quarters)]
-    sets = [found for url in links(HOLDINGS_PAGE)[:QUARTERS + 1] if (found := read_holdings(url, quarters, tickers))]
+    sets = [found for url in offered[:QUARTERS + 1] if (found := read_holdings(url, quarters, tickers))]
     sent, lines = (pd.concat(parts, ignore_index=True) for parts in zip(*sets))
     total, holders = combine(sent, lines, tickers, closes, stocks["sharesOutstanding"], counts, quarters)
     if total["ticker"].nunique() < len(stocks) / 2:
