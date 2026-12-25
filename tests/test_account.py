@@ -59,6 +59,13 @@ def test_locked_pages(app):
     assert not any(account.needs_account(name) for name in page_names())
 
 
+def test_deleting_needs_its_own_keys(app):
+    app({"auth": AUTH, "accounts": {"contact": "a@b.c"}})
+    assert not all(account._delete_keys())  # the sign-in keys are never used for it
+    app({"auth": AUTH, "accounts": {"delete_client_id": "d", "delete_client_secret": "s"}})
+    assert account._delete_keys() == ("d", "s")
+
+
 def test_one_button_for_each_way_that_is_set_up(app):
     app({"auth": AUTH})
     assert account.ways() == ["google", "email"]
@@ -115,4 +122,5 @@ def test_delete_never_claims_success_it_did_not_have(monkeypatch):
 def test_secrets_stay_out_of_the_repository():
     assert ".streamlit/secrets.toml" in (ROOT / ".gitignore").read_text().split()
     guide = (ROOT / "docs" / "accounts-setup.md").read_text()
-    assert re.findall(r'client_secret = "([^"]*)"', guide) == ["PASTE_CLIENT_SECRET"] * 3
+    assert re.findall(r'(?m)^client_secret = "([^"]*)"', guide) == ["PASTE_CLIENT_SECRET"] * 3
+    assert re.findall(r'delete_client_secret = "([^"]*)"', guide) == ["PASTE_DELETE_CLIENT_SECRET"]

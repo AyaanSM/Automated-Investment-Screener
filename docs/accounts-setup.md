@@ -1,28 +1,37 @@
 # Setting up accounts
 
 Sign-in uses Streamlit's `st.login` with Auth0. Auth0 keeps the accounts and shows the sign-in page. The keys go in the app's
-secret settings on Streamlit Cloud (the app's menu > Settings > Secrets), never in this repository.
+secret settings on Streamlit Cloud (share.streamlit.io, the three dots beside the app > Settings > Secrets), never in this repository.
 
 ## 1. Auth0
 
 1. Create a tenant in the US region at auth0.com, on the Free plan.
 2. Applications > Applications > Create Application > Regular Web Applications. Name it Offherd, because visitors see the name.
-3. In its Settings, put both of these lines, separated by a comma, in **Allowed Callback URLs** and again in **Allowed Logout URLs**:
+3. In its URLs tab, put both of these lines, separated by a comma, in **Allowed Callback URLs** and again in **Allowed Logout URLs**:
    - `https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/~/+/oauth2callback`
    - `https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/oauth2callback`
-4. Copy the Domain, Client ID and Client Secret from the same page.
-5. So that visitors can delete their account: in Advanced Settings > Grant Types tick **Client Credentials**. Then Applications >
-   APIs > Auth0 Management API > Application Access > Offherd > Edit, grant **Client Access** with `delete:users` and nothing else.
+4. Copy the Domain, Client ID and Client Secret from its Settings tab.
+5. So that visitors can delete their account, create a second application: Create Application > Machine to Machine Applications,
+   named Delete accounts. Choose the Auth0 Management API, tick only `delete:users`, and press Authorize. Copy its Client ID and
+   Client Secret too. Sign-in keys can't do this, and these can do nothing else.
 
 ## 2. Google
 
-1. At console.cloud.google.com create a project, then open Google Auth Platform. App name Offherd, audience External,
-   authorized domain `auth0.com`. Don't add a logo: with one, Google limits sign-ins until it has reviewed the app.
-2. Clients > New Client > Web application. Authorized JavaScript origin `https://YOUR_AUTH0_DOMAIN`, authorized redirect address
-   `https://YOUR_AUTH0_DOMAIN/login/callback`.
-3. Under Audience, publish the app, so that people other than test users can sign in.
-4. In Auth0: Authentication > Social > Google. Paste Google's Client ID and Client Secret, keep only the basic profile, turn it on
+1. At console.cloud.google.com create a project, then open Google Auth Platform and register the app: name Offherd, audience
+   External, and an email address for support and for Google's notices.
+2. Under Branding add the authorized domains `auth0.com` and `automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app`.
+   Then fill in the home page, `https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app/`, and the privacy
+   policy, the same address with `privacy` at the end. Without a privacy policy the Publish button stays gray. Don't add a logo:
+   with one, Google limits sign-ins to 100 until it has reviewed the app.
+3. Clients > Create client > Web application. Authorized JavaScript origin `https://YOUR_AUTH0_DOMAIN`, authorized redirect address
+   `https://YOUR_AUTH0_DOMAIN/login/callback`. Copy the Client ID and Client Secret at once, because Google shows the full secret
+   only then. To replace a lost one, press Add secret on the client's page (in a narrow window, behind the information button at the
+   top right). Changes can take from five minutes to a few hours.
+4. Under Audience, press Publish app.
+5. In Auth0: Authentication > Social > Google. Paste Google's Client ID and Client Secret, keep only the basic profile, turn it on
    for Offherd, and press Try Connection.
+
+Until Google has verified the brand, its sign-in screen shows Auth0's address instead of the name Offherd.
 
 ## 3. Apple (optional, needs the paid Apple Developer Program)
 
@@ -63,9 +72,11 @@ authorize_params = { connection = "apple" }
 [accounts]
 contact = "AN_ADDRESS_VISITORS_CAN_WRITE_TO"
 lock_pages = false
+delete_client_id = "PASTE_DELETE_CLIENT_ID"
+delete_client_secret = "PASTE_DELETE_CLIENT_SECRET"
 ```
 
-All three use Auth0's keys, not Google's or Apple's. `contact` is shown to everyone on the Privacy page.
+All three `[auth.*]` parts use the keys of the Auth0 application Offherd, not Google's or Apple's. `contact` is shown to everyone on the Privacy page.
 
 Sign up, sign out, sign in and delete an account on the live app with each button. Only then set `lock_pages = true`. Setting it
 back to `false` opens every page again at once.

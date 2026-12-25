@@ -70,6 +70,7 @@ _forget = st.components.v2.component("offherd_browser_forget", js="""
 export default function ({ data }) {
     try {
         for (const place of Object.keys(window.localStorage)) if (place.startsWith(data.prefix)) window.localStorage.removeItem(place);
+        document.cookie = data.prefix.replace(":", "_") + "country=; path=/; max-age=0"; // country_choice.py keeps the country there
     } catch (error) { /* storage is refused, so there is nothing to remove */ }
 }
 """)
