@@ -18,7 +18,8 @@ from statements import QUARTER
 
 MOST = 12  # calls listed
 UNDATED = 4  # quarters listed when nothing says when any results came out, as for many smaller Indian companies
-NEAR = pd.Timedelta(days=10)  # two sources can end the same quarter a few days apart
+NEAR = pd.Timedelta(days=35)  # two sources can end the same quarter weeks apart: Yahoo puts Costco's of May 10 at May 31
+LONGEST_BREAK = pd.Timedelta(days=10)  # without a price around the results, after which they can't be compared
 LATEST_RELEASE = pd.Timedelta(days=120)  # after the quarter's end; later ones belong to another quarter
 SAME_EVENT = pd.Timedelta(days=5)  # between Yahoo's date for the results and the notice at the SEC
 IN_LINE = 0.01  # a gap to the forecast below this share is neither a beat nor a miss
@@ -59,7 +60,7 @@ def reaction(closes, day):
     Two days, because results come out before the open at some companies and after the close at others.
     """
     before, after = closes[closes.index < day], closes[closes.index > day]
-    if before.empty or after.empty or after.index[0] - before.index[-1] > NEAR or not before.iloc[-1] > 0:
+    if before.empty or after.empty or after.index[0] - before.index[-1] > LONGEST_BREAK or not before.iloc[-1] > 0:
         return np.nan
     return after.iloc[0] / before.iloc[-1] - 1
 
@@ -136,14 +137,18 @@ def history(results, periods, reports, closes, country):
 
     ends = list(results["periodEnd"])
     ends += [end for end in quarters["periodEnd"] if all(abs(end - other) > NEAR for other in ends)]
-    dated, undated = [], []
+    dated, undated, used = [], [], []
     for end in sorted(ends, reverse=True):
         known = _nearest(results, "periodEnd", end, NEAR)
         report = _nearest(filings, "period", end, NEAR)
-        release = _announcement(releases, end, None if known is None else known["day"], report)
+        # A notice belongs to one quarter. The SEC's list can lack an older one, and the next quarter's would then stand in.
+        release = _announcement(releases[~releases["period"].isin(used)], end, None if known is None else known["day"], report)
         day = known["day"] if known is not None else release["period"] if release is not None else pd.NaT
-        now, before = _nearest(figures, "periodEnd", end, NEAR), _nearest(figures, "periodEnd", end - pd.DateOffset(years=1), NEAR)
+        if release is not None:
+            used.append(release["period"])
         filed = _nearest(quarters, "periodEnd", end, NEAR)
+        end = end if filed is None else filed["periodEnd"]
+        now, before = _nearest(figures, "periodEnd", end, NEAR), _nearest(figures, "periodEnd", end - pd.DateOffset(years=1), NEAR)
         eps = known["eps"] if known is not None else filed["eps"] if filed is not None else np.nan
         forecast = known["forecast"] if known is not None else np.nan
         grown = now is not None and before is not None and before["revenue"] > 0

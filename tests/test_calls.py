@@ -76,6 +76,18 @@ def test_history_joins_yahoo_the_statements_and_the_filings():
     assert found[2].day == pd.Timestamp("2026-06-30") and found[2].eps == 0.7 and found[2].verdict == ""
 
 
+def test_one_announcement_counts_for_one_quarter():
+    own = periods(("2025-09-30", 100.0, 10.0, 1.0), ("2025-12-31", 100.0, 10.0, 1.0))
+    found = calls.history(results(), own, reports(("release", "2026-01-14", "2026-01-14", "a")), CLOSES, US)
+    assert [c.end for c in found] == [pd.Timestamp("2025-12-31")]
+
+
+def test_quarters_that_end_weeks_apart_in_two_sources_are_one():
+    yahoo = results(("2026-05-31", "2026-05-28 16:15", 4.9, 4.8, "USD", 100e6, 10e6))
+    found = calls.history(yahoo, periods(("2026-05-10", 100.0, 10.0, 4.9)), NONE_RELEASED, CLOSES, US)
+    assert [(c.day, c.end) for c in found] == [(pd.Timestamp("2026-05-28"), pd.Timestamp("2026-05-10"))]
+
+
 def test_yahoos_sales_are_left_out_when_they_are_counted_another_way():
     yahoo = results(("2026-11-30", "2026-12-17 16:15", 0.37, 0.50, "USD", 90e6, 9e6), ("2026-08-31", "2026-10-01 16:15", 0.48, 0.44, "USD", 95e6, 8e6))
     own = periods(("2025-11-30", 100.0, 20.0, 0.5), ("2026-08-31", 80.0, 8.0, 0.48))
