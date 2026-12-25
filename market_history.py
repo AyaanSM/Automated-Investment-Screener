@@ -26,16 +26,24 @@ def measure(closes, last_day):
     }
 
 
-@st.cache_data(show_spinner=False, ttl="30m", max_entries=400)
 def changes(symbol):
     """Changes up to the last close, or None for a market without recent prices. Funds count the payouts they made."""
+    return _changes(symbol, data.bars_version())
+
+
+@st.cache_data(show_spinner=False, ttl="30m", max_entries=400)
+def _changes(symbol, version):
     bars, market = data.load_bars(symbol), data.load_bars(data.BENCHMARK)
     return measure(bars["close"].iloc[-400:], market.index[-1]) if len(bars) and len(market) else None
 
 
-@st.cache_data(show_spinner=False, ttl="30m", max_entries=20)
 def against(first, second, years=3):
     """How a first fund grew compared with a second one, starting at 1."""
+    return _against(first, second, years, data.bars_version())
+
+
+@st.cache_data(show_spinner=False, ttl="30m", max_entries=20)
+def _against(first, second, years, version):
     both = pd.concat([data.load_bars(first).get("close"), data.load_bars(second).get("close")], axis=1, keys=["first", "second"]).dropna()
     both = both[both.index >= both.index[-1] - pd.DateOffset(years=years)] if len(both) else both
     return (both["first"] / both["second"]) / (both["first"] / both["second"]).iloc[0] if len(both) else pd.Series(dtype=float)

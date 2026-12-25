@@ -162,12 +162,18 @@ def _bars_file(local):
         downloaded = _downloaded_bars(local.name)
     except ConnectionError:
         downloaded = None
-    return price_bars.newest(local, downloaded, price_bars.STARTER if local == price_bars.LOCAL_FILE else None)
+    # The small copy never competes with a full one: a single currency with a newer day would make it win
+    return price_bars.newest(local, downloaded) or (price_bars.STARTER if local == price_bars.LOCAL_FILE else None)
 
 
 @st.cache_data(show_spinner=False, max_entries=200)
 def _bars(ticker, path):
     return price_bars.read(path, ticker)
+
+
+def bars_version():
+    """Changes when newer daily bars arrive. Part of the key of whatever is worked out from them and cached."""
+    return str(_bars_file(price_bars.LOCAL_FILE))
 
 
 def load_bars(ticker, within_day=False):

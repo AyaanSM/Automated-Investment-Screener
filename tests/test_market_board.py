@@ -150,3 +150,17 @@ def test_old_addresses_lead_to_a_view_that_exists():
         assert now in view.VIEWS and (part is None or part in view.VIEWS[now].parts), name
     names = [part for shown in view.VIEWS.values() for part in shown.parts]
     assert len(names) == len(set(names))
+
+
+def test_changes_follow_a_newer_price_file(monkeypatch):
+    """The app starts on a small copy when GitHub can't be reached. What that copy lacks must show once the full file is there."""
+    import market_history as history
+
+    days = pd.bdate_range("2025-12-01", "2026-12-24")
+    full = pd.DataFrame({"close": range(100, 100 + len(days))}, index=days, dtype=float)
+    monkeypatch.setattr(history.data, "bars_version", lambda: "small")
+    monkeypatch.setattr(history.data, "load_bars", lambda symbol: full if symbol == history.data.BENCHMARK else pd.DataFrame())
+    assert history.changes("NEW") is None
+    monkeypatch.setattr(history.data, "bars_version", lambda: "full")
+    monkeypatch.setattr(history.data, "load_bars", lambda symbol: full)
+    assert history.changes("NEW")["price"] == full["close"].iloc[-1]
