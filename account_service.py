@@ -23,7 +23,7 @@ def base_address(metadata_url):
 
 
 def delete_account(metadata_url, client_id, client_secret, user_id):
-    """Delete one account for good. The application needs the Management API permission delete:users, and no other."""
+    """Delete one account for good. The id and secret are those of the Auth0 application that may only delete users."""
     if not user_id:  # an empty id would address the whole list of users
         raise DeleteFailed("no account id")
     base = base_address(metadata_url)
