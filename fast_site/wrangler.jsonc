@@ -11,7 +11,8 @@
     // What live.py draws newer copies of. Everything else is free and never reaches the worker
     "run_worker_first": [
       "/", "/markets", "/markets/*", "/explorer.json", "/live/*", "/pieces/live-*",
-      "/in", "/in/", "/in/markets", "/in/markets/*", "/in/explorer.json", "/in/live/*", "/in/pieces/live-*"
+      "/in", "/in/", "/in/markets", "/in/markets/*", "/in/explorer.json", "/in/live/*", "/in/pieces/live-*",
+      "/sign-in/*", "/callback", "/sign-out", "/account/me", "/account/delete"
     ]
   },
   "observability": { "enabled": true }

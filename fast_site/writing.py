@@ -72,6 +72,7 @@ class Site:
     out, base, stocks, symbols = Path("site"), "", frozenset(), frozenset()  # symbols has everything with prices, funds and indexes too
     live = False  # whether live.py draws the pages of a site that is online
     countries = {"us": ""}  # those on this site, with the addresses of their Home
+    accounts = False  # whether visitors can sign in here, which takes sign_in.js
     follows = False  # whether pages ask for new prices during the day, which takes worker.js
 
 
@@ -158,6 +159,8 @@ def address(link):
         return f"{Site.base}/{PLACES[plain]}{section}"
     if stock in Site.symbols and path in ("", "stock"):  # a fund or an index, which has a chart and no page of its own
         return address(f"/charts?symbol={quote(stock)}")
+    if path == "account" and Site.accounts:
+        return f"{Site.base}/account"
     if path in PAGES and path != "account" and not {"stock", "country"} & set(params):  # page.js draws it
         return f"{Site.base}{plain}"
     return f"{LIVE}/{'stock' if stock and not path else path}{'?' + parts.query.replace(' ', '%20') if parts.query else ''}"

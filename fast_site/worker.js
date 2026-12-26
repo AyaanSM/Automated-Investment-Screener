@@ -2,6 +2,9 @@
 //
 // What changes during the day does: Home, the market pages and the prices. live.py draws them on GitHub about once a minute
 // and puts them all into one release file for each country. This keeps the newest copy in memory and cuts out what is asked for.
+// So does signing in, see sign_in.js.
+
+import { signIn } from "./sign_in.js";
 
 const FILES = "https://github.com/AyaanSM/Automated-Investment-Screener/releases/download/market-data/";
 const LOOK_EVERY = 20; // seconds between looks for a newer file. Meanwhile everybody gets the copy in memory
@@ -51,7 +54,9 @@ async function fromLive(request, env, context, path) {
 
 export default {
     async fetch(request, env, context) {
-        const { pathname } = new URL(request.url);
+        const url = new URL(request.url), { pathname } = url;
+        const account = await signIn(request, env, url);
+        if (account) return account;
         if (request.method === "GET" || request.method === "HEAD") {
             const found = await fromLive(request, env, context, pathname);
             if (found) return found;

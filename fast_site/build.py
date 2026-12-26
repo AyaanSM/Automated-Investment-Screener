@@ -14,6 +14,7 @@ import argparse
 import base64
 import html
 import json
+import os
 import multiprocessing
 import re
 import shutil
@@ -34,6 +35,7 @@ sys.path[:0] = [str(HERE), str(ROOT)]
 import page_writer  # noqa: E402
 import writing  # noqa: E402  first, as it puts page_writer in place of Streamlit
 
+import account  # noqa: E402
 import browser_python  # noqa: E402
 import chart_symbols  # noqa: E402
 import chart_tool  # noqa: E402
@@ -48,6 +50,7 @@ import look  # noqa: E402
 import market_explorer  # noqa: E402
 import pages  # noqa: E402
 import price_bars  # noqa: E402
+import privacy_view  # noqa: E402
 import site_chart  # noqa: E402
 import tool_data  # noqa: E402
 import visits  # noqa: E402
@@ -142,7 +145,7 @@ def styles_of(styles):
 
 def framed(body, styles, title, about, scripts=""):
     """A whole file around what stands on the screen."""
-    settings = page_writer.as_json({"base": Site.base, "countries": Site.countries, "live": LIVE, **ASSETS["parts"]})
+    settings = page_writer.as_json({"base": Site.base, "root": Site.root, "countries": Site.countries, "live": LIVE, **ASSETS["parts"]})
     return f"""<!doctype html>
 <html lang="en" data-testid="stMain" data-country="{Site.country.code}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>
@@ -249,6 +252,24 @@ def build_stock(ticker):
     ))
 
 
+def build_account():
+    """The page for a visitor who is signed out, and in a template what one who is signed in sees. account.js picks."""
+    out = draw("account")
+    page_writer.st.user = {"is_logged_in": True, "name": "-", "email": "+"}
+    signed_in = writing.below_the_bar(draw("account"))
+    page_writer.st.user = {}
+    for name, value in (("name", "-"), ("email", "+")):  # account.js fills these in
+        signed_in, count = re.subn(rf'<p class="block-note">(<b>\w+</b><br>){re.escape(value)}</p>', rf'<p class="block-note" data-about="{name}">\1<span></span></p>', signed_in)
+        if count != 1:
+            raise RuntimeError("The signed-in Account page looks different now")
+    body, below = out.html(), writing.below_the_bar(out)
+    if below not in body:
+        raise RuntimeError("The Account page has no lower part")
+    body = body.replace(below, f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{below}</div><template id="signed-in">{signed_in}</template>')
+    hidden = '<script>document.documentElement.toggleAttribute("data-waiting", document.cookie.includes("offherd_signed_in=1"));</script>'
+    save("account.html", framed(with_addresses(with_pairs(body)), out.styles, "Account: Offherd", "Sign in to Offherd or create an account.", f'{hidden}<script src="{ASSETS["account"]}" type="module"></script>'))
+
+
 def build_prices(symbol):
     """One file with a symbol's daily bars, its newest 15-minute ones and, for a company, its results over time."""
     daily, within = tool_data.load_bars(symbol), tool_data.load_bars(symbol, within_day=True)
@@ -270,6 +291,7 @@ def build_assets(symbols):
     ASSETS["fonts"] = {name: named_by_content(f"{name}.woff2", (HERE / "fonts" / f"{name}.woff2").read_bytes()) for name in ("inter", "bricolage", "icons")}
     ASSETS["icon"] = named_by_content("icon.png", (ROOT / "tab_icon.png").read_bytes())
     ASSETS["site"] = named_by_content("site.js", (HERE / "site.js").read_text())
+    ASSETS["account"] = named_by_content("account.js", (HERE / "account.js").read_text())
     script = re.search(r"<script>(.*)</script>", company_page._SCRIPT, re.S)[1].replace("FINANCIALS", json.dumps(list(company_page.FINANCIALS)))
     # A page that was left and is opened again keeps its place, so only a link to a section moves it
     ASSETS["company"] = named_by_content("company.js", "if (!location.hash) window.offherdStock = document.querySelector('.co-nav a').textContent;\n" + script)
@@ -365,6 +387,16 @@ KEEP = """/assets/*
 MOVED = """<!doctype html><meta charset="utf-8"><title>Offherd</title><script>location.replace("{to}" + (location.search || "{usual}"));</script>"""
 
 
+def set_host(host, accounts):
+    Site.follows, Site.accounts, privacy_view.HOST = host == "cloudflare", accounts, host
+    if accounts:
+        keys = {"client_id": "-", "client_secret": "-", "server_metadata_url": "-"}  # the real ones are only in the worker
+        page_writer.st.secrets = {
+            "auth": {"redirect_uri": "-", "cookie_secret": "-", "google": keys, "email": keys},
+            "accounts": {"contact": os.environ.get("CONTACT", ""), "delete_client_id": "-", "delete_client_secret": "-"},
+        }
+
+
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("--out", type=Path, required=True)
@@ -373,13 +405,14 @@ def main():
     ask.add_argument("--countries", default="us", help="every country that the site will have, such as us,in. The others are links to the Streamlit site")
     ask.add_argument("--stocks", default="", help="tickers with commas between them, or all. Without it, every company in the main price file")
     ask.add_argument("--pages", default="", help="only these of the other pages, such as markets,funds, for a quick look")
-    ask.add_argument("--follow", action="store_true", help="for a host that runs worker.js: pages look for new prices during the day")
+    ask.add_argument("--host", default="github", choices=["github", "cloudflare"], help="cloudflare runs worker.js, so pages look for new prices during the day")
+    ask.add_argument("--accounts", action="store_true", help="visitors can sign in, which also takes worker.js. CONTACT in the environment is the address that they can write to")
     ask.add_argument("--workers", type=int, default=multiprocessing.cpu_count())
     asked = ask.parse_args()
     started, country = time.time(), countries.named(asked.country)
     top, root = asked.out.resolve(), asked.base.rstrip("/")
     writing.go_to(country, top, root)
-    Site.follows = asked.follow
+    set_host(asked.host, asked.accounts)
     Site.countries = {code: f"{root}/{countries.named(code).folder}".rstrip("/") for code in asked.countries.split(",")}
     if top.exists() and any(top.iterdir()) and not (top / ".nojekyll").exists():
         ask.error(f"{top} holds something else")
@@ -423,8 +456,10 @@ def build(asked, started):
     save("live/all.json", page_writer.as_json(writing.all_prices()))
     # What live.py has to know to draw pages that fit this build
     save("live.json", page_writer.as_json({
-        "built": int(started), "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+        "built": int(started), "host": privacy_view.HOST, "accounts": Site.accounts, "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
     }))
+    if asked.accounts:
+        build_account()
     build_stock(stocks[0])  # fills the caches that every worker then shares
     save("stock.html", OLD_ADDRESS.replace("{base}", Site.base).replace("{countries}", page_writer.as_json(Site.countries)))
     # Addresses from before December 2026, as in app.py

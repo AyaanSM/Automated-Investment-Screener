@@ -194,6 +194,7 @@ class Live:
         writing.PLACES.clear()
         writing.PLACES.update(settings["places"])
         Site.live = True
+        build.set_host(settings["host"], settings["accounts"])
 
     def round(self, snapshot, news):
         """One bundle, as bytes."""

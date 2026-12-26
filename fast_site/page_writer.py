@@ -956,11 +956,16 @@ def _module():
     return st
 
 
+st = None  # the stand-in itself, once it is in place
+
+
 def install():
+    global st
     runtime = types.ModuleType("streamlit.runtime")
     runtime.exists = lambda: False
     sys.modules["streamlit"], sys.modules["streamlit.runtime"] = _module(), runtime
     sys.modules["streamlit"].runtime = runtime
+    st = sys.modules["streamlit"]
 
 
 # ---------------------------------------------------------------- light and dark

@@ -444,6 +444,7 @@ startMenus();
 startTabs();
 followScroll();
 startCountry();
+if (document.cookie.includes("offherd_signed_in=1")) for (const [place, words] of [["account", "Account"], ["account_in_menu", "Your account"]]) { const label = $(`.st-key-${place} a p`); if (label) label.textContent = words; }
 if (window.offherdPage) import(site.page).then(({ default: open }) => open({ drawChart, load, whenNear, failed, startTabs, startLists, follow })).catch(console.error);
 else {
     startMarkets();
