@@ -131,14 +131,14 @@ def draw_style(c):
 .down {{color: {c["loss"]};}}
 .worth {{font-variant-numeric: tabular-nums; line-height: 1.35;}}
 .worth span {{color: {c["muted"]}; font-size: var(--table);}}
-.worth p {{font-size: var(--number); font-weight: 700; letter-spacing: -.03em; line-height: 1.2; margin: 0 0 .35rem;}}
+.worth p {{font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 .35rem;}}
 .worth div {{display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem;}}
 .worth b {{font-weight: 500;}}
 .moves {{display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 2rem; font-variant-numeric: tabular-nums;}}
 .moves h3 {{font-size: var(--text); font-weight: 600; padding: 0; margin: 0 0 .2rem;}}
 .moves ul {{list-style: none; margin: 0 !important; padding: 0 !important;}}
 .moves li {{display: grid; grid-template-columns: 1fr auto 4.4rem; align-items: center; gap: .7rem; margin: 0 !important;
-  padding: .28rem 0 !important; border-top: 1px solid {c["line"]}; line-height: 1.4;}}
+  padding: .28rem 0 !important; border-top: 1px solid {c["line"]}; font-size: var(--table); line-height: 1.4;}}
 .moves .none {{display: block; color: {c["muted"]};}}
 .moves a {{min-width: 0; max-width: 100%; justify-self: start; color: {c["ink"]}; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 .moves a:is(:hover, :focus-visible) b {{text-decoration: underline;}}
@@ -186,7 +186,7 @@ def draw_style(c):
 }}
 @media (max-width: 640px) {{
   .block-container:has(.st-key-landing) {{padding: calc(var(--bar-full) + .6rem) .7rem 1.5rem;}}
-  .st-key-landing .page-title {{font-size: clamp(1.2rem, 6vw, var(--page-title));}} /* one line */
+  .st-key-landing .page-title {{text-wrap: balance;}}
   .st-key-landing {{gap: .6rem;}}
   .st-key-landing [class*="st-key-block_"] {{padding: .85rem .9rem;}}
   .st-key-landing::before {{height: 9rem;}}

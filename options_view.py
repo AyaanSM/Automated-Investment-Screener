@@ -140,7 +140,7 @@ def _chart(item, result, c):
     data.plain_layout(figure, c, 330, top=30)
     figure.update_xaxes(title="Share price when the option ends", tickprefix=sign, hoverformat=",.0f")
     figure.update_yaxes(title="Gain or loss", tickformat=",.0f")
-    st.plotly_chart(figure, key="op_chart", config={"displayModeBar": False})
+    blocks.draw_figure(figure, key="op_chart", config={"displayModeBar": False})
 
 
 def draw_strategy(key, c):

@@ -238,7 +238,7 @@ def _draw_bars(effect, name, colors, down):
     figure.update_xaxes(showgrid=False, showticklabels=False, zeroline=True, zerolinecolor=colors["muted"], range=[min(effect.min(), 0) - room, max(effect.max(), 0) + room], fixedrange=True)
     figure.update_yaxes(showgrid=False, title=None, type="category", fixedrange=True)
     figure.update_layout(height=40 + 32 * max(len(effect), 3), margin={"t": 10, "b": 10, "l": 10, "r": 10}, showlegend=False)
-    st.plotly_chart(figure, key="portfolio_effects", config={"displayModeBar": False})
+    blocks.draw_figure(figure, key="portfolio_effects", config={"displayModeBar": False})
 
 
 def _notes(lots, table, period):

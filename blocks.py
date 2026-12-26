@@ -40,6 +40,15 @@ def block(key, title="", note="", fill=False):
     return frame
 
 
+def draw_figure(figure, **options):
+    """st.plotly_chart with the site's text size for notes (--small in look.py) on every part of the drawing."""
+    small = {"size": 13}
+    figure.update_layout(font=small, legend_font=small, hoverlabel_font=small)
+    figure.update_xaxes(tickfont=small, title_font=small)
+    figure.update_yaxes(tickfont=small, title_font=small)
+    st.plotly_chart(figure, **options)
+
+
 def explain(term):
     """What a metric means in a few plain words, by its name or another name for it. Empty if it isn't known."""
     name = scans.NAMES.get(" ".join(term.lower().split()))

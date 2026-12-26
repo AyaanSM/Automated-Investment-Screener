@@ -97,7 +97,7 @@ def draw_reverse(table, colors):
         figure.update_yaxes(tickformat=".0%")
         figure.update_layout(showlegend=False, hovermode="closest")
         st.markdown("**Growth needed, for each return you might want**")
-        st.plotly_chart(figure, key="reverse_chart")
+        blocks.draw_figure(figure, key="reverse_chart")
     st.caption("Debt and cash are ignored, and one unusual year of cash flow distorts the answer. Banks and insurers don't fit this method.")
 
 
