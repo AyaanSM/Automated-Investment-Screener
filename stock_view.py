@@ -177,16 +177,16 @@ def _draw_neighbor_tables(ticker, found, stocks, table, config, limit):
                 draw_clickable(table(chosen), f"{key}_{ticker}", column_config=config, row_height=36)
     st.caption(
         f"Correlation of daily returns over one year. Above {limit} counts as moving closely together. "
-        "It looks backward, and stocks often move together more in a crash. Click a row to open that stock."
+        "It looks backward, and stocks often move together more in a crash. Click a ticker or a name to open that stock."
     )
 
 
 def draw_clickable(table, key, styled=None, **options):
-    """A table with a Ticker column where clicking any cell opens that stock's page. styled is the same table with its own look."""
+    """A table with a Ticker column where clicking a ticker or a company's name opens that stock's page. styled is the same table with its own look."""
     def follow():
-        cells = st.session_state[key].selection.cells
-        if cells:
-            open_stock(table["Ticker"].iloc[cells[0][0]])
+        row = tables.opened(st.session_state[key])
+        if row is not None:
+            open_stock(table["Ticker"].iloc[row])
 
     if styled is None:
         styled = table.assign(Ticker=table["Ticker"].map(countries.short))

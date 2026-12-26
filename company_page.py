@@ -149,7 +149,7 @@ def _style(c):
     .st-key-block_top > [data-testid="stHorizontalBlock"]:first-child {{align-items: flex-start;}}
     .co-top {{display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px;}}
     .co-top h1 {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.02em; line-height: 1.25; margin: 0; padding: 0; color: {c["ink"]};}}
-    .co-price b {{font-size: var(--number); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; margin-right: 8px;}}
+    .co-price b {{font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.25; margin-right: 8px;}}
     .co-price span {{font-size: var(--block-title); font-weight: 500; color: {c["muted"]};}}
     .co-price span.up {{color: {c["accent"]};}}
     .co-price span.down {{color: {down};}}
@@ -164,7 +164,8 @@ def _style(c):
     .st-key-stock_actions button p {{white-space: nowrap;}}
     .co-ratios {{display: grid; grid-template-rows: repeat(var(--wide), auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 40px; margin: 0 !important; padding: 0 !important; list-style: none;}}
     .co-ratios li {{display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; min-width: 0; border-top: 1px solid {c["rule"]}; font-size: var(--table); line-height: 22px; color: {c["muted"]};}}
-    .co-ratios b {{font-size: var(--text); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
+    .co-ratios b {{font-size: var(--table); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; color: {c["ink"]};}}
+    .co-ratios small {{font-size: var(--small);}}
     .co-ratios b u {{font-weight: 400; text-decoration: none; color: {c["soft"]};}}
     .co-about p {{font-size: var(--text); line-height: 25px; margin: 0; color: {c["ink"]};}}
     .co-about p.co-credit {{font-size: var(--small); line-height: 20px; margin-top: 2px; color: {c["muted"]};}}
@@ -172,7 +173,7 @@ def _style(c):
     .co-about :is(p, dd) a:hover, .co-credit a:hover {{text-decoration: underline;}}
     .co-about dl {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 24px; margin: 14px 0 0 !important; padding: 12px 0 0; border-top: 1px solid {c["rule"]};}}
     .co-about dt {{font-size: var(--table); font-weight: 400; line-height: 20px; color: {c["muted"]};}}
-    .co-about dd {{margin: 0; font-size: var(--text); font-weight: 500; line-height: 22px; color: {c["ink"]};}}
+    .co-about dd {{margin: 0; font-size: var(--table); font-weight: 500; line-height: 22px; color: {c["ink"]};}}
 
     /* The cards with key numbers */
     .co-cards {{display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px;}}
@@ -183,7 +184,7 @@ def _style(c):
     :is(.co-card, .co-returns) table {{width: 100%; border-collapse: collapse; margin: 0; font-variant-numeric: tabular-nums;}}
     :is(.co-card, .co-returns) :is(th, td) {{padding: 7px 0 7px 12px; border: 0; border-top: 1px solid {c["rule"]}; font-size: var(--table); line-height: 20px; text-align: right; font-weight: 400; white-space: nowrap; color: {c["ink"]};}}
     :is(.co-card, .co-returns) :is(th, td):first-child {{text-align: left; padding-left: 0; font-weight: 400; color: {c["muted"]};}}
-    :is(.co-card, .co-returns) thead th {{border-top: 0; vertical-align: bottom; font-size: var(--small); padding-top: 4px; color: {c["muted"]};}}
+    :is(.co-card, .co-returns) thead th {{border-top: 0; vertical-align: bottom; font-weight: 500; padding-top: 4px; color: {c["muted"]};}}
     :is(.co-card, .co-returns) thead small {{display: block; font-size: var(--small); line-height: 16px; font-weight: 400;}}
     :is(.co-card, .co-returns) tr.sub th:first-child {{padding-left: 14px;}}
     :is(.co-card, .co-returns) td.up {{color: {c["accent"]};}}
@@ -202,7 +203,7 @@ def _style(c):
     .co-returns tr.bars i.below {{border-radius: 0 0 3px 3px;}}
     .co-tiles {{display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1.2fr; gap: 14px 24px; margin: 0 0 16px;}}
     .co-tiles div {{font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
-    .co-tiles b {{display: block; font-size: var(--block-title); line-height: 26px; font-weight: 500; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
+    .co-tiles b {{display: block; font-size: var(--block-title); line-height: 26px; font-weight: 600; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
     .co-range {{ font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
     .co-range > div {{display: flex; justify-content: space-between;}}
     .co-range i {{display: block; position: relative; height: 6px; border-radius: 3px; margin: 7px 0 6px; background: linear-gradient(to right, {c["accent"]} var(--at), {c["rule"]} var(--at));}}
@@ -231,7 +232,7 @@ def _style(c):
     .co-table tr.quiet > * {{color: {c["muted"]};}}
     .co-table tbody.more {{display: none;}}
     .co-table tbody:has(input:checked) + tbody.more {{display: table-row-group;}}
-    .co-table tbody.more :is(th, td) {{color: {c["muted"]}; font-size: var(--small);}}
+    .co-table tbody.more :is(th, td) {{color: {c["muted"]};}}
     .co-table tbody.more th:first-child {{padding-left: 36px;}}
     .co-table label {{cursor: pointer; display: block;}}
     .co-table label::after {{content: "+"; color: {c["accent"]}; margin-left: 4px;}}
@@ -295,15 +296,14 @@ def _style(c):
       .co-links {{gap: 0 20px;}}
       .co-news li {{display: block;}}
       .co-news small {{display: block;}}
-      .co-ratios {{gap: 0 20px;}}
-      .co-ratios b {{font-size: var(--table);}}
+      .co-ratios {{gap: 0 16px;}}
+      .co-ratios li {{gap: 4px;}}
       .co-tiles {{grid-template-columns: 1fr 1fr; gap: 10px 20px;}}
       .co-tiles div:first-child {{grid-column: 1 / -1;}}
       .co-groups {{flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px;}}
       .co-about dl {{gap: 8px 16px;}}
       .co-cards {{grid-template-columns: minmax(0, 1fr); gap: 10px;}}
       .co-card {{padding: 14px 16px 8px; border-radius: 0; border-width: 1px 0;}}
-      .co-card :is(th, td) {{font-size: var(--text);}}
       :is(.co-card, .co-returns) :is(th, td) {{padding-left: 10px;}}
       .co-returns :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; padding-right: 8px; background: {c["surface"]};}}
       .st-key-stock_actions {{justify-content: flex-start;}}
@@ -602,7 +602,7 @@ def ratio_grid(row, extra):
         pairs.pop()
     frame = row.to_frame().T
     pairs += [(data.words(name), show(scans.in_units(frame, name).iloc[0], scans.FIELDS[name].unit)) for name in extra]
-    lines = "".join(f"<li><span>{html.escape(name)}</span><b>{_with_units(value)}</b></li>" for name, value in pairs)
+    lines = "".join(f"<li><span>{re.sub(r' (\(.*\))$', r' <small>\1</small>', html.escape(name))}</span><b>{_with_units(value)}</b></li>" for name, value in pairs)
     st.html(f'<ul class="co-ratios" style="--wide: {math.ceil(len(pairs) / 4)}; --narrow: {math.ceil(len(pairs) / 2)}">{lines}</ul>')
 
 

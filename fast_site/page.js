@@ -239,7 +239,7 @@ async function figure(box) {
     data.forEach((line) => { if (line.type === "scattergl") line.type = "scatter"; });
     const plain = (from, more) => ({ ...more, ...from });
     const ink = styleOf("--c-ink"), muted = styleOf("--c-muted"), grid = styleOf("--c-line");
-    const axis = { gridcolor: grid, zerolinecolor: grid, linecolor: grid, tickfont: { color: muted, size: 12 }, title: { font: { color: muted, size: 14 } }, automargin: true };
+    const axis = { gridcolor: grid, zerolinecolor: grid, linecolor: grid, tickfont: { color: muted, size: 13 }, title: { font: { color: muted, size: 13 } }, automargin: true };
     const axes = Object.fromEntries(["xaxis", "yaxis"].map((name) => [name, { ...axis, ...layout[name], tickfont: { ...axis.tickfont, ...layout[name]?.tickfont }, title: plain(layout[name]?.title, axis.title) }]));
     delete layout.template;
     if (!box.place) {
@@ -247,8 +247,8 @@ async function figure(box) {
         box.place.style.height = "100%";
     }
     plotly.react(box.place, data, {
-        ...layout, ...axes, autosize: true, width: undefined, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: layout.plot_bgcolor ?? "rgba(0,0,0,0)", font: { family: "Inter, sans-serif", color: ink, size: 12, ...layout.font },
-        margin: { t: 20, r: 0, b: 0, l: 0, pad: 0, ...layout.margin }, hoverlabel: { bgcolor: styleOf("--c-surface"), bordercolor: grid, font: { color: ink, family: "Inter, sans-serif" }, ...layout.hoverlabel }, dragmode: false,
+        ...layout, ...axes, autosize: true, width: undefined, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: layout.plot_bgcolor ?? "rgba(0,0,0,0)", font: { family: "Inter, sans-serif", color: ink, size: 13, ...layout.font },
+        margin: { t: 20, r: 0, b: 0, l: 0, pad: 0, ...layout.margin }, hoverlabel: { bgcolor: styleOf("--c-surface"), bordercolor: grid, font: { color: ink, family: "Inter, sans-serif", size: 13 }, ...layout.hoverlabel }, dragmode: false,
     }, { displayModeBar: false, responsive: true, scrollZoom: false });
 }
 

@@ -91,7 +91,7 @@ def style(c):
     .co-card td small.up {{color: {c["accent"]};}}
     .co-card td small.down {{color: {down};}}
     .co-card.tall td:nth-child(2) {{font-weight: 500;}}
-    .co-card td small {{display: inline-block; width: 64px; margin-left: 8px; text-align: left; font-size: var(--table); color: {c["muted"]};}}
+    .co-card td small {{display: inline-block; width: 64px; margin-left: 8px; text-align: left; font-size: var(--small); color: {c["muted"]};}}
     .co-card.tall :is(th, td.none):nth-child(n+3) {{padding-right: 72px;}}
     .co-est td.up {{color: {c["accent"]};}}
     .co-est td.down {{color: {down};}}
@@ -126,10 +126,11 @@ def style(c):
     /* This quarter, and the growth cards */
     .co-quarter {{display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px 28px;}}
     .co-quarter div {{font-size: var(--table); line-height: 20px; color: {c["muted"]};}}
-    .co-quarter b {{display: block; font-size: var(--block-title); font-weight: 500; line-height: 28px; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
+    .co-quarter b {{display: block; font-size: var(--block-title); font-weight: 600; line-height: 28px; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
+    .co-quarter small {{font-size: var(--small);}}
     .co-quarter span {{font-weight: 500;}}
     .co-grow {{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;}}
-    .co-grow p {{display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: var(--text); line-height: 30px; color: {c["muted"]};}}
+    .co-grow p {{display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: var(--table); line-height: 30px; color: {c["muted"]};}}
     .co-grow b {{font-weight: 500; color: {c["ink"]}; font-variant-numeric: tabular-nums;}}
     .co-grow b.none {{font-weight: 400; color: {c["soft"]};}}
     .co-more summary {{cursor: pointer; font-size: var(--text); font-weight: 500; line-height: 32px; color: {c["link"]};}}
@@ -144,7 +145,6 @@ def style(c):
     .co-own .co-table :is(th, td) {{padding-top: 8px; padding-bottom: 8px;}}
     .co-own .co-table :is(th, td):first-child {{min-width: 240px; max-width: 420px;}}
     .co-own tbody.more tr.head th {{font-weight: 500; color: {c["ink"]}; padding-top: 12px;}}
-    .co-own tbody.more :is(th, td) {{font-size: var(--table);}}
     .co-own .co-split {{max-width: 720px;}}
     .co-own .co-swipe {{display: none;}}
     @media (max-width: 1000px) {{
@@ -385,7 +385,7 @@ def draw_estimates(row, expected, today):
 def draw_quarter(ticker, changes, today):
     """What moved in the latest quarter, a figure each."""
     def tile(name, value, note):
-        return f"<div>{name}<b>{value}</b>{note}</div>"
+        return f"<div>{name}<b>{value}</b><small>{note}</small></div>"
 
     out = []
     for line in changes:

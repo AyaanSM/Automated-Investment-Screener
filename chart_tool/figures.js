@@ -148,7 +148,7 @@ function registerFigures(money) {
       const { series = [], colors, unit } = indicator.extendData || {}, bars = series.filter(({ form }) => form === 'bars'), write = value => writeFigure(value, unit, false, money);
       const xOf = place => xAxis.convertToPixel(Math.floor(place)) + (place - Math.floor(place)) * (xAxis.convertToPixel(1) - xAxis.convertToPixel(0)), inside = (a, b) => b >= 0 && a <= bounding.width;
       ctx.save();
-      ctx.font = `600 11px ${FONT}`;
+      ctx.font = `600 13px ${FONT}`;
       ctx.textAlign = 'center';
       if (bars.length) {
         const zero = yAxis.convertToPixel(0);

@@ -107,7 +107,7 @@ def draw_news(table, tickers):
 def draw_list(table, tickers):
     table, age = with_live_prices(table.loc[tickers])
     names = ["Price", "1-day return", "1-month return", "1-year return", "Below 52-week high", "Forward P/E", "Red flags"]
-    with blocks.block("list", "Your stocks", "Click a row to open that stock's page."):
+    with blocks.block("list", "Your stocks", "Click a ticker or a name to open that stock's page."):
         def draw_overview(left):
             data.stock_table(table.loc[left], names, "watch_rows")
             st.caption(f"{age} The longer returns run through the last saved close.")

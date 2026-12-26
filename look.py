@@ -76,32 +76,37 @@ def style(c):
     return f"""
 <style>
 :root {{--bar-full: 4rem; --bar: var(--bar-full);}} /* the height of the top bar, and what shows of it right now */
-/* Text sizes, the only ones to use. Nothing goes below --small. */
+/* Text sizes, the only ones to use. Nothing goes below --small. All text is Inter, and only the logo, a drawing, is not. */
 :root {{
   --page-title: 1.75rem;    /* 28px, bold: one per page */
-  --number: 1.625rem;       /* 26px, bold: the one main number of a block, such as a price */
-  --block-title: 1.125rem;  /* 18px, semi-bold (600) */
+  --number: 1.75rem;        /* the same: the one main number of a block, such as a price */
+  --block-title: 1.125rem;  /* 18px, semi-bold (600): titles of blocks, and numbers that stand alone */
   --bar-text: .9375rem;     /* 15px, medium (500): the top bar and its menus */
-  --text: .9375rem;         /* 15px: normal text, buttons and boxes to type in */
-  --table: .875rem;         /* 14px: tables, and labels beside numbers */
-  --small: .8125rem;        /* 13px: notes, dates and sources */
+  --text: .9375rem;         /* 15px: normal text, buttons, labels and boxes to type in */
+  --table: .9375rem;        /* 15px, on phones too: tables, lists of numbers and the labels beside them */
+  --small: .8125rem;        /* 13px: notes, dates, units and sources */
 }}
 @media (max-width: 640px) {{
   /* 16px for text, because an iPhone zooms in on a box with smaller text */
-  :root {{--page-title: 1.625rem; --number: 1.5rem; --bar-text: 1rem; --text: 1rem;}}
+  :root {{--page-title: 1.625rem; --number: 1.625rem; --bar-text: 1rem; --text: 1rem;}}
 }}
 .block-container {{max-width: 1240px; padding: calc(var(--bar-full) + 1.4rem) 2.5rem 4rem;}}
 /* Parts that show nothing in the page itself must not leave a gap */
 [data-testid="stLayoutWrapper"]:is(:has(> .st-key-top_bar), :has(> [class*="st-key-browser-store"])) {{position: absolute;}}
-/* The headline font is for the logo and page titles. Everything else is Inter, which stays clear when small. */
-h1, .finding {{font-family: "Bricolage Grotesque", sans-serif;}}
-h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
+h2, h3 {{letter-spacing: -.01em;}}
 
 /* Text that sets no size of its own. Text inside buttons, labels and the like follows its part. */
 [data-testid="stMain"] :is([data-testid="stMarkdown"] [data-testid="stMarkdownContainer"], [data-testid="stHtml"], [data-testid="stAlert"] p) {{font-size: var(--text);}}
 .stApp :where([data-testid="stMain"] [data-testid="stHtml"]) :where(p, li, dl, dt, dd) {{font-size: inherit;}} /* weak, so that any class wins */
 
 [data-testid="stMain"] strong {{font-weight: 500;}} /* bold is for titles and main numbers */
+[data-testid="stMarkdownContainer"] th {{font-weight: 500;}}
+
+/* Streamlit gives the names, choices and values of its controls a size of their own */
+.stApp :is([data-testid="stWidgetLabel"], [data-testid="stRadioOption"], [data-testid="stCheckbox"], [data-testid="stSliderThumbValue"], [data-testid="stButtonGroup"]) p,
+.stApp [data-testid="stMultiSelectTagsContainer"] span, [data-testid="stMain"] [data-testid="stSelectbox"] [data-baseweb="select"] *,
+[data-testid="stSelectboxVirtualDropdown"] *, [data-testid="stTooltipContent"] * {{font-size: var(--text);}}
+.st-key-country * {{font-size: var(--bar-text);}}
 
 /* Blocks: every topic on its own white card. The page is tinted once it has one. */
 [data-testid="stMain"]:has([class*="st-key-block_"]) {{background: {c["page"]};}}
@@ -141,7 +146,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 /* The logo shows the name, and the text stays for screen readers */
 .st-key-logo a p {{position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}}
 .st-key-country {{width: 6.6rem;}}
-.st-key-country [data-baseweb="select"] > div {{border-radius: 12px; font-weight: 600; cursor: pointer;}}
+.st-key-country [data-baseweb="select"] > div {{border-radius: 12px; font-weight: 500; cursor: pointer;}}
 .st-key-main_pages {{flex-wrap: nowrap; gap: .1rem;}}
 .st-key-main_pages a {{padding: .45rem clamp(.5rem, 2.9vw - 1.8rem, .85rem); border-radius: 10px;}}
 .st-key-main_pages a:hover {{background: {c["panel"]};}}
@@ -173,7 +178,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .menu-group {{color: {c["muted"]}; font-size: var(--table); padding: 0 .5rem; margin-bottom: .35rem;}}
 
 /* Titles */
-.page-title {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.025em; line-height: 1.15;
+.page-title {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;
   margin: 0 0 .45rem; padding: 0;}}
 .page-lead {{color: {c["muted"]}; font-size: var(--text); line-height: 1.5; margin: 0; max-width: 46em;}}
 .result-title {{font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin-bottom: .4rem;}}
@@ -183,7 +188,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
   display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem 2.5rem;}}
 .hero-text {{flex: 1 1 380px; min-width: 0;}}
 .finding {{color: {c["hero_text"]}; font-size: var(--page-title); font-weight: 700; line-height: 1.15;
-  letter-spacing: -.025em; margin: 0 0 .7rem; padding: 0; text-wrap: balance;}}
+  letter-spacing: -.02em; margin: 0 0 .7rem; padding: 0; text-wrap: balance;}}
 .finding span {{display: block;}}
 .hero p {{color: {c["hero_muted"]}; font-size: var(--text); line-height: 1.55; margin: 0; max-width: 34em;}}
 .hero p b {{color: {c["hero_text"]}; font-weight: 500;}}
@@ -267,7 +272,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
   .st-key-full_menu > div > div {{display: grid; grid-template-columns: 1fr 1fr; gap: .4rem;}}
   .st-key-full_menu [data-testid="stElementContainer"]:has(.menu-group) {{grid-column: 1 / -1;}}
   .st-key-full_menu a {{background: {c["stripe2"]}; padding: .55rem .5rem; gap: .4rem;}}
-  .st-key-full_menu a p {{font-size: clamp(.86rem, 3.9vw, 1rem); font-weight: 500; white-space: nowrap;}}
+  .st-key-full_menu a p {{font-size: var(--table); font-weight: 500; line-height: 1.3;}}
   .st-key-full_menu :is([data-testid="stElementContainer"], [data-testid="stPageLink"]) {{height: auto; margin: 0;}}
   .menu-group {{margin-bottom: 0; padding: 0;}}
   /* A row of choices stays one row that slides sideways, and fingers get enough to hit */

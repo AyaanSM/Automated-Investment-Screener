@@ -13,6 +13,7 @@ import blocks
 
 TITLES = {"Company": 112, "Name": 112, "Fund": 130, "Strategy": 140, "Metric": 140}  # and their widths in pixels
 LAST = ("Sector", "Industry", "Kind", "First day")
+OPENS = ("Ticker", "Company", "Name", "Fund")  # the only columns where a click leads somewhere, such as to a stock's page
 MOST_HEIGHT = 420  # pixels
 
 
@@ -51,6 +52,13 @@ def for_phone(columns, options, index=None):
     if isinstance(options.get("height"), int):
         options["height"] = min(options["height"], MOST_HEIGHT)
     return options
+
+
+def opened(table):
+    """The number of the row whose ticker or name was clicked. table is what st.dataframe returns or keeps in the session.
+    A click on any other value opens nothing, as it is easily made by accident."""
+    cells = table.selection.cells
+    return cells[0][0] if cells and cells[0][1] in OPENS else None
 
 
 def draw(table, **options):

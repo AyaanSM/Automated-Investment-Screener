@@ -112,11 +112,11 @@ def press(visit, name, sent=None):
     return after
 
 
-def row_link(name, change, row):
-    """Where a click on a table's row leads. Only the table's own on_select runs for this, and the page stays as it is."""
+def row_link(name, change, row, column):
+    """Where a click on a cell of a table leads. Only the table's own on_select runs for this, and the page stays as it is."""
     here = page_writer.PAGE
     page = page_writer.new_page(here.address, here.query)
-    page.state = {**here.state, name: page_writer.picked_row(row)}
+    page.state = {**here.state, name: page_writer.picked_cell(row, column)}
     try:
         change()
     except page_writer.Go as go:
@@ -128,5 +128,5 @@ def row_link(name, change, row):
     return Visit(here.address, page.query, {}).link if page.query != here.query else None
 
 
-page_writer.ROW_LINK = lambda name, change, row, line: row_link(name, change, row)
+page_writer.ROW_LINK = row_link
 sys.modules.setdefault("visits", sys.modules[__name__])

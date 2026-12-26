@@ -20,9 +20,9 @@ def verdict(facts):
 
 
 def open_known(shown, key, known):
-    cells = st.session_state[key].selection.cells
-    if cells:
-        ticker = shown["Ticker"].iloc[cells[0][0]]
+    row = tables.opened(st.session_state[key])
+    if row is not None:
+        ticker = shown["Ticker"].iloc[row]
         if ticker in known:
             data.stock_view.open_stock(ticker)
         else:

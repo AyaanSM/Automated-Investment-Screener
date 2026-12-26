@@ -115,7 +115,6 @@ company_page.ratio_grid, company_page.draw_peers = ratio_grid, draw_peers
 # ---------------------------------------------------------------- the frame around a page
 
 FONTS = """@font-face {{font-family: Inter; font-weight: 400 700; font-display: swap; src: url({inter}) format("woff2");}}
-@font-face {{font-family: "Bricolage Grotesque"; font-weight: 500 800; font-display: swap; src: url({bricolage}) format("woff2");}}
 @font-face {{font-family: "Material Symbols Rounded"; font-display: block; src: url({icons}) format("woff2");}}"""
 
 
@@ -297,7 +296,7 @@ def build_prices(symbol):
 
 def build_assets(symbols):
     """The files that pages share. Runs before any page."""
-    ASSETS["fonts"] = {name: named_by_content(f"{name}.woff2", (HERE / "fonts" / f"{name}.woff2").read_bytes()) for name in ("inter", "bricolage", "icons")}
+    ASSETS["fonts"] = {name: named_by_content(f"{name}.woff2", (HERE / "fonts" / f"{name}.woff2").read_bytes()) for name in ("inter", "icons")}
     ASSETS["icon"] = named_by_content("icon.png", (ROOT / "tab_icon.png").read_bytes())
     ASSETS["site"] = named_by_content("site.js", (HERE / "site.js").read_text())
     ASSETS["move"] = named_by_content("move.js", (HERE / "move.js").read_text())

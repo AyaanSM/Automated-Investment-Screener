@@ -23,6 +23,10 @@ BENCHMARK = "SPY"
 TRADING_DAYS = 252
 MIN_HISTORY = 120  # daily returns a holding needs before its risk is measured
 OTHER = "Bonds, gold and other"
+NO_SECTOR = "Sector not known"
+# Where a holding that the visitor described counts, by its kind. The rest are in OTHER.
+CUSTOM_PLACES = {"Stock": NO_SECTOR, "Fund": NO_SECTOR, "Crypto": "Crypto", "Cash": "Cash", "Real estate": "Property"}
+OUTSIDE_SECTORS = {OTHER, *CUSTOM_PLACES.values()}
 
 COMPANY_LIMIT = 0.10  # a single company above this share is called out
 SECTOR_GAP = 0.10  # a sector this far above SPY's share is called out
@@ -279,6 +283,28 @@ def sector_exposure(weights, stock_sectors, funds):
             sector = stock_sectors[ticker]
             total[sector] = total.get(sector, 0.0) + weight
     return total
+
+
+def sector_amounts(values, stock_sectors, funds, custom=None):
+    """What the holdings are worth in each sector, looking inside funds.
+
+    values holds what each ticker is worth, stock_sectors its sector, and custom the kind of each holding that the
+    visitor described. Returns one row per ticker and one column per sector, largest first, with what isn't in a
+    sector at the end. It adds up to values.
+    """
+    custom, amounts = custom or {}, {}
+    for ticker, value in values.items():
+        if ticker in custom:
+            amounts[ticker] = {CUSTOM_PLACES.get(custom[ticker], OTHER): value}
+        elif ticker in funds.index:
+            inside = sector_exposure(pd.Series({ticker: value}), {}, funds)
+            amounts[ticker] = inside[inside > 0].to_dict()
+        else:
+            sector = stock_sectors.get(ticker)
+            amounts[ticker] = {sector if isinstance(sector, str) and sector != "Unknown" else NO_SECTOR: value}
+    table = pd.DataFrame.from_dict(amounts, orient="index").fillna(0.0)
+    total = table.sum()
+    return table[sorted(table.columns, key=lambda sector: (sector in OUTSIDE_SECTORS, -total[sector]))]
 
 
 def company_exposure(weights, fund_holdings, funds):

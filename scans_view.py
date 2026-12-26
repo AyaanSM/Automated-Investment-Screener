@@ -659,7 +659,7 @@ def draw_results(table, found, columns, sort, ascending, unknown, name, ratio=No
     if found.empty:
         _say("No stocks match right now.", "Loosen a rule to see some.")
         return
-    with blocks.block("stocks", "The stocks", "Click a row to open that stock's page."):
+    with blocks.block("stocks", "The stocks", "Click a ticker or a name to open that stock's page."):
         order = None if ratio is None or sort in scans.FIELDS else ratio
         draw_found(table, found, columns, sort, ascending, name, order, unknown,
                    extra={} if ratio is None else {"Your ratio": (ratio, "%,.3f")})
@@ -830,7 +830,7 @@ def draw_match(table, matches):
         "Ticker": rows["ticker"], "Company": rows["company"], "Sector": rows["sector"], "Screens": top["scans"],
         "Warnings": top["warnings"], "Found in": pd.Series(names),
     })
-    with blocks.block("stocks", "Found by the most screens", "Click a row to open that stock's page."):
+    with blocks.block("stocks", "Found by the most screens", "Click a ticker or a name to open that stock's page."):
         data.stock_view.draw_clickable(
             shown, "match_table", row_height=36, height=36 * 16 + 3,
             column_config={

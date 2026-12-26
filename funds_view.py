@@ -17,6 +17,14 @@ def _measured(modified):
     return funds.measure(data.load("fund_list"), data.load("funds"), data.load("fund_monthly"), data.load("fund_holdings"))
 
 
+def fund_to_show(shown, table, before):
+    """The fund to show below the list: the one whose name was clicked, or the one from before if it was a number."""
+    row = tables.opened(table)
+    if row is not None and row < len(shown):
+        return shown["Ticker"].iloc[row]
+    return before if table.selection.cells else None
+
+
 def fund_table(table, key, extra=None):
     percent = lambda column, digits=1: (table[column] * 100).round(digits)
     number = st.column_config.NumberColumn
@@ -37,8 +45,9 @@ def fund_table(table, key, extra=None):
             "Pays": number(format="%.1f%%", help="Payouts over the past year"), "Size": number(format="$%,.0fB"),
         },
     )
-    cells = event.selection.cells
-    return shown["Ticker"].iloc[cells[0][0]] if cells and cells[0][0] < len(shown) else None
+    kept = f"{key}_open"
+    st.session_state[kept] = fund_to_show(shown, event, st.session_state.get(kept))
+    return st.session_state[kept]
 
 
 def draw_fund(row, holdings, colors):
@@ -69,7 +78,7 @@ def draw_fund(row, holdings, colors):
             figure.update_layout(hovermode=False, bargap=0.45, margin={"t": 0, "r": 40})
             figure.update_xaxes(visible=False)
             figure.update_yaxes(showgrid=False, nticks=None)
-            st.plotly_chart(figure, key="fund_sectors")
+            blocks.draw_figure(figure, key="fund_sectors")
         else:
             st.caption("This fund holds no stocks.")
     data.link_to("Returns", f"Compare {row['ticker']} with the market", ":material/show_chart:", hold=row["ticker"])
@@ -91,7 +100,7 @@ def draw_funds(colors):
             placeholder="Find funds that hold a stock", format_func=data.name_of(),
         )
     chosen = table if kind == KINDS[0] else table[table["kind"].eq(kind)]
-    with blocks.block("list", "The funds", "Click a fund to see inside it."):
+    with blocks.block("list", "The funds", "Click a ticker or a name to see inside a fund."):
         if ticker:
             found = funds.holders(chosen, holdings, ticker)
             st.markdown(f"**{len(found)} funds have {ticker} among their ten largest holdings.**")
