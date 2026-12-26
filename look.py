@@ -35,35 +35,38 @@ def svg_image(svg, alt, size=""):
     return f'<img src="data:image/svg+xml;base64,{data}" alt="{html.escape(alt)}" {size}>'
 
 
-# "BullArrow" as outlines, so that no page has to load a font for one word. The letters are Outfit SemiBold's (SIL Open
-# Font License).
+# "BULLARROW" as outlines, so that no page has to load a font for one word. The letters are Outfit SemiBold's (SIL Open
+# Font License), but the A is drawn without its bar, so that it repeats the arrowhead's shape.
 LETTERS = (
-    'M146.2 109V93.2H172.3Q179.2 93.2 183.1 88.9Q187 84.7 187 78.8Q187 74.9 185.3 71.6Q183.6 68.3 180.3 66.4Q177 64.5 172.3 64.5H146.2V'
-    '48.8H170.1Q176.1 48.8 179.7 45.8Q183.4 42.9 183.4 36.9Q183.4 30.8 179.7 27.8Q176.1 24.8 170.1 24.8H146.2V9H172.4Q182.4 9 189.1 12.'
-    '6Q195.9 16.3 199.3 22.2Q202.7 28.1 202.7 35Q202.7 43.6 197.5 49.8Q192.3 55.9 182.4 58.9L183.2 52.7Q194.3 55.8 200.3 63Q206.4 70.2 '
-    '206.4 80.3Q206.4 88.2 202.5 94.7Q198.6 101.2 191.1 105.1Q183.6 109 173 109ZM132 109V9H151.2V109ZM245.5 110.4Q236.4 110.4 229.4 106'
-    '.6Q222.3 102.7 218.3 95.9Q214.4 89.1 214.4 80.1V40.3H233.1V79.7Q233.1 84 234.6 87Q236 90.1 238.8 91.6Q241.7 93.2 245.5 93.2Q251.3 '
-    '93.2 254.6 89.7Q257.9 86.1 257.9 79.7V40.3H276.5V80.1Q276.5 89.2 272.6 96.1Q268.7 102.9 261.7 106.7Q254.6 110.4 245.5 110.4ZM287.8'
-    ' 109V6.2H306.4V109ZM319.3 109V6.2H338V109ZM345.5 109 385.8 9H401.6L441.7 109H421L390 26.9H397.1L365.7 109ZM366.9 90.4V74.1H420.6V9'
-    '0.4ZM449.1 109V40.3H467.7V109ZM467.7 71 460.4 66.2Q461.7 53.5 467.8 46.2Q474 38.9 485.5 38.9Q490.5 38.9 494.4 40.5Q498.4 42.1 501.'
-    '7 45.8L490 59.2Q488.5 57.5 486.3 56.7Q484.1 55.8 481.2 55.8Q475.2 55.8 471.5 59.6Q467.7 63.3 467.7 71ZM504.5 109V40.3H523.2V109ZM5'
-    '23.2 71 515.9 66.2Q517.2 53.5 523.3 46.2Q529.4 38.9 541 38.9Q545.9 38.9 549.9 40.5Q553.9 42.1 557.2 45.8L545.5 59.2Q543.9 57.5 541'
-    '.7 56.7Q539.5 55.8 536.7 55.8Q530.7 55.8 527 59.6Q523.2 63.3 523.2 71ZM590.6 110.4Q580.2 110.4 571.9 105.7Q563.6 100.9 558.7 92.7Q'
-    '553.8 84.5 553.8 74.4Q553.8 64.3 558.6 56.3Q563.4 48.3 571.8 43.5Q580.2 38.7 590.5 38.7Q601 38.7 609.3 43.5Q617.6 48.3 622.5 56.3Q'
-    '627.3 64.3 627.3 74.4Q627.3 84.5 622.5 92.7Q617.6 100.9 609.3 105.7Q601 110.4 590.6 110.4ZM590.5 93.1Q595.7 93.1 599.8 90.7Q603.8 '
-    '88.4 606 84.2Q608.2 80 608.2 74.6Q608.2 69.2 606 65Q603.7 60.9 599.7 58.6Q595.7 56.2 590.5 56.2Q585.3 56.2 581.4 58.6Q577.4 60.9 5'
-    '75.1 65Q572.8 69.2 572.8 74.6Q572.8 80 575.1 84.2Q577.4 88.4 581.4 90.7Q585.3 93.1 590.5 93.1ZM652.5 109 626.7 40.3H645.5L662.3 90'
-    '.2L656.6 90.4L673.8 40.3H687.3L704.5 90.4L698.9 90.2L715.6 40.3H734.4L708.8 109H695.3L677.9 61.5H683.2L665.9 109Z'
+    'M14.2 102V86.2H40.3Q47.2 86.2 51.1 81.9Q55 77.7 55 71.8Q55 67.9 53.3 64.6Q51.6 61.3 48.3 59.4Q45 57.5 40.3 57.5H14.2V41.8H38.1Q44.'
+    '1 41.8 47.7 38.8Q51.4 35.9 51.4 29.9Q51.4 23.8 47.7 20.8Q44.1 17.8 38.1 17.8H14.2V2H40.4Q50.4 2 57.1 5.6Q63.9 9.3 67.3 15.2Q70.7 2'
+    '1.1 70.7 28Q70.7 36.6 65.5 42.8Q60.3 48.9 50.4 51.9L51.2 45.7Q62.3 48.8 68.3 56Q74.4 63.2 74.4 73.3Q74.4 81.2 70.5 87.7Q66.6 94.2 '
+    '59.1 98.1Q51.6 102 41 102ZM0 102V2H19.2V102ZM136.3 103.4Q124.5 103.4 115.3 98.2Q106.1 93 100.9 83.9Q95.6 74.8 95.6 63.3V2H114.9V63'
+    '.9Q114.9 70.6 117.7 75.4Q120.5 80.2 125.4 82.9Q130.3 85.5 136.3 85.5Q142.4 85.5 147.1 82.9Q151.8 80.2 154.6 75.4Q157.3 70.6 157.3 '
+    '64V2H176.8V63.5Q176.8 75 171.6 84Q166.3 93 157.3 98.2Q148.2 103.4 136.3 103.4ZM203 102V2H222.3V102ZM217.2 102V84.8H268.1V102ZM289.'
+    '2 102V2H308.5V102ZM303.4 102V84.8H354.3V102ZM494.3 60.2V45.1H517.5Q524.6 45.1 528.5 41.5Q532.4 37.8 532.4 31.4Q532.4 25.6 528.5 21'
+    '.7Q524.6 17.8 517.5 17.8H494.3V2H519.2Q528.9 2 536.2 5.8Q543.5 9.5 547.6 16.1Q551.6 22.6 551.6 31.2Q551.6 40 547.6 46.5Q543.5 52.9'
+    ' 536.1 56.6Q528.7 60.2 518.9 60.2ZM480.1 102V2H499.4V102ZM534.7 102 501.7 58.8 519.5 53.2 558.2 102ZM590.5 60.2V45.1H613.7Q620.8 4'
+    '5.1 624.7 41.5Q628.6 37.8 628.6 31.4Q628.6 25.6 624.7 21.7Q620.8 17.8 613.7 17.8H590.5V2H615.4Q625 2 632.4 5.8Q639.7 9.5 643.7 16.'
+    '1Q647.8 22.6 647.8 31.2Q647.8 40 643.7 46.5Q639.7 52.9 632.3 56.6Q624.9 60.2 615.1 60.2ZM576.2 102V2H595.6V102ZM630.9 102 597.9 58'
+    '.8 615.6 53.2 654.3 102ZM718.5 103.6Q707.5 103.6 698.1 99.6Q688.6 95.6 681.6 88.6Q674.5 81.5 670.6 72.1Q666.6 62.6 666.6 51.8Q666.'
+    '6 41 670.5 31.7Q674.4 22.3 681.4 15.3Q688.5 8.3 697.9 4.3Q707.3 0.4 718.2 0.4Q729.3 0.4 738.7 4.3Q748.1 8.3 755.1 15.3Q762.2 22.3 '
+    '766.1 31.7Q770.1 41.1 770.1 51.9Q770.1 62.7 766.1 72.1Q762.2 81.5 755.1 88.6Q748.1 95.6 738.8 99.6Q729.4 103.6 718.5 103.6ZM718.2 '
+    '85.5Q727.9 85.5 735 81.2Q742.1 77 746.2 69.4Q750.2 61.9 750.2 51.8Q750.2 44.4 747.9 38.3Q745.7 32.2 741.4 27.7Q737.1 23.2 731.3 20'
+    '.8Q725.5 18.4 718.2 18.4Q708.8 18.4 701.6 22.6Q694.5 26.8 690.4 34.3Q686.3 41.8 686.3 51.8Q686.3 59.3 688.7 65.6Q691 71.8 695.2 76'
+    '.3Q699.4 80.7 705.3 83.1Q711.2 85.5 718.2 85.5ZM813.9 102 781.5 2H800.6L824.6 79H818.2L841.8 2H856.2L879.8 79H873.3L897.4 2H916.5L'
+    '883.9 102H869.6L845.8 25.2H852.1L828.4 102Z'
 )
-ARROW = "M59.3 0.0L110.9 122.0L59.3 93.2ZM51.6 0.0V93.2L0.0 122.0Z"
+OPEN_A = "M413.1 -4L464.2 102H443.2L413.1 39.6L383.0 102H362.0Z"
+ARROW = "M-78 -8L-28 104L-78 78ZM-86 -8V78L-136 104Z"
 ARROW_GREEN = "#12b76a"
 
 
 def logo(c):
     """An arrowhead and the name. Small icons, such as the browser tab's, show only the arrowhead: tab_icon.png."""
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="761" height="122" viewBox="0 0 761 122">'
-        f'<path fill="{ARROW_GREEN}" d="{ARROW}"/><path fill="{c["ink"]}" transform="translate(26 5)" d="{LETTERS}"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="118" viewBox="-136 -11 1056 118">'
+        f'<path fill="{ARROW_GREEN}" d="{ARROW}"/><path fill="{c["ink"]}" d="{LETTERS}{OPEN_A}"/></svg>'
     )
 
 
@@ -134,7 +137,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 400px; min-width: 0;}}
 .st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
 .st-key-logo a {{padding: 0; background: none;}}
-.st-key-logo a::before {{content: ""; width: 136px; height: 21.8px; background: url("{logo_url}") center / contain no-repeat;}}
+.st-key-logo a::before {{content: ""; width: 154px; height: 21.8px; background: url("{logo_url}") center / contain no-repeat;}}
 /* The logo shows the name, and the text stays for screen readers */
 .st-key-logo a p {{position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}}
 .st-key-country {{width: 6.6rem;}}
@@ -253,7 +256,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
   .st-key-top_bar > :has(> .st-key-country) {{margin-left: auto; margin-right: .4rem;}}
   .st-key-top_bar > :has(> .st-key-country) ~ :has(> .st-key-all_pages) {{margin-left: 0;}}
   /* The name, the country and the menu share one row, so on a small phone the name and the gaps shrink */
-  .st-key-logo a::before {{width: clamp(92px, 31vw, 130px);}}
+  .st-key-logo a::before {{width: clamp(92px, 52vw - 76px, 142px);}}
   .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .4rem clamp(.4rem, 2.3vw, .9rem); min-height: 2.7rem;}}
   .st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: var(--bar-text);}}
   /* The menu takes the screen under the first row */
