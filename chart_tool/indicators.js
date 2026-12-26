@@ -406,6 +406,15 @@ export function group(bars, period, pastHalf = 0) {
   return out;
 }
 
+// Candles for values that are only known once a day: each goes from the last value to the next one. Weeks and months made
+// of them reach their highest and lowest daily value.
+export function fromCloses(bars) {
+  return bars.map((bar, i) => {
+    const open = i ? bars[i - 1].close : bar.close;
+    return { ...bar, open, high: Math.max(open, bar.close), low: Math.min(open, bar.close) };
+  });
+}
+
 export function heikinAshi(bars) {
   let last;
   return bars.map(bar => {

@@ -93,7 +93,7 @@ def draw_curve(colors):
             if chosen:
                 st.button("Back to the curve", icon=":material/arrow_back:", type="tertiary", on_click=lambda: st.session_state.update(curve_line=None))
                 name = macro.MATURITIES[chosen][0]
-                site_chart.lines(rates[[chosen]].set_axis([f"US rate, {name}"], axis=1), colors, f"curve_{chosen}", unit="%", together=False, height=CHART_HEIGHT - 40)
+                site_chart.lines(rates[[chosen]].set_axis([f"US rate, {name}"], axis=1), colors, f"curve_{chosen}", unit="%", together=False, height=CHART_HEIGHT - 40, candles=True, span="5Y")
             else:
                 st.plotly_chart(curve_figure(rates, colors), key="curve_figure", config={"displayModeBar": False})
         st.caption(f"What the US government pays a year to borrow, by how long it borrows, on {day_text(rates.index[-1])}. Changes are in percentage points. Pick a row to see its past. Source: US Treasury.")
