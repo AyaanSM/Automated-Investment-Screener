@@ -37,7 +37,7 @@ def draw_trades(table, trades):
             return
     by_stock = chosen.groupby("ticker").agg(people=("insider", "nunique"), value=("value", "sum"), latest=("date", "max"))
     by_stock = by_stock.sort_values(["people", "value"], ascending=False)
-    with blocks.block("companies", f"Companies where the most insiders {'bought' if kind == 'Buys' else 'sold'}", "Click a row to open that stock's page."):
+    with blocks.block("companies", f"Companies where the most insiders {'bought' if kind == 'Buys' else 'sold'}", "Click a ticker or a name to open that stock's page."):
         top = table.loc[by_stock.index]
         data.stock_view.draw_clickable(
             pd.DataFrame({

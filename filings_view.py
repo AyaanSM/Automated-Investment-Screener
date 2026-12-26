@@ -110,7 +110,7 @@ def draw_filings_page():
             data.missing("fetch_sec_scans.py")
         else:
             draw_filings(table, listed)
-    with second, blocks.block("soon", "Reporting soon", "Companies about to say how much they sold and earned. Click a row to open that stock's page."):
+    with second, blocks.block("soon", "Reporting soon", "Companies about to say how much they sold and earned. Click a ticker or a name to open that stock's page."):
         draw_upcoming(table)
-    with third, blocks.block("done", "Latest results", "How the companies that just reported did. Click a row to open that stock's page."):
+    with third, blocks.block("done", "Latest results", "How the companies that just reported did. Click a ticker or a name to open that stock's page."):
         draw_recent(table)

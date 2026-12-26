@@ -946,7 +946,7 @@ def draw_screener(stocks, prices, c):
                 draw_empty_state()
                 return
             draw_outcome(screen, pairs)
-        with blocks.block("stocks", "The stocks", f"The strategy buys the first {backtest_view.TOP_N}. Click a row to open that stock's page."):
+        with blocks.block("stocks", "The stocks", f"The strategy buys the first {backtest_view.TOP_N}. Click a ticker or a name to open that stock's page."):
             draw_list(passing, prices, screen.preset)
         if not first:
             draw_closer(screen, prices, matrix, pairs, c)
