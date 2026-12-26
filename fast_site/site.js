@@ -39,6 +39,13 @@ function openStock(ticker, built = true) {
 // ---------------------------------------------------------------- the search
 
 const PAGES = { "Market Dashboard": "markets", "New listings": "listings", "Results and filings": "filings", "How it works": "methodology" };
+const word = (text) => decodeURIComponent(text.replace(/\+/g, " ")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// The finished file of an address, as place() in writing.py names it, or the address itself for page.js to draw
+function placeOf(link, places) {
+    const [page, asked] = link.split("?");
+    const file = asked ? [page, ...asked.split("&").map((part) => part.split("=").map(word).join("-"))].join("/") : page;
+    return `${site.base}/${places.has(file) ? file : link}`;
+}
 const VIEWS = { "Build your own": "screener?view=build", "Scan match": "screener?view=match", "Smart Investors": "screener?kind=smart-investors", "Unusual options": "screener?kind=unusual-options", "Option strategies": "strategies?kind=options" };
 
 async function startSearch() {
@@ -46,12 +53,12 @@ async function startSearch() {
     if (!place || place.started) return;
     place.started = true;
     const [data, { default: run }] = await Promise.all([load(site.search), import(site.code.search)]);
-    const built = new Set(data.built);
+    const built = new Set(data.built), finished = new Set(data.places);
     run({ data, parentElement: place, setTriggerValue: (_, [kind, key]) => {
         if (kind === "stock") return openStock(key, built.has(key));
         const asked = encodeURIComponent(key);
         const places = { screen: `screener?scan=${asked}`, investor: `screener?investor=${asked}`, option: `strategies?kind=options&strategy=${asked}`, tool: VIEWS[key] ?? PAGES[key] ?? key.toLowerCase() };
-        location.href = `${site.live}/${places[kind]}`;
+        location.href = placeOf(places[kind], finished);
     } });
     if (place.activeElement) place.activeElement.dispatchEvent(new Event("focus")); // it was already in use
     if (place.activeElement?.value) place.activeElement.dispatchEvent(new Event("input"));
@@ -87,9 +94,9 @@ function allPricesOf(symbol) {
 const idle = () => new Promise((done) => (window.requestIdleCallback ? requestIdleCallback(done, { timeout: 1500 }) : setTimeout(done, 300)));
 
 // Draws the newest years first, and again with all of them once the browser has nothing else to do
-async function drawChart(box, chart, { pick, compared = chart.compare } = {}) {
+async function drawChart(box, chart, { pick, compare = null, compared = chart.compare } = {}) {
     const wanted = box.wanted = Symbol("the newest request");
-    box.again = () => drawChart(box, chart, { pick, compared });
+    box.again = () => drawChart(box, chart, { pick, compare, compared });
     const symbols = [chart.symbol, ...compared];
     const [shared, { default: run }, styles] = await Promise.all([load(site.shared), import(site.code.chart), box.shadowRoot ? null : fetch(site.chartStyles).then((answer) => answer.text())]);
     const draw = async (read, span) => {
@@ -118,9 +125,13 @@ async function drawChart(box, chart, { pick, compared = chart.compare } = {}) {
         box.dataset.ready = "";
         run({ data, parentElement: root.lastChild, setTriggerValue: (name, value) => {
             if (name === "symbol") pick(value);
-            if (name === "compare" && Array.isArray(value)) drawChart(box, chart, { pick, compared: value.filter((symbol) => symbol in shared.names).slice(0, 4) });
+            if (name !== "compare" || !Array.isArray(value)) return;
+            if (compare) compare(value);
+            else drawChart(box, chart, { pick, compared: value.filter((symbol) => symbol in shared.names).slice(0, 4) });
         } });
     };
+    // Values that the page worked out itself, such as what a portfolio was worth, come with the page
+    if (chart.values) return draw(async (symbol) => (symbol === chart.symbol ? { daily: chart.values.daily } : chart.values.compare[symbol]), "own");
     // Somebody who chose a long range on an earlier visit gets it at once
     if (/"range":"(3Y|5Y|10Y|20Y|All)"/.test(JSON.stringify(saved.read("chart", "")))) return draw(allPricesOf, "all");
     await draw(pricesOf, "recent");
@@ -158,7 +169,7 @@ async function startLists(from, pick) {
     const { default: run } = await import(site.code.market_rows);
     for (const part of all('[data-part="offherd_market_rows"]', from)) {
         const box = $(".mb-box", part);
-        run({ data: { html: box.innerHTML, chart: box.dataset.chart }, parentElement: part, setTriggerValue: (_, symbol) => pick(symbol) });
+        run({ data: { html: box.innerHTML, chart: box.dataset.chart }, parentElement: part, setTriggerValue: (_, symbol) => pick(symbol, part) });
     }
 }
 
@@ -275,26 +286,28 @@ function startCompany() {
 // ---------------------------------------------------------------- menus, tabs and the bar
 
 function startMenus() {
-    const buttons = all('[data-testid="stPopoverButton"]');
+    const buttons = () => all('[data-testid="stPopoverButton"]'); // page.js can put new ones in the page
     const set = (button, open) => { button.setAttribute("aria-expanded", open); button.nextElementSibling.hidden = !open; };
-    const close = (but) => buttons.forEach((button) => button !== but && set(button, false));
-    buttons.forEach((button) => button.addEventListener("click", () => {
+    const close = (but) => buttons().forEach((button) => button !== but && set(button, false));
+    document.addEventListener("click", ({ target }) => {
+        const button = target.closest('[data-testid="stPopoverButton"]');
+        if (!button) return;
         close(button);
         const open = button.getAttribute("aria-expanded") !== "true";
         set(button, open);
-        document.documentElement.toggleAttribute("data-menu", open && onPhone());
-    }));
+        document.documentElement.toggleAttribute("data-menu", open && onPhone() && !!button.closest(".st-key-top_bar"));
+    });
     document.addEventListener("pointerdown", (event) => event.target.closest(".stPopover") || close());
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
-        buttons.find((button) => button.getAttribute("aria-expanded") === "true")?.focus();
+        buttons().find((button) => button.getAttribute("aria-expanded") === "true")?.focus();
         close();
     });
     addEventListener("pageshow", () => close()); // Back can bring a page as it was left, with its menu open
 }
 
-function startTabs() {
-    for (const box of all('[data-testid="stTabs"]')) {
+function startTabs(from = document) {
+    for (const box of all('[data-testid="stTabs"]', from)) {
         const tabs = all('[role="tab"]', box), panels = all('[role="tabpanel"]', box);
         const open = (at) => tabs.forEach((tab, i) => {
             tab.setAttribute("aria-selected", i === at);
@@ -302,7 +315,7 @@ function startTabs() {
             panels[i].hidden = i !== at;
         });
         tabs.forEach((tab, at) => {
-            tab.addEventListener("click", () => open(at));
+            tab.addEventListener("click", () => { open(at); box.dataset.picked = ""; });
             tab.addEventListener("keydown", (event) => {
                 const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
                 if (!step) return;
@@ -334,8 +347,11 @@ startMenus();
 startTabs();
 followScroll();
 startCountry();
-startMarkets();
-startCompany();
+if (window.offherdPage) import(site.page).then(({ default: open }) => open({ drawChart, load, whenNear, failed, startTabs, startLists })).catch(console.error);
+else {
+    startMarkets();
+    startCompany();
+}
 // The list of 5,000 names is only needed once somebody turns to the search, or when the browser has nothing else to do
 const search = $('[data-part="offherd_search"]');
 if (search) {

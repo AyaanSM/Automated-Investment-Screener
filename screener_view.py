@@ -106,6 +106,8 @@ def run_screen(stocks):
     state = st.session_state
     if "preset" not in state:
         reset_everything()
+    for name in ("sectors", "tickers"):  # a visit that began at the option strategies has a preset and not these
+        state.setdefault(name, [])
     filters = {
         "max_pe": None if state["max_pe"] == PE_OFF else state["max_pe"],
         "max_de": None if state["max_de"] == DE_OFF else state["max_de"],
@@ -373,11 +375,8 @@ def draw_best(record):
                     + f'</table><p>Went up to <b>{wait_words(row)}</b> without getting further ahead of the S&amp;P 500. '
                     f'Passed <b>{"all " if count == len(checks) else ""}{count}{"" if count == len(checks) else f" of {len(checks)}"} checks</b>.</p>'
                 )
-                if tables.on_phone():  # three full cards would fill three screens
-                    detail = (
-                        f'<p class="short"><b>{row["cagr"]:.1%} a year</b> since {since.year}, S&amp;P 500 {market["cagr"]:.1%}</p>'
-                        f'<details class="words"><summary>All its numbers</summary>{detail}</details>'
-                    )
+                # Three full cards would fill three screens of a phone
+                detail = tables.folded_words(f'<b>{row["cagr"]:.1%} a year</b> since {since.year}, S&amp;P 500 {market["cagr"]:.1%}', detail)
                 st.html(f'<div class="best"><p class="kind">{kind}</p><h3>{html.escape(name)}</h3><p class="about">{html.escape(PRESETS[name]["about"])}</p>{detail}</div>')
                 st.button(
                     "Showing below" if st.session_state["preset"] == name else "See its record and stocks", key=f"best_open_{kind.lower()}",

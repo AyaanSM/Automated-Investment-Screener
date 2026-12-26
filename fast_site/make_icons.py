@@ -24,11 +24,13 @@ def used():
     """Every icon named in the site's files."""
     sys.path.insert(0, str(ROOT))
     import market_groups
+    import market_pulse
+    import markets_view
     import top_bar
 
     markets = [market.icon for group in [*market_groups.GROUPS.values(), *market_groups.MORE.values()] for market in group.markets]
     written = re.findall(r":material/(\w+):", "\n".join(path.read_text(encoding="utf-8") for path in ROOT.glob("*.py")))
-    return sorted({"expand_more", "home", "close", *(item.icon for item in top_bar.ITEMS), *written, *(icon for icon in markets if icon and not icon.startswith("flag:"))})
+    return sorted({"expand_more", "home", "close", "chevron_right", *(view.icon for view in markets_view.VIEWS.values()), *(row.icon for row in market_pulse.ROWS.values()), *(item.icon for item in top_bar.ITEMS), *written, *(icon for icon in markets if icon and not icon.startswith("flag:"))})
 
 
 def drawings(font):

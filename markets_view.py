@@ -309,7 +309,7 @@ def draw_index(colors):
     </style>""")
     groups = {name: view for name, view in VIEWS.items() if len(view.parts) > 1}
     # On a phone the list is as long as a screen, so there it opens with a tap
-    with st.expander("Everything on this dashboard") if tables.on_phone() else blocks.block("md_index", "Look closer"), st.container(key="md_index"):
+    with tables.folded_block("md_index", "Look closer", "Everything on this dashboard"), st.container(key="md_index"):
         for column, (name, view) in zip(st.columns(len(groups)), groups.items()):
             with column:
                 st.html(f'<p class="md-group">{name}</p>')
