@@ -1,10 +1,15 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import pandas as pd
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import dashboard_view
+import funds_view
+import indian_market_view
 import tables
 
 COLUMNS = ["Ticker", "Company", "Sector", "Market cap", "Forward P/E"]
@@ -39,3 +44,38 @@ def test_an_index_that_names_the_rows_is_narrowed():
 def test_every_page_draws_its_tables_here():
     direct = [path.name for path in ROOT.glob("*.py") if "st.dataframe(" in path.read_text() and path.name != "tables.py"]
     assert not direct
+
+
+def _picked(*cells):
+    return SimpleNamespace(selection=SimpleNamespace(cells=list(cells)))
+
+
+def test_only_a_ticker_or_a_name_opens_something():
+    assert tables.opened(_picked((3, "Ticker"))) == 3
+    assert tables.opened(_picked((0, "Company"))) == 0
+    assert [tables.opened(_picked((3, column))) for column in ("Price", "Value", "Sector", "Past year")] == [None] * 4
+    assert tables.opened(_picked()) is None
+
+
+def test_every_table_that_opens_something_asks_here_what_was_clicked():
+    """A page that looks at the click itself would open a stock from any number again."""
+    direct = [path.name for path in ROOT.glob("*.py") if "cells[0]" in path.read_text() and path.name != "tables.py"]
+    assert not direct
+
+
+def test_a_click_on_a_number_keeps_the_open_fund():
+    shown = pd.DataFrame({"Ticker": ["VOO", "QQQ"], "Fund": ["Vanguard", "Invesco"], "Cost": [0.03, 0.2]})
+    assert funds_view.fund_to_show(shown, _picked((1, "Fund")), None) == "QQQ"
+    assert funds_view.fund_to_show(shown, _picked((0, "Cost")), "QQQ") == "QQQ"
+    assert funds_view.fund_to_show(shown, _picked((0, "Cost")), None) is None
+    assert funds_view.fund_to_show(shown, _picked(), "QQQ") is None  # the picked cell was clicked again
+
+
+def test_in_the_short_lists_only_the_name_is_a_link(monkeypatch):
+    row = pd.DataFrame({"company": ["Nike"], "price": [70.5], "change": [0.02], "return1d": [0.02]}, index=["NKE"])
+    monkeypatch.setattr(dashboard_view.market, "movers", lambda *_: row)
+    monkeypatch.setattr(indian_market_view, "ranked", lambda *_, **__: row)
+    for page in (dashboard_view, indian_market_view):
+        text = page.movers_html(row, "Gainers")
+        link = text[text.index("<a "):text.index("</a>")]
+        assert "NKE" in link and "Nike" in link and "70.5" not in link and "2.0" not in link and "70.5" in text, text

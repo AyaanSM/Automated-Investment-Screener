@@ -650,20 +650,21 @@ def _own_styles(styled):
     return {place: "; ".join(f"{name}: {value}" for name, value in rules if value) for place, rules in styled.ctx.items()}, styled._display_funcs
 
 
-def ROW_LINK(name, change, row, line):
-    """Where a click on a row leads. The builder asks the table's own on_select, with that row picked."""
+def ROW_LINK(name, change, row, column):
+    """Where a click on a cell leads. The builder asks the table's own on_select, with that cell picked."""
     raise NotImplementedError("the builder decides where a row leads")
 
 
-def picked_row(row):
-    """What Streamlit gives a table's on_select when a cell of this row is picked."""
-    return Reply({"selection": types.SimpleNamespace(cells=[(row, "")], rows=[row])})
+def picked_cell(row, column):
+    """What Streamlit gives a table's on_select when this cell is picked."""
+    return Reply({"selection": types.SimpleNamespace(cells=[(row, column)], rows=[row])})
 
 
 EMPTY = types.SimpleNamespace(selection=types.SimpleNamespace(cells=[], rows=[]))
 
 
 def dataframe_call(data, *, column_config=None, column_order=None, hide_index=False, placeholder="", on_select=None, key=None, row_height=None, height=None, selection_mode=None, **_):
+    import tables
     styles, forms = {}, {}
     if hasattr(data, "data"):
         styles, forms = _own_styles(data)
@@ -675,16 +676,17 @@ def dataframe_call(data, *, column_config=None, column_order=None, hide_index=Fa
         index = data.index.name or ""
         data = data.assign(**{index: data.index})
         names, config[index] = [index, *names], {"kind": "", **config.get(index, {})}
+    opens = [name for name in names if name in tables.OPENS] if on_select else []
     at = {name: place for place, name in enumerate(data.columns)}
     picks, picked = callable(on_select), EMPTY
     if on_select == "rerun":  # the page itself looks at what was picked, and draws something for it
-        name = control("dataframe", "", key, picked_row, choices=range(len(data)))
+        name = control("dataframe", "", key, lambda row: picked_cell(row, opens[0]), choices=range(len(data)))
         picked = value_of(name, EMPTY)
     lines = []
     columns = {name: data[name].tolist() if not isinstance(data[name].dtype, pd.DatetimeTZDtype) else list(data[name]) for name in names}
     numbers = {name for name in names if pd.api.types.is_numeric_dtype(data[name]) and not pd.api.types.is_bool_dtype(data[name])}
     for row in range(len(data)):
-        cells, link = [], ROW_LINK(key, on_select, row, data.iloc[row]) if picks else None
+        cells, link = [], ROW_LINK(key, on_select, row, opens[0]) if picks and opens else None
         for name in names:
             value, settings = columns[name][row], {"kind": "", **config.get(name, {})}
             text, kind, order = cell(value, settings)
@@ -693,9 +695,9 @@ def dataframe_call(data, *, column_config=None, column_order=None, hide_index=Fa
             kind = kind or ("number" if name in numbers else "")  # an empty cell stands where the numbers do
             if (width := settings.get("width")) and isinstance(width, int) and not (styles.get((row, at[name])) or kind == "bar"):
                 styles[row, at[name]] = f"max-width: {width}px"
-            if link and name == names[0]:
+            if link and text and name in opens:
                 text = f'<a class="row" href="{html.escape(link, quote=True)}">{text}</a>'
-            elif on_select == "rerun" and name == names[0]:
+            elif on_select == "rerun" and text and name in opens:
                 text = f'<button type="button" class="row" data-id="{html.escape(key)}" data-at="{row}">{text}</button>'
             cells.append(f'<td{f' class="{kind}"' if kind else ""}{f' data-v="{order}"' if order else ""}{f' style="{html.escape(styles[row, at[name]], quote=True)}"' if styles.get((row, at[name])) else ""}>{text or html.escape(str(placeholder))}</td>')
         lines.append(f"<tr>{''.join(cells)}</tr>")
