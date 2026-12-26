@@ -55,15 +55,15 @@ LETTERS = (
     '75.1 65Q572.8 69.2 572.8 74.6Q572.8 80 575.1 84.2Q577.4 88.4 581.4 90.7Q585.3 93.1 590.5 93.1ZM652.5 109 626.7 40.3H645.5L662.3 90'
     '.2L656.6 90.4L673.8 40.3H687.3L704.5 90.4L698.9 90.2L715.6 40.3H734.4L708.8 109H695.3L677.9 61.5H683.2L665.9 109Z'
 )
-ARROW = "M50 0L100 112L50 86L0 112Z"
+ARROW = "M108.0 0.0C100.2 36.4 89.8 72.9 52.0 108.0C63.8 83.3 66.4 65.1 54.7 53.3C42.9 41.6 24.7 44.2 0.0 56.0C35.1 18.2 71.6 7.8 108.0 0.0Z"
 ARROW_GREEN = "#12b76a"
 
 
 def logo(c):
-    """An arrowhead and the name. Small icons, such as the browser tab's, show only the arrowhead: tab_icon.png."""
+    """An arrowhead with the horns of a bull, and the name. Small icons, such as the browser tab's, show only the arrowhead: tab_icon.png."""
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="735" height="112" viewBox="0 0 735 112">'
-        f'<path fill="{ARROW_GREEN}" d="{ARROW}"/><path fill="{c["ink"]}" d="{LETTERS}"/></svg>'
+        f'<path fill="{ARROW_GREEN}" transform="translate(0 2)" d="{ARROW}"/><path fill="{c["ink"]}" d="{LETTERS}"/></svg>'
     )
 
 
