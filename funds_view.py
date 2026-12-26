@@ -69,7 +69,7 @@ def draw_fund(row, holdings, colors):
             figure.update_layout(hovermode=False, bargap=0.45, margin={"t": 0, "r": 40})
             figure.update_xaxes(visible=False)
             figure.update_yaxes(showgrid=False, nticks=None)
-            st.plotly_chart(figure, key="fund_sectors")
+            blocks.draw_figure(figure, key="fund_sectors")
         else:
             st.caption("This fund holds no stocks.")
     data.link_to("Returns", f"Compare {row['ticker']} with the market", ":material/show_chart:", hold=row["ticker"])
