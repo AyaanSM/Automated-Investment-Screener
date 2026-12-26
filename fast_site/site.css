@@ -46,7 +46,8 @@ code {font-size: .875em;}
 .button[data-testid="stBaseButton-primary"]:hover {filter: brightness(1.12);}
 .button[data-testid="stBaseButton-tertiary"], [data-testid="stPopoverButton"][data-kind="tertiary"] {border: 0; background: none; padding: 0; min-height: 0;}
 .st-key-block_key-numbers [data-testid="stPopoverButton"] {min-height: 2.5rem;}
-[data-testid="stPopoverButton"] {gap: .15rem;}
+[data-testid="stPopoverButton"] {gap: .125rem;}
+[data-testid="stPopoverButton"] > :last-child {margin-right: -5px;} /* as Streamlit has it. Without it the bar takes two rows on a phone 360 pixels wide */
 [data-testid="stPopoverButton"] .label {display: inline-flex; align-items: center; gap: .5rem;}
 [data-testid="stPageLink"] a {display: flex; align-items: center; gap: .5rem; padding: 0 .5rem; margin: 2px 0; border-radius: 12px; text-decoration: none; line-height: 2;}
 [data-testid="stPageLink"] p {margin: 0;}
