@@ -1,4 +1,4 @@
-# Offherd
+# BullKnight
 
 Find the stocks that stand apart. A risk-adjusted fundamental and diversification screener.
 

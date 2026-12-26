@@ -186,7 +186,7 @@ const asked = sorted([...new URLSearchParams(location.search)].map((part) => par
 if (file) location.replace("{Site.base}/{path}/" + file + location.hash);
 }}</script>"""
     body = f'<div class="stVerticalBlock" data-testid="stVerticalBlock">{shown.top}<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{shown.html}</div></div>'
-    return framed(with_addresses(with_pairs(body)), styles, f"{title}: Offherd", words("page-lead", f"{title} on Offherd."), f"<script>window.offherdPage = {data}</script>{hidden}")
+    return framed(with_addresses(with_pairs(body)), styles, f"{title}: BullKnight", words("page-lead", f"{title} on BullKnight."), f"<script>window.offherdPage = {data}</script>{hidden}")
 
 
 def draw(path, params=None, **state):
@@ -240,7 +240,7 @@ def build_home():
                 if alone:
                     picks[market.symbol] = {"tab": tab, "chart": alone}
     save("explorer.json", page_writer.as_json({"tabs": tabs, "picks": picks, "choices": choices}))
-    save("index.html", whole(page, "Offherd: find the stocks that stand apart", f"Prices, screeners and plain explanations for {Site.country.people} stocks.", in_country_of_last_pick()))
+    save("index.html", whole(page, "BullKnight: guard your money", f"Prices, screeners and plain explanations for {Site.country.people} stocks.", in_country_of_last_pick()))
     return sorted({*picks, *(symbol for tab in tabs.values() for symbol in [tab["chart"]["symbol"], *tab["chart"]["compare"]])})
 
 
@@ -267,7 +267,7 @@ def build_account():
         raise RuntimeError("The Account page has no lower part")
     body = body.replace(below, f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{below}</div><template id="signed-in">{signed_in}</template>')
     hidden = '<script>document.documentElement.toggleAttribute("data-waiting", document.cookie.includes("offherd_signed_in=1"));</script>'
-    save("account.html", framed(with_addresses(with_pairs(body)), out.styles, "Account: Offherd", "Sign in to Offherd or create an account.", f'{hidden}<script src="{ASSETS["account"]}" type="module"></script>'))
+    save("account.html", framed(with_addresses(with_pairs(body)), out.styles, "Account: BullKnight", "Sign in to BullKnight or create an account.", f'{hidden}<script src="{ASSETS["account"]}" type="module"></script>'))
 
 
 def build_move():
@@ -276,7 +276,7 @@ def build_move():
     lower = """<div class="stVerticalBlock st-key-block_move" data-testid="stVerticalBlock"><h1 class="page-title">Bring your lists along</h1>
 <p class="page-lead" id="move-text"></p><p><button type="button" class="button" data-testid="stBaseButton-primary" id="move-button">Bring them along</button></p></div>"""
     body = out.html().replace(writing.below_the_bar(out), f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{lower}</div>')
-    save("move.html", framed(with_addresses(with_pairs(body)), out.styles, "Bring your lists along: Offherd", "Your portfolio and watchlist from the earlier address.", f'<script src="{ASSETS["move"]}" type="module"></script>'))
+    save("move.html", framed(with_addresses(with_pairs(body)), out.styles, "Bring your lists along: BullKnight", "Your portfolio and watchlist from the earlier address.", f'<script src="{ASSETS["move"]}" type="module"></script>'))
 
 
 def build_prices(symbol):
@@ -307,7 +307,7 @@ def build_assets(symbols):
     ASSETS["company"] = named_by_content("company.js", "if (!location.hash) window.offherdStock = document.querySelector('.co-nav a').textContent;\n" + script)
     names = site_chart.names()
     shared = {
-        "names": {symbol: names[symbol] for symbol in symbols if symbol in names}, "funds": [*chart_symbols.FUNDS, *chart_symbols.INDEXES], "brand": "Offherd",
+        "names": {symbol: names[symbol] for symbol in symbols if symbol in names}, "funds": [*chart_symbols.FUNDS, *chart_symbols.INDEXES], "brand": "BullKnight",
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
@@ -379,7 +379,7 @@ def _worker(tickers):
 
 
 READER_FILES = re.compile(r"^const files = .*$", re.M)  # where the reader of screenshots finds its parts on the Streamlit site
-OLD_ADDRESS = """<!doctype html><meta charset="utf-8"><title>Offherd</title><script>
+OLD_ADDRESS = """<!doctype html><meta charset="utf-8"><title>BullKnight</title><script>
 const stock = new URLSearchParams(location.search).get("stock"), places = {countries};
 location.replace((/[.]NS$/i.test(stock) && places.in || "{base}") + "/" + (stock ? "stock/" + encodeURIComponent(stock.toUpperCase()) + location.hash : ""));</script>"""
 
@@ -394,7 +394,7 @@ KEEP = """/assets/*
 /prices/*
   Cache-Control: public, max-age=600
 """
-MOVED = """<!doctype html><meta charset="utf-8"><title>Offherd</title><script>location.replace("{to}" + (location.search || "{usual}"));</script>"""
+MOVED = """<!doctype html><meta charset="utf-8"><title>BullKnight</title><script>location.replace("{to}" + (location.search || "{usual}"));</script>"""
 
 
 def set_host(host, accounts):

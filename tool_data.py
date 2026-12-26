@@ -268,7 +268,7 @@ def _scored(modified, code, _stocks):
 
 
 def offherd_scores(stocks):
-    """Every stock of the visitor's country with its Offherd score, best first. stocks is the table that app.py loads."""
+    """Every stock of the visitor's country with its BullKnight score, best first. stocks is the table that app.py loads."""
     return _scored(tuple(modified(name) for name in ("stocks", "universe", "prices")), country_choice.current().code, stocks)
 
 
