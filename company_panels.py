@@ -95,19 +95,20 @@ def style(c):
     .co-card.tall :is(th, td.none):nth-child(n+3) {{padding-right: 72px;}}
     .co-est td.up {{color: {c["accent"]};}}
     .co-est td.down {{color: {down};}}
-    .co-est tbody tr + tr > * {{border-top: 1px solid {c["rule"]};}}
     .co-est th[scope="row"] small {{margin-left: 6px; font-size: var(--small); font-weight: 400; color: {c["muted"]};}}
     .co-est :is(th, td):first-child {{min-width: 0; max-width: none; white-space: nowrap;}}
     .co-est.co-peers :is(th, td) {{padding: 6px;}}
     .co-est.co-peers :is(th, td):first-child {{padding-left: 24px;}}
     .co-est.co-peers :is(th, td):last-child {{padding-right: 24px;}}
     .co-est.co-peers thead th {{padding-top: 0; padding-bottom: 4px;}}
+    .co-est.co-peers thead tr.over th {{padding-top: 6px; padding-bottom: 0;}}
     .co-est thead small {{display: inline; margin-left: 6px;}}
     /* The three tables stand in one row, and the last two move below when the first needs the width. */
     .co-estimates {{display: flex; flex-wrap: wrap; row-gap: 14px; margin: 0 -24px; overflow: hidden;}}
     .co-estimates > * {{flex: 1000 1 auto; max-width: 100%; margin: 0;}}
     .co-estimates > .co-views {{display: flex; flex-grow: 1;}}
-    .co-views .co-table {{flex: 1 1 auto; position: relative; z-index: 2; margin: 0 0 0 -1px; border-left: 1px solid {c["rule"]};}}
+    .co-views .co-table {{flex: 1 1 auto; position: relative; z-index: 2; margin: 0 0 0 -1px;}}
+    .co-views .co-table table {{border-left-width: 1px;}}
     .co-estimates .co-est.co-peers:not(:last-child) :is(th, td):last-child {{padding-right: 12px;}}
     .co-views .co-est.co-peers + .co-est :is(th, td):first-child {{padding-left: 12px;}}
     .co-split {{display: flex; gap: 2px; height: 10px; margin: 14px 0 8px;}}
@@ -139,6 +140,7 @@ def style(c):
     .co-own:has(.o0:checked) > .p0, .co-own:has(.o1:checked) > .p1, .co-own:has(.o2:checked) > .p2 {{display: block;}}
     .co-own > .co-groups {{display: flex;}}
     .co-own th small {{display: block; font-size: var(--small); font-weight: 400; line-height: 18px; color: {c["muted"]};}}
+    .co-own .co-table {{margin-top: 14px;}}
     .co-own .co-table :is(th, td) {{padding-top: 8px; padding-bottom: 8px;}}
     .co-own .co-table :is(th, td):first-child {{min-width: 240px; max-width: 420px;}}
     .co-own tbody.more tr.head th {{font-weight: 500; color: {c["ink"]}; padding-top: 12px;}}
@@ -157,11 +159,17 @@ def style(c):
       .co-own .co-swipe {{display: block;}}
       .co-estimates {{margin: 0 -16px;}}
       .co-estimates > .co-views {{flex-direction: column; flex-basis: 100%; gap: 14px;}}
+      .co-views .co-table {{margin: 0;}}
+      .co-views .co-table table {{border-left-width: 0;}}
+      .co-views .co-table :is(th, td) {{min-width: 0; max-width: none;}}
+      .co-est {{--names: 144px;}}
+      .co-est thead tr.over span small {{display: block; margin: 0;}}
       .co-estimates .co-est.co-peers.co-est :is(th, td):first-child {{padding-left: 16px;}}
-      .co-estimates .co-est.co-peers.co-est :is(th, td):last-child {{padding-right: 16px;}}
-      .co-own .co-table :is(th, td) {{padding-left: 6px; padding-right: 6px;}}
-      .co-own .co-table :is(th, td):first-child {{min-width: 146px; max-width: 146px; padding-left: 16px;}}
-      .co-own .co-table :is(th, td):last-child {{padding-right: 16px;}}
+      .co-estimates > .co-est :is(th, td):first-child {{min-width: var(--names); max-width: var(--names);}}
+      .co-estimates .co-views .co-est.co-peers.co-est :is(th, td):last-child {{padding-right: 16px;}}
+      .co-own .co-table {{--names: 146px;}}
+      .co-own .co-table :is(th, td) {{padding-right: 6px; white-space: normal;}}
+      .co-own .co-table :is(th, td):first-child {{min-width: var(--names); max-width: var(--names); padding-left: 16px;}}
       .co-card.tall td {{padding-left: 6px;}}
       .co-card.tall th:first-child {{white-space: normal;}}
       .co-own .co-table tbody.more th:first-child {{padding-left: 26px;}}
@@ -320,7 +328,7 @@ def _estimate_table(years, quarters):
             out += text.replace('class="', 'class="first ', 1) if first else text
         return f'<tr><th scope="row">{period.name}<small>{kind}</small></th>{out}</tr>'
 
-    over = "".join(f'<th scope="colgroup" colspan="{len(inside)}" class="first">{name}</th>' for name, inside in groups.items())
+    over = "".join(f'<th scope="colgroup" colspan="{len(inside)}" class="first"><span>{name}</span></th>' for name, inside in groups.items())
     head = "".join(f'<th scope="col" class="{"first" if first else ""}">{name}</th>' for name, _, _, first in columns)
     body = "".join(line(i, period) for i, period in enumerate(periods))
     return f'<div class="co-table co-peers co-est" tabindex="0"><table><thead><tr class="over"><th></th>{over}</tr><tr><th>Period</th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
@@ -461,7 +469,7 @@ def _pattern(row, groups):
         return f'<tr class="head"><th scope="row">{text}</th>{"<td></td>" * (len(quarters) + 2)}</tr>'
 
     body = ""
-    for i, group in enumerate(groups):
+    for group in groups:
         name, note = names[group["key"]]
         values = [group["shares"][quarter] for quarter in quarters]
         points = (values[-1] - values[-2]) * 100 if len(values) > 1 and brief.next_to(*quarters[-2:]) else float("nan")
@@ -477,7 +485,7 @@ def _pattern(row, groups):
         if group["funds"]:
             inside += heading("Largest funds, mostly run by these institutions") + "".join(map(person, group["funds"]))
         label = f'<label><input type="checkbox" aria-label="Show the names">{name}</label>' if inside else name
-        body += f'<tbody>{line(label, note, values, change, values[-1], "odd" if i % 2 == 0 else "")}</tbody>'
+        body += f'<tbody>{line(label, note, values, change, values[-1])}</tbody>'
         body += f'<tbody class="more">{inside}</tbody>' if inside else ""
     head = "".join(f'<th scope="col">{pd.Timestamp(quarter):%b %Y}</th>' if quarter else '<th scope="col">Owns</th>' for quarter in quarters)
     changed = '<th scope="col">Change<small>in a quarter</small></th>' if known or len(quarters) > 1 else "<th></th>"
@@ -491,10 +499,10 @@ def _pattern(row, groups):
 
 def _trades(trades):
     rows = "".join(
-        f'<tr class="{"odd" if i % 2 == 0 else ""}"><th scope="row">{html.escape(str(r.insider))}<small>{html.escape("" if pd.isna(r.position) else str(r.position))}</small></th>'
+        f'<tr><th scope="row">{html.escape(str(r.insider))}<small>{html.escape("" if pd.isna(r.position) else str(r.position))}</small></th>'
         f'<td class="{"up" if r.kind == ownership.BUY else "down"}">{"Bought" if r.kind == ownership.BUY else "Sold"}</td><td>{dollars(r.value)}</td>'
         f"<td>{pd.Timestamp(r.date):%b} {pd.Timestamp(r.date).day}, {pd.Timestamp(r.date).year}</td><td>{exact(r.price)}</td></tr>"
-        for i, r in enumerate(trades.itertuples())
+        for r in trades.itertuples()
     )
     head = "".join(f'<th scope="col">{name}</th>' for name in ("Trade", "Amount", "Date", "Price"))
     return f'<div class="co-table" tabindex="0"><table><thead><tr><th></th>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
