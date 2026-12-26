@@ -1,0 +1,120 @@
+/* What Streamlit's own styles do for the parts that the pages use. look.py and the page files add the rest. */
+*, ::before, ::after {box-sizing: border-box;}
+html {background: var(--c-page); -webkit-text-size-adjust: 100%;}
+body {margin: 0; overflow-x: clip; font: 400 1rem/1.6 Inter, system-ui, sans-serif; color: var(--c-ink); -webkit-font-smoothing: auto;}
+.block-container {width: 100%; margin: 0 auto; min-height: 100vh;}
+h1, h2 {line-height: 1.2;}
+h3 {line-height: 1.6;}
+:where(li) {font-size: 1rem;}
+p {margin: 0 0 1rem;}
+a {color: var(--c-link);}
+table {font: inherit;}
+button, select, input {font: inherit; color: inherit;}
+button {cursor: pointer;}
+[hidden] {display: none !important;}
+:focus-visible {outline: 2px solid var(--c-accent); outline-offset: 2px;}
+.gray {color: var(--c-muted);}
+code {font-size: .875em;}
+.icon {font: 400 1rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; white-space: nowrap; overflow: hidden; width: 1em; height: 1em; flex: none; user-select: none;}
+
+/* Places */
+.stVerticalBlock, .stHorizontalBlock {display: flex; gap: 1rem; min-width: 0; width: 100%;}
+.stVerticalBlock {flex-direction: column;}
+.stHorizontalBlock > * {--gap: initial;}
+.stHorizontalBlock {align-items: stretch; gap: var(--gap, 1rem);}
+[data-testid="stLayoutWrapper"] {display: flex; flex-direction: column; min-width: 0; width: 100%;}
+[data-tall] {flex: 1 1 auto;}
+[data-tall] > .stVerticalBlock {flex: 1 1 auto;}
+.stElementContainer {width: 100%; min-width: 0;}
+.stElementContainer:has(> [data-testid="stPageLink"]) {margin: -6px 0;}
+[data-row] {flex-wrap: wrap;}
+[data-row] > * {width: auto; flex: 0 1 auto;}
+[data-fit] {width: fit-content;}
+.stColumn {min-width: 0; display: flex; flex-direction: column;}
+.stColumn > .stVerticalBlock {flex: 1 1 auto;}
+.bordered:not([class*="st-key-block_"]) {border: 1px solid var(--c-line); border-radius: 12px; padding: 1rem;}
+@media (max-width: 640px) {.stHorizontalBlock:not([data-row]) {flex-wrap: wrap;} .stHorizontalBlock:not([data-row]) > .stColumn {min-width: calc(100% - 1.5rem);}}
+
+/* Text */
+[data-testid="stMarkdownContainer"] > :last-child {margin-bottom: 0;}
+[data-testid="stCaptionContainer"] p {margin: 0 0 .5rem;}
+
+/* Things to press */
+.button, [data-testid="stPopoverButton"] {display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: .25rem .75rem; border-radius: 12px; border: 1px solid var(--c-edge); background: var(--c-surface); color: var(--c-ink); text-decoration: none;}
+:is(.button, [data-testid="stPopoverButton"]) p {margin: 0; line-height: 1.6;}
+.button[data-testid="stBaseButton-primary"] {background: var(--c-accent); border-color: var(--c-accent);}
+.button[data-testid="stBaseButton-primary"]:hover {filter: brightness(1.12);}
+.button[data-testid="stBaseButton-tertiary"], [data-testid="stPopoverButton"][data-kind="tertiary"] {border: 0; background: none; padding: 0; min-height: 0;}
+.st-key-block_key-numbers [data-testid="stPopoverButton"] {min-height: 2.5rem;}
+[data-testid="stPopoverButton"] {gap: .15rem;}
+[data-testid="stPopoverButton"] .label {display: inline-flex; align-items: center; gap: .5rem;}
+[data-testid="stPageLink"] a {display: flex; align-items: center; gap: .5rem; padding: 0 .5rem; margin: 2px 0; border-radius: 12px; text-decoration: none; line-height: 2;}
+[data-testid="stPageLink"] p {margin: 0;}
+.st-key-footer .stElementContainer {width: fit-content;}
+.st-key-stock_actions .button {min-height: 44px; padding: 10px 16px;}
+.st-key-stock_actions .button p {white-space: nowrap;}
+.st-key-co_bar .button {min-height: 44px; padding: 0 0 0 12px;}
+@media (max-width: 1500px) {.st-key-co_bar .button p {display: none;}}
+
+.stPopover {position: relative;}
+[data-testid="stPopoverBody"] {position: absolute; z-index: 1000000; top: calc(100% + .5rem); right: 0; width: max-content; max-width: min(94vw, 62rem); max-height: 78vh; overflow: auto; padding: 1.4rem; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .16);}
+.st-key-block_key-numbers [data-testid="stPopoverBody"] {width: 19rem;}
+.choices {display: grid; gap: .1rem;}
+.choices label {display: flex; align-items: center; gap: .6rem; padding: .35rem .3rem; font-size: var(--text); cursor: pointer; border-radius: 8px;}
+.choices label:hover {background: var(--c-panel);}
+.choices input {accent-color: var(--c-accent); width: 1.05rem; height: 1.05rem; margin: 0; flex: none;}
+.choices label:has(:disabled) {opacity: .5; cursor: default;}
+
+[role="radiogroup"]:has([data-variant]) {display: flex; flex-wrap: wrap;}
+[data-variant] {display: flex; align-items: center; min-height: 2rem; padding: .25rem 1rem; margin-left: -1px; border: 1px solid var(--c-line); background: var(--c-surface);}
+[data-variant] p {margin: 0; line-height: 1.6;}
+[data-variant]:first-child {margin-left: 0; border-radius: 12px 0 0 12px;}
+[data-variant]:last-child {border-radius: 0 12px 12px 0;}
+[data-variant]:hover {border-color: var(--c-accent); z-index: 1;}
+[data-variant][aria-checked="true"] {z-index: 2; border-color: var(--c-accent); background: var(--c-tint); color: var(--c-accent);}
+
+.stSelectbox select {width: 100%; height: 2.5rem; padding: 0 1.9rem 0 .55rem; font-size: 14px; border: 1px solid var(--c-line); border-radius: 12px; cursor: pointer; appearance: none; background: var(--st-secondary-background-color);}
+.stSelectbox {position: relative;}
+.stSelectbox::after {content: "expand_more"; position: absolute; right: .5rem; top: .62rem; font: 400 1.25rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; pointer-events: none;}
+.stCheckbox {height: 24px;}
+.stCheckbox label {display: inline-flex; align-items: center; gap: .5rem; font-size: 14px; cursor: pointer; line-height: 1.5;}
+.stCheckbox input {appearance: none; margin: 0; width: 32px; height: 16px; padding: 2px; border-radius: 8px; background: var(--c-edge); cursor: pointer;}
+.stCheckbox input::before {content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .15s;}
+.stCheckbox input:checked {background: var(--c-accent);}
+.stCheckbox input:checked::before {transform: translateX(16px);}
+
+[data-testid="stTabs"] [role="tablist"] {display: flex; overflow-x: auto; scrollbar-width: none; margin-bottom: 1rem;}
+[data-testid="stTab"] {flex: none; background: none; border-width: 0 0 2px;}
+[data-testid="stTab"] p {margin: 0;}
+
+[data-testid="stExpander"] > details {border: 1px solid var(--c-line); border-radius: 12px;}
+[data-testid="stExpander"] > details > summary {display: flex; align-items: center; gap: .5rem; min-height: 38px; padding: 4px 12px; cursor: pointer; list-style: none;}
+[data-testid="stExpander"] > details > summary::-webkit-details-marker {display: none;}
+[data-testid="stExpander"] > details > summary::before {content: "expand_more"; font: 400 1rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; width: 1em; overflow: hidden; transform: rotate(-90deg); transition: transform .15s;}
+[data-testid="stExpander"] > details[open] > summary::before {transform: none;}
+[data-testid="stExpander"] summary p {margin: 0; line-height: 1.6;}
+[data-testid="stExpander"] > details > .stVerticalBlock {padding: .3rem 1rem 1rem;}
+@media (min-width: 641px) {.stExpander.fold > details {border: 0; border-radius: 0;} .stExpander.fold > details > summary {display: none;} .stExpander.fold > details > .stVerticalBlock {padding: 0;}}
+
+/* Tables */
+.stDataFrame {overflow-x: auto; border: 1px solid var(--c-line); border-radius: 12px; -webkit-overflow-scrolling: touch;}
+.stDataFrame table {width: 100%; border-collapse: collapse; font-size: var(--table); font-variant-numeric: tabular-nums;}
+.stDataFrame :is(th, td) {padding: 0 .5rem; height: 2rem; text-align: left; white-space: nowrap; border: solid var(--c-line); border-width: 0 1px 1px 0; font-weight: 400; line-height: 1.3;}
+.stDataFrame :is(tr:last-child td) {border-bottom: 0;}
+.stDataFrame :is(th, td):last-child {border-right: 0;}
+.stDataFrame :is(th, tr:has(a.row) td) {height: 2.25rem;}
+.stDataFrame th {color: var(--c-muted);}
+.stDataFrame td.number {text-align: right;}
+.stDataFrame tr {position: relative;}
+.stDataFrame tr:has(a.row):hover {background: var(--c-stripe);}
+.stDataFrame a.row {text-decoration: none; color: inherit;}
+.stDataFrame a.row::after {content: ""; position: absolute; inset: 0;}
+.progress {display: inline-block; vertical-align: middle; width: 7rem; height: 6px; margin-right: .6rem; border-radius: 3px; background: var(--c-panel);}
+.progress i {display: block; height: 100%; border-radius: 3px; background: var(--c-accent);}
+
+/* The charts keep their place while their code is on its way, so that nothing jumps */
+[data-part="offherd_chart"] {min-height: var(--room, 0); min-width: 0;}
+[data-part="offherd_chart"]:not([data-ready])::before {content: ""; display: block; height: var(--room); border-radius: 12px; background: var(--c-stripe);}
+.st-key-home_chart {--room: 366px;}
+.st-key-stock_chart {--room: 572px;}
+@media (max-width: 640px) {.st-key-stock_chart {--room: 600px;} .st-key-home_chart {--room: 400px;}}
