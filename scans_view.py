@@ -291,8 +291,10 @@ def draw_gallery(table, matches, saved):
         _draw_saved(table, matches, saved)
     elif name == ALL:
         for kind in library.KINDS:
-            if kind == "Warnings":  # the investors come before it, as in the row of tabs
+            if kind == "Warnings":  # the investors and the options come before it, as in the row of tabs
                 smart_investors.draw_part(library.FIRST_SHOWN, lambda: _go(kind=smart_investors.SLUG))
+                if country_choice.has(OPTIONS):
+                    unusual_options.draw_part(library.FIRST_SHOWN, lambda: _go(kind=unusual_options.SLUG))
             _draw_part(kind, matches)
         with blocks.block("most", "Stocks on the most lists", "Some stocks fit several screens at once. See which ones, and which screens found them."):
             st.button("See stocks on the most lists", on_click=_go, kwargs={"view": "match"}, key="sc_most")
@@ -912,9 +914,12 @@ def draw_scans_method():
   assets at the end of each year, where the original paper uses the start.
 - **The magic formula rank** adds each company's rank on operating income against company value to its rank on
   operating income against working capital plus plants and equipment.
+- **Price to 10-year earnings** divides what the company is worth today by its average net income over the past ten years. Losses
+  count too, inflation doesn't, and companies with less than ten years on file are left out. One very good or bad year weighs less than
+  in the usual P/E, but a business in decline looks cheap by it.
 - **ROCE** is operating income divided by equity plus debt.
 - **How the screens were chosen.** There used to be 90, and most found the same stocks. These are the ones that differ most from
-  each other. We also checked how the price screens did since 2013 (India: 2014). Stocks that had risen most stayed somewhat ahead of the
+  each other, and a few that are well known. We also checked how the price screens did since 2013 (India: 2014). Stocks that had risen most stayed somewhat ahead of the
   average over the next year, and calm ones fell less. The check used today's companies and left out costs, so it looks better
   than real life. The screens on company figures showed no clear lead over the average stock.
             """
