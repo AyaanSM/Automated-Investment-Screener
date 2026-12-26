@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 import blocks
+import chart_tool
 import company_news
 import countries
 import country_choice
@@ -23,13 +24,16 @@ import price_signals as signals
 import relative_returns as relative
 import scan_engine as scans
 import scan_library as library
+import small_candles
 import stock_view
+import tables
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
 from screener_engine import LISTED, in_core
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATEMENTS_FILE = DATA_DIR / "statements.parquet"
 INSIDER_DAYS = 90
+MOST_CHARTS = 1200  # in one table: a picture is about a kilobyte, and every visitor gets all of them at once
 FILES = 2 * price_bars.PARTS + 5  # that can be downloaded: the bars of the core, of the others and of India, and the statements of the others
 SOURCES = {
     "stocks": DATA_DIR / "stock_data.csv",
@@ -59,6 +63,11 @@ SOURCES = {
     "price_returns": DATA_DIR / "price_returns.csv",
     "dividends": DATA_DIR / "dividends.csv",
     "splits": DATA_DIR / "splits.csv",
+    "calls": DATA_DIR / "calls.csv",
+    "actions": DATA_DIR / "actions.csv",
+    "pulse_filings": DATA_DIR / "pulse_filings.csv.gz",
+    "pulse_trades": DATA_DIR / "pulse_trades.csv.gz",
+    "foreign_flows": DATA_DIR / "foreign_flows.csv",
     "world_events": DATA_DIR / "world_events.csv",
     "universe": DATA_DIR.parent / "tickers.csv",
 }
@@ -517,21 +526,29 @@ def stock_table(table, names, key, height=None, extra=None, lead=None):
     return shown
 
 
+def small_charts(prices, tickers):
+    """A year of candles for each ticker, as pictures for an ImageColumn."""
+    dark = st.context.theme.type == "dark"
+    return small_candles.pictures(prices, tickers, chart_tool.UP[dark], chart_tool.DOWN[dark], small_candles.NARROW_STEP if tables.on_phone() else small_candles.STEP)
+
+
 def chart_table(table, names, key, prices, lead=None):
     """Like stock_table, with a small chart of the past year for each stock. Returns the rows without the charts."""
     values, config = metric_columns(table, names)
     first, first_config = _own_columns(table, lead)
-    weekly = prices.ffill(limit=5).iloc[::-5].iloc[::-1]  # about 50 points draw the same line as 250
-    charts = [weekly[t].dropna().tolist() if t in weekly else [] for t in table.index]
+    charts = small_charts(prices, table.index[:MOST_CHARTS])
     shown = pd.DataFrame({
         "Ticker": table["ticker"].to_numpy(), "Company": table["company"].to_numpy(), **first, **values,
     })
     config |= {**first_config, "Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=190),
-               "Past year": st.column_config.LineChartColumn(width="large", help="Weekly closes, dividends included. Each line has its own scale.")}
+               "Past year": st.column_config.ImageColumn(width=230 if tables.on_phone() else 400, help="A candle a week, made of closing prices with dividends included. Each chart has its own scale. Open a stock for its full chart.")}
+    order = ["Ticker", "Past year", *shown.columns[1:]] if tables.on_phone() else None  # the charts are what this tab is for
     stock_view.draw_clickable(
-        shown.assign(**{"Past year": charts}), key, column_config=config, row_height=52, placeholder="n/a",
+        shown.assign(**{"Past year": [charts.get(ticker) for ticker in table.index]}), key, column_config=config, column_order=order, row_height=52, placeholder="n/a",
         height=52 * min(len(shown), 10) + 39,
     )
+    if len(table) > MOST_CHARTS:
+        st.caption(f"The first {MOST_CHARTS:,} stocks have a chart. Filter the list to see others.")
     return shown
 
 

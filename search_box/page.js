@@ -33,7 +33,7 @@ function toTop() {
 
 function viewIn(search) {
     const asked = new URLSearchParams(search);
-    return [asked.get("view"), asked.get("scan"), asked.get("kind"), asked.has("beat"), asked.get("investor"), asked.get("strategy")].join();
+    return [asked.get("view"), asked.get("scan"), asked.get("kind"), asked.has("beat"), asked.get("investor"), asked.get("strategy"), asked.get("pulse")].join();
 }
 
 function showNewPortfolio() {

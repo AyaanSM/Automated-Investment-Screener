@@ -119,6 +119,7 @@ The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds
 - market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here, and in chart_symbols.py if it is in GROUPS
 - market_explorer.py: the tabs, the list and the chart that follows the pick, for any page
 - markets_view.py: the dashboard's two rows of buttons. VIEWS lists every view
+- market_pulse.py, pulse_view.py, fetch_pulse.py: Market pulse, the list of what is new: its rows and counts (no UI, no network), the page, and the daily collector of filings, insider trades and foreign money
 - market_sections.py, macro_view.py, calendar_view.py: the dashboard's lists of markets, its interest rates and economies, and its calendars
 - market_history.py: what a market did over a month and a year, from the price bars
 - macro_engine.py: the math on interest rates and economies. fetch_macro.py downloads them (US Treasury, OECD, World Bank; needs `pip install python-calamine`)
@@ -222,6 +223,7 @@ Files
 - fetch_smart_money.py, investor_list.py, smart_money.py: the investors, their SEC reports, and the math on them (smart_money.py has no UI and no network)
 - option_strategies.py: the option strategies and their results (no UI, no network). options_view.py and smart_money_view.py draw the pages
 - fetch_options.py, option_activity.py, option_activity_view.py: unusual options: the collector, the rules (no UI, no network) and the page
+- rebuild_options.py: fills in finished days of option activity that weren't collected, with a stricter rule. Run by hand
 - fetch_institutions.py: what large investors owned at the end of each quarter, from Form 13F reports. Needs SEC_USER_AGENT with a real contact
 - tool_data.py: loads and joins the saved files
 - scans_view.py, markets_view.py, compare_view.py, owners_view.py, filings_view.py, calculators_view.py, charts_view.py, returns_view.py, listings_view.py, funds_view.py, watchlist_view.py: draw the pages

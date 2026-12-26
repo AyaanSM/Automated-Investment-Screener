@@ -7,7 +7,7 @@
 // data.options says how a page uses it: store (a name when the page keeps its own settings, otherwise they are shared),
 // start (settings to begin with), search and choose (whether the visitor may pick the stock and the lines to compare),
 // only ("lines" for values that aren't stock prices), rebase (whether compared lines start where the first one does),
-// unit, digits and height. choices fills the list under the title, as {group: {key: name}}, and chosen is the key on show.
+// candles (whether lines are drawn as candles, made of their closing values), unit, digits and height. choices fills the list under the title, as {group: {key: name}}, and chosen is the key on show.
 // A key is a symbol, or any other text that only the page understands, such as "all sectors".
 
 const STORE = 'offherd:chart';
@@ -350,7 +350,7 @@ class ChartTool {
     this.options = data.options;
     const saved = this.load(), { store, start } = this.options;
     this.layout = cleanLayout(store ? (saved.pages || {})[store] : saved.layout, cleanLayout(start, START, false));
-    if (this.options.only) [this.layout.range, this.layout.period] = ['All', 'D']; // the page chose how far back
+    if (this.options.only) [this.layout.range, this.layout.period] = [start.range, 'D']; // the page chose how far back
     this.drawings = cleanDrawings(saved.drawings);
     this.steps = [];
     this.undone = [];
@@ -472,8 +472,8 @@ class ChartTool {
     this.symbol = data.symbol;
     this.symbolButton.querySelector('.words').textContent = this.heading();
     const began = this.daily && this.daily[0].timestamp;
-    this.daily = unpack(data.daily);
-    if (this.options.only && began && began !== this.daily[0].timestamp) [this.layout.range, this.moved] = ['All', false];
+    this.daily = this.options.candles ? fromCloses(unpack(data.daily)) : unpack(data.daily);
+    if (this.options.only && began && began !== this.daily[0].timestamp) [this.layout.range, this.moved] = [this.options.start.range, false];
     this.intraday = unpack(data.intraday);
     this.others = Object.fromEntries(Object.entries(data.compare).map(([ticker, packed]) => [ticker, {
       daily: unpackCloses(packed.daily), intraday: unpackCloses(packed.intraday),
@@ -542,7 +542,9 @@ class ChartTool {
 
   makeBars() {
     const { period, type } = this.layout;
-    const bars = group(PERIODS[period].from === 'daily' ? this.daily : this.intraday, period, this.options.pastHalf * 60e3);
+    // Growth is counted from the very first value, so that one stays a bar of its own
+    const bars = this.options.candles && period !== 'D' ? [this.daily[0], ...group(this.daily.slice(1), period)]
+      : group(PERIODS[period].from === 'daily' ? this.daily : this.intraday, period, this.options.pastHalf * 60e3);
     this.bars = type === 'heikin' ? heikinAshi(bars) : bars;
   }
 
@@ -560,6 +562,7 @@ class ChartTool {
   styles() {
     const c = this.colors, text = { family: FONT, size: 12, weight: 500 };
     const candle = TYPES[this.layout.type], onlyLine = this.layout.type === 'line';
+    const marks = !(this.options.candles && this.root.classList.contains('narrow')); // there they would touch the value on top
     const mark = { upColor: c.up, downColor: c.down, noChangeColor: c.muted };
     return {
       grid: { horizontal: { color: c.grid, style: 'solid' }, vertical: { color: c.grid, style: 'solid' } },
@@ -568,7 +571,7 @@ class ChartTool {
         bar: { ...mark, upBorderColor: c.up, downBorderColor: c.down, noChangeBorderColor: c.muted, upWickColor: c.up, downWickColor: c.down, noChangeWickColor: c.muted },
         area: { lineColor: c.accent, lineSize: 2, point: { show: false, animation: false },
           backgroundColor: onlyLine ? 'transparent' : [{ offset: 0, color: `${c.accent}08` }, { offset: 1, color: `${c.accent}40` }] },
-        priceMark: { high: { color: c.muted, textFamily: FONT, textSize: 11 }, low: { color: c.muted, textFamily: FONT, textSize: 11 },
+        priceMark: { high: { show: marks, color: c.muted, textFamily: FONT, textSize: 11 }, low: { show: marks, color: c.muted, textFamily: FONT, textSize: 11 },
           last: { ...mark, compareRule: 'previous_close', text: { ...text, color: c.onMark, borderRadius: 3 } } },
         tooltip: {
           title: { show: false }, offsetTop: 8, offsetLeft: 6,
@@ -753,7 +756,7 @@ class ChartTool {
     this.compareLines = tickers.map(ticker => ({ ticker, closes: alignCloses(this.bars, this.others[ticker][from]) }));
     this.chart.createIndicator({
       name: 'OFFHERD_COMPARE', id: 'compare', paneId: PRICE_PANE, extendData: { lines: this.compareLines, from: this.compareFrom, rebase },
-      figures: tickers.map(ticker => ({ key: ticker, title: `${ticker}: `, type: 'line' })), styles: { lines: tickers.map((_, i) => ({ color: compared[i], size: 2, style: 'solid', smooth: false })) },
+      figures: tickers.map(ticker => ({ key: ticker, title: `${ticker}: `, type: 'line' })), styles: { lines: tickers.map((_, i) => ({ color: compared[i], size: this.options.candles && this.root.classList.contains('narrow') ? 1.5 : 2, style: 'solid', smooth: false })) },
       createTooltipDataSource: ({ indicator, crosshair }) => {
         const row = indicator.result[Math.min(crosshair.dataIndex ?? Infinity, indicator.result.length - 1)] || {};
         const say = (name, value, color) => ({ title: { text: `${name} `, color }, value: { text: value, color } });
@@ -792,7 +795,7 @@ class ChartTool {
   fit() {
     const narrow = this.root.clientWidth < 700, changed = narrow !== this.root.classList.contains('narrow');
     this.root.classList.toggle('narrow', narrow);
-    if (changed && this.bars) requestAnimationFrame(() => { if (this.root.isConnected) this.drawIndicators(); });
+    if (changed && this.bars) requestAnimationFrame(() => { if (this.root.isConnected) { this.chart.setStyles(this.styles()); this.drawIndicators(); } });
     this.root.classList.toggle('flat', narrow || (this.options.height && this.options.height < 590 && !this.root.classList.contains('full')));
     this.toolsButton.querySelector('.words').textContent = narrow ? 'Tools' : 'Draw';
   }
@@ -881,12 +884,20 @@ class ChartTool {
     this.save();
   }
 
+  // The shortest candles that are still wide enough to tell apart. A day's candle has no thin lines, so a year is clearer in weeks
+  roomyPeriod(range) {
+    const months = range.months || new Date(this.daily[this.daily.length - 1].timestamp).getUTCMonth() + 1;
+    const days = range.all ? this.daily.length : Math.min(21 * months, this.daily.length), width = this.canvas.clientWidth || 800, room = width / (width < 500 ? 5 : 7);
+    return days <= room ? 'D' : days / 5 <= room ? 'W' : 'M';
+  }
+
   showRange(name, remember = true) {
     const range = RANGES[name], narrow = this.root.clientWidth < 500;
     // Lines stay clear with small bars, and then a phone gives the same gains as a computer
     let period = narrow && range.narrow && !['line', 'area'].includes(this.layout.type) ? range.narrow : range.period;
     // A company with a short past gets smaller bars
-    if (this.options.only) period = this.daily.length > 6000 ? 'W' : 'D'; // days, so that the change shown is from the very first value
+    if (this.options.candles && !['line', 'area'].includes(this.layout.type)) period = this.roomyPeriod(range);
+    else if (this.options.only) period = this.daily.length > 6000 ? 'W' : 'D'; // days, so that the change shown is from the very first value
     else if (range.all && this.daily.length && Date.now() - this.daily[0].timestamp < 21 * YEAR) period = Date.now() - this.daily[0].timestamp < 3 * YEAR ? 'D' : 'W';
     if (PERIODS[period].from === 'intraday' && !this.intraday.length) period = 'D';
     if (remember || period !== this.layout.period) this.setPeriod(period, name);
@@ -1216,12 +1227,13 @@ class ChartTool {
   }
 
   typeMenu() {
-    const types = this.options.only ? { line: TYPES.line, area: TYPES.area } : TYPES;
+    const types = this.options.only && !this.options.candles ? { line: TYPES.line, area: TYPES.area } : TYPES;
     return this.choiceMenu('Chart type', types, this.layout.type, key => {
       const rebuilt = (key === 'heikin') !== (this.layout.type === 'heikin');
       this.layout.type = key;
       this.layout.picked = true;
       this.chart.setStyles(this.styles());
+      if (this.options.candles && this.layout.range && !this.moved) this.showRange(this.layout.range, false);
       if (rebuilt) {
         this.reload(false);
         this.drawIndicators();
@@ -1409,8 +1421,8 @@ function bigNumber(value, money) {
 export default function ({ data, parentElement, setTriggerValue }) {
   let tool = parentElement.chartTool;
   // The toolbar is built once, so a page that goes from one market to several lines gets a new chart
-  const { store, search, choose, given, only, rebase, choices, currency, zone } = data.options;
-  const kind = JSON.stringify([store, search, choose, given, only, rebase, Boolean(choices), currency, zone]);
+  const { store, search, choose, given, only, candles, rebase, choices, currency, zone } = data.options;
+  const kind = JSON.stringify([store, search, choose, given, only, candles, rebase, Boolean(choices), currency, zone]);
   locale = localeOf(currency);
   if (tool && tool.kind !== kind) {
     tool.destroy();

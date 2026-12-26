@@ -22,6 +22,7 @@ import tool_data as data
 from today_view import REDRAW_EVERY, bar_today, price_now
 
 MOST_CHOSEN = 4
+CANDLES_NOTE = "Each candle is a day, a week or a month of closing values: green if it ended higher and red if it ended lower. Moves within a day aren't in it."
 MENU_TITLES = {  # short ones, as they stand side by side
     "us": "Indexes", "sectors": "Sectors", "bonds": "Bonds", "world": "World", "currencies": "Currencies", "commodities": "Gold and oil", "yields": "Interest rates",
 }
@@ -176,17 +177,21 @@ def compare(symbols, colors, key, change=None, labels=None, height=None, span="1
     return _draw(first, colors, key, rest, options, change=pick, pick=(lambda others: change([first, *others])) if change else None)
 
 
-def lines(table, colors, key, unit="$", together=True, height=None, digits=2):
+def lines(table, colors, key, unit="$", together=True, height=None, digits=2, candles=False, span="All"):
     """Any values over time: a table with dates as its index and one line per column. The first column is the main line.
 
     together starts every line at the same point, which suits growth. Turn it off for values that mean something by
     themselves, such as a P/E or the share of rising stocks. Those are drawn as they are. unit is "$", "%" or "".
-    Percentages are given as 25 for 25%.
+    Percentages are given as 25 for 25%. span is how far back the chart starts out, such as "5Y".
+
+    candles draws the first column as candles, as on every price chart, and the others as lines over them. Use it for a
+    value that people can own or trade, such as a portfolio. The table only has a value a day, so a candle goes from one
+    closing value to the next and nothing is made up about the hours in between. CANDLES_NOTE tells visitors so.
     """
     table = table.dropna(how="all")
     first, *rest = table
     options = {
-        "only": "lines", "store": key, "start": {"type": "line", "scale": "percentage" if together and rest else "normal", "range": "All", "indicators": []},
+        "only": "lines", "store": key, "candles": candles, "start": {"type": "candles" if candles else "line", "scale": "percentage" if together and rest else "normal", "range": span, "indicators": []},
         "given": True, "choose": False, "search": False, "rebase": together, "unit": unit, "digits": digits, "height": height, "title": str(first),
     }
     column = lambda name: table[name].dropna().to_frame("close")

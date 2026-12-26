@@ -396,12 +396,12 @@ def draw_history(lots, colors):
     youngest = max(closes, key=lambda ticker: closes[ticker].index[0])
     with blocks.block("history", "Your mix against the market", data.words("How the shares you own today would have grown, next to the S&amp;P 500, with dividends.")):
         lines = pd.DataFrame({"Your holdings": worth, MARKET_NAMES[country_choice.current().code]: market["close"]}).dropna()
-        site_chart.lines(lines, colors, "portfolio_history", height=CHART_HEIGHT)
-        note = f"Starts on {worth.index[0]:%B} {worth.index[0].day}, {worth.index[0].year}, when {countries.short(youngest)} has its first price. " if len(closes) > 1 else ""
+        site_chart.lines(lines, colors, "portfolio_history", height=CHART_HEIGHT, candles=True, span="5Y")
+        note = f"The longest view starts on {worth.index[0]:%B} {worth.index[0].day}, {worth.index[0].year}, when {countries.short(youngest)} has its first price. " if len(closes) > 1 else ""
         custom = "Custom holdings aren't in it. " if any(book.is_custom(lot) for lot in lots) else ""
         st.caption(
             f"{note}{custom}This isn't your own record: it assumes you held today's shares all along. "
-            "People tend to own what has already done well, which makes the line look better than the choices were."
+            f"People tend to own what has already done well, which makes the result look better than the choices were. {site_chart.CANDLES_NOTE}"
         )
 
 
