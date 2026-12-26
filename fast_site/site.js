@@ -118,7 +118,7 @@ async function drawChart(box, chart, { pick, compare = null, compared = chart.co
         });
         const data = {
             symbol: chart.symbol, daily: main.daily, intraday: main.intraday, names: shared.names, funds: shared.funds, brand: shared.brand, compare, options: chart.options,
-            colors: shared[(night.matches ? "dark" : "light") + (chart.options.given ? "Many" : "")], stamp: [...symbols, night.matches, span].join(),
+            colors: shared[(night.matches ? "dark" : "light") + (chart.options.given ? "Many" : "")], stamp: [...symbols, night.matches, span, JSON.stringify(chart)].join(),
         };
         if (main.figures && !chart.options.given) data.figures = { ...figures, [chart.symbol]: main.figures, groups: shared.groups, measures: shared.measures };
         if (main.quote) window.offherdQuotes = { ...window.offherdQuotes, [chart.symbol]: main.quote };
