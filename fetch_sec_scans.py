@@ -21,7 +21,7 @@ import filings_engine
 import long_term
 import sec_filings
 from fetch_data import DATA_DIR, enough, load_universe
-from fetch_forensic_data import DOWNLOADS, MIN_COVERAGE, RECORD_URL
+from fetch_forensic_data import DOWNLOADS, MIN_COVERAGE
 
 LONG_TERM_FILE = DATA_DIR / "long_term.csv"
 FILINGS_FILE = DATA_DIR / "filings.csv.gz"
@@ -33,7 +33,7 @@ def download(job, today):
     ticker, cik = job
     try:
         sec_filings.load_facts(cik, long_term.TAGS)
-        record = sec_filings.get_json(RECORD_URL.format(cik))
+        record = sec_filings.load_record(cik)
         return filings_engine.tidy_filings(ticker, cik, record, today), filings_engine.tidy_reports(ticker, cik, record)
     except Exception as error:
         print(f"    {ticker}: {type(error).__name__}: {error}", flush=True)

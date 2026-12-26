@@ -390,7 +390,8 @@ def draw_quarter(ticker, changes, today):
         value = "No trades" if not bought and not sold else f"{dollars(bought)} bought" if not sold else f"{dollars(sold)} sold"
         note = f"{dollars(bought)} bought, past 3 months" if bought and sold else "By managers and directors, past 3 months"
         out.append(tile("Insiders", value, note))
-    st.html(f'<div class="co-quarter">{"".join(out)}</div>' if out else '<p class="co-note">No quarterly figures on record.</p>')
+    missing = "No quarterly figures on record." if country_choice.current().filings else "Yahoo Finance has no recent quarterly figures for this company. Its yearly figures are under Financials."
+    st.html(f'<div class="co-quarter">{"".join(out)}</div>' if out else f'<p class="co-note">{missing}</p>')
 
 
 # ---------------------------------------------------------------- the growth cards

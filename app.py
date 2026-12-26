@@ -190,7 +190,6 @@ def stock_page():
             )
         return
     st.session_state["last_stock"] = ticker
-    screen = screener_view.run_screen(stocks)
     came_from, params = st.session_state.get("came_from", ("Screener", {}))
 
     def back():
@@ -198,7 +197,7 @@ def stock_page():
             st.switch_page(PAGES[came_from], query_params=params)
 
     draw_company_page(
-        ticker, stocks, prices, screen, CORRELATION_LIMIT, COLORS, came_back=back, watch_button=watch_button,
+        ticker, stocks, prices, CORRELATION_LIMIT, COLORS, came_back=back, watch_button=watch_button,
         draw_scans=lambda: draw_stock_scans(ticker, tool_data.scan_matches()),
     )
 
@@ -206,7 +205,10 @@ def stock_page():
 def portfolio_page():
     stocks, prices = load_data()
     screen = screener_view.run_screen(stocks)
-    draw_portfolio(stocks, prices, screen.passing, CORRELATION_LIMIT, COLORS, lambda: count_event("portfolio"))
+    # The strategy chooses the ideas, and they show the same score as on their own pages.
+    scores = screener_engine.offherd_score(stocks).set_index("ticker")["compositeScore"]
+    candidates = screen.passing.assign(compositeScore=screen.passing["ticker"].map(scores))
+    draw_portfolio(stocks, prices, candidates, CORRELATION_LIMIT, COLORS, lambda: count_event("portfolio"))
 
 
 def backtest_page():

@@ -96,7 +96,7 @@ ADVB,1941029,checked,2,2,cash_gap; negative_fcf; dilution; other_income,,receiva
 ADXN,1574232,unavailable,0,0,,,,,
 AEBI,,unavailable,0,0,,,,,
 AEC,,unavailable,0,0,,,,,
-AEE,1002910,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-06-30,2026-08-03
+AEE,1002910,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-11-06
 AEG,769218,unavailable,0,0,,,,,
 AEHL,1470683,unavailable,0,0,,,,,
 AEHR,1040470,unavailable,0,0,,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,2026-09-25,2026-11-06
@@ -107,7 +107,7 @@ AEMD,882291,partial,0,0,cash_gap,negative_fcf; dilution; other_income,receivable
 AENT,1823584,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-12
 AEO,919012,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-04
 AEON,1837607,partial,0,0,cash_gap; other_income,negative_fcf; dilution,receivables; inventory,2026-09-30,2026-11-16
-AEP,4904,unavailable,0,0,,,,,
+AEP,4904,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-10-28
 AER,1378789,unavailable,0,0,,,,,
 AERO,,unavailable,0,0,,,,,
 AERT,1853044,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-12
@@ -485,7 +485,7 @@ AVY,8818,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,ot
 AVZO,,unavailable,0,0,,,,,
 AWI,7431,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-27
 AWK,1410636,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-10-28
-AWR,1056903,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-06-30,2026-08-05
+AWR,1056903,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-04
 AWRE,1015739,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-30
 AWX,1061069,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-06
 AX,1299709,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-29
@@ -726,7 +726,7 @@ BRAI,,unavailable,0,0,,,,,
 BRBI,,unavailable,0,0,,,,,
 BRBR,1772016,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-18
 BRBS,842717,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-05
-BRC,746598,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-07-31,2026-09-03
+BRC,746598,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-08
 BRCB,,unavailable,0,0,,,,,
 BRCC,1891101,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-02
 BRFH,1487197,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-16
@@ -803,7 +803,7 @@ BXBL,,unavailable,0,0,,,,,
 BXC,1301787,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-03,2026-11-03
 BXDC,,unavailable,0,0,,,,,
 BXMT,1061630,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-29
-BXP,1037540,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-06-30,2026-08-06
+BXP,1037540,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-06
 BY,1702750,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
 BYAH,,unavailable,0,0,,,,,
 BYD,906553,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-28
@@ -815,7 +815,7 @@ BZ,1842827,unavailable,0,0,,,,,
 BZAI,1871638,partial,1,0,cash_gap; negative_fcf; inventory; dilution; other_income,receivables,,2026-06-30,2026-08-13
 BZFD,1828972,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-09
 BZUN,1625414,unavailable,0,0,,,,,
-C,831001,unavailable,0,0,,,,,
+C,831001,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-05
 CAAP,1717393,unavailable,0,0,,,,,
 CAAS,,unavailable,0,0,,,,,
 CABA,1759138,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-05
@@ -917,7 +917,7 @@ CDW,1402057,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution
 CDXS,1200375,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-12
 CDZI,727273,partial,1,1,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-09-30,2026-11-16
 CE,1306830,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-03
-CEG,1868275,partial,2,0,cash_gap; receivables; dilution; other_income,inventory,negative_fcf,2026-06-30,2026-08-06
+CEG,1868275,partial,1,0,cash_gap; receivables; dilution; other_income,inventory,negative_fcf,2026-09-30,2026-11-09
 CELC,1603454,partial,1,1,cash_gap; dilution; other_income,negative_fcf; inventory,receivables,2026-09-30,2026-11-05
 CELH,1341766,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 CELU,1752828,partial,1,1,cash_gap; inventory; dilution; other_income,negative_fcf; receivables,,2026-09-30,2026-12-21
@@ -1030,7 +1030,7 @@ CLST,1849867,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventor
 CLVT,1764046,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-03
 CLW,1441236,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-10-26
 CLWT,1026662,unavailable,0,0,,,,,
-CLX,21076,partial,0,0,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,,2026-09-30,2026-11-02
+CLX,21076,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-02
 CLYD,,unavailable,0,0,,,,,
 CLYM,1768446,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-05
 CM,1045520,unavailable,0,0,,,,,
@@ -1053,7 +1053,7 @@ CMPS,1816590,partial,1,1,cash_gap; dilution; other_income,negative_fcf,receivabl
 CMPX,1738021,partial,1,1,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-09
 CMRC,,unavailable,0,0,,,,,
 CMRE,1503584,unavailable,0,0,,,,,
-CMS,811156,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-06-30,2026-07-28
+CMS,811156,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-10-27
 CMT,1026655,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-04
 CMTG,1666291,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-03
 CMTL,23197,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-10
@@ -1067,14 +1067,14 @@ CNEY,1780785,unavailable,0,0,,,,,
 CNF,1733868,unavailable,0,0,,,,,
 CNH,1567094,partial,0,0,cash_gap; inventory; dilution,negative_fcf; other_income,receivables,2026-09-30,2026-11-09
 CNI,16868,unavailable,0,0,,,,,
-CNK,1385280,unavailable,0,0,,,,,
+CNK,1385280,partial,0,0,dilution,cash_gap; negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-03
 CNL,1953575,unavailable,0,0,,,,,
-CNM,1856525,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-08-02,2026-09-09
+CNM,1856525,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-11-01,2026-12-08
 CNMD,816956,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-28
 CNNE,1704720,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-09
 CNO,1224608,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-05
 CNOB,712771,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-30
-CNP,1130310,unavailable,0,0,,,,,
+CNP,1130310,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-10-27
 CNQ,1017413,unavailable,0,0,,,,,
 CNR,1710366,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 CNS,1284812,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-30
@@ -1094,7 +1094,7 @@ COCH,1840877,partial,0,0,cash_gap; negative_fcf; receivables; inventory,dilution
 COCO,1482981,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-22
 COCP,1412486,partial,1,1,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-16
 CODA,1334325,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-07-31,2026-09-14
-CODI,1345126,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-06-30,2026-08-10
+CODI,1345126,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-09-30,2026-11-04
 CODX,1692415,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-09-30,2026-11-10
 COE,1659494,unavailable,0,0,,,,,
 COF,927628,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-03
@@ -1227,7 +1227,7 @@ CTVA,1755672,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilutio
 CTW,,unavailable,0,0,,,,,
 CTXR,1506251,partial,1,1,cash_gap; dilution; other_income,negative_fcf; receivables; inventory,,2026-09-30,2026-12-23
 CTY,,unavailable,0,0,,,,,
-CUBE,1298675,unavailable,0,0,,,,,
+CUBE,1298675,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-30
 CUBI,1488813,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
 CUE,1645460,partial,1,1,cash_gap; negative_fcf; receivables,dilution; other_income,inventory,2026-09-30,2026-11-16
 CULP,723603,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-11-01,2026-12-11
@@ -1285,7 +1285,7 @@ CZNC,810958,checked,1,0,dilution,,cash_gap; negative_fcf; receivables; inventory
 CZR,1590895,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-10-27
 CZWI,1367859,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
 CZZL,,unavailable,0,0,,,,,
-D,715957,unavailable,0,0,,,,,
+D,715957,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-10-30
 DAC,1369241,unavailable,0,0,,,,,
 DAIC,2033770,partial,1,1,cash_gap; receivables; inventory; other_income,negative_fcf; dilution,,2026-09-30,2026-11-23
 DAIO,351998,partial,1,0,cash_gap; dilution; other_income,negative_fcf; receivables; inventory,,2026-09-30,2026-11-13
@@ -1369,7 +1369,7 @@ DLHC,785557,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_inc
 DLNG,1578453,unavailable,0,0,,,,,
 DLO,1846832,unavailable,0,0,,,,,
 DLPN,1282224,checked,1,1,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-10
-DLR,1297996,unavailable,0,0,,,,,
+DLR,1297996,partial,1,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-30
 DLTH,1649744,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-11-01,2026-12-11
 DLTR,935703,checked,0,0,cash_gap; negative_fcf; inventory; dilution; other_income,,receivables,2026-10-31,2026-11-24
 DLX,27996,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
@@ -1421,13 +1421,13 @@ DSX,1318885,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution
 DSY,1999297,checked,1,1,cash_gap; negative_fcf; dilution; other_income,,receivables; inventory,2026-06-30,2026-10-26
 DT,1773383,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-03
 DTCX,,unavailable,0,0,,,,,
-DTE,936340,unavailable,0,0,,,,,
+DTE,936340,partial,0,0,cash_gap; dilution; other_income,receivables,negative_fcf; inventory,2026-09-30,2026-11-05
 DTI,1884516,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-06
 DTIL,1357874,partial,1,1,cash_gap; negative_fcf; receivables; dilution,other_income,inventory,2026-09-30,2026-11-03
 DTM,1842022,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-29
 DTSS,,unavailable,0,0,,,,,
 DTST,1419951,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-16
-DUK,1326160,unavailable,0,0,,,,,
+DUK,1326160,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-05
 DUKR,1638911,partial,1,0,cash_gap; negative_fcf; receivables; dilution,other_income,inventory,2026-09-30,2026-11-16
 DUO,1750593,unavailable,0,0,,,,,
 DUOL,1562088,partial,0,0,cash_gap; negative_fcf; receivables; other_income,dilution,inventory,2026-09-30,2026-11-04
@@ -1590,7 +1590,7 @@ ERNA,748592,partial,0,0,cash_gap; other_income,negative_fcf; dilution,receivable
 ERO,1853860,unavailable,0,0,,,,,
 EROC,,unavailable,0,0,,,,,
 EROK,,unavailable,0,0,,,,,
-ES,72741,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-06-30,2026-08-03
+ES,72741,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-06
 ESAB,1877322,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-02,2026-11-04
 ESCA,33488,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-29
 ESE,866706,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-30
@@ -1603,7 +1603,7 @@ ESOA,1357971,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_in
 ESP,33533,checked,3,2,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-13
 ESQ,1531031,checked,1,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
 ESRT,1541401,checked,1,1,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-11-09
-ESS,920522,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-06-30,2026-07-30
+ESS,920522,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-28
 ESTA,1688757,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-06
 ESTC,1707753,checked,1,1,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-10-31,2026-11-20
 ESYN,,unavailable,0,0,,,,,
@@ -1611,7 +1611,7 @@ ETD,896156,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution;
 ETN,1551182,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-03
 ETON,1710340,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 ETOR,,unavailable,0,0,,,,,
-ETR,65984,unavailable,0,0,,,,,
+ETR,65984,checked,1,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-02
 ETRA,,unavailable,0,0,,,,,
 ETS,,unavailable,0,0,,,,,
 ETSY,1370637,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-28
@@ -1630,14 +1630,14 @@ EVLV,1805385,partial,0,0,cash_gap; receivables; inventory; dilution; other_incom
 EVMN,,unavailable,0,0,,,,,
 EVO,1412558,unavailable,0,0,,,,,
 EVR,1360901,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-04
-EVRG,1711269,unavailable,0,0,,,,,
+EVRG,1711269,checked,1,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-05
 EVRL,,unavailable,0,0,,,,,
 EVTC,1559865,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-04
 EVTL,1867102,unavailable,0,0,,,,,
 EW,1099800,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-04
 EWBC,1069157,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
 EWTX,1710072,checked,2,2,cash_gap; negative_fcf; dilution; other_income,,receivables; inventory,2026-09-30,2026-11-04
-EXC,1109357,unavailable,0,0,,,,,
+EXC,1109357,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-10-30
 EXE,895126,partial,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,inventory,,2026-09-30,2026-10-27
 EXEL,939767,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-10-02,2026-10-29
 EXFY,1476840,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-05
@@ -1701,7 +1701,7 @@ FDUS,1513363,checked,1,1,dilution,,cash_gap; negative_fcf; receivables; inventor
 FDVS,,unavailable,0,0,,,,,
 FDX,1048911,partial,1,0,cash_gap; dilution; other_income,negative_fcf; receivables,inventory,2026-09-30,2026-10-28
 FDXF,2082247,partial,1,1,cash_gap; negative_fcf; other_income,receivables; dilution,inventory,2026-09-30,2026-10-29
-FE,1031296,unavailable,0,0,,,,,
+FE,1031296,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-10-28
 FEAM,1888654,partial,1,0,cash_gap; dilution; other_income,negative_fcf,receivables; inventory,2026-09-30,2026-11-16
 FEBO,1957001,unavailable,0,0,,,,,
 FEDU,1709819,unavailable,0,0,,,,,
@@ -1809,11 +1809,11 @@ FOXX,2013807,partial,0,0,cash_gap; receivables; inventory; dilution; other_incom
 FPH,1574197,partial,0,0,cash_gap,dilution; other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-23
 FPI,1591670,partial,1,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-29
 FPS,2080126,partial,0,0,cash_gap; other_income,negative_fcf; receivables; inventory; dilution,,2026-09-30,2026-11-12
-FR,921825,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-06-30,2026-07-23
+FR,921825,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-22
 FRAF,723646,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
 FRBA,,unavailable,0,0,,,,,
 FRBT,,unavailable,0,0,,,,,
-FRD,39092,partial,0,0,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,,2026-09-30,2026-11-05
+FRD,39092,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 FRGT,1687542,unavailable,0,0,,,,,
 FRHC,924805,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-16
 FRME,712534,checked,1,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-30
@@ -1827,7 +1827,7 @@ FRPT,1611647,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilutio
 FRSH,1544522,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-03
 FRST,1325670,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
 FRSX,1691221,unavailable,0,0,,,,,
-FRT,34903,unavailable,0,0,,,,,
+FRT,34903,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-30
 FRTT,,unavailable,0,0,,,,,
 FRVO,1853868,unavailable,0,0,,cash_gap; dilution; other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-10
 FSBC,1275168,checked,1,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-05
@@ -2146,7 +2146,7 @@ HIPO,1828105,checked,1,0,dilution,,cash_gap; negative_fcf; receivables; inventor
 HIT,2019505,partial,2,2,cash_gap; receivables; dilution,negative_fcf; other_income,inventory,2026-09-30,2026-11-13
 HITI,1847409,unavailable,0,0,,,,,
 HIVE,1720424,unavailable,0,0,,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
-HIW,921082,unavailable,0,0,,,,,
+HIW,921082,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-27
 HKD,1809691,unavailable,0,0,,,,,
 HKPD,2007702,unavailable,0,0,,,,,
 HL,719413,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-04
@@ -2189,7 +2189,7 @@ HP,46765,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; o
 HPAI,2001699,partial,0,0,cash_gap; receivables; dilution; other_income,negative_fcf,inventory,2026-06-30,2026-11-16
 HPE,1645590,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-14
 HPK,1792849,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-09
-HPP,1482512,unavailable,0,0,,,,,
+HPP,1482512,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-06
 HPQ,47217,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-04
 HQ,,unavailable,0,0,,,,,
 HQI,1140102,partial,0,0,cash_gap; receivables; dilution; other_income,negative_fcf,inventory,2026-09-30,2026-11-16
@@ -2236,7 +2236,7 @@ HUHU,1945415,unavailable,0,0,,,,,
 HUIZ,1778982,unavailable,0,0,,,,,
 HUM,49071,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-06
 HUMA,1818382,partial,1,1,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-10
-HUN,1307954,unavailable,0,0,,,,,
+HUN,1307954,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-03
 HURA,1498382,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-13
 HURC,315374,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-07-31,2026-09-04
 HURN,1289848,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-03
@@ -2550,7 +2550,7 @@ KGS,1767042,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution
 KHC,1637459,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-26,2026-11-04
 KIDS,1425450,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-28
 KIDZ,2022308,partial,0,0,cash_gap; negative_fcf; other_income,dilution,receivables; inventory,2026-09-30,2026-11-12
-KIM,879101,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-06-30,2026-08-04
+KIM,879101,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-10-29
 KINS,33992,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
 KITT,1849820,partial,1,0,cash_gap; negative_fcf; receivables,dilution; other_income,inventory,2026-09-30,2026-11-16
 KKR,1404912,unavailable,0,0,,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
@@ -2588,7 +2588,7 @@ KOSS,56701,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution;
 KPLT,1785424,partial,1,1,cash_gap; negative_fcf; dilution; other_income,receivables; inventory,,2026-09-30,2026-11-13
 KPRX,1372514,partial,1,0,cash_gap; negative_fcf; dilution; other_income,receivables,inventory,2026-09-30,2026-11-12
 KR,56873,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-11-07,2026-12-11
-KRC,1025996,unavailable,0,0,,,,,
+KRC,1025996,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-23
 KREF,1631596,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-28
 KRG,1286043,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-30
 KRKR,1779476,unavailable,0,0,,,,,
@@ -2632,7 +2632,7 @@ LAD,1023128,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution
 LADR,1577670,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-26
 LAES,1951222,unavailable,0,0,,,,,
 LAKE,798081,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-10
-LAMR,1090425,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-06-30,2026-08-06
+LAMR,1090425,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-05
 LAND,1495240,partial,1,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-10
 LANV,1922097,unavailable,0,0,,,,,
 LAR,1440972,unavailable,0,0,,,,,
@@ -2730,7 +2730,7 @@ LNG,3570,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; o
 LNKS,1972074,unavailable,0,0,,,,,
 LNN,836157,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-08-31,2026-10-22
 LNSR,1320350,partial,2,1,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-10
-LNT,352541,unavailable,0,0,,,,,
+LNT,352541,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-10-30
 LNTH,1521036,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 LNZA,1843724,partial,0,0,cash_gap; negative_fcf; receivables,dilution; other_income,inventory,2026-09-30,2026-11-16
 LOAN,1080340,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-10-21
@@ -2813,7 +2813,7 @@ LZM,1958217,unavailable,0,0,,,,,
 LZMH,1967397,unavailable,0,0,,,,,
 M,794367,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-02
 MA,1141391,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-29
-MAA,912595,unavailable,0,0,,,,,
+MAA,912595,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-29
 MAAS,,unavailable,0,0,,,,,
 MAC,912242,partial,1,1,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-05
 MAGN,41719,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-26,2026-11-25
@@ -2839,7 +2839,7 @@ MATV,1000623,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilutio
 MATW,63296,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-30
 MATX,3453,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-05
 MAX,1818383,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-28
-MAYS,54187,partial,0,0,dilution,cash_gap; receivables; other_income,negative_fcf; inventory,2026-10-31,2026-12-10
+MAYS,54187,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-10-31,2026-12-10
 MAZE,1842295,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-09
 MB,2027265,unavailable,0,0,,,,,
 MBAI,,unavailable,0,0,,,,,
@@ -2960,7 +2960,7 @@ MLSS,855683,checked,1,0,cash_gap; negative_fcf; inventory; dilution; other_incom
 MLTX,1821586,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-04
 MLYS,1933414,partial,1,1,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-04
 MMA,1981519,unavailable,0,0,,,,,
-MMED,2062583,partial,0,0,cash_gap; other_income,negative_fcf; receivables; inventory; dilution,,2026-07-31,2026-09-14
+MMED,2062583,partial,0,0,cash_gap; other_income,negative_fcf; receivables; inventory; dilution,,2026-10-30,2026-12-07
 MMI,1578732,checked,1,1,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-11-06
 MMLP,1176334,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-09-30,2026-10-26
 MMM,66740,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-20
@@ -3142,7 +3142,7 @@ NDRA,1681682,partial,1,0,cash_gap; dilution; other_income,negative_fcf,receivabl
 NDSN,72331,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-16
 NE,1895262,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-27
 NECB,1847398,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
-NEE,753308,unavailable,0,0,,,,,
+NEE,753308,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-10-21
 NEGG,1474627,unavailable,0,0,,,,,
 NEM,1164727,partial,0,0,cash_gap; negative_fcf; receivables; dilution,other_income,inventory,2026-09-30,2026-10-22
 NEN,746514,partial,0,0,cash_gap; receivables,dilution; other_income,negative_fcf; inventory,2026-09-30,2026-11-06
@@ -3311,7 +3311,7 @@ NWFL,1013272,checked,1,1,dilution,,cash_gap; negative_fcf; receivables; inventor
 NWG,844150,unavailable,0,0,,,,,
 NWGL,1948294,unavailable,0,0,,,,,
 NWL,814453,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-30
-NWN,1733998,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-06-30,2026-08-05
+NWN,1733998,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-05
 NWPX,1001385,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-29
 NWSA,1564708,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-05
 NWTG,,unavailable,0,0,,,,,
@@ -3344,7 +3344,7 @@ OBMT,,unavailable,0,0,,,,,
 OBT,1754226,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-09
 OBX,,unavailable,0,0,,,,,
 OC,1370946,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-04
-OCC,1000230,checked,2,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-07-31,2026-09-09
+OCC,1000230,checked,2,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-17
 OCFC,1004702,checked,1,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
 OCG,1776067,unavailable,0,0,,,,,
 OCGN,1372299,partial,1,0,cash_gap; negative_fcf; dilution,other_income,receivables; inventory,2026-09-30,2026-11-04
@@ -3352,7 +3352,7 @@ OCS,1953530,unavailable,0,0,,,,,
 OCSL,1414932,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-17
 OCTV,,unavailable,0,0,,,,,
 OCUL,1393434,partial,2,1,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-09
-ODC,74046,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-07-31,2026-10-08
+ODC,74046,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-10-31,2026-12-07
 ODD,1907085,unavailable,0,0,,,,,
 ODFL,878927,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-04
 ODTX,1882782,unavailable,0,0,,cash_gap; negative_fcf; receivables; dilution; other_income,inventory,2026-09-30,2026-11-04
@@ -3366,7 +3366,7 @@ OFLX,1317945,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilutio
 OFRM,,unavailable,0,0,,,,,
 OFS,1487918,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-30
 OGC,,unavailable,0,0,,,,,
-OGE,1021635,unavailable,0,0,,,,,
+OGE,1021635,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-10-28
 OGEN,1174940,partial,1,0,cash_gap; dilution; other_income,negative_fcf,receivables; inventory,2026-09-30,2026-11-12
 OGG,,unavailable,0,0,,,,,
 OGI,1620737,unavailable,0,0,,,,,
@@ -3395,7 +3395,7 @@ OMC,29989,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_incom
 OMCL,926326,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-04
 OMDA,,unavailable,0,0,,,,,
 OMER,1285819,partial,3,3,cash_gap; negative_fcf; dilution; other_income,receivables; inventory,,2026-09-30,2026-11-16
-OMF,1584207,unavailable,0,0,,,,,
+OMF,1584207,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-30
 OMSE,2012219,unavailable,0,0,,,,,
 OMSW,,unavailable,0,0,,,,,
 ON,1097864,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-10-02,2026-11-02
@@ -3529,7 +3529,7 @@ PBT,,unavailable,0,0,,,,,
 PBYI,1401667,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-09
 PCAR,75362,partial,0,0,cash_gap; negative_fcf; dilution,other_income,receivables; inventory,2026-09-30,2026-10-28
 PCB,1423869,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-05
-PCG,1004980,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-06-30,2026-07-23
+PCG,1004980,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-10-22
 PCLA,2018462,unavailable,0,0,,,,,
 PCOR,1611052,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-05
 PCSA,1533743,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivables; inventory,2026-09-30,2026-11-13
@@ -3552,7 +3552,7 @@ PEBK,1093672,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventor
 PEBO,318300,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-29
 PECO,1476204,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-10-27
 PED,1141197,partial,1,0,cash_gap; dilution; other_income,negative_fcf; receivables; inventory,,2026-09-30,2026-11-12
-PEG,788784,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-06-30,2026-08-04
+PEG,788784,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-02
 PEGA,1013857,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-20
 PEN,1321732,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-29
 PENG,1616533,checked,4,3,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-08-28,2026-10-20
@@ -3615,7 +3615,7 @@ PLAY,1525769,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilutio
 PLBC,1168455,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-04
 PLBL,,unavailable,0,0,,,,,
 PLBY,1803914,checked,3,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
-PLD,1045609,unavailable,0,0,,,,,
+PLD,1045609,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-10-28
 PLG,1095052,unavailable,0,0,,,,,
 PLGO,,unavailable,0,0,,,,,
 PLMR,1761312,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
@@ -3674,7 +3674,7 @@ PPCB,1517681,partial,0,0,cash_gap; other_income,negative_fcf; dilution,receivabl
 PPG,79879,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-10-28
 PPHC,,unavailable,0,0,,,,,
 PPIH,914122,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-09
-PPL,922224,unavailable,0,0,,,,,
+PPL,922224,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-11-06
 PPLI,,unavailable,0,0,,,,,
 PPSI,1449792,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-16
 PPTA,1526243,partial,1,1,cash_gap; dilution,negative_fcf; receivables; other_income,inventory,2026-09-30,2026-11-13
@@ -3852,7 +3852,7 @@ RECT,1995116,unavailable,0,0,,,,,
 REED,1140215,partial,1,0,cash_gap; receivables; inventory; dilution,negative_fcf; other_income,,2026-09-30,2026-11-12
 REF,,unavailable,0,0,,,,,
 REFI,1867949,partial,1,1,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-10
-REG,910606,unavailable,0,0,,,,,
+REG,910606,partial,0,0,cash_gap; receivables; other_income,dilution,negative_fcf; inventory,2026-09-30,2026-11-06
 REGN,872589,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-30
 REI,1384195,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 REKR,1697851,partial,1,1,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-12
@@ -3947,7 +3947,7 @@ ROLR,1947210,checked,1,1,cash_gap; negative_fcf; dilution; other_income,,receiva
 ROMA,1945240,partial,1,0,cash_gap; receivables; dilution; other_income,negative_fcf,inventory,2026-09-30,2026-12-22
 ROOT,1788882,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-04
 ROP,882835,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-02
-ROST,745732,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-08-01,2026-09-01
+ROST,745732,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-07
 RPAY,1720592,partial,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,inventory,,2026-09-30,2026-11-09
 RPC,,unavailable,0,0,,,,,
 RPD,1560327,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-04
@@ -3993,7 +3993,7 @@ RYAM,1597672,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilutio
 RYAN,1849253,unavailable,0,0,,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-30
 RYDE,1971115,unavailable,0,0,,,,,
 RYM,,unavailable,0,0,,,,,
-RYN,52827,unavailable,0,0,,,,,
+RYN,52827,checked,2,1,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-11-06
 RYOJ,2012600,unavailable,0,0,,,,,
 RYTM,1649904,partial,0,0,cash_gap; receivables; inventory; dilution; other_income,negative_fcf,,2026-09-30,2026-11-03
 RYZ,,unavailable,0,0,,,,,
@@ -4077,7 +4077,7 @@ SEGG,,unavailable,0,0,,,,,
 SEI,1697500,partial,2,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-09-30,2026-11-06
 SEIC,350894,unavailable,0,0,,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-26
 SELF,1031235,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-06
-SENEA,88948,partial,0,0,dilution,cash_gap; negative_fcf; receivables; inventory; other_income,,2026-09-26,2026-11-04
+SENEA,88948,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-26,2026-11-04
 SENS,1616543,partial,1,1,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-09
 SEPN,1984086,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-09
 SER,1708599,partial,1,1,cash_gap; negative_fcf; dilution,other_income,receivables; inventory,2026-09-30,2026-11-12
@@ -4111,7 +4111,7 @@ SGMT,1400118,partial,1,0,cash_gap; dilution,negative_fcf; other_income,receivabl
 SGP,,unavailable,0,0,,,,,
 SGRX,,unavailable,0,0,,,,,
 SGRY,1638833,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-09
-SGU,1002590,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-06-30,2026-08-05
+SGU,1002590,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-12-07
 SHAK,1620533,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 SHAZ,2068385,partial,0,0,cash_gap; other_income,negative_fcf; receivables; dilution,inventory,2026-09-30,2026-11-16
 SHBI,1035092,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-02
@@ -4174,7 +4174,7 @@ SLDB,1707502,partial,1,1,cash_gap; dilution,negative_fcf; other_income,receivabl
 SLDE,,unavailable,0,0,,,,,
 SLDP,1844862,partial,1,0,cash_gap; negative_fcf; dilution; other_income,receivables,inventory,2026-09-30,2026-11-04
 SLF,1097362,unavailable,0,0,,,,,
-SLG,1040971,unavailable,0,0,,,,,
+SLG,1040971,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-05
 SLGB,1987189,unavailable,0,0,,,,,
 SLGL,1684693,unavailable,0,0,,,,,
 SLGN,849869,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-05
@@ -4242,7 +4242,7 @@ SNTI,1854270,partial,1,0,cash_gap; negative_fcf; dilution,other_income,receivabl
 SNWV,1417663,partial,0,0,cash_gap; negative_fcf; receivables; inventory; dilution,other_income,,2026-09-30,2026-11-10
 SNX,1177394,checked,2,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-08-31,2026-10-01
 SNY,1121404,unavailable,0,0,,,,,
-SO,92122,unavailable,0,0,,,,,
+SO,92122,checked,0,0,cash_gap; receivables; dilution; other_income,,negative_fcf; inventory,2026-09-30,2026-11-05
 SOAR,1853070,partial,0,0,cash_gap; negative_fcf; receivables; other_income,inventory; dilution,,2026-09-30,2026-11-23
 SOBO,2019061,unavailable,0,0,,,,,
 SOC,1831481,partial,1,1,cash_gap; dilution; other_income,negative_fcf; receivables; inventory,,2026-09-30,2026-11-09
@@ -4292,11 +4292,11 @@ SPXC,88205,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution;
 SQFT,1080657,partial,1,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-13
 SQM,909037,unavailable,0,0,,,,,
 SQNS,1383395,unavailable,0,0,,,,,
-SR,1126956,unavailable,0,0,,,,,
+SR,1126956,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-11-17
 SRAD,1836470,unavailable,0,0,,,,,
 SRBK,1951276,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-12
 SRCE,34782,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-10-22
-SRE,1032208,unavailable,0,0,,,,,
+SRE,1032208,partial,0,0,cash_gap; receivables; inventory; dilution,other_income,negative_fcf,2026-09-30,2026-11-05
 SRFM,1936224,checked,1,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-05
 SRG,1628063,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-13
 SRI,1043337,partial,0,0,receivables; inventory; dilution; other_income,cash_gap; negative_fcf,,2026-09-30,2026-11-04
@@ -4393,7 +4393,7 @@ SWKS,4127,checked,1,1,cash_gap; negative_fcf; receivables; inventory; dilution; 
 SWMR,,unavailable,0,0,,,,,
 SWRD,,unavailable,0,0,,,,,
 SWVL,1875609,unavailable,0,0,,,,,
-SWX,1692115,partial,0,0,cash_gap; dilution; other_income,receivables,negative_fcf; inventory,2026-06-30,2026-08-05
+SWX,1692115,partial,0,0,cash_gap; dilution; other_income,receivables,negative_fcf; inventory,2026-09-30,2026-11-04
 SXC,1514705,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-27
 SXI,310354,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-30
 SXT,310142,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-30
@@ -4488,7 +4488,7 @@ THFF,714562,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory
 THG,944695,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-05
 THH,,unavailable,0,0,,,,,
 THM,1134115,partial,1,0,cash_gap; dilution,negative_fcf; receivables; other_income,inventory,2026-09-30,2026-11-10
-THO,730263,partial,0,0,cash_gap; receivables; inventory; dilution,negative_fcf; other_income,,2026-07-31,2026-09-22
+THO,730263,partial,0,0,cash_gap; receivables; inventory; dilution,negative_fcf; other_income,,2026-10-31,2026-12-08
 THRM,903129,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-22
 THRY,1556739,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-09
 TIC,2032966,partial,0,0,cash_gap; receivables; other_income,negative_fcf; dilution,inventory,2026-09-30,2026-11-05
@@ -4653,7 +4653,7 @@ TXCP,1077428,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventor
 TXG,1770787,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-06
 TXMD,25743,partial,1,1,cash_gap; dilution; other_income,negative_fcf,receivables; inventory,2026-09-30,2026-11-13
 TXN,97476,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-23
-TXNM,1108426,unavailable,0,0,,,,,
+TXNM,1108426,checked,0,0,cash_gap; receivables; inventory; dilution; other_income,,negative_fcf,2026-09-30,2026-10-30
 TXO,1559432,partial,0,0,cash_gap; negative_fcf; receivables; dilution,other_income,inventory,2026-09-30,2026-11-03
 TXR,,unavailable,0,0,,,,,
 TXRH,1289460,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-29,2026-11-06
@@ -4677,7 +4677,7 @@ UCB,857855,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory;
 UCL,1775898,unavailable,0,0,,,,,
 UCTT,1275014,checked,2,1,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-25,2026-10-28
 UDR,74208,checked,0,0,cash_gap; dilution; other_income,,negative_fcf; receivables; inventory,2026-09-30,2026-11-03
-UE,1611547,unavailable,0,0,,,,,
+UE,1611547,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-10-28
 UEC,1334933,checked,2,2,cash_gap; negative_fcf; inventory; dilution; other_income,,receivables,2026-10-31,2026-12-10
 UEIC,101984,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 UFCS,101199,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-04
@@ -4804,7 +4804,7 @@ VIOT,1742770,unavailable,0,0,,,,,
 VIP,,unavailable,0,0,,,,,
 VIPS,1529192,unavailable,0,0,,,,,
 VIR,1706431,checked,1,0,cash_gap; negative_fcf; dilution; other_income,,receivables; inventory,2026-09-30,2026-11-04
-VIRC,751365,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-07-31,2026-09-04
+VIRC,751365,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-07
 VIRT,1592386,checked,0,0,dilution,,cash_gap; negative_fcf; receivables; inventory; other_income,2026-09-30,2026-11-06
 VISN,,unavailable,0,0,,,,,
 VIST,1762506,unavailable,0,0,,,,,
@@ -4826,11 +4826,11 @@ VMC,1396009,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution
 VMD,1729149,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-04
 VMET,,unavailable,0,0,,,,,
 VMI,102729,partial,0,0,cash_gap; negative_fcf; inventory; dilution; other_income,receivables,,2026-09-26,2026-10-27
-VMRK,906107,partial,0,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-06-30,2026-07-30
+VMRK,906107,partial,1,0,cash_gap; dilution,other_income,negative_fcf; receivables; inventory,2026-09-30,2026-11-09
 VNCE,1579157,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-15
 VNDA,1347178,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-10-29
 VNET,1508475,unavailable,0,0,,,,,
-VNO,899689,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-06-30,2026-08-03
+VNO,899689,partial,0,0,cash_gap; receivables; dilution,other_income,negative_fcf; inventory,2026-09-30,2026-11-02
 VNOM,2074176,partial,1,1,cash_gap; dilution; other_income,negative_fcf,receivables; inventory,2026-09-30,2026-11-04
 VNRX,93314,partial,0,0,cash_gap; negative_fcf; receivables,dilution; other_income,inventory,2026-09-30,2026-11-12
 VNT,1786842,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-02,2026-11-05
@@ -4956,7 +4956,7 @@ WLKP,1604665,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_i
 WLTH,,unavailable,0,0,,,,,
 WLY,107140,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-12-09
 WM,823768,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-10-28
-WMB,107263,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-06-30,2026-08-03
+WMB,107263,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-02
 WMG,1319161,partial,0,0,cash_gap; negative_fcf; receivables; inventory; other_income,dilution,,2026-09-30,2026-11-19
 WMS,1604028,checked,1,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-09-30,2026-11-05
 WMT,104169,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-31,2026-11-30
@@ -5076,7 +5076,7 @@ YDES,2011674,unavailable,0,0,,,,,
 YDKG,,unavailable,0,0,,,,,
 YELP,1345016,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-09-30,2026-11-06
 YETI,1670592,checked,0,0,cash_gap; negative_fcf; receivables; inventory; dilution; other_income,,,2026-10-03,2026-11-12
-YEXT,1614178,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-07-31,2026-09-01
+YEXT,1614178,checked,0,0,cash_gap; negative_fcf; receivables; dilution; other_income,,inventory,2026-10-31,2026-12-08
 YFOR,,unavailable,0,0,,,,,
 YHC,1843165,partial,0,0,cash_gap; receivables,negative_fcf; dilution; other_income,inventory,2026-09-30,2026-11-16
 YHGJ,1042187,partial,0,0,cash_gap; receivables; inventory; dilution,negative_fcf; other_income,,2026-09-30,2026-11-13

@@ -225,6 +225,7 @@ BODI,inventory,watch,Unsold stock is growing faster than sales,"Inventory grew 2
 BOF,inventory,high,Unsold stock is growing faster than sales,"Inventory grew 205% in a year to $6.3M, while sales grew 13%.",1.6968,2026-05-14,2026-09-30,2026-11-16
 BOF,dilution,high,Existing owners are being diluted,"The average share count grew 41% in a year, after 73% the year before.",0.4052,2025-04-15,2026-09-30,2026-11-16
 BORR,dilution,watch,Existing owners are being diluted,The average share count grew 29% in a year.,0.2867,2026-08-12,2026-06-30,2026-08-12
+BRC,inventory,watch,Unsold stock is growing faster than sales,"Inventory grew 139% in a year to $515M, while sales grew 79%.",0.3326,2026-12-08,2026-10-31,2026-12-08
 BRCC,dilution,high,Existing owners are being diluted,"The average share count grew 11% in a year, after 50% the year before.",0.1099,2025-03-03,2026-09-30,2026-11-02
 BRLT,dilution,high,Existing owners are being diluted,"The average share count grew 14% in a year, after 11% the year before.",0.1393,2025-03-13,2026-09-30,2026-11-05
 BRLT,other_income,high,Much of the profit came from outside the business,"It reported $3.0M of pretax profit over twelve months, but the business itself lost $6.5M.",3.1579,2026-11-05,2026-09-30,2026-11-05
@@ -268,8 +269,7 @@ CDNS,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by
 CDRE,dilution,watch,Existing owners are being diluted,The average share count grew 5% in a year.,0.0541,2026-08-05,2026-09-30,2026-11-04
 CDXS,dilution,high,Existing owners are being diluted,"The average share count grew 19% in a year, after 25% the year before.",0.1885,2025-02-27,2026-09-30,2026-11-12
 CDZI,inventory,high,Unsold stock is growing faster than sales,"Inventory grew -17% in a year to $2.3M, while sales fell 42%.",0.4374,2026-11-16,2026-09-30,2026-11-16
-CEG,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 58% in a year to $4.7B, while sales grew 26%.",0.2554,2026-08-06,2026-06-30,2026-08-06
-CEG,dilution,watch,Existing owners are being diluted,The average share count grew 15% in a year.,0.1465,2026-05-11,2026-06-30,2026-08-06
+CEG,dilution,watch,Existing owners are being diluted,The average share count grew 13% in a year.,0.131,2026-05-11,2026-09-30,2026-11-09
 CELC,dilution,high,Existing owners are being diluted,"The average share count grew 16% in a year, after 11% the year before.",0.1587,2025-03-31,2026-09-30,2026-11-05
 CELU,dilution,high,Existing owners are being diluted,"The average share count grew 12% in a year, after 20% the year before.",0.1239,2025-05-08,2026-09-30,2026-12-21
 CELZ,inventory,high,Unsold stock is growing faster than sales,"Inventory grew 12475% in a year to $0.1M, while sales fell 50%.",250.5091,2026-05-08,2026-09-30,2026-11-06
@@ -411,6 +411,7 @@ DFH,cash_gap,high,Profit isn't turning into cash,"It reported $106M of profit ov
 DFLI,dilution,watch,Existing owners are being diluted,The average share count grew 169% in a year.,1.6854,2025-03-31,2026-09-30,2026-11-13
 DFTX,dilution,high,Existing owners are being diluted,"The average share count grew 58% in a year, after 10% the year before.",0.5828,2025-03-06,2026-09-30,2026-11-09
 DLPN,dilution,high,Existing owners are being diluted,"The average share count grew 11% in a year, after 8% the year before.",0.107,2025-03-27,2026-09-30,2026-11-10
+DLR,dilution,watch,Existing owners are being diluted,The average share count grew 9% in a year.,0.0903,2026-10-30,2026-09-30,2026-10-30
 DMAC,dilution,high,Existing owners are being diluted,"The average share count grew 9% in a year, after 16% the year before.",0.0869,2025-03-17,2026-09-30,2026-11-12
 DNA,dilution,high,Existing owners are being diluted,"The average share count grew 15% in a year, after 6% the year before.",0.1498,2025-02-25,2026-09-30,2026-11-09
 DNLI,dilution,watch,Existing owners are being diluted,The average share count grew 9% in a year.,0.0926,2026-05-07,2026-09-30,2026-11-03
@@ -487,7 +488,9 @@ ESQ,dilution,watch,Existing owners are being diluted,The average share count gre
 ESRT,other_income,high,Much of the profit came from outside the business,"It reported $2.6M of pretax profit over twelve months, but the business itself lost $38M.",15.5855,2026-08-06,2026-09-30,2026-11-09
 ESTC,other_income,high,Much of the profit came from outside the business,"It reported $7.3M of pretax profit over twelve months, but the business itself lost $17M.",3.3578,2026-11-20,2026-10-31,2026-11-20
 ETON,dilution,watch,Existing owners are being diluted,The average share count grew 7% in a year.,0.0657,2026-11-05,2026-09-30,2026-11-05
+ETR,dilution,watch,Existing owners are being diluted,The average share count grew 5% in a year.,0.0529,2026-11-02,2026-09-30,2026-11-02
 EVEX,dilution,high,Existing owners are being diluted,"The average share count grew 8% in a year, after 10% the year before.",0.079,2025-05-12,2026-09-30,2026-11-05
+EVRG,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 63% in a year to $550M, while sales grew 16%.",0.4032,2026-11-05,2026-09-30,2026-11-05
 EWTX,cash_gap,high,Profit isn't turning into cash,"It reported $1.0B of profit over twelve months, while its operations used $202M of cash.",-0.2,2026-11-04,2026-09-30,2026-11-04
 EWTX,other_income,high,Much of the profit came from outside the business,"It reported $1.2B of pretax profit over twelve months, but the business itself lost $218M.",1.1873,2026-11-04,2026-09-30,2026-11-04
 EXOD,receivables,high,Unpaid bills are growing faster than sales,"Money owed by customers grew 148% in a year to $15M, while sales grew 7%.",1.3108,2026-08-11,2026-09-30,2026-11-09
@@ -536,6 +539,7 @@ FMNB,dilution,watch,Existing owners are being diluted,The average share count gr
 FN,cash_gap,watch,Profit isn't turning into cash,"Of $481M in profit over twelve months, only $175M arrived as cash from operations (37%).",0.3651,2026-08-18,2026-09-25,2026-11-03
 FOSL,dilution,watch,Existing owners are being diluted,The average share count grew 13% in a year.,0.1296,2026-05-14,2026-10-03,2026-11-12
 FPI,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 32% in a year to $7.6M, while sales fell 6%.",0.3986,2026-07-30,2026-09-30,2026-10-29
+FRD,cash_gap,high,Profit isn't turning into cash,"Of $41M in profit over twelve months, only $6.1M arrived as cash from operations (15%). The year before was also below 60%.",0.149,2026-02-09,2026-09-30,2026-11-05
 FRME,dilution,watch,Existing owners are being diluted,The average share count grew 9% in a year.,0.087,2026-07-31,2026-09-30,2026-10-30
 FROG,dilution,high,Existing owners are being diluted,"The average share count grew 6% in a year, after 6% the year before.",0.0551,2025-02-14,2026-09-30,2026-11-06
 FRPT,other_income,watch,Much of the profit came from outside the business,$63M of its $169M pretax profit over twelve months (38%) came from outside its operations.,0.3751,2026-05-06,2026-09-30,2026-11-04
@@ -995,8 +999,8 @@ NXPL,receivables,high,Unpaid bills are growing faster than sales,"Money owed by 
 NYC,dilution,watch,Existing owners are being diluted,The average share count grew 23% in a year.,0.2282,2026-08-12,2026-09-30,2026-11-13
 OABI,dilution,high,Existing owners are being diluted,"The average share count grew 13% in a year, after 12% the year before.",0.127,2025-11-04,2026-09-30,2026-10-30
 OBIO,dilution,high,Existing owners are being diluted,"The average share count grew 24% in a year, after 39% the year before.",0.2383,2025-03-31,2026-09-30,2026-11-10
-OCC,cash_gap,watch,Profit isn't turning into cash,"Of $2.6M in profit over twelve months, only $0.9M arrived as cash from operations (37%).",0.3685,2026-06-08,2026-07-31,2026-09-09
-OCC,dilution,watch,Existing owners are being diluted,The average share count grew 5% in a year.,0.0524,2026-03-10,2026-07-31,2026-09-09
+OCC,cash_gap,watch,Profit isn't turning into cash,"Of $5.6M in profit over twelve months, only $2.6M arrived as cash from operations (47%).",0.4729,2026-06-08,2026-10-31,2026-12-17
+OCC,dilution,watch,Existing owners are being diluted,The average share count grew 10% in a year.,0.0992,2026-03-10,2026-10-31,2026-12-17
 OCFC,dilution,watch,Existing owners are being diluted,The average share count grew 72% in a year.,0.7193,2026-08-07,2026-09-30,2026-11-06
 OCGN,dilution,watch,Existing owners are being diluted,The average share count grew 12% in a year.,0.1158,2026-05-08,2026-09-30,2026-11-04
 OCUL,dilution,high,Existing owners are being diluted,"The average share count grew 23% in a year, after 10% the year before.",0.2262,2025-11-04,2026-09-30,2026-11-09
@@ -1210,6 +1214,8 @@ RWAY,dilution,watch,Existing owners are being diluted,The average share count gr
 RXRX,dilution,high,Existing owners are being diluted,"The average share count grew 21% in a year, after 58% the year before.",0.2148,2025-02-28,2026-09-30,2026-11-02
 RXST,inventory,high,Unsold stock is growing faster than sales,"Inventory grew 37% in a year to $40M, while sales fell 19%.",0.6855,2025-11-05,2026-09-30,2026-11-03
 RXT,dilution,high,Existing owners are being diluted,"The average share count grew 7% in a year, after 6% the year before.",0.0661,2025-05-12,2026-09-30,2026-11-09
+RYN,inventory,high,Unsold stock is growing faster than sales,"Inventory grew 755% in a year to $139M, while sales grew 219%.",1.6849,2026-11-06,2026-09-30,2026-11-06
+RYN,dilution,watch,Existing owners are being diluted,The average share count grew 93% in a year.,0.9293,2026-05-08,2026-09-30,2026-11-06
 SAH,cash_gap,watch,Profit isn't turning into cash,"Of $206M in profit over twelve months, only $52M arrived as cash from operations (25%).",0.254,2026-10-29,2026-09-30,2026-10-29
 SANA,dilution,high,Existing owners are being diluted,"The average share count grew 18% in a year, after 11% the year before.",0.1785,2025-11-06,2026-09-30,2026-11-05
 SATL,dilution,high,Existing owners are being diluted,"The average share count grew 46% in a year, after 16% the year before.",0.46,2025-05-13,2026-09-30,2026-11-10
@@ -1444,6 +1450,7 @@ VICR,cash_gap,watch,Profit isn't turning into cash,"Of $180M in profit over twel
 VICR,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 130% in a year to $122M, while sales grew 79%.",0.2885,2026-07-29,2026-09-30,2026-10-26
 VIR,dilution,watch,Existing owners are being diluted,The average share count grew 22% in a year.,0.2184,2026-05-07,2026-09-30,2026-11-04
 VKTX,dilution,watch,Existing owners are being diluted,The average share count grew 5% in a year.,0.051,2026-10-29,2026-09-30,2026-10-29
+VMRK,dilution,watch,Existing owners are being diluted,The average share count grew 46% in a year.,0.4649,2026-11-09,2026-09-30,2026-11-09
 VNOM,dilution,high,Existing owners are being diluted,"The average share count grew 30% in a year, after 59% the year before.",0.303,2025-02-26,2026-09-30,2026-11-04
 VOR,cash_gap,high,Profit isn't turning into cash,"It reported $1.4B of profit over twelve months, while its operations used $119M of cash.",-0.088,2026-08-11,2026-09-30,2026-10-30
 VRCA,receivables,high,Unpaid bills are growing faster than sales,"Money owed by customers grew 59% in a year to $11M, while sales fell 26%.",1.1477,2026-08-06,2026-09-30,2026-11-13
@@ -1469,7 +1476,7 @@ WDC,cash_gap,watch,Profit isn't turning into cash,"Of $10.0B in profit over twel
 WDC,dilution,watch,Existing owners are being diluted,The average share count grew 6% in a year.,0.0609,2026-10-23,2026-10-02,2026-10-23
 WDC,other_income,watch,Much of the profit came from outside the business,$4.9B of its $10.6B pretax profit over twelve months (46%) came from outside its operations.,0.4619,2026-05-01,2026-10-02,2026-10-23
 WELL,dilution,high,Existing owners are being diluted,"The average share count grew 8% in a year, after 10% the year before.",0.0772,2025-02-12,2026-09-30,2026-10-27
-WES,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 55% in a year to $1.1B, while sales grew 25%.",0.2395,2026-11-04,2026-09-30,2026-11-04
+WES,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 55% in a year to $1.1B, while sales grew 29%.",0.2026,2026-11-04,2026-09-30,2026-11-04
 WETH,dilution,watch,Existing owners are being diluted,The average share count grew 34% in a year.,0.3394,2026-11-16,2026-09-30,2026-11-16
 WEX,cash_gap,high,Profit isn't turning into cash,"It reported $405M of profit over twelve months, while its operations used $125M of cash.",-0.3087,2026-10-29,2026-09-30,2026-10-29
 WEX,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 40% in a year to $5.3B, while sales grew 13%.",0.2416,2026-10-29,2026-09-30,2026-10-29
@@ -1483,6 +1490,7 @@ WKHS,dilution,watch,Existing owners are being diluted,The average share count gr
 WKSP,dilution,high,Existing owners are being diluted,"The average share count grew 107% in a year, after 123% the year before.",1.073,2025-03-27,2026-09-30,2026-11-10
 WKSP,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 124% in a year to $1.2M, while sales grew 44%.",0.5527,2026-03-26,2026-09-30,2026-11-10
 WLDN,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 46% in a year to $98M, while sales grew 19%.",0.2305,2026-11-06,2026-10-02,2026-11-06
+WMB,receivables,watch,Unpaid bills are growing faster than sales,"Money owed by customers grew 42% in a year to $2.1B, while sales grew 15%.",0.2366,2026-11-02,2026-09-30,2026-11-02
 WMS,inventory,watch,Unsold stock is growing faster than sales,"Inventory grew 33% in a year to $564M, while sales grew 9%.",0.2185,2026-11-05,2026-09-30,2026-11-05
 WOR,other_income,high,Much of the profit came from outside the business,$131M of its $211M pretax profit over twelve months (62%) came from outside its operations.,0.6214,2025-01-10,2026-08-31,2026-10-09
 WRAP,receivables,high,Unpaid bills are growing faster than sales,"Money owed by customers grew 108% in a year to $3.8M, while sales grew 47%.",0.4152,2026-03-26,2026-09-30,2026-11-16
