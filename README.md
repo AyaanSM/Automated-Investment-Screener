@@ -235,9 +235,9 @@ Files
 - search_box.py and search_box/: the search in the top bar. It opens on what the visitor picked before, which is kept only in their own browser
 - chart_tool.py and chart_tool/: the chart itself, a Streamlit component. indicators.js holds the math, chart.js the toolbar and drawing, and klinecharts.min.js is KLineChart 10.1.1 (Apache License 2.0, see LICENSE-klinecharts)
 - chart_engine.py, listings_engine.py, funds_engine.py: the math behind them. price_bars.py reads and writes the bars
-- fast_site/: Home and the stock pages as finished files for any plain web host, a test of a site without Streamlit. build.py runs app.py with page_writer.py in place of Streamlit, so words and figures match. site.js and site.css are what the pages need in the browser. "Publish the fast pages" puts them on GitHub Pages. Run make_icons.py after using a new icon
+- fast_site/: the US pages as finished files for any plain web host, a test of a site without Streamlit. build.py runs app.py with page_writer.py in place of Streamlit, so words and figures match. pages.py finds every address and saves what each button, tab and list on it leads to (visits.py presses them), and page.js shows those. What a visitor makes up (own rules, holdings, a list of stocks) runs the same page files in their browser: browser_python.py gets Pyodide 0.27.8 (MPL 2.0) with pandas, engine.py packs the code and tables, and runner.js and runner.py run them. site.js and site.css serve all pages. The colors and addresses are in writing.py. "Publish the fast pages" puts it all on GitHub Pages. Run make_icons.py after using a new icon. After changing pandas or plotly in requirements.txt, change their versions in browser_python.py too
 - fetch_bars.py, fetch_listings.py: collect the price bars and the new listings
-- tests/test_fast_site.py: builds two companies and checks the finished pages (about 25 seconds)
+- tests/test_fast_site.py: builds two companies and four other pages, checks them and presses some buttons (about a minute). It needs Python 3.12 and downloads 400 MB the first time
 - tests/test_chart_tool.py: checks the indicators against pandas. It needs Node
 - tests/test_scans.py, tests/test_relative_returns.py, tests/test_volume_signals.py, tests/test_tools.py: run with pytest
 

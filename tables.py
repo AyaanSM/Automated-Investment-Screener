@@ -9,6 +9,8 @@ table is low enough that a finger can still scroll the page past it. Nothing is 
 
 import streamlit as st
 
+import blocks
+
 TITLES = {"Company": 112, "Name": 112, "Fund": 130, "Strategy": 140, "Metric": 140}  # and their widths in pixels
 LAST = ("Sector", "Industry", "Kind", "First day")
 MOST_HEIGHT = 420  # pixels
@@ -22,6 +24,16 @@ def on_phone():
 def folded(title, open=False):
     """A part that phones show closed under its title, so that the page stays short. Larger screens show it as usual."""
     return st.expander(title, expanded=open) if on_phone() else st.container()
+
+
+def folded_words(short, detail):
+    """HTML that phones show as one short line, with the rest a tap away. Larger screens show only the detail."""
+    return f'<p class="short">{short}</p><details class="words"><summary>All its numbers</summary>{detail}</details>' if on_phone() else detail
+
+
+def folded_block(key, title, name):
+    """A block with a title, for use in a with statement. On a phone, only name shows until a tap opens it."""
+    return st.expander(name) if on_phone() else blocks.block(key, title)
 
 
 def for_phone(columns, options, index=None):

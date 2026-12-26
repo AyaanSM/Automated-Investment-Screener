@@ -1,4 +1,4 @@
-"""Writes Home and the stock pages as finished files that any plain web host can serve. No server has to run for them.
+"""Writes every page as finished files that any plain web host can serve. No server has to run for them.
 
     python fast_site/build.py --out /tmp/site                             Home and every company with full price history
     python fast_site/build.py --out /tmp/site --stocks NKE,AAPL           a few, for a quick look
@@ -12,7 +12,6 @@ What a visitor gets: one HTML file with its styles inside, then site.js, then th
 
 import argparse
 import base64
-import hashlib
 import html
 import json
 import multiprocessing
@@ -22,7 +21,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -31,130 +30,39 @@ ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT)]
 
 import page_writer  # noqa: E402
+import writing  # noqa: E402  first, as it puts page_writer in place of Streamlit
 
-page_writer.install()
-
-import look  # noqa: E402
-
-RECENT_YEARS = 3
-LIVE = "https://automated-investment-screener-acksd3ewrcgscdudeffuy9.streamlit.app"
-LIGHT, DARK = dict(look.LIGHT), dict(look.DARK)
-_real_colors, _real_logo = look.colors, look.logo
-look.colors = lambda dark: page_writer.shades(_real_colors(False))
-look.logo = lambda c: _real_logo(LIGHT)
-
+import browser_python  # noqa: E402
 import chart_symbols  # noqa: E402
 import chart_tool  # noqa: E402
 import company_page  # noqa: E402
-import fresh_code  # noqa: E402
+import engine  # noqa: E402
 import fundamentals  # noqa: E402
 import landing_view  # noqa: E402
-import market_board  # noqa: E402
+import look  # noqa: E402
 import market_explorer  # noqa: E402
+import pages  # noqa: E402
 import price_bars  # noqa: E402
 import site_chart  # noqa: E402
-import tables  # noqa: E402
 import tool_data  # noqa: E402
-import warm_up  # noqa: E402
+import visits  # noqa: E402
+from writing import ASSETS, DARK, LIGHT, LIVE, PAIRS, Site, chart_part, file_name, named_by_content, save, save_part, with_addresses, with_pairs  # noqa: E402
 
-fresh_code.forget_changed_modules = lambda *_: False
-warm_up.start = lambda: None
-tables.folded = page_writer.folded
-
-APP = compile((ROOT / "app.py").read_text(encoding="utf-8"), str(ROOT / "app.py"), "exec")
-# Colors that the page files write out themselves, each with the one for dark screens
-PAIRS = {market_board.FALLING["light"]: market_board.FALLING["dark"], "#b3261e": "#f28b82", **dict(zip(chart_tool.MANY[False], chart_tool.MANY[True]))}
+RECENT_YEARS = 3
+pd.set_option("mode.string_storage", "python")  # the browser has no pyarrow, and it opens the same tables
 page_writer.BUTTONS = {
     "portfolio_open": "/portfolio", "strategies_open": "/strategies", "preset_open_": "/strategies", "flags_open": "/strategies?tab=Red flags", "backtest_open": "/backtest",
     "Back to": "/", "peer_": "", "watch_": "#watch",
 }
 
 
-# ---------------------------------------------------------------- where things go
-
-class Site:
-    out, base, stocks = Path("site"), "", frozenset()
-
-
-def save(name, content):
-    path = Site.out / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content if isinstance(content, bytes) else content.encode())
-
-
-def named_by_content(name, content):
-    """Saves a file under a name that changes with what is in it, so that browsers can keep it for good. Gives its address."""
-    data = content if isinstance(content, bytes) else content.encode()
-    stem, dot, ending = name.rpartition(".")
-    name = f"assets/{stem}.{hashlib.md5(data).hexdigest()[:8]}{dot}{ending}"
-    save(name, data)
-    return f"{Site.base}/{name}"
-
-
-def file_name(symbol):
-    """^GSPC as _GSPC. site.js does the same."""
-    return re.sub(r"[^A-Za-z0-9.-]", "_", symbol)
-
-
-def _download(name, content):
-    save(f"files/{name}", content)
-    return f"{Site.base}/files/{name}"
-
-
-page_writer.FILES = _download
-
-
-def address(link):
-    """Where a link in the page files leads on this site, or on the Streamlit site for a page that isn't built."""
-    link = html.unescape(link)
-    if link.startswith(("#", "http", "data:", "mailto:", f"{Site.base}/files/")):
-        return link
-    parts = urlsplit(link)
-    path, stock = parts.path.strip("/"), parse_qs(parts.query).get("stock", [""])[0]
-    if stock and path in ("", "stock") and stock in Site.stocks:
-        return f"{Site.base}/stock/{stock}{'#' + parts.fragment if parts.fragment else ''}"
-    if not path and not parts.query:
-        return f"{Site.base}/"
-    return f"{LIVE}/{'stock' if stock and not path else path}{'?' + parts.query.replace(' ', '%20') if parts.query else ''}"
-
-
-def with_addresses(text):
-    return re.sub(r'(<a\b[^>]*?\bhref=)"([^"]*)"', lambda found: f'{found[1]}"{html.escape(address(found[2]), quote=True)}"', text)
-
-
-# ---------------------------------------------------------------- parts with code
-
-_quotes = {}
-
-
-def chart_part(data):
-    """What the browser needs to put a chart together: which prices, and how to show them."""
-    return {"symbol": data["symbol"], "compare": list(data["compare"]), "options": data["options"]}
-
-
-def save_part(name, key, data):
-    """What stands in the page for a component. None for one that only a server needs."""
-    if name == "offherd_search":
-        parts = page_writer.COMPONENTS[name]
-        inside = parts["html"].replace('<input type="text"', f'<input type="text" placeholder="{html.escape(data["hint"])}" aria-label="{html.escape(data["hint"])}"')
-        return [f'<template shadowrootmode="open"><style>{parts["css"]}</style>{inside}</template>']
-    if name == "offherd_market_rows":
-        return [f'<div class="mb-box" data-chart="{html.escape(data["chart"], quote=True)}">{data["html"]}</div>']
-    if name == "offherd_chart":
-        return [f'<script type="application/json">{page_writer.as_json(chart_part(data)).replace("</", "<\\/")}</script>']
-    if name == "offherd_quote":
-        _quotes[data["symbol"]] = data
-    return None
-
-
-page_writer.PART = save_part
-
-
 def drawn_apart(draw):
     """What draw() writes, without putting it on the page."""
-    place = page_writer.Element("div")
+    place, page = page_writer.Element("div"), page_writer.PAGE
+    controls, page.controls = page.controls, {}  # the same ones can be on the page already
     with place:
         draw()
+    page.controls = controls
     return place
 
 
@@ -210,7 +118,7 @@ def _variables(colors, dark):
 
 
 def _logo_address(colors):
-    return "data:image/svg+xml;base64," + base64.b64encode(_real_logo(colors).encode()).decode()
+    return "data:image/svg+xml;base64," + base64.b64encode(writing.real_logo(colors).encode()).decode()
 
 
 def smaller(css):
@@ -218,42 +126,54 @@ def smaller(css):
     return re.sub(r"\s*([{};])\s*", r"\1", re.sub(r"\s+", " ", css)).strip()
 
 
-def with_pairs(text):
-    for light in PAIRS:
-        text = re.sub(rf"{light}(?![0-9a-fA-F])", f"var(--p-{light[1:]})", text)
-    return text
-
-
-def styles_of(page):
+def styles_of(styles):
     """Everything the page's styles say, once."""
-    light, dark = ({**_real_colors(is_dark), "hover": hover} for is_dark, hover in ((False, "#f4f7f5"), (True, "#212427")))  # hover is secondaryBackgroundColor in config.toml
+    light, dark = ({**writing.real_colors(is_dark), "hover": hover} for is_dark, hover in ((False, "#f4f7f5"), (True, "#212427")))  # hover is secondaryBackgroundColor in config.toml
     start = f":root {{color-scheme: light dark; {_variables(light, False)}}} @media (prefers-color-scheme: dark) {{:root {{{_variables(dark, True)}}} .st-key-logo a::before {{background-image: url('{_logo_address(DARK)}') !important;}}}}"
-    return smaller("\n".join([start, FONTS.format(**ASSETS["fonts"]), (HERE / "site.css").read_text(), *map(with_pairs, dict.fromkeys(page.styles))]))
+    return smaller("\n".join([start, FONTS.format(**ASSETS["fonts"]), (HERE / "site.css").read_text(), *map(with_pairs, dict.fromkeys(styles))]))
 
 
-ASSETS = {}
-
-
-def whole(page, title, about, script=""):
-    body = with_addresses(with_pairs(page.html()))
-    script = f'<script src="{script}" defer></script>' if script else ""
+def framed(body, styles, title, about, scripts=""):
+    """A whole file around what stands on the screen."""
     settings = page_writer.as_json({"base": Site.base, "live": LIVE, **ASSETS["parts"]})
     return f"""<!doctype html>
 <html lang="en" data-testid="stMain">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(about, quote=True)}"><meta name="robots" content="noindex">
 <link rel="icon" href="{ASSETS["icon"]}"><link rel="preload" href="{ASSETS["fonts"]["inter"]}" as="font" type="font/woff2" crossorigin>
-<style>{styles_of(page)}</style>
-<script>window.offherdSite = {settings}</script><script src="{ASSETS["site"]}" type="module"></script>{script}
+<style>{styles_of(styles)}</style>
+<script>window.offherdSite = {settings}</script>{scripts}<script src="{ASSETS["site"]}" type="module"></script>
 <script type="speculationrules">{{"prefetch": [{{"where": {{"href_matches": "{Site.base}/*"}}, "eagerness": "moderate"}}]}}</script></head>
 <body class="stApp"><main class="block-container" data-testid="stMainBlockContainer">{body}</main></body></html>"""
+
+
+def whole(page, title, about, script=""):
+    return framed(with_addresses(with_pairs(page.html())), page.styles, title, about, f'<script src="{script}" defer></script>' if script else "")
+
+
+def changing(shown, styles, start):
+    """A page whose lower part changes with every press. start is what page.js has to know of it."""
+    words = lambda name, usual: html.unescape(re.sub(r"<[^>]+>", "", found[1])).strip() if (found := re.search(rf'class="{name}"[^>]*>(.*?)</', shown.html, re.S)) else usual
+    title = words("page-title", shown.title)
+    data = page_writer.as_json(start).replace("</", "<\\/")
+    path = start["address"].strip("/")
+    others = page_writer.as_json([place.removeprefix(f"{path}/") for place in writing.PLACES.values() if place.startswith(f"{path}/")])
+    # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
+    hidden = f"""<script>if (location.search) {{
+document.documentElement.toggleAttribute("data-waiting", true);
+const word = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), sorted = (parts) => parts.sort().join("/");
+const asked = sorted([...new URLSearchParams(location.search)].map((part) => part.map(word).join("-"))), file = {others}.find((name) => sorted(name.split("/")) === asked);
+if (file) location.replace("{Site.base}/{path}/" + file + location.hash);
+}}</script>"""
+    body = f'<div class="stVerticalBlock" data-testid="stVerticalBlock">{shown.top}<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{shown.html}</div></div>'
+    return framed(with_addresses(with_pairs(body)), styles, f"{title}: Offherd", words("page-lead", f"{title} on Offherd."), f"<script>window.offherdPage = {data}</script>{hidden}")
 
 
 def draw(path, params=None, **state):
     """Runs the app for one address and gives the finished page."""
     page = page_writer.new_page(path, params)
     page.state.update(came_from=("Home", {}), **state)
-    exec(APP, {"__name__": "__main__", "__file__": str(ROOT / "app.py")})
+    exec(visits.APP, {"__name__": "__main__", "__file__": str(ROOT / "app.py")})
     return page
 
 
@@ -307,7 +227,7 @@ def build_prices(symbol):
     recent = daily[daily.index > daily.index[-1] - pd.DateOffset(years=RECENT_YEARS)]
     older = daily.iloc[:len(daily) - len(recent)]
     save(f"prices/{file_name(symbol)}.json", page_writer.as_json({
-        "daily": chart_tool.pack(recent), "intraday": chart_tool.pack(within), "figures": figures, "quote": _quotes.get(symbol), "older": len(older) > 0,
+        "daily": chart_tool.pack(recent), "intraday": chart_tool.pack(within), "figures": figures, "quote": writing.quotes.get(symbol), "older": len(older) > 0,
     }))
     if len(older):
         save(f"prices/{file_name(symbol)}.older.json", page_writer.as_json(chart_tool.pack(older)))
@@ -327,15 +247,52 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker")}
+    code["picture_reader"] = named_by_content("picture_reader.js", READER_FILES.sub(lambda _: f'const files = () => "{Site.base}/reader/";', page_writer.COMPONENTS["offherd_picture_reader"]["js"]))
+    for path in (ROOT / "static" / "picture_reader").rglob("*"):
+        if path.is_file():
+            save(f"reader/{path.relative_to(ROOT / 'static' / 'picture_reader').as_posix()}", path.read_bytes())
     ASSETS["parts"] = {"code": code, "chartStyles": named_by_content("chart.css", page_writer.COMPONENTS["offherd_chart"]["css"]), "shared": named_by_content("chart.json", page_writer.as_json(shared))}
+    ASSETS["parts"] |= {"page": named_by_content("page.js", (HERE / "page.js").read_text()), "runner": named_by_content("runner.js", (HERE / "runner.js").read_text())}
     # The search needs every stock's name, and those come with the first page that is drawn
     page_writer.new_page("")
     seen = {}
     page_writer.PART = lambda name, key, data: seen.setdefault(name, data) and None
-    draw("privacy")
+    page = draw("privacy")
     page_writer.PART = save_part
-    ASSETS["parts"]["search"] = named_by_content("search.json", page_writer.as_json({**seen["offherd_search"], "built": sorted(Site.stocks)}))
+    writing.PAGES.update(link.url_path for link in page.state["tool_pages"].values())
+    return seen["offherd_search"]
+
+
+def build_pages(workers, search, only):
+    """Every page except Home and the stocks, and what the browser needs to go on with them by itself."""
+    buttons, page_writer.BUTTONS = page_writer.BUTTONS, {}  # these pages press their buttons, and don't only link
+    first = [f"/{name}" for name in only or sorted(writing.PAGES - pages.OWN)]
+    for name in tool_data.SOURCES:
+        tool_data.load(name)
+    for link in first:  # fills the caches, which the workers then share and which the browser gets as well
+        visits.open(link[1:])
+    visits.open("portfolio", state={"portfolio_example": True})
+    pages.ONLY = only
+    before = {name: getattr(site_chart, name) for name in ("names", "_labels", "_bars", "_figures", "_follow_prices")}
+    writing.charts_without_prices(tool_data._today())
+    made = pages.Pages(workers)
+    made.find([*first, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(Site.symbols - Site.stocks) if not only)])
+    ASSETS["parts"]["search"] = named_by_content("search.json", page_writer.as_json({**search, "built": sorted(Site.stocks), "places": sorted(writing.PLACES.values())}))
+    files = browser_python.collect(made.figures)
+    folder = f"python/{writing.short_hash(''.join(sorted(files)) + str(sum(map(len, files.values()))))}/"
+    for name, data in files.items():
+        save(folder + name, data)
+    ASSETS["parts"] |= {"plotly": named_by_content("plotly.js", browser_python.plotly_js()), "engine": engine.save_all({"folder": f"{Site.base}/{folder}"})}
+    count = made.save(changing)
+    for link, why in made.failed.items():
+        print(f"Not built: {link}, {why}")
+    if missing := [link for link in first if link in made.failed]:
+        sys.exit(f"Pages without a file: {', '.join(missing)}")
+    page_writer.BUTTONS = buttons
+    for name, call in before.items():
+        setattr(site_chart, name, call)
+    print(f"{len(made.found)} addresses with {count} pieces", flush=True)
 
 
 def _no_download(address):
@@ -354,9 +311,13 @@ def _worker(tickers):
     return failed
 
 
+READER_FILES = re.compile(r"^const files = .*$", re.M)  # where the reader of screenshots finds its parts on the Streamlit site
 OLD_ADDRESS = """<!doctype html><meta charset="utf-8"><title>Offherd</title><script>
 const stock = new URLSearchParams(location.search).get("stock");
 location.replace("{base}/" + (stock ? "stock/" + encodeURIComponent(stock.toUpperCase()) + location.hash : ""));</script>"""
+
+
+MOVED = """<!doctype html><meta charset="utf-8"><title>Offherd</title><script>location.replace("{to}" + (location.search || "{usual}"));</script>"""
 
 
 def main():
@@ -364,6 +325,7 @@ def main():
     ask.add_argument("--out", type=Path, required=True)
     ask.add_argument("--base", default="", help="the folder in the site's address, such as /Automated-Investment-Screener")
     ask.add_argument("--stocks", default="", help="tickers with commas between them. Without it, every company in the main price file")
+    ask.add_argument("--pages", default="", help="only these of the other pages, such as markets,funds, for a quick look")
     ask.add_argument("--workers", type=int, default=multiprocessing.cpu_count())
     asked = ask.parse_args()
     started = time.time()
@@ -385,14 +347,19 @@ def build(asked, started):
     known = set(parquet.read_table(tool_data._bars_file(price_bars.LOCAL_FILE), columns=["ticker"])["ticker"].unique().to_pylist())
     stocks = [name for name in asked.stocks.split(",") if name] or sorted(listed & known)
     Site.stocks = frozenset(stocks)
-    build_assets(sorted((known - listed) | Site.stocks))
-    for symbol in dict.fromkeys([*build_home(), *sorted(known - listed)]):
-        build_prices(symbol)
-    # Everything that a stock page reads has to be here before the workers start, or each of them would download it
+    Site.symbols = frozenset((known - listed) | Site.stocks)
+    # Everything that a page reads has to be here before the workers start, or each of them would download it
     for local in (price_bars.LOCAL_FILE, price_bars.LOCAL_INTRADAY, price_bars.LOCAL_STATEMENTS):
         tool_data._file(local)
+    search = build_assets(sorted(Site.symbols))
+    build_pages(asked.workers, search, [name for name in asked.pages.split(",") if name])
+    for symbol in dict.fromkeys([*build_home(), *sorted(known - listed)]):
+        build_prices(symbol)
     build_stock(stocks[0])  # fills the caches that every worker then shares
     save("stock.html", OLD_ADDRESS.replace("{base}", Site.base))
+    # Addresses from before December 2026, as in app.py
+    save("scans.html", MOVED.replace("{to}", f"{Site.base}/screener").replace("{usual}", ""))
+    save("smart-money.html", MOVED.replace("{to}", f"{Site.base}/screener").replace("{usual}", "?kind=smart-investors"))
     save("404.html", f'<!doctype html><meta charset="utf-8"><title>Not found</title><p style="font: 16px sans-serif; padding: 2rem">This page isn\'t here. <a href="{Site.base}/">Go to Home</a></p>')
     print(f"Home and shared files: {time.time() - started:.0f} s", flush=True)
     parts = [stocks[start::max(asked.workers * 8, 1)] for start in range(asked.workers * 8)]

@@ -66,7 +66,7 @@ code {font-size: .875em;}
 .choices label:has(:disabled) {opacity: .5; cursor: default;}
 
 [role="radiogroup"]:has([data-variant]) {display: flex; flex-wrap: wrap;}
-[data-variant] {display: flex; align-items: center; min-height: 2rem; padding: .25rem 1rem; margin-left: -1px; border: 1px solid var(--c-line); background: var(--c-surface);}
+[data-variant] {display: flex; align-items: center; justify-content: center; font-size: 14px; min-height: 2rem; padding: .25rem 1rem; margin-left: -1px; border: 1px solid var(--c-line); background: var(--c-surface);}
 [data-variant] p {margin: 0; line-height: 1.6;}
 [data-variant]:first-child {margin-left: 0; border-radius: 12px 0 0 12px;}
 [data-variant]:last-child {border-radius: 0 12px 12px 0;}
@@ -75,7 +75,7 @@ code {font-size: .875em;}
 
 .stSelectbox select {width: 100%; height: 2.5rem; padding: 0 1.9rem 0 .55rem; font-size: 14px; border: 1px solid var(--c-line); border-radius: 12px; cursor: pointer; appearance: none; background: var(--st-secondary-background-color);}
 .stSelectbox {position: relative;}
-.stSelectbox::after {content: "expand_more"; position: absolute; right: .5rem; top: .62rem; font: 400 1.25rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; pointer-events: none;}
+.stSelectbox::after {content: "expand_more"; position: absolute; right: .5rem; bottom: .62rem; font: 400 1.25rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; pointer-events: none;}
 .stCheckbox {height: 24px;}
 .stCheckbox label {display: inline-flex; align-items: center; gap: .5rem; font-size: 14px; cursor: pointer; line-height: 1.5;}
 .stCheckbox input {appearance: none; margin: 0; width: 32px; height: 16px; padding: 2px; border-radius: 8px; background: var(--c-edge); cursor: pointer;}
@@ -118,3 +118,112 @@ code {font-size: .875em;}
 .st-key-home_chart {--room: 366px;}
 .st-key-stock_chart {--room: 572px;}
 @media (max-width: 640px) {.st-key-stock_chart {--room: 600px;} .st-key-home_chart {--room: 400px;}}
+
+/* The controls of the other pages, as Streamlit draws them */
+#page {gap: 1rem;}
+[data-waiting] #page {visibility: hidden;}
+[data-busy]::before {content: ""; position: fixed; z-index: 1000; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, transparent, var(--c-accent), transparent) 0 0 / 40% 100% no-repeat; animation: busy 1s linear infinite;}
+@keyframes busy {from {background-position: -60% 0;} to {background-position: 160% 0;}}
+@media (prefers-reduced-motion: reduce) {[data-busy]::before {animation-duration: 4s;}}
+.name {display: block; font-size: 14px; line-height: 1.5; min-height: 24px; margin-bottom: 0;}
+.button:disabled {opacity: .45; cursor: default;}
+.button[data-wide] {width: 100%;}
+.field {display: flex; align-items: center; gap: .4rem; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--st-secondary-background-color);}
+.stTextArea .field {height: auto; padding: 0;}
+.field:focus-within, .stSelectbox select:focus-visible, .finder:focus-within {border-color: var(--c-accent); outline: none;}
+.field :is(input, textarea) {flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 14px;}
+.field textarea {padding: .6rem .75rem; min-height: 5rem; line-height: 1.5; resize: vertical;}
+.field .mark {color: var(--c-muted); font-size: 14px;}
+.field input::placeholder, .finder input::placeholder {color: var(--c-muted); opacity: 1;}
+.stSlider .head {display: flex; justify-content: space-between; gap: .5rem;}
+.stSlider output {font-size: 14px; font-variant-numeric: tabular-nums; color: var(--c-accent); white-space: nowrap;}
+.range {position: relative; height: 1.5rem;}
+.range::before {content: ""; position: absolute; top: calc(50% - 2px); left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--c-edge);}
+.range input {position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: none; accent-color: var(--c-accent); cursor: pointer;}
+.range input + input, .range:has(input + input) input {pointer-events: none;}
+.range input::-webkit-slider-thumb {appearance: none; pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--c-accent);}
+.range input::-moz-range-thumb {pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--c-accent);}
+.stRadio [role=radiogroup] {display: flex; flex-direction: column; gap: .4rem;}
+.stRadio [data-row] {flex-direction: row; flex-wrap: wrap; gap: .5rem 1rem;}
+.stRadio label {display: flex; gap: .5rem; align-items: center; font-size: 14px; cursor: pointer;}
+.stRadio p {margin: 0;}
+.stRadio input {appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-line); border-radius: 50%; background: var(--st-secondary-background-color); cursor: pointer;}
+.stRadio input:checked {border: 5px solid var(--c-accent); background: #fff;}
+[data-testid="stRadioCaption"] {color: var(--c-muted); padding-left: 1.5rem;}
+.finder {position: relative; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; min-height: 2.5rem; padding: .3rem .5rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--st-secondary-background-color);}
+.finder input {flex: 1; min-width: 9rem; height: 1.7rem; padding: 0 .25rem; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 14px;}
+.finder .tag {display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; padding: .15rem .3rem .15rem .55rem; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-panel); color: inherit; font: inherit; font-size: 14px; cursor: pointer;}
+.finder .tag span:first-child {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.finder .tag .icon {font-size: 1rem; color: var(--c-muted);}
+.finder ul {position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; right: 0; max-height: 18rem; overflow-y: auto; margin: 0 !important; padding: .3rem !important; list-style: none; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14);}
+.finder li {margin: 0 !important; padding: .45rem .6rem !important; border-radius: 8px; font-size: 14px; cursor: pointer;}
+.finder li:is(:hover, [aria-selected=true]) {background: var(--c-hover, var(--c-panel));}
+.finder li.none {color: var(--c-muted); cursor: default;}
+.stDataFrame {overflow: auto; position: relative;}
+.stDataFrame :is(td, tbody th) {height: var(--row, 35px) !important;}
+.stDataFrame th {position: sticky; top: 0; z-index: 1; background: var(--c-surface); cursor: pointer;}
+.stDataFrame th[aria-sort]::after {content: "↓"; margin-left: .3rem;}
+.stDataFrame th[aria-sort=ascending]::after {content: "↑";}
+.stDataFrame td {max-width: 24rem; overflow: hidden; text-overflow: ellipsis;}
+.stDataFrame td.tags span {display: inline-block; margin-right: .25rem; padding: .05rem .45rem; border-radius: 6px; background: var(--c-panel);}
+.stDataFrame td img {display: block; max-height: calc(var(--row, 35px) - 4px);}
+.stDataFrame button.row {display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer;}
+.stDataFrame button.row::after {content: ""; position: absolute; inset: 0;}
+.stDataFrame tr:has(button.row):hover {background: var(--c-stripe);}
+.stDataEditor table {width: 100%; border-collapse: collapse; font-size: var(--table);}
+.stDataEditor :is(th, td) {height: 2.25rem; padding: 0 .5rem; border: 1px solid var(--c-line); text-align: left; font-weight: 400; white-space: nowrap;}
+.stDataEditor th {color: var(--c-muted);}
+.stDataEditor td.number {text-align: right;}
+.stDataEditor td:has(input) {padding: 0;}
+.stDataEditor input {width: 100%; height: 2.25rem; padding: 0 .5rem; border: 0; background: none; color: inherit; font: inherit; outline-offset: -2px;}
+.stDataEditor button[data-remove] {display: block; padding: 0; border: 0; background: none; color: var(--c-muted); cursor: pointer;}
+[data-testid="stDialog"] {width: min(46rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-surface); color: var(--c-ink);}
+[data-testid="stDialog"]::backdrop {background: rgba(0, 0, 0, .45);}
+[data-testid="stDialog"] .head {display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;}
+[data-testid="stDialog"] .head h2 {margin: 0; font-size: 1.35rem;}
+[data-testid="stDialog"] .head button {border: 0; background: none; color: inherit; cursor: pointer;}
+.stCode pre {margin: 0; padding: .75rem 1rem; border-radius: 12px; background: var(--c-panel); font-size: 13px; white-space: pre-wrap;}
+.toast {position: fixed; z-index: 1001; right: 1rem; bottom: 1rem; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); font-size: 14px;}
+.finder[data-one] .tag {border: 0; background: none; padding-left: .25rem;}
+.finder[data-one] input {position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;}
+.finder[data-one] input:focus {opacity: 1; padding: 0 .75rem; border-radius: 12px; background: var(--st-secondary-background-color);}
+.finder[data-one] .tag {position: relative; z-index: 1;}
+.finder[data-one]:focus-within .tag {visibility: hidden;}
+.stSelectbox:has(.finder)::after {bottom: .65rem;}
+.stDataFrame th.number {text-align: right;}
+[data-testid="stExpander"] > details > summary[data-marked]::before {display: none;}
+[data-testid="stExpander"] > details > summary .icon {font-size: 1.1rem;}
+[data-testid="stMarkdownContainer"] :is(ul, ol) {margin: 0; padding-left: 1.4rem;}
+[data-testid="stMarkdownContainer"] li {margin: .2em 0; line-height: 1.6;}
+
+/* What tables.for_phone does. order is what lets a column come last without another copy of the table */
+@media (max-width: 640px) {
+  .stDataFrame table.moved {display: grid; grid-template-columns: repeat(var(--columns), auto);}
+  .stDataFrame table.moved :is(thead, tbody, tr) {display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;}
+  .stDataFrame table.moved :is(td, th) {display: block; line-height: var(--row, 35px); height: var(--row, 35px) !important;}
+  .stDataFrame .last-2 :is(th, td):nth-child(2) {order: 1;}
+  .stDataFrame .last-3 :is(th, td):nth-child(3) {order: 1;}
+  .stDataFrame .last-4 :is(th, td):nth-child(4) {order: 1;}
+  .stDataFrame .last-5 :is(th, td):nth-child(5) {order: 1;}
+  .stDataFrame .last-6 :is(th, td):nth-child(6) {order: 1;}
+  .stDataFrame .last-7 :is(th, td):nth-child(7) {order: 1;}
+  .stDataFrame .last-8 :is(th, td):nth-child(8) {order: 1;}
+  .stDataFrame .last-9 :is(th, td):nth-child(9) {order: 1;}
+  .stDataFrame .last-10 :is(th, td):nth-child(10) {order: 1;}
+  .stDataFrame .last-11 :is(th, td):nth-child(11) {order: 1;}
+  .stDataFrame .last-12 :is(th, td):nth-child(12) {order: 1;}
+  .stDataFrame .named-1 :is(th, td):nth-child(1) {max-width: var(--named) !important; min-width: 0 !important; width: var(--named) !important;}
+  .stDataFrame .named-2 :is(th, td):nth-child(2) {max-width: var(--named) !important; min-width: 0 !important; width: var(--named) !important;}
+  .stDataFrame .named-3 :is(th, td):nth-child(3) {max-width: var(--named) !important; min-width: 0 !important; width: var(--named) !important;}
+  .stDataFrame .named-4 :is(th, td):nth-child(4) {max-width: var(--named) !important; min-width: 0 !important; width: var(--named) !important;}
+  .stDataFrame[style*="max-height"] {max-height: 420px !important;}
+  .stSelectbox select, .field :is(input, textarea), .finder input {font-size: 16px;} /* an iPhone zooms in on a box with smaller text */
+  .st-key-block_md_index:has(.fold) {padding: 0 !important; border: 0 !important;}
+  .st-key-block_md_index:has(.fold) .block-head {display: none;}
+}
+@media (min-width: 641px) {.fold > .short, .fold > details.words > summary {display: none;} .fold > details.words {margin: 0;}}
+[data-variant="pills"] {min-height: 2rem; padding: .25rem .75rem; margin: 0; border-radius: 999px !important;}
+[role="radiogroup"]:has([data-variant="pills"]) {gap: .35rem;}
+.stDataFrame td.number {max-width: none !important; overflow: visible;}
+[data-testid="stFileUploader"] input {width: 100%; padding: .6rem; border: 1px dashed var(--c-line); border-radius: 12px; font-size: 14px; color: var(--c-muted);}
+[data-testid="stFileUploader"] input::file-selector-button {margin-right: .75rem; padding: .35rem .9rem; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-surface); color: var(--c-ink); font: inherit; cursor: pointer;}
