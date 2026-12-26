@@ -29,7 +29,8 @@ about 90% of them. Ranks keep one extreme number from dominating the result.
 | **Growth** | Revenue growth, latest quarter vs. a year earlier | High |
 | **Low risk** | Beta (counts double), debt/equity | Low |
 
-**Composite score** = the weighted average of the four pillars, using your score weights scaled to 100%.
+**Composite score** = the weighted average of the four pillars, using the weights of the strategy, or your own, scaled to 100%.
+**Offherd score**, on a stock's page, always gives each pillar 25%. It is the same whichever strategy you use.
 
 - A negative P/E, PEG or price/book ranks as the worst value, not the cheapest.
 - A missing metric scores a neutral 50.
@@ -194,7 +195,7 @@ Click any row in a table, or use the search at the top of every page. The page h
   twelve months and the newest balance sheet. Growth is left blank from or to a loss, and days ratios count 365 days.
   Most safety ratios are left out for banks and insurers, because debt is part of their business.
 - **Some companies have no statements:** recent listings, and foreign companies that don't file US-style accounts in dollars.
-- **Offherd score** splits the score into the points each pillar adds, using your weights.
+- **Offherd score** gives value, quality, growth and low risk 25% each and shows the points each one adds.
 - **What it moves with** compares one year of daily returns with every other stock covered. Above
   {CORRELATION_LIMIT} counts as close. Among thousands of stocks, a few matches will be coincidence.
             """

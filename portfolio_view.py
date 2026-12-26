@@ -163,12 +163,12 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     stock_view.draw_clickable(
         pd.DataFrame({
             "Ticker": ideas["ticker"], "Company": ideas["company"], "Sector": ideas["sector"],
-            "Score": ideas["compositeScore"], "Moves with yours": ideas["correlation"],
+            "Offherd score": ideas["compositeScore"], "Moves with yours": ideas["correlation"],
             "Swings after": (ideas["volatility"] / risk["volatility"] - 1) * 100,
         }),
         "portfolio_ideas", row_height=40,
         column_config={
-            "Score": st.column_config.NumberColumn(format="%.0f", help="Score under your chosen strategy"),
+            "Offherd score": st.column_config.NumberColumn(format="%.0f", help="Value, quality, growth and low risk together, from 0 to 100"),
             "Moves with yours": st.column_config.NumberColumn(
                 format="%.2f", help="Correlation with your whole portfolio. Lower balances better.",
             ),

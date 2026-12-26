@@ -174,6 +174,15 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk, w_trend=0):
     ).reset_index(drop=True)
 
 
+# The four pillars count the same, so the Offherd score doesn't depend on the strategy a visitor looked at last.
+OFFHERD_WEIGHTS = (25, 25, 25, 25)
+
+
+def offherd_score(df):
+    """Every stock with its one fixed score as compositeScore, sorted best first."""
+    return compute_composite_score(df, *OFFHERD_WEIGHTS)
+
+
 # Strategies that go by one figure instead of the score. True means that the highest number comes first.
 # The last five come from technical_engine.measure, joined to the stocks beforehand.
 FIGURES = {

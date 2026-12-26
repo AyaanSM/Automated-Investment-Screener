@@ -26,7 +26,7 @@ over $20 million (India: 2 crore rupees) a day, in percentage points. The t-stat
 | Beating its sector | +3.6 | 3.0 | +6.2 | 5.4 | Retired |
 | New high on rising volume | +2.8 | 1.7 | +8.0 | 5.0 | Retired |
 | Steady uptrend | +1.1 | 1.1 | +6.2 | 4.1 | Retired |
-| Fresh yearly highs | +0.1 | 0.1 | +7.1 | 7.5 | Retired |
+| Fresh yearly highs | +0.1 | 0.1 | +7.1 | 7.5 | Retired, then listed again (see below) |
 | Golden cross | +0.2 | 0.2 | +3.3 | 2.2 | Retired |
 | Multi-year breakout | -2.6 | -1.8 | +2.6 | 1.6 | Retired |
 
@@ -38,6 +38,14 @@ Those of "Rose while the market fell" fell further than most: 31% against 24%.
 Simplified versions of the screens on growth, value and quality were run on the members of the S&P 500 at each month end since
 December 2012, with figures as filed by then. None had a lead over the average member that luck couldn't explain. Dividends, ten good
 years, insiders and most warnings weren't tested.
+
+## Three more, later the same day
+
+Two retired screens came back because people look for them by name: Magic formula and Fresh yearly highs. In India the magic formula
+takes the best 100 ranks and keeps companies worth over 5,000 crore rupees, because tiny companies fill the top of the ranking there.
+"Cheap for its ten-year profits" is new. It is for the USA only, because Yahoo has about four years of figures for Indian companies.
+It wasn't tested on past prices: the SEC's data starts around 2009, so ten-year averages exist for only a few past years. Its limit
+of 12 is a judgment.
 
 ## What this can't tell
 

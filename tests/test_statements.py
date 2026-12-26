@@ -170,3 +170,46 @@ def test_reports_are_sorted_into_kinds():
     rows = filings_engine.tidy_reports("X", 7, {"filings": {"recent": recent}})
     assert [row["kind"] for row in rows] == ["quarterly", "release", "annual"]
     assert rows[0]["url"] == "https://www.sec.gov/Archives/edgar/data/7/11/q.htm"
+
+
+def test_quarters_of_twelve_and_sixteen_weeks():
+    """PepsiCo's year: 12, 12, 12 and 16 weeks, so its third quarter ends in early September."""
+    rows = []
+    for y, begins, ends in (
+        (2024, "2023-12-31", ("2024-03-23", "2024-06-15", "2024-09-07", "2024-12-28")),
+        (2025, "2024-12-29", ("2025-03-22", "2025-06-14", "2025-09-06", "2025-12-27")),
+        (2026, "2025-12-28", ("2026-03-21", "2026-06-13", "2026-09-05")),
+    ):
+        for tag, parts in (("Revenues", (18, 22, 23, 28)), ("NetIncomeLoss", (2, 3, 3, 4))):
+            start = begins
+            for number, (end, value) in enumerate(zip(ends, parts), 1):
+                out = str((pd.Timestamp(end) + pd.Timedelta(days=30)).date())
+                rows.append((tag, begins, end, out, sum(parts[:number]) * 1e9))
+                if number < 4:
+                    rows.append((tag, start, end, out, value * 1e9))
+                start = str((pd.Timestamp(end) + pd.Timedelta(days=1)).date())
+    periods = statements.build(filed(*rows), TODAY)
+    quarter = tables.pick(periods, statements.QUARTER)
+    assert quarter["periodEnd"].tail(4).tolist() == ["2025-12-27", "2026-03-21", "2026-06-13", "2026-09-05"]
+    assert len(quarter) == 11
+    assert quarter["revenue"].tail(4).tolist() == pytest.approx([28000, 18000, 22000, 23000])
+    assert tables.pick(periods, statements.LATEST)["revenue"].tolist() == pytest.approx([91000])
+
+
+def test_free_cash_flow_uses_the_newest_twelve_months_with_both_parts():
+    periods = pd.DataFrame({
+        "ticker": ["A", "A", "A", "B"], "kind": ["year", "ttm", "quarter", "year"], "periodEnd": ["2025-12-31", "2026-09-30", "2026-09-30", "2025-12-31"],
+        "operatingCash": [100.0, 120.0, 30.0, 50.0], "capitalSpending": [40.0, 45.0, 10.0, np.nan],
+    })
+    assert statements.free_cash_flow(periods).to_dict() == {"A": 75e6}
+
+
+@pytest.mark.parametrize("end, month", [("2026-09-05", "Sep 2026"), ("2025-09-06", "Sep 2025"), ("2026-09-02", "Aug 2026"), ("2026-07-05", "Jun 2026"), ("2026-01-03", "Dec 2025")])
+def test_the_month_a_period_belongs_to(end, month):
+    assert company_page._month(end) == month
+
+
+def test_the_quarter_note_says_when_a_newer_report_is_out():
+    reports = pd.DataFrame({"kind": ["quarterly", "release"], "period": ["2026-09-30", "2026-12-20"]})
+    assert "newest report" in company_page._quarter_note(pd.Timestamp("2026-09-30"), reports)
+    assert "aren't here yet" in company_page._quarter_note(pd.Timestamp("2026-06-30"), reports)

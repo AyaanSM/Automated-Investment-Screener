@@ -150,8 +150,9 @@ Six checks on each company's own SEC filings: profit that isn't turning into cas
 - forensic_checks.py: the rules (no UI, no network)
 - fetch_forensic_data.py: runs them on every stock and writes data/forensic_flags.csv and data/forensic_summary.csv
 - sec_filings.py: downloads SEC filings, shared with any other script that needs them
+- sec_reports.py: finds the reports that the SEC's data service leaves out and reads their figures from the filing itself (no UI, no network). It needs SEC_USER_AGENT, because www.sec.gov refuses scripts without contact details
 - forensic_view.py: draws the Red flags view
-- tests/test_forensic.py: run with pytest
+- tests/test_forensic.py and tests/test_sec_reports.py: run with pytest
 
 India is the second country in the dropdown: about 2,300 companies on the National Stock Exchange, kept in data/in/ under the same file names. fetch_india.py collects them from Yahoo Finance, whose Indian prices are 15 minutes late. Three scheduled jobs run it: india-live.yml every minute while the exchange is open, india-prices.yml after each close and india-refresh.yml on Saturdays. countries.py has what differs between the two countries.
 
@@ -196,7 +197,7 @@ Scans, Markets, Compare, Owners, Filings and Calculators
 
 Pages beside the screener, reached from the bar at the top.
 
-- Screener: 17 ready-made screens (13 for India) in three kinds (fundamental, technical and warnings), beside well-known investors and unusual options. How they were chosen from 90 is in docs/screen-tests.md. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
+- Screener: 20 ready-made screens (15 for India) in three kinds (fundamental, technical and warnings), beside well-known investors and unusual options. How they were chosen from 90 is in docs/screen-tests.md. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side.
 - Charts: a full charting tool. Bars from 15 minutes to a month, six chart types, 21 indicators with your own settings, 12 drawing tools, comparison with up to four other stocks, dollar, percent and log scales, and saving as a picture. Drawings and settings stay in the visitor's browser. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.
