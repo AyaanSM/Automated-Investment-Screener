@@ -202,3 +202,14 @@ def test_free_cash_flow_uses_the_newest_twelve_months_with_both_parts():
         "operatingCash": [100.0, 120.0, 30.0, 50.0], "capitalSpending": [40.0, 45.0, 10.0, np.nan],
     })
     assert statements.free_cash_flow(periods).to_dict() == {"A": 75e6}
+
+
+@pytest.mark.parametrize("end, month", [("2026-09-05", "Sep 2026"), ("2025-09-06", "Sep 2025"), ("2026-09-02", "Aug 2026"), ("2026-07-05", "Jun 2026"), ("2026-01-03", "Dec 2025")])
+def test_the_month_a_period_belongs_to(end, month):
+    assert company_page._month(end) == month
+
+
+def test_the_quarter_note_says_when_a_newer_report_is_out():
+    reports = pd.DataFrame({"kind": ["quarterly", "release"], "period": ["2026-09-30", "2026-12-20"]})
+    assert "newest report" in company_page._quarter_note(pd.Timestamp("2026-09-30"), reports)
+    assert "aren't here yet" in company_page._quarter_note(pd.Timestamp("2026-06-30"), reports)

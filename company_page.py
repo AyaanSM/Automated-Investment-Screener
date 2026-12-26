@@ -398,8 +398,10 @@ def _nav(ticker, company):
 def _month(column):
     if column == "TTM":
         return column
-    # A period that ends in the first days of a month belongs to the month before.
-    return f"{pd.Timestamp(column) - pd.Timedelta(days=5):%b %Y}"
+    # A period that ends in the first days of a month belongs to the month before. PepsiCo's third quarter really ends in
+    # early September, on the 5th in 2026.
+    end = pd.Timestamp(column)
+    return f"{end - pd.Timedelta(days=4 if end.month == 9 else 5):%b %Y}"
 
 
 def _figure(value, unit, small=False):
