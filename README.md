@@ -20,7 +20,7 @@ Concentration & Correlation Check: Visualizes pairwise 1-year daily return corre
 
 Interactive Visualizations: Includes a Valuation vs. Revenue Growth scatter plot (bubble size scaled by Market Cap, with passing stocks highlighted) and a correlation heatmap.
 
-Portfolio: Search for the stocks and funds you own, or import them from a screenshot or a CSV file from your broker, to see their value, gains and record against the S&P 500. Tabs show the same holdings by returns, valuation, growth, debt and more, as on the Watchlist. Click any holding to open its page. The risk check shows how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
+Portfolio: Search for the stocks and funds you own, or import them from a screenshot or a CSV file from your broker, to see their value, gains and record against an index of your choice, what is new in them, their next results dates and their yearly dividends. Tabs show the same holdings by returns, valuation, growth, debt and more, as on the Watchlist. Click any holding to open its page. The risk check shows how many separate bets they really make, which ones move together, where you are overexposed compared with SPY (looking inside funds), and which screened stocks would have steadied the mix.
 
 AI-Analyst Ready Export: One-click Export CSV exports filtered, scored finalists directly for qualitative due diligence (e.g., 10-K footnote audits, moat analysis, and bull/bear thesis checks).
 
@@ -168,7 +168,8 @@ Click a stock in any table, or search for it, to see its page of framed blocks, 
 - statement_tables.py: turns them into tables, growth rates, pros and cons, and multiples over time (no UI, no network)
 - fetch_statements.py: runs statements.py on every stock and writes data/statements.parquet
 - stock_facts.py: valuation, capital, returns and analyst estimates for the key number cards (no UI, no network)
-- fetch_estimates.py: analyst forecasts and chief executives from Yahoo, in data/estimates.csv
+- fetch_estimates.py: analyst forecasts and chief executives from Yahoo, in data/estimates.csv, and how the forecasts moved in 90 days, in data/forecast_changes.csv
+- forecast_changes.py: turns those moves into one number about the next twelve months, for the lists of raised and cut forecasts (no UI, no network)
 - earnings_calls.py: a company's earnings calls and what can be opened for each (no UI, no network). calls_view.py draws them among the documents.
 - company_text.py and fetch_about.py: find each company's Wikipedia article and shorten its opening (CC BY-SA 4.0, credited on the page), in data/about.csv
 - company_news.py and fetch_news.py: headlines about each company from the GDELT Project, which has to be credited with a link. .github/workflows/company-news.yml publishes them to the "market-data" release every hour, and data/company_news.json.gz is a starting copy
@@ -188,8 +189,9 @@ Portfolio
 - portfolio_picture.py: turns those words into holdings (no UI, no network)
 - ticker_picker.py and ticker_picker/: the search box for tickers
 - portfolio_view.py: draws the page
+- portfolio_news.py: what is new and coming up for the holdings, and their dividends (no UI, no network). portfolio_news_view.py draws it, and the comparison with an index
 - fetch_funds.py: downloads sector weights, top holdings and prices for about 65 popular funds (the weekly refresh runs it)
-- tests/test_portfolio.py, tests/test_portfolio_book.py and tests/test_portfolio_picture.py: run with pytest
+- tests/test_portfolio.py, tests/test_portfolio_book.py tests/test_portfolio_news.py and tests/test_portfolio_picture.py: run with pytest
 
 Holdings are saved only in the visitor's own browser. The server uses them to draw the page and keeps no copy.
 
@@ -197,7 +199,7 @@ Scans, Markets, Compare, Owners, Filings and Calculators
 
 Pages beside the screener, reached from the bar at the top.
 
-- Screener: 20 ready-made screens (15 for India) in three kinds (fundamental, technical and warnings), beside well-known investors and unusual options. How they were chosen from 90 is in docs/screen-tests.md. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
+- Screener: 22 ready-made screens (17 for India) in three kinds (fundamental, technical and warnings), beside well-known investors and unusual options. How they were chosen from 90 is in docs/screen-tests.md. It has search, filters and sets of columns, and shows the stocks beating SPY over nine periods from a week to ten years, measured between the same two dates. You can also write your own screen ("Return on equity > 15 AND Forward P/E < 20") or see the stocks found by the most screens. A screen's address holds its rules, so a bookmark saves it.
 - Markets: how many stocks take part in the market's moves, which sectors and industries lead, and prices of raw materials.
 - Compare: up to ten stocks side by side.
 - Charts: a full charting tool. Bars from 15 minutes to a month, six chart types, 21 indicators with your own settings, 12 drawing tools, comparison with up to four other stocks, dollar, percent and log scales, and saving as a picture. Drawings and settings stay in the visitor's browser. New bars are published to the "market-data" release after every close (.github/workflows/price-bars.yml), so they don't fill the repository's history.

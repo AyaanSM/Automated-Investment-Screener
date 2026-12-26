@@ -351,29 +351,48 @@ def positions(lots, quotes):
     return out.sort_values("value", ascending=False, kind="stable")
 
 
-def against_market(lots, closes, market):
-    """What the dated lots returned, and what the same money in the market fund would have over the same days.
+def against_index(lots, closes, index, start=None):
+    """What each holding earned, and what the same money would have earned in an index over the same days.
 
-    closes maps a ticker to its daily closes, adjusted for splits and dividends, as market is. Each lot counts as
-    bought at that day's close, for the money it cost. Returns (yours, theirs, lots counted), or None.
+    closes maps a ticker to its daily closes, adjusted for splits and dividends, and index is the same for the fund or index
+    compared with. Without start, each lot counts from the day it was bought, for the money it cost, and lots without a cost
+    or a date are left out. With start, every lot counts from that day, or from its purchase if that is known and later.
+
+    Returns one row per ticker, the most helpful first: money, gain, indexGain, change, indexChange, effect and late, plus
+    lots, the number of purchases counted. effect is in shares of all the money, and the effects add up to the difference
+    between the whole portfolio and the index. late says that the first price is from after start, so fewer days count.
     """
-    spent = yours = theirs = 0.0
-    counted = 0
+    rows = []
     for lot in lots:
-        prices = closes.get(lot["ticker"])
-        if is_custom(lot) or not lot["date"] or not lot["cost"] or prices is None or not len(prices):
+        prices, bought = closes.get(lot["ticker"]), pd.Timestamp(lot["date"]) if lot["date"] else None
+        if is_custom(lot) or prices is None or not len(prices) or (start is None and (bought is None or not lot["cost"])):
             continue
-        day = pd.Timestamp(lot["date"])
-        after, other = prices[prices.index >= day], market[market.index >= day]
-        # A date before the first price on file would count a later start as the purchase
-        if len(after) < 2 or len(other) < 2 or prices.index[0] > day + pd.Timedelta(days=7) or market.index[0] > day + pd.Timedelta(days=7):
+        day = bought if start is None or (bought is not None and bought > start) else start
+        after = prices[prices.index >= day]
+        if len(after) < 2:
             continue
-        money = lot["shares"] * lot["cost"]
-        spent += money
-        yours += money * after.iloc[-1] / after.iloc[0]
-        theirs += money * other.iloc[-1] / other.iloc[0]
-        counted += 1
-    return (yours / spent - 1, theirs / spent - 1, counted) if counted else None
+        late = after.index[0] > day + pd.Timedelta(days=7)
+        if late and start is None:  # the purchase date is from before the first price on file
+            continue
+        other = index[(index.index >= after.index[0] if late else index.index >= day) & (index.index <= after.index[-1])]
+        if len(other) < 2 or other.index[0] > day + pd.Timedelta(days=7) and not late:
+            continue
+        money = lot["shares"] * (lot["cost"] if start is None else after.iloc[0])
+        rows.append((lot["ticker"], money, money * (after.iloc[-1] / after.iloc[0] - 1), money * (other.iloc[-1] / other.iloc[0] - 1), late, 1))
+    table = pd.DataFrame(rows, columns=["ticker", "money", "gain", "indexGain", "late", "lots"])
+    table = table.groupby("ticker", sort=False).agg({"money": "sum", "gain": "sum", "indexGain": "sum", "late": "any", "lots": "sum"})
+    table["change"], table["indexChange"] = table["gain"] / table["money"], table["indexGain"] / table["money"]
+    table["effect"] = (table["gain"] - table["indexGain"]) / table["money"].sum()
+    return table.sort_values("effect", ascending=False, kind="stable")
+
+
+def against_market(lots, closes, market):
+    """What the dated lots returned, and what the same money in the market would have. Returns (yours, theirs, lots counted), or None."""
+    table = against_index(lots, closes, market)
+    if table.empty:
+        return None
+    money = table["money"].sum()
+    return table["gain"].sum() / money, table["indexGain"].sum() / money, int(table["lots"].sum())
 
 
 def value_over_time(lots, closes):

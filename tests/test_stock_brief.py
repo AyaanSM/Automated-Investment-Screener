@@ -115,11 +115,10 @@ def test_reading_holders():
 def test_forecasts_for_the_coming_quarters():
     today = pd.Timestamp("2026-12-25")
     expected = pd.Series({"soonEnd": "2026-12-31", "soonSales": 110.0, "soonSalesAgo": 100.0, "soonEps": 1.0, "soonEpsAgo": -1.0, "soonAnalysts": 4,
-                          "soonSalesLow": 90.0, "soonSalesHigh": 120.0, "laterEnd": "2025-03-31", "laterSales": 5.0, "thisEps": 1.8, "thisEps90": 2.0})
+                          "soonSalesLow": 90.0, "soonSalesHigh": 120.0, "laterEnd": "2025-03-31", "laterSales": 5.0})
     [quarter] = facts.coming_quarters(expected, today)  # the other one is long past
     assert quarter.name == "Dec 2026" and quarter.sales_growth == pytest.approx(0.1) and np.isnan(quarter.eps_growth)
     assert quarter.sales_range == (90.0, 120.0) and quarter.analysts == 4
-    assert facts.revised(expected) == pytest.approx(-0.1)
     assert facts.coming_quarters(None, today) == []
 
 

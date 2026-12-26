@@ -47,6 +47,10 @@ takes the best 100 ranks and keeps companies worth over 5,000 crore rupees, beca
 It wasn't tested on past prices: the SEC's data starts around 2009, so ten-year averages exist for only a few past years. Its limit
 of 12 is a judgment.
 
+"Forecasts going up" and "Forecasts cut" followed on 2026-12-26. They compare what analysts expect for the next 12 months with what
+they expected 90 days ago, and ask for five analysts, of whom more moved that way than the other in the past month. They weren't
+tested on past prices either, because Yahoo keeps no older forecasts. The limit of 5% is a judgment.
+
 ## What this can't tell
 
 - The price test uses today's companies. Those that failed are missing, which flatters screens of stocks that had risen.

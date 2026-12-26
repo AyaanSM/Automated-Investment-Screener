@@ -129,6 +129,10 @@ FIELDS = {
     "Weakest yearly sales growth": Field("weakestSalesGrowth", PERCENT, GROWTH, "Worst year in up to 10, 5 at least"),
     "Sales speed-up": Field("salesSpeedup", PERCENT, GROWTH, "Points by which the latest quarter grew faster than the year as a whole"),
     "Operating margin change": Field("quarterMarginChange", PERCENT, GROWTH, "Points gained since the same quarter a year earlier"),
+    "Forecast change": Field("forecastChange", PERCENT, GROWTH, "How much analysts raised or cut the profit they expect over the next 12 months, in the past 90 days. -100% means they now expect a loss"),
+    "Analysts forecasting": Field("forecastAnalysts", COUNT, GROWTH, "How many analysts forecast the company's profit"),
+    "Analysts raising": Field("analystsRaising", COUNT, GROWTH, "How many analysts raised their profit forecast in the past 30 days"),
+    "Analysts cutting": Field("analystsCutting", COUNT, GROWTH, "How many analysts cut their profit forecast in the past 30 days"),
     "Quarterly profit": Field("quarterIncomeB", BILLIONS, GROWTH, "Latest quarter's net income, in billions"),
     "Quarterly profit a year ago": Field("quarterIncomeYearAgoB", BILLIONS, GROWTH, "In billions"),
 
