@@ -2,8 +2,8 @@
 
 Usage:  python rebuild_options.py 2026-12-17 2026-12-23    the trading days from the first through the last, in about three hours
 
-Writes  data/option_activity.json.gz, with the rebuilt days added. Publishing it is up to you:
-        gh release upload market-data data/option_activity.json.gz --clobber
+Writes  data/option_activity.json.gz, with the rebuilt days added. Commit it to publish them. The next run of
+        options.yml adds its day to them and puts all on the release.
 
 Yahoo keeps the volume of every past day, but not how many contracts were open. So the days are found with a stricter rule:
 the contract traded more that day than on all its earlier days together. No more contracts can be open than ever traded, so
