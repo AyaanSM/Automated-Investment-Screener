@@ -55,15 +55,15 @@ LETTERS = (
     '75.1 65Q572.8 69.2 572.8 74.6Q572.8 80 575.1 84.2Q577.4 88.4 581.4 90.7Q585.3 93.1 590.5 93.1ZM652.5 109 626.7 40.3H645.5L662.3 90'
     '.2L656.6 90.4L673.8 40.3H687.3L704.5 90.4L698.9 90.2L715.6 40.3H734.4L708.8 109H695.3L677.9 61.5H683.2L665.9 109Z'
 )
-ARROW = "M108.0 0.0C100.2 36.4 89.8 72.9 52.0 108.0C63.8 83.3 66.4 65.1 54.7 53.3C42.9 41.6 24.7 44.2 0.0 56.0C35.1 18.2 71.6 7.8 108.0 0.0Z"
+ARROW = "M59.3 0.0L110.9 122.0L59.3 93.2ZM51.6 0.0V93.2L0.0 122.0Z"
 ARROW_GREEN = "#12b76a"
 
 
 def logo(c):
-    """An arrowhead with the horns of a bull, and the name. Small icons, such as the browser tab's, show only the arrowhead: tab_icon.png."""
+    """An arrowhead and the name. Small icons, such as the browser tab's, show only the arrowhead: tab_icon.png."""
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="735" height="112" viewBox="0 0 735 112">'
-        f'<path fill="{ARROW_GREEN}" transform="translate(0 2)" d="{ARROW}"/><path fill="{c["ink"]}" d="{LETTERS}"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="761" height="122" viewBox="0 0 761 122">'
+        f'<path fill="{ARROW_GREEN}" d="{ARROW}"/><path fill="{c["ink"]}" transform="translate(26 5)" d="{LETTERS}"/></svg>'
     )
 
 
@@ -134,7 +134,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 400px; min-width: 0;}}
 .st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
 .st-key-logo a {{padding: 0; background: none;}}
-.st-key-logo a::before {{content: ""; width: 136px; height: 20.7px; background: url("{logo_url}") center / contain no-repeat;}}
+.st-key-logo a::before {{content: ""; width: 136px; height: 21.8px; background: url("{logo_url}") center / contain no-repeat;}}
 /* The logo shows the name, and the text stays for screen readers */
 .st-key-logo a p {{position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}}
 .st-key-country {{width: 6.6rem;}}
