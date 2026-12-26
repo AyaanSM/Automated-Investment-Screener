@@ -185,6 +185,9 @@ def test_long_term_growth():
     assert out["revenueGrowth5y"] == pytest.approx(0.1) and np.isnan(out["revenueGrowth10y"])
     assert out["yearsMeasured"] == 7 and out["weakestSalesGrowth"] == pytest.approx(0.1)
     assert out["weakestRoe"] == pytest.approx(0.2)
+    assert np.isnan(out["averageIncome10y"])  # eight years aren't ten
+    ten = long_term.summarize(yearly_facts([100.0] * 10, [20.0] * 9 + [-80.0]), "2026-03-01", "Energy")
+    assert ten["averageIncome10y"] == pytest.approx(10)  # a loss counts
     # A gap ends the streak instead of hiding what happened in it.
     sales = [100.0, 50, np.nan, 110, 120, 130, 140, 150]
     facts = yearly_facts(sales, [20.0] * 8).dropna(subset="val")

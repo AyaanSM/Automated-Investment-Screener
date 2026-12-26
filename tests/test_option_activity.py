@@ -150,3 +150,29 @@ def test_a_rebuilt_day_uses_that_days_share_price():
 def test_open_contracts_of_a_rebuilt_day_are_never_compared(opened):
     day = session(contract()) | {"rebuilt": True}
     assert fetch_options.release({"taken": "", "sessions": [day]}, None, "2026-12-28")["sessions"] == [day]
+
+
+def _opening_page(monkeypatch, sessions):
+    from streamlit.testing.v1 import AppTest
+
+    import option_activity_view as view
+
+    monkeypatch.setattr(view, "_days", lambda: ({day["day"]: day for day in sessions}, "test"))
+
+    def page():
+        import option_activity_view
+
+        option_activity_view.draw_part(4, lambda: None)
+
+    return AppTest.from_function(page, default_timeout=60).run()
+
+
+def test_opening_page_names_the_newest_day(monkeypatch):
+    page = _opening_page(monkeypatch, [session(contract()), session(contract(), day="2026-12-23")])
+    assert not page.exception
+    assert [button.key for button in page.button] == ["oa_all_days", "oa_open_ABC"]
+
+
+def test_opening_page_has_no_section_without_a_day(monkeypatch):
+    page = _opening_page(monkeypatch, [])
+    assert not page.exception and not page.button and not page.caption

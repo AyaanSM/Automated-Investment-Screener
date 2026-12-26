@@ -127,7 +127,7 @@ def test_every_screen_is_valid_and_has_a_tab():
 
 
 def test_each_listed_screen_is_on_one_tab():
-    assert len(set(library.LISTED)) == len(library.LISTED) == 17
+    assert len(set(library.LISTED)) == len(library.LISTED) == 20
     assert set(library.LISTED) < set(library.SCANS)
     for kind in library.KINDS.values():
         assert len(kind.screens) >= library.FIRST_SHOWN

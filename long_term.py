@@ -40,7 +40,7 @@ TAGS = set(
 )
 
 COLUMNS = [
-    "periodEnd", "revenueGrowth3y", "revenueGrowth5y", "revenueGrowth10y", "incomeGrowth5y",
+    "periodEnd", "revenueGrowth3y", "revenueGrowth5y", "revenueGrowth10y", "incomeGrowth5y", "averageIncome10y",
     "weakestSalesGrowth", "weakestRoe", "yearsMeasured", "positiveFcfYears", "fcfYearsMeasured",
     "quarterSales", "quarterSalesGrowth", "quarterIncome", "quarterIncomeYearAgo", "quarterIncomeGrowth",
     "quarterMargin", "quarterMarginChange", "salesSpeedup", "operatingIncome", "roce", "returnOnCapital",
@@ -179,6 +179,7 @@ def summarize(facts, date, sector):
     for years in (3, 5, 10):
         out[f"revenueGrowth{years}y"] = _growth(sales[0], sales[years], years)
     out["incomeGrowth5y"] = _growth(income[0], income[5], 5)
+    out["averageIncome10y"] = float(np.mean(income[:10]))  # losses count too, and a missing year leaves it blank
 
     # "Every year" columns stop at the first gap, so a hole in the record can't hide a bad year.
     steps = []
