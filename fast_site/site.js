@@ -304,7 +304,7 @@ function startCompany() {
     if (site.follow) {
         freshen().catch(console.error);
         follow(freshen);
-        newest(`live/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
+        if ($(".co-news")) newest(`live/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
             const list = $(".st-key-block_news .co-news");
             if (list && found?.[ticker]) {
                 const next = document.createElement("template");

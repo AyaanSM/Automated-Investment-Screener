@@ -83,7 +83,7 @@ def _dark():
 def _today(symbol, last_day):
     """Today's bar if it is newer than the last one on file, or None."""
     today = bar_today(symbol)
-    return {"time": chart_tool.seconds(pd.DatetimeIndex([today[0]]))[0], **today[1]} if today and today[0] > last_day else None
+    return {"time": chart_tool.seconds(pd.DatetimeIndex([today[0]]), country_choice.current())[0], **today[1]} if today and today[0] > last_day else None
 
 
 @st.fragment(run_every=REDRAW_EVERY)
