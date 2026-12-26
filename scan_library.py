@@ -112,13 +112,13 @@ KINDS = {
         "fundamental", "Judge the business: its growth, profits, debt and price.",
         "A good company can still be a poor investment at too high a price, and a cheap one is often cheap for a reason.",
         ("fast-growers", "reasonable-growth", "high-returns", "covered-dividends", "steady-decade", "cash-machines", "classic-value",
-         "turned-profitable", "forecasts-raised"),
+         "magic-formula", "cheap-decade", "turned-profitable", "forecasts-raised"),
         (FAST, QUALITY, CHEAP, INCOME, CLEAN),
     ),
     "Technical": Kind(
         "technical", "Judge the price: what is rising, what is resting, and what stays calm.",
         "Prices can turn without warning, and what a stock did in the past doesn't say what comes next.",
-        ("strongest-stocks", "volume-surge", "pullback", "smaller-falls"),
+        ("strongest-stocks", "yearly-highs", "volume-surge", "pullback", "smaller-falls"),
         (MOMENTUM, VOLUME, TURNS, STEADY, SPREAD, AHEAD),
     ),
     "Warnings": Kind(
@@ -231,6 +231,11 @@ SCANS = {
     "magic-formula": Scan(
         "Magic formula", QUALITY, "Joel Greenblatt's ranking: good businesses at low prices, judged by operating income.",
         "Magic formula rank <= 30 AND Market cap > 1", ("Magic formula rank", "Earnings yield", "ROCE", "Forward P/E"), "Magic formula rank", True,
+    ),
+    "cheap-decade": Scan(
+        "Cheap for its ten-year profits", CHEAP, "Worth under 12 times its average yearly profit of the past ten years, and still profitable today.",
+        "Price to 10-year earnings < 12 AND P/E > 0", ("Price to 10-year earnings", "P/E", "10-year sales growth", "Debt to equity"),
+        "Price to 10-year earnings", True,
     ),
 
     "cash-machines": Scan(
@@ -627,6 +632,10 @@ STRICTER = {"in": {
     "classic-value": {
         "about": "Benjamin Graham's limit: P/E times price to book under 22.5, with bills well covered. Worth over \u20b92,500 crore.",
         "query": SCANS["classic-value"].query + " AND Market cap > 0.5",
+    },
+    "magic-formula": {  # the ranking covers many tiny companies there, so the best of the larger ones sit further down
+        "about": "Joel Greenblatt's ranking: good businesses at low prices, judged by operating income. Worth over \u20b95,000 crore.",
+        "query": "Magic formula rank <= 100 AND Market cap > 1",
     },
 }}
 

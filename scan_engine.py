@@ -99,6 +99,7 @@ FIELDS = {
 
     "Forward P/E": Field("forwardPE", NUMBER, VALUE, "Price compared with next year's expected profit. Lower is cheaper", ("Forward PE",)),
     "P/E": Field("trailingPE", NUMBER, VALUE, "Price compared with the past year's profit. Lower is cheaper", ("PE", "Trailing P/E")),
+    "Price to 10-year earnings": Field("priceToIncome10y", NUMBER, VALUE, "Company value compared with its average yearly profit over 10 years, losses included. Lower is cheaper"),
     "PEG": Field("pegRatio", NUMBER, VALUE, "P/E compared with how fast profit is expected to grow. Lower means cheaper growth"),
     "Price to book": Field("priceToBook", NUMBER, VALUE, "Price compared with what the company owns after paying its debts", ("P/B", "PB")),
     "Price to sales": Field("priceToSales", NUMBER, VALUE, "Price compared with a year of sales", ("P/S", "PS")),
@@ -179,7 +180,7 @@ SOURCE_COLUMNS = {
     "allTimeHigh", "analystTarget", "averageVolume", "averageVolume10d", "operatingIncome", "enterpriseValue",
     "returnOnCapital", "totalCash", "totalDebt", "totalRevenue", "ebitda", "quarterIncome", "quarterIncomeYearAgo",
     "quarterSalesGrowth", "industry", "trailingEps", "nextEarnings", "nextEarningsIsEstimate", "lastEarnings",
-    "listedSince", "insiderBought", "insiderSold",
+    "listedSince", "insiderBought", "insiderSold", "averageIncome10y",
 }
 
 
@@ -215,6 +216,7 @@ def build_table(stocks, signals, long_term, flags, insiders, institutions, today
     out["analystUpside"] = ratio("analystTarget", "price") - 1
     out["volumeSurge"] = ratio("averageVolume10d", "averageVolume")
     out["dollarVolume"] = out["averageVolume"] * out["price"]
+    out["priceToIncome10y"] = ratio("marketCap", "averageIncome10y")
     out["earningsYield"] = ratio("operatingIncome", "enterpriseValue")
     for name in ("freeCashflow", "totalCash", "totalDebt", "totalRevenue", "ebitda", "quarterIncome", "quarterIncomeYearAgo"):
         out[f"{name}B"] = out[name] / _unit_of(out)
