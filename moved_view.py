@@ -28,6 +28,7 @@ def draw():
     if not NEW_ADDRESS:
         return
     st.html(
+        "<style>.moved {background: var(--st-background-color);} .moved a {color: inherit; font-weight: 500;}</style>"
         f'<div class="notice moved"><b>{BRAND} has a new, faster address.</b> '
         f'<a href="{NEW_ADDRESS}/move" target="_self">Go there and take your portfolio and watchlist along</a></div>'
         + _SCRIPT.replace("PREFIX", json.dumps(browser_store.PREFIX)), unsafe_allow_javascript=True,

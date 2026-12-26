@@ -6,7 +6,7 @@
 
 const $ = (find) => document.querySelector(find);
 const { root, base } = window.offherdSite;
-const NAMES = { portfolio: "Your portfolio", watchlist: "Your watchlist", "portfolio-in": "Your Indian portfolio", "watchlist-in": "Your Indian watchlist" };
+const NAMES = { portfolio: "portfolio", watchlist: "watchlist", "portfolio-in": "Indian portfolio", "watchlist-in": "Indian watchlist" };
 const KNOWN = /^offherd:[\w-]{1,40}$/, MOST = 200_000;
 const say = (text) => { $("#move-text").textContent = text; };
 
@@ -26,12 +26,13 @@ if (!found.length) {
     button.textContent = "Go to Home";
     button.onclick = () => { location.href = `${base}/`; };
 } else {
-    const named = found.map(([name]) => NAMES[name.slice(8)]).filter(Boolean);
-    say(`${named.length ? `${named.join(" and ")}, and your settings,` : "Your settings"} can come along from the earlier address. They stay in this browser and are never sent to us.`);
+    const names = found.map(([name]) => name.slice(8)), known = Object.keys(NAMES).filter((name) => names.includes(name));
+    const words = [...known.map((name) => NAMES[name]), "settings"], first = known[0];
+    say(`Your ${words.join(", ").replace(/, ([^,]*)$/, " and $1")} can come along from the earlier address. They stay in this browser and are never sent to us.`);
     button.onclick = () => {
         try {
             found.forEach(([name, value]) => localStorage.setItem(name, value));
-            location.replace(`${root}/${named.length && !named[0].includes("watchlist") ? "portfolio" : named.length ? "watchlist" : ""}`);
+            location.replace(first ? `${window.offherdSite.countries[first.endsWith("-in") ? "in" : "us"] ?? root}/${first.replace("-in", "")}` : `${root}/`);
         } catch {
             say("This browser doesn't let the page keep anything. A private window can be the reason.");
         }
