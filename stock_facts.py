@@ -145,6 +145,7 @@ def calendar_years(monthly, ticker, market):
     if ticker not in monthly or market not in monthly:
         return pd.DataFrame(columns=["stock", "market"])
     ends = monthly.loc[monthly.index.month == 12, [ticker, market]]
+    ends = ends.where(ends > 0)  # Yahoo has a zero where it knows no price, and a gain from there would be endless
     changes = ends.pct_change(fill_method=None).iloc[1:]
     changes.index = changes.index.year
     changes.columns = ["stock", "market"]

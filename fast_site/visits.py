@@ -75,7 +75,7 @@ def _forget_controls(page):
 
 
 def open(address, params=None, state=None):
-    return _run(address, dict(params or {}), dict(state or {}))
+    return _run(address, dict(params or {}), {**page_writer.USUAL, **(state or {})})
 
 
 def remembered(state):

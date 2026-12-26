@@ -32,8 +32,52 @@ const saved = {
     },
 };
 
-function openStock(ticker, built = true) {
-    location.href = built ? `${site.base}/stock/${ticker}` : `${site.live}/stock?stock=${encodeURIComponent(ticker)}`;
+const stockLink = (ticker, built = true) => (built ? `${site.base}/stock/${ticker}` : `${site.live}/stock?stock=${encodeURIComponent(ticker)}`);
+const openStock = (ticker, built) => { location.href = stockLink(ticker, built); };
+
+// ---------------------------------------------------------------- prices during the day
+
+const SHARDS = 256; // as in live.py
+const EVERY = 60_000; // ms, as a new snapshot appears about once a minute
+const country = document.documentElement.dataset.country;
+const HOURS = { us: ["America/New_York", 9 * 60 + 25, 16 * 60 + 20], in: ["Asia/Kolkata", 9 * 60 + 10, 16 * 60 + 5] }[country];
+
+function shardOf(ticker) {
+    let number = 0;
+    for (const letter of ticker) number = (number * 31 + letter.charCodeAt(0)) % 65521;
+    return number % SHARDS;
+}
+
+function trading() {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: HOURS[0], weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts().map(({ type, value }) => [type, value]));
+    const minute = Number(parts.hour) * 60 + Number(parts.minute);
+    return !["Sat", "Sun"].includes(parts.weekday) && minute >= HOURS[1] && minute < HOURS[2];
+}
+
+// A file that changes during the day, or null on a host that has none
+const newest = (name) => fetch(`${site.base}/${name}`, { cache: "no-cache" }).then((answer) => (answer.ok ? answer : null), () => null);
+const newestQuotes = (ticker) => newest(`live/${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => found?.[ticker] ?? null);
+
+// Calls look() about once a minute while the market is open and the page is on the screen, and when a visitor comes back to it
+const watched = [];
+let seen = Date.now();
+function follow(look) {
+    if (!watched.length) {
+        const again = () => { seen = Date.now(); watched.forEach((one) => one().catch(console.error)); };
+        setInterval(() => { if (!document.hidden && trading()) again(); }, EVERY);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - seen > EVERY) again(); });
+    }
+    watched.push(look);
+}
+
+// Adds the day so far to a chart, as _follow_prices in site_chart.py does
+async function quoteChart(symbols) {
+    const [quote, ...others] = await Promise.all(symbols.map(newestQuotes));
+    if (!quote?.bar) return;
+    const bars = Object.fromEntries(others.flatMap((other, at) => (other?.bar ? [[symbols[at + 1], { time: other.bar.time, close: other.bar.close }]] : [])));
+    const data = { symbol: symbols[0], bar: quote.bar, others: bars, text: quote.text };
+    window.offherdQuotes = { ...window.offherdQuotes, [data.symbol]: data };
+    dispatchEvent(new CustomEvent("offherd-quote", { detail: data }));
 }
 
 // ---------------------------------------------------------------- the search
@@ -96,6 +140,7 @@ const idle = () => new Promise((done) => (window.requestIdleCallback ? requestId
 // Draws the newest years first, and again with all of them once the browser has nothing else to do
 async function drawChart(box, chart, { pick, compare = null, compared = chart.compare } = {}) {
     const wanted = box.wanted = Symbol("the newest request");
+    box.symbols = chart.values ? null : [chart.symbol, ...compared];
     box.again = () => drawChart(box, chart, { pick, compare, compared });
     const symbols = [chart.symbol, ...compared];
     const [shared, { default: run }, styles] = await Promise.all([load(site.shared), import(site.code.chart), box.shadowRoot ? null : fetch(site.chartStyles).then((answer) => answer.text())]);
@@ -121,7 +166,7 @@ async function drawChart(box, chart, { pick, compare = null, compared = chart.co
             colors: shared[(night.matches ? "dark" : "light") + (chart.options.given ? "Many" : "")], stamp: [...symbols, night.matches, span, JSON.stringify(chart)].join(),
         };
         if (main.figures && !chart.options.given) data.figures = { ...figures, [chart.symbol]: main.figures, groups: shared.groups, measures: shared.measures };
-        if (main.quote) window.offherdQuotes = { ...window.offherdQuotes, [chart.symbol]: main.quote };
+        if (main.quote && !window.offherdQuotes?.[chart.symbol]) window.offherdQuotes = { ...window.offherdQuotes, [chart.symbol]: main.quote };
         box.dataset.ready = "";
         run({ data, parentElement: root.lastChild, setTriggerValue: (name, value) => {
             if (name === "symbol") pick(value);
@@ -133,8 +178,13 @@ async function drawChart(box, chart, { pick, compare = null, compared = chart.co
     // Values that the page worked out itself, such as what a portfolio was worth, come with the page
     if (chart.values) return draw(async (symbol) => (symbol === chart.symbol ? { daily: chart.values.daily } : chart.values.compare[symbol]), "own");
     // Somebody who chose a long range on an earlier visit gets it at once
-    if (/"range":"(3Y|5Y|10Y|20Y|All)"/.test(JSON.stringify(saved.read("chart", "")))) return draw(allPricesOf, "all");
+    if (/"range":"(3Y|5Y|10Y|20Y|All)"/.test(JSON.stringify(saved.read("chart", "")))) {
+        await draw(allPricesOf, "all");
+        if (site.follow) quoteChart(symbols).catch(console.error);
+        return;
+    }
     await draw(pricesOf, "recent");
+    if (site.follow) quoteChart(symbols).catch(console.error);
     if (!(await Promise.all(symbols.map((symbol) => pricesOf(symbol).then((prices) => prices.older, () => false)))).some(Boolean)) return;
     await idle();
     if (box.wanted !== wanted) return;
@@ -173,12 +223,39 @@ async function startLists(from, pick) {
     }
 }
 
+async function showOwnPortfolio() {
+    const { lots } = saved.read(country === "us" ? "portfolio" : `portfolio-${country}`, {}), block = $(".st-key-block_portfolio");
+    if (!block || !Array.isArray(lots) || !lots.length) return false;
+    const [{ draw }, prices] = await Promise.all([import(site.homePortfolio), newest("live/all.json").then((answer) => answer?.json())]);
+    if (prices) draw(block, lots, prices, country, (ticker) => stockLink(ticker));
+    return true;
+}
+
 function startMarkets() {
-    const tabs = $(".st-key-tabs_home"), chart = $(".st-key-home_chart [data-part]");
+    const tabs = $("[class*=st-key-tabs_home]"), chart = $('[class*=st-key-chart_home] [data-part="offherd_chart"]');
     if (!tabs || !chart) return;
-    const left = $('.st-key-explorer_home [data-testid="stColumn"] > .stVerticalBlock');
-    const markets = () => load(`${site.base}/explorer.json`);
-    let open = "us", picked = null;
+    const left = $('[class*=st-key-explorer_home] [data-testid="stColumn"] > .stVerticalBlock');
+    let kept = null, open = $("[aria-checked=true]", tabs).dataset.value, picked = null;
+    const markets = async () => kept ??= await load(`${site.base}/explorer.json`);
+    showOwnPortfolio().catch(console.error);
+    if (site.follow) follow(async () => {
+        const [next, page] = await Promise.all([newest("explorer.json").then((answer) => answer?.json()), newest("").then((answer) => answer?.text())]);
+        if (!next || !page) return;
+        kept = next;
+        const at = document.activeElement?.closest("[data-symbol]")?.dataset.symbol;
+        left.innerHTML = kept.tabs[open].html;
+        startLists(left, choose);
+        if (picked) mark();
+        if (at) $(`[data-symbol="${CSS.escape(at)}"]`, left)?.focus({ preventScroll: true });
+        if (await showOwnPortfolio()) return;
+        const example = $(".st-key-block_portfolio", new DOMParser().parseFromString(page, "text/html"));
+        if (example) $(".st-key-block_portfolio").innerHTML = example.innerHTML;
+    });
+    const mark = () => {
+        all(".mb-on", left).forEach((row) => { row.classList.remove("mb-on"); row.style.removeProperty("--mb-line"); });
+        all("[aria-pressed]", left).forEach((button) => button.setAttribute("aria-pressed", button.dataset.symbol === picked));
+        $(`[data-symbol="${CSS.escape(picked)}"]`, left)?.closest("td, tr").classList.add("mb-on");
+    };
 
     // A key of a tab opens its comparison, and a symbol shows that one alone
     const show = async (key) => {
@@ -192,11 +269,7 @@ function startMarkets() {
             left.innerHTML = groups[tab].html;
             startLists(left, choose);
         }
-        if (picked) {
-            all(".mb-on", left).forEach((row) => { row.classList.remove("mb-on"); row.style.removeProperty("--mb-line"); });
-            all("[aria-pressed]", left).forEach((button) => button.setAttribute("aria-pressed", button.dataset.symbol === picked));
-            $(`[data-symbol="${CSS.escape(picked)}"]`, left)?.closest("td, tr").classList.add("mb-on");
-        }
+        if (picked) mark();
         const next = picked ? picks[picked].chart : groups[tab].chart;
         await drawChart(chart, { ...next, options: { ...next.options, choices } }, { pick: show });
         const place = chart.getBoundingClientRect();
@@ -220,6 +293,26 @@ function startCompany() {
     const ticker = decodeURIComponent(location.pathname.split("/").pop().replace(/\.html$/, "")).toUpperCase();
     const chart = $(".st-key-stock_chart [data-part]");
     if (chart) whenNear(chart, () => drawChart(chart, JSON.parse($("script", chart).textContent), { pick: (symbol) => symbol !== ticker && openStock(symbol) }).catch(failed(chart)));
+
+    const freshen = async () => {
+        const now = await newestQuotes(ticker), price = $(".co-price");
+        if (!now?.price) return;
+        price ? price.outerHTML = now.price : $(".co-top").insertAdjacentHTML("beforeend", now.price);
+        // A figure that the page took from elsewhere, because the scan data has none, stays
+        all(".co-ratios b").slice(0, now.numbers.length).forEach((figure, at) => { if (now.numbers[at] !== "n/a") figure.innerHTML = now.numbers[at]; });
+    };
+    if (site.follow) {
+        freshen().catch(console.error);
+        follow(freshen);
+        if ($(".co-news")) newest(`live/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
+            const list = $(".st-key-block_news .co-news");
+            if (list && found?.[ticker]) {
+                const next = document.createElement("template");
+                next.innerHTML = found[ticker];
+                list.replaceWith($(".co-news", next.content));
+            }
+        }).catch(console.error);
+    }
 
     // The watchlist stays in this browser
     const watch = $(`[href="#watch"]`);
@@ -339,15 +432,20 @@ function followScroll() {
 
 function startCountry() {
     const pick = $(".st-key-country select");
-    pick?.addEventListener("change", () => { if (pick.value !== "us") location.href = `${site.live}/?country=${pick.value}`; });
-    addEventListener("pageshow", () => { if (pick) pick.value = "us"; });
+    pick?.addEventListener("change", () => {
+        document.cookie = `offherd_country=${pick.value}; path=/; max-age=31536000; samesite=lax`; // Home opens in the country of the last pick
+        location.href = pick.value in site.countries ? `${site.countries[pick.value]}/` : `${site.live}/?country=${pick.value}`;
+    });
+    addEventListener("pageshow", () => { if (pick) pick.value = country; });
 }
 
+if (site.follow) follow(() => Promise.all(all('[data-part="offherd_chart"]').filter((box) => box.symbols).map((box) => quoteChart(box.symbols))));
 startMenus();
 startTabs();
 followScroll();
 startCountry();
-if (window.offherdPage) import(site.page).then(({ default: open }) => open({ drawChart, load, whenNear, failed, startTabs, startLists })).catch(console.error);
+if (document.cookie.includes("offherd_signed_in=1")) for (const [place, words] of [["account", "Account"], ["account_in_menu", "Your account"]]) { const label = $(`.st-key-${place} a p`); if (label) label.textContent = words; }
+if (window.offherdPage) import(site.page).then(({ default: open }) => open({ drawChart, load, whenNear, failed, startTabs, startLists, follow })).catch(console.error);
 else {
     startMarkets();
     startCompany();

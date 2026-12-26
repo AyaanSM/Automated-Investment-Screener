@@ -29,6 +29,7 @@ import indian_market_view
 import indian_markets
 import look
 import memory
+import moved_view
 import screener_engine
 import screener_view
 import smart_money_view
@@ -370,6 +371,7 @@ if country_choice.just_picked() and page is PAGES["Stock"]:  # the stock belongs
     st.switch_page(PAGES["Screener"])
 go_to_stock(page)
 draw_top_bar(load_data()[0], PAGES, PAGES["Screener"] if page_name(page) in OLD else page)
+moved_view.draw()
 if page is not PAGES["Strategies"]:
     st.session_state.pop("view_first", None)  # so that the next link there decides again
 draw_page(page)

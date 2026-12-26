@@ -22,6 +22,7 @@ from writing import Site, save
 US_ONLY = {"country"}  # what an address for another country holds. Those stay on the Streamlit site.
 OWN = {"stock", "account", "scans", "smart-money", ""}  # pages that aren't made here, or that only lead to another one
 ENDLESS = {"returns", "compare", "charts", "watchlist", "owners", "filings", "portfolio"}  # what stands in their addresses is a visitor's own choice of stocks
+LIVE_PAGES = {"markets"}  # live.py draws these again as prices change
 MOST_PRESSES = 260  # from one address
 MOST_ADDRESSES = 600
 NOT_PRESSED = {"country_picker"}
@@ -113,8 +114,8 @@ class Pages:
         self.workers, self.found, self.failed = workers, {}, {}
         self.figures = set()  # the parts of plotly that the pages needed. The browser gets no others, as all of it is 48 MB.
 
-    def find(self, links):
-        """Goes from link to link until every address has been opened once."""
+    def find(self, links, places=True):
+        """Goes from link to link until every address has been opened once. places is False on a site that has its addresses already."""
         waiting, seen = [], set()
         with multiprocessing.get_context("fork").Pool(self.workers) as pool:  # they share the tables that are loaded by now
             def add(link):
@@ -134,6 +135,9 @@ class Pages:
                 self.found[link] = first, presses, shown
                 for other in others:
                     add(same(other))
+        if not places:
+            self.found = {link: found for link, found in self.found.items() if link in writing.PLACES}
+            return
         taken = {}
         for link in self.found:
             taken.setdefault(writing.place(*split(link)), link)
@@ -151,14 +155,20 @@ class Pages:
             styles.setdefault(shown.address, {}).update(dict.fromkeys(shown.styles))
         starts = {}  # an address that a press leads to has presses of its own
         for link, (first, presses, _) in self.found.items():
-            ways = {f"{name} {sent}": writing.address(to) if to.startswith("/") else to for (name, sent), to in presses.items()}
+            ways = {f"{name} {sent}": writing.address(to) if to.startswith("/") else writing.live_name(link, name, sent) if Site.live else to for (name, sent), to in presses.items()}
             starts[link] = {"address": first.address, "params": split(link)[1], "ways": ways, "personal": first.personal}
-        for name, shown in pieces.items():
+            if first.address in LIVE_PAGES:
+                starts[link]["own"] = writing.live_name(link)
+        files = {name: (name, shown) for name, shown in pieces.items()}
+        if Site.live:
+            files = {writing.live_name(link): (first.name, first) for link, (first, _, _) in self.found.items()}
+            files |= {writing.live_name(link, *press): (to, shown[to]) for link, (_, presses, shown) in self.found.items() for press, to in presses.items() if not to.startswith("/")}
+        for file, (name, shown) in files.items():
             start = starts.get(shown.link) if shown.link in self.found and self.found[shown.link][0].name == name else None
-            save(f"pieces/{name}.gz", writing.packed(json.dumps({"html": writing.finished(shown.html), "link": writing.address(shown.link), "start": start}, ensure_ascii=False, separators=(",", ":"))))
+            save(f"pieces/{file}.gz", writing.packed(json.dumps({"html": writing.finished(shown.html), "link": writing.address(shown.link), "start": start}, ensure_ascii=False, separators=(",", ":"))))
         for link, (first, _, _) in self.found.items():
             save(f"{writing.place(*split(link))}.html", whole(first, list(styles[first.address]), starts[link]))
-        return len(pieces)
+        return len(files)
 
 
 def same(link):

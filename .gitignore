@@ -9,3 +9,7 @@ data/*_history_in.parquet
 
 # Option data that may not be shown yet
 data/option_held.json.gz
+
+# What fast_site/ builds
+/site/
+/live/

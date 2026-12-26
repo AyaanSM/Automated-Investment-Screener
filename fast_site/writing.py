@@ -32,15 +32,20 @@ look.colors = lambda dark: page_writer.shades(real_colors(False))
 look.logo = lambda c: real_logo(LIGHT)
 
 import chart_tool  # noqa: E402
+import countries  # noqa: E402
 import country_choice  # noqa: E402
 import fresh_code  # noqa: E402
 import market_board  # noqa: E402
+import moved_view  # noqa: E402
+import portfolio_store  # noqa: E402
 import site_chart  # noqa: E402
 import tables  # noqa: E402
+import tool_data  # noqa: E402
 import warm_up  # noqa: E402
 
 fresh_code.forget_changed_modules = lambda *_: False
 warm_up.start = lambda: None
+moved_view.draw = lambda: None  # visitors are sent here, and not on
 tables.folded, tables.folded_words, tables.folded_block = page_writer.folded, page_writer.folded_words, page_writer.folded_block
 
 # Colors that the page files write out themselves, each with the one for dark screens
@@ -59,11 +64,31 @@ ASSETS = {}  # addresses of the files that pages share, once they are saved
 
 
 class Site:
+    """The files of one country. The USA's pages are at the top of the site, and India's in a folder of their own, /in.
+
+    out and base are that country's folder and its address. top and root are the whole site's, where files that hold
+    their content in their name are shared, so that a visitor of both countries gets the same code and fonts once."""
+
+    country = countries.US
+    top, root = Path("site"), ""
     out, base, stocks, symbols = Path("site"), "", frozenset(), frozenset()  # symbols has everything with prices, funds and indexes too
+    live = False  # whether live.py draws the pages of a site that is online
+    countries = {"us": ""}  # those on this site, with the addresses of their Home
+    accounts = False  # whether visitors can sign in here, which takes sign_in.js
+    follows = False  # whether pages ask for new prices during the day, which takes worker.js
 
 
-def save(name, content):
-    path = Site.out / name
+def go_to(country, top, root=""):
+    """Everything from here on is about this country."""
+    folder = f"/{country.folder}" if country.folder else ""
+    Site.country, Site.top, Site.root = country, Path(top), root
+    Site.out, Site.base = Path(f"{top}{folder}"), root + folder
+    page_writer.USUAL = {country_choice.KEY: country.code}
+    page_writer.new_page()
+
+
+def save(name, content, shared=False):
+    path = (Site.top if shared else Site.out) / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content if isinstance(content, bytes) else content.encode())
 
@@ -73,13 +98,21 @@ def named_by_content(name, content):
     data = content if isinstance(content, bytes) else content.encode()
     stem, dot, ending = name.rpartition(".")
     name = f"assets/{stem}.{hashlib.md5(data).hexdigest()[:8]}{dot}{ending}"
-    save(name, data)
-    return f"{Site.base}/{name}"
+    if Site.live:  # these only stay for a while, so they are with what else changes during the day
+        save(f"live/{name}", data)
+        return f"{Site.base}/live/{name}"
+    save(name, data, shared=True)
+    return f"{Site.root}/{name}"
 
 
 def file_name(symbol):
     """^GSPC as _GSPC. site.js does the same."""
     return re.sub(r"[^A-Za-z0-9.-]", "_", symbol)
+
+
+def live_name(link, name="", sent=""):
+    """What a press at an address shows, by the press and not by its content. An open page asks for it again when prices have changed."""
+    return f"live-{short_hash(f'{link} {name} {sent}')}"
 
 
 def short_hash(text):
@@ -89,7 +122,7 @@ def short_hash(text):
 def _download(name, content):
     """A file to download. The same name can hold something else on each page, so a folder for each keeps them apart."""
     data = content if isinstance(content, bytes) else content.encode()
-    name = f"files/{hashlib.md5(data).hexdigest()[:8]}/{name}"
+    name = f"{"live/" if Site.live else ""}files/{hashlib.md5(data).hexdigest()[:8]}/{name}"
     save(name, data)
     return f"{Site.base}/{name}"
 
@@ -110,11 +143,15 @@ def place(page, params):
 def address(link):
     """Where a link in the page files leads on this site, or on the Streamlit site for what isn't here."""
     link = html.unescape(link)
-    if link.startswith(("#", "http", "data:", "mailto:", f"{Site.base}/files/")):
+    if link.startswith(("#", "http", "data:", "mailto:", f"{Site.base}/files/", f"{Site.base}/live/files/")):
         return link
     parts = urlsplit(link)
     path, params, section = parts.path.strip("/"), dict(parse_qsl(parts.query)), f"#{parts.fragment}" if parts.fragment else ""
     stock = params.get("stock", "")
+    code = countries.of(stock).code if stock else params.get("country", Site.country.code)
+    if code != Site.country.code and code in Site.countries:
+        rest = {name: value for name, value in params.items() if name not in ("country", "stock")}
+        return f"{Site.countries[code]}/{f'stock/{stock}' if stock else path}{f'?{urlencode(rest)}' if rest else ''}{section}"
     if stock and path in ("", "stock") and stock in Site.stocks:
         return f"{Site.base}/stock/{stock}{section}"
     if not path and not params:
@@ -124,6 +161,8 @@ def address(link):
         return f"{Site.base}/{PLACES[plain]}{section}"
     if stock in Site.symbols and path in ("", "stock"):  # a fund or an index, which has a chart and no page of its own
         return address(f"/charts?symbol={quote(stock)}")
+    if path == "account" and Site.accounts:
+        return f"{Site.base}/account"
     if path in PAGES and path != "account" and not {"stock", "country"} & set(params):  # page.js draws it
         return f"{Site.base}{plain}"
     return f"{LIVE}/{'stock' if stock and not path else path}{'?' + parts.query.replace(' ', '%20') if parts.query else ''}"
@@ -172,6 +211,12 @@ def charts_without_prices(day):
     site_chart._bars = lambda symbol: (bars if symbol in Site.symbols else bars.iloc[:0], bars.iloc[:0])
     site_chart._figures = lambda *_: None
     site_chart._follow_prices = lambda *_: None
+
+
+def all_prices():
+    """{ticker: [price, today's change, name]} of everything a portfolio can hold, for home_portfolio.js."""
+    names, quotes = portfolio_store.market_data(tool_data.load("stocks"))
+    return {ticker: [round(float(row.price), 4), None if pd.isna(row.change) else round(float(row.change), 6), names.get(ticker, "")] for ticker, row in quotes.iterrows() if row.price > 0}
 
 
 def save_part(name, key, data):
