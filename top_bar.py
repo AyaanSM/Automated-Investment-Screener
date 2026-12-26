@@ -1,6 +1,6 @@
 """The bar on every page: the logo, one search for everything, the main pages, and a menu with the rest.
 
-To add a page, register it in PAGES in app.py and add a line to MENU here. The search picks it up by itself.
+To add a page, register it in PAGES in app.py and add a line to MENU here, or to ELSEWHERE if another page leads to it. The search picks it up by itself.
 
 Wide windows show the main pages in the bar and the others under More. Where those don't fit, look.py hides both
 and shows one Menu button with every page. The server can't know the width, so both are always sent.
@@ -45,20 +45,24 @@ MENU = {  # everything else
         Item("Smart Investors", "account_balance", "Screener", {"kind": "smart-investors"}),
         Item("Unusual options", "bolt", "Screener", {"kind": "unusual-options"}),
         Item("Option strategies", "call_split", "Strategies", {"kind": "options"}),
-        Item("New listings", "rocket_launch", "New listings"),
         Item("Funds", "savings", "Funds"),
-        Item("Results and filings", "description", "Results and filings"),
-        Item("Owners", "groups", "Owners"),
     ],
     "Tools": [
-        Item("Returns", "show_chart", "Returns"),
         Item("Compare", "compare_arrows", "Compare"),
         Item("Calculators", "calculate", "Calculators"),
-        Item("Backtest", "history", "Backtest"),
         Item("How it works", "menu_book", "How it works"),
     ],
 }
-ITEMS = [*MAIN, *(item for items in MENU.values() for item in items)]
+# Pages that belong to another one, which links to them. They would repeat it in the menu, but the search finds them.
+ELSEWHERE = [
+    Item("Returns", "show_chart", "Returns"),  # Compare
+    Item("Backtest", "history", "Backtest"),  # Strategies
+    Item("New listings", "rocket_launch", "New listings"),  # Market Dashboard, Calendar
+    Item("Results and filings", "description", "Results and filings"),  # Market Dashboard, Calendar and Market pulse
+    Item("Owners", "groups", "Owners"),  # Market pulse and Smart Investors
+]
+PART_OF = {"Backtest": "Strategies"}  # which main page is marked in the bar on a page without a link there
+ITEMS = [*MAIN, *(item for items in MENU.values() for item in items), *ELSEWHERE]
 
 
 def other_names():
@@ -119,6 +123,7 @@ def _draw_links(groups, pages):
 
 
 def draw_top_bar(stocks, pages, current):
+    marked = next((pages[main] for name, main in PART_OF.items() if pages[name] is current), current)
     _go_to_found(pages)
     labels = _shared_options(tool_data.modified("stocks"), country_choice.current().code, stocks)
     with st.container(key="top_bar", horizontal=True, vertical_alignment="center"):
@@ -128,7 +133,7 @@ def draw_top_bar(stocks, pages, current):
             search_box.draw(labels, on_found=lambda: _open_found(labels), also=other_names())
         with st.container(key="main_pages", horizontal=True):
             for item in MAIN:
-                with st.container(key="open_page" if pages[item.page] is current else f"page_{item.page}", width="content"):
+                with st.container(key="open_page" if pages[item.page] is marked else f"page_{item.page}", width="content"):
                     st.page_link(pages[item.page], label=item.name)
         with st.container(key="country"):
             country_choice.draw()

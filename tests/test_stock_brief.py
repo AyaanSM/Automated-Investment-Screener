@@ -174,3 +174,14 @@ def test_past_quarters_of_ownership():
     assert [one["name"] for one in institutions["people"]] == ["Big Fund", "Gone Fund"] and institutions["people"][0]["change"] == pytest.approx(0.2)
     far = past.assign(institutions=[0.2, 0.3])  # counts something else, so only Yahoo's figure stays
     assert brief.owner_groups(company(), latest, OWNERS, HOLDERS, past=far, named=named)[0]["shares"] == {"2026-09-30": 0.7}
+
+
+def test_the_summary_holds_every_good_and_risky_point(monkeypatch):
+    """There is no other list of them on the page, so none may be dropped."""
+    good, bad = ["a", "b", "c"], ["Trades at 9 times book value.", "d", "e", "f"]
+    monkeypatch.setattr(brief.tables, "pros_and_cons", lambda periods, row: (good, bad))
+    (first_good, more_good), (first_bad, more_bad) = brief.highlights(reports(), None)
+    assert first_good + more_good == good and sorted(first_bad + more_bad) == sorted(bad)
+    assert first_bad == ["d", "e"] and more_bad[-1] == bad[0]  # the price has a box of its own
+    monkeypatch.setattr(brief.tables, "pros_and_cons", lambda periods, row: ([], bad[:1]))
+    assert brief.highlights(reports(), None) == (([], []), ([], bad[:1]))

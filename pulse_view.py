@@ -27,6 +27,11 @@ VIEW, PARAM = "Market pulse", "pulse"
 ICON = "vital_signs"
 SHOWN = 40  # events at first, and how many more each click adds
 EVERYTHING = "All"
+MORE = {  # the page with everything on a row, and what it adds
+    "announcements": ("Results and filings", "Search four months of filings by company or topic"),
+    "insiders": ("Owners", "See which companies insiders bought or sold most, over six months"),
+    "results": ("Results and filings", "See the latest results, and how the shares did since"),
+}
 RAW = ("pulse_filings", "pulse_trades", "splits", "dividends", "calls", "actions", "stocks", "foreign_flows")
 BLOCKS = {pulse.PULSE: "pulse", pulse.TRADES: "trades", pulse.ACTIONS: "actions"}
 
@@ -305,3 +310,5 @@ def draw_pulse(colors, draw_industries):
         draw_events(row, found[row.key])
         if row.note:
             st.caption(row.note)
+        if row.key in MORE and country_choice.current().filings:
+            data.link_to(*MORE[row.key], ":material/arrow_forward:")

@@ -1,6 +1,6 @@
 """One stock's page: white blocks in one column, under a bar of links to them.
 
-The price comes first, then what the company does, its key numbers, the chart, the news and its pros and cons.
+The price comes first with what is good and what is risky, then what the company does, its key numbers, the chart and the news.
 The statements after that follow the order Screener.in uses.
 
 Only drawing happens here. The statements come from data/statements.parquet, and the math is in
@@ -34,6 +34,7 @@ import stock_detail as detail
 import statement_tables as tables
 import stock_facts as facts
 import stock_view
+import tables as table_views
 import tool_data as data
 from compare_view import closest_peers, show
 from forensic_view import draw_stock_flags
@@ -43,7 +44,7 @@ from stock_view import dollars
 from today_view import price_now, quote
 
 SECTIONS = {
-    "about": "About", "key-numbers": "Key numbers", "estimates": "Estimates", "chart": "Chart", "quarter": "This quarter", "news": "News", "analysis": "Pros & cons",
+    "about": "About", "key-numbers": "Key numbers", "estimates": "Estimates", "chart": "Chart", "quarter": "This quarter", "news": "News", "flags": "Red flags",
     "peers": "Peers", "financials": "Financials", "returns": "Returns", "investors": "Investors", "documents": "Documents", "score": "Score",
 }
 # The tabs of the financials block, by the name an address can use, as in /stock?stock=AAPL#balance-sheet
@@ -141,6 +142,7 @@ def _style(c):
     .st-key-company .block-title {{font-size: var(--block-title); line-height: 26px;}}
     .st-key-company .block-note {{font-size: var(--text); line-height: 22px; margin: 0; max-width: none;}}
     .co-note {{color: {c["muted"]}; font-size: var(--text); line-height: 23px; margin: 8px 0 0;}}
+    .co-note.co-small {{font-size: var(--small); line-height: 20px;}}
 
     /* The top block */
     .st-key-block_top > [data-testid="stHorizontalBlock"]:first-child {{align-items: flex-start;}}
@@ -172,8 +174,7 @@ def _style(c):
     .co-about dd {{margin: 0; font-size: var(--text); font-weight: 500; line-height: 22px; color: {c["ink"]};}}
 
     /* The cards with key numbers */
-    .co-cards {{display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr; gap: 16px;}}
-    .co-card.tall {{grid-row: 1 / 3;}}
+    .co-cards {{display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px;}}
     .co-card {{background: {c["surface"]}; border: 1px solid {c["line"]}; border-radius: 16px; padding: 16px 24px 10px; min-width: 0;}}
     .co-card h3, .co-returns h3 {{font-size: var(--block-title); font-weight: 600; line-height: 26px; margin: 0 0 4px; padding: 0; color: {c["ink"]};}}
     .co-returns h3 {{font-size: var(--text); line-height: 22px;}}
@@ -256,12 +257,6 @@ def _style(c):
     [class*="st-key-co_peer_buttons"], :has(> [class*="st-key-co_peer_buttons"]) {{display: none;}}
     .st-key-company :is(:has(> [data-testid="stHtml"] > .block-anchor), :has(> [class*="st-key-browser-store"])) {{position: absolute; width: 1px;}}
 
-    .co-sides {{display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;}}
-    .co-side {{border: 2px solid {c["bad"]}; border-radius: 8px; padding: 12px 16px 10px;}}
-    .co-side.good {{border-color: {c["good"]};}}
-    .co-side h3 {{font-size: var(--text); font-weight: 600; line-height: 22px; margin: 0 0 6px; padding: 0; color: {c["ink"]};}}
-    .co-side ul {{margin: 0; padding-left: 16px;}}
-    .co-side li {{margin: 0 0 4px; font-size: var(--text); line-height: 25px; color: {c["muted"]};}}
     .co-docs {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;}}
     .co-doc {{border: 1px solid {c["rule"]}; border-radius: 8px; padding: 12px 0 12px 16px; min-width: 0;}}
     .co-doc h3 {{font-size: var(--text); font-weight: 600; line-height: 23px; margin: 0 0 8px; padding: 0; color: {c["ink"]};}}
@@ -277,15 +272,11 @@ def _style(c):
       .co-docs {{grid-template-columns: 1fr 1fr;}}
       .co-ratios {{grid-template-rows: repeat(var(--narrow), auto);}}
       .co-about dl {{grid-template-columns: 1fr 1fr;}}
-      .co-cards {{grid-template-columns: minmax(0, 1fr); grid-template-rows: none;}}
-      .co-card.tall {{grid-row: auto;}}
-      .st-key-co_reading [data-testid="stHorizontalBlock"] {{flex-direction: column;}}
-      .st-key-co_reading [data-testid="stColumn"] {{width: 100%; flex: none;}}
+      .co-cards {{grid-template-columns: minmax(0, 1fr);}}
     }}
     @media (max-width: 640px) {{
       .block-container:has(.co-nav) {{padding: var(--bar-full) 0 2rem;}}
       .st-key-company {{gap: 10px;}}
-      .st-key-co_reading :is([data-testid="stHorizontalBlock"], [data-testid="stColumn"] > [data-testid="stVerticalBlock"]) {{gap: 10px;}}
       .st-key-co_bar {{padding-right: 12px;}}
       .st-key-company [class*="st-key-block_"] {{padding: 14px 16px; border-radius: 0; border-width: 1px 0;}}
       .co-table {{margin: 0 -16px 8px;}}
@@ -312,6 +303,7 @@ def _style(c):
       /* These lists sit side by side and are swiped, so that they don't make the page longer */
       .co-docs {{display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin-right: -16px; padding-right: 16px;}}
       .co-doc {{flex: 0 0 78%; scroll-snap-align: start;}}
+      .co-doc ul {{max-height: 214px;}}
       .st-key-company > [data-testid="stElementContainer"]:last-child {{padding: 0 16px;}}
     }}
     </style>""")
@@ -648,7 +640,9 @@ def draw_top(ticker, table, sheets, score, watch_button, periods, compared):
         links.append(_link(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={ticker}&type=10-K", "SEC filings"))
     links.append(score)
     st.html(f'<div class="co-links">{"".join(links)}</div>')
-    st.html(f'<div class="co-brief">{panels.summary(periods, row, compared, _year_range(row))}</div>')
+    # Links to the pros and cons, which had a block of their own until December 2026, lead here.
+    st.html(f'<div class="co-brief" id="analysis">{panels.summary(periods, row, compared, _year_range(row))}</div>'
+            '<p class="co-note co-small">The good and risky points are written by fixed rules from the figures below, not by an analyst.</p>')
 
 
 def draw_key_numbers(table, ticker):
@@ -790,19 +784,6 @@ def draw_news(ticker, now):
     items.sort(key=lambda item: -item[3])
     st.html('<ul class="co-news">' + "".join(f"<li>{_link(url, title)}<small>{html.escape(source)}</small></li>" for title, source, url, _ in items) + "</ul>")
     st.html(f'<p class="co-note co-credit">Found through {_link("https://www.gdeltproject.org/", "the GDELT Project")} and picked by rules, so one can be off the mark.</p>')
-
-
-def draw_analysis(periods, row):
-    good, bad = tables.pros_and_cons(periods, row) if len(periods) else ([], [])
-    unread = "" if len(periods) else "Not checked, because this company's statements can't be read yet."
-
-    def box(title, points, empty, kind):
-        items = "".join(f"<li>{html.escape(point)}</li>" for point in points) or f"<li>{empty}</li>"
-        return f'<div class="co-side {kind}"><h3>{title}</h3><ul>{items}</ul></div>'
-
-    st.html('<div class="co-sides">' + box("Pros", good, unread or "Nothing stood out in these checks.", "good")
-            + box("Cons", bad, unread or "Nothing stood out. That doesn't make it safe.", "bad") + "</div>")
-    st.html('<p class="co-note">Written by fixed rules from the figures below, not by an analyst.</p>')
 
 
 def _trail(row):
@@ -981,13 +962,9 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
         if country.filings:  # no news is collected for India
             with blocks.block("news", "Latest news"):
                 draw_news(ticker, int(pd.Timestamp.now(tz="UTC").timestamp()))
-        with st.container(key="co_reading"):
-            pros, flagged = st.columns([1.8, 1], gap="small")
-            with pros, blocks.block("analysis", "Pros and cons", fill=True):
-                draw_analysis(periods, row)
-            with flagged, blocks.block("flags", "Red flags in the filings" if country.filings else "Red flags in the accounts",
-                                       "Warning signs in its reports to the SEC." if country.filings else "Warning signs in its yearly reports.", fill=True):
-                draw_stock_flags(ticker)
+        with blocks.block("flags", "Red flags in the filings" if country.filings else "Red flags in the accounts",
+                          "Warning signs in its reports to the SEC." if country.filings else "Warning signs in its yearly reports."):
+            draw_stock_flags(ticker)
         with blocks.block("peers", "Peer comparison", f"The companies closest to it in business and size. {_trail(row)}"):
             draw_peers(ticker, table, list(rivals))
         with blocks.block("financials", "Financials", units):
@@ -1015,8 +992,9 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
         with blocks.block("score", "Offherd score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):
             stock_view.draw_verdict(stock, position + 1, len(ranked))
             pillars, metrics = detail.explain_score(stocks, ticker, engine.OFFHERD_WEIGHTS)
-            stock_view.draw_score(pillars, metrics, row["sector"])
-            blocks.words([(name, blocks.explain_column(column)) for column, (name, *_) in stock_view.METRICS.items()])
+            with table_views.folded("How the score adds up"):
+                stock_view.draw_score(pillars, metrics, row["sector"])
+                blocks.words([(name, blocks.explain_column(column)) for column, (name, *_) in stock_view.METRICS.items()])
             with st.expander("Ready-made screens it is in"):
                 draw_scans()
         with blocks.block("overlap", "What it moves with", "Stocks that rise and fall on the same days are partly the same bet."):

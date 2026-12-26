@@ -1,4 +1,4 @@
-"""The Returns page: stocks and funds against a benchmark, and an index built from them."""
+"""The returns side of the Compare page: stocks and funds against a benchmark, and an index built from them."""
 
 import pandas as pd
 import streamlit as st
@@ -11,6 +11,7 @@ import price_signals as signals
 import site_chart
 import tables
 import tool_data as data
+from compare_view import draw_tabs
 
 MOST = 10
 STARTS = {"us": {"AAPL": None, "MSFT": None, "GOOGL": None}, "in": {"TCS.NS": None, "TITAN.NS": None, "RELIANCE.NS": None}}
@@ -117,7 +118,8 @@ def draw_returns_page(colors):
     st.session_state.setdefault("return_method", EQUAL)
 
     with blocks.block("intro"):
-        data.page_title("Returns", "Did your picks beat the market? Compare them, or weigh them into your own index.")
+        data.page_title("Compare", "Did your picks beat the market? Compare them, or weigh them into your own index.")
+        draw_tabs("Returns", st.session_state["return_picks"])
         pick_box, against_box = st.columns([3, 1.3])
         tickers = pick_box.multiselect(
             "Stocks and funds", sorted(names), select_all=False, key="return_picks", max_selections=MOST,

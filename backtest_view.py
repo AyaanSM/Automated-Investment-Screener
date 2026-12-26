@@ -1,4 +1,4 @@
-"""The Backtest page, and the record of each strategy that other pages show. Only drawing happens here.
+"""The test results on the Strategies page, and the record of each strategy that other pages show. Only drawing happens here.
 
 fetch_backtest_data.py runs the tests and saves the results, because the prices behind them are too large for the app.
 The math is in backtest_engine.py and the pass mark in strategy_test.py.
@@ -11,6 +11,7 @@ import streamlit as st
 
 import backtest_engine as backtest
 import blocks
+import country_choice
 import site_chart
 import strategy_test
 import tables
@@ -183,6 +184,12 @@ def draw_checks(row, market):
         st.markdown(f"{icon} **{title.replace('SPY', 'the S&P 500')}.** {'Yes' if row[key] else 'No'}. {numbers[key]}.")
 
 
+def draw_tabs(current):
+    """The tests belong to the strategies, so the two pages link to each other at the top."""
+    if country_choice.has("Backtest"):
+        data.page_tabs(current, {"Strategies": ("Pick a strategy", {}), "Backtest": ("All test results", {})})
+
+
 def draw_backtest(colors):
     try:
         results = load_results()
@@ -194,7 +201,8 @@ def draw_backtest(colors):
     values, metrics = results["values"], results["metrics"]
     names = sorted(results["holdings"], key=lambda name: -metrics.loc[name, "cagr"])
     with blocks.block("intro"):
-        data.page_title("Backtest", f"How {len(names)} strategies would have done against the S&P 500, including the ones that failed.")
+        data.page_title("Strategies", f"How {len(names)} strategies would have done against the S&P 500, including the ones that failed.")
+        draw_tabs("Backtest")
         st.markdown(
             f"**{describe(metrics, names)}** Most strategies buy their top {TOP_N} S&P 500 stocks in equal amounts "
             f"and refresh them every quarter, using only prices and SEC filings that were already out. "

@@ -32,6 +32,8 @@ DAYS = 45  # older headlines are dropped
 PER_OUTLET = 2  # of the headlines shown
 MAX_SHARE = 0.4  # of a list about many stocks can come from one publisher
 SAME = 0.75  # share of the shorter headline's words found in the other one
+ALIKE, SHARED = 0.55, 4  # a smaller share is enough when this many words are the same, such as "Dutch court bans Meta glasses"
+COMMON = set("the and for with from that this its are was has have how why what who will can after over into amid says say said new now more than not but you your they their his her about could may".split())
 PRESS_RELEASES = "PR Newswire"
 
 BUSINESS = {  # publishers that mostly write about companies
@@ -149,6 +151,14 @@ SPAM = re.compile(
     r"investigation (alert|notice)|suewallst|law group|sued for securities|fiduciary dut|stock price, news|class [a-c] analysis$|earnings call transcript|^[^:?!]{3,60} \([A-Z.-]{1,6}\)$|\binvestigates\b.*(merger|breach)|horoscope|crossword|wordle|breakfast news|stock market (today|live)|\blive updates\b|gift guide|obituary|arrested|shooting|murder|killed|crash(es)? (on|near|in)|"
     r"best (cd|savings|mortgage|credit card)|review:|release date|gifts? under|christmas gifts|hands-on|how to watch", re.I)
 
+# Stories that name a company but tell its owners nothing: what to watch, buy or cook, and people's own stories.
+OFF_TOPIC = re.compile(
+    r"\b(best|top|greatest|worst) ((?!at |in )[\w']+ ){0,3}(movies?|films?|shows?|series|songs|albums|games|gifts?|recipes|toys|books|documentaries)\b|\bwhat to (watch|stream|read|cook|wear)\b|"
+    r"\b(movies?|shows?|films?) (to watch|on (netflix|hulu|disney|prime|max|peacock))|^(my|i|i'm|i've) |\bmy (life|job|career|daily)\b|\btold through photos\b|"
+    r"\b(boxing day|cyber week|holiday|early) (sales? are|deals)|\bjust got \$?\d+.* cheaper|\bcheaper thanks to\b|\bways? (you|to) .*(search|phone|battery)|\blets you\b|\bsneakers?\b.*\bfirst look\b|"
+    r"\b(volunteers|chamber members|practice exam|seminar)\b|\bcelebrat(e|es|ing)\b.*\btips\b|\b(red carpet|box office predictions|trailer|recap|spoilers?)\b", re.I)
+SCREEN_AND_STYLE = {"TheWrap", "Variety", "Hollywood Reporter", "Deadline", "WWD"}  # their headlines need a word about business
+
 
 def trimmed(company):
     """The name without its legal ending: Nike for Nike, Inc., and Kroger for Kroger Co. (The)."""
@@ -228,7 +238,7 @@ def _is_site(text):
 
 
 def usable(title):
-    return 25 <= len(title) <= 220 and " " in title and not SPAM.search(title) and title.upper() != title
+    return 25 <= len(title) <= 220 and " " in title and not SPAM.search(title) and not OFF_TOPIC.search(title) and title.upper() != title
 
 
 def _key(title):
@@ -270,13 +280,20 @@ def _rank(item):
 def about_business(item):
     """Whether a headline is likely to be of interest to a shareholder, rather than a story that names the company."""
     advice = re.search(r"\b(JP ?Morgan|Goldman|Morgan Stanley|BofA|Bank of America|Citi|Jefferies|Wells Fargo)\b.*\b(up|down)grade|\b(up|down)graded? (by|at)\b", item["title"])
-    return not advice and (item["publisher"] in BUSINESS.values() or bool(re.search(rf"\b({CONTEXT})\b", item["title"], re.I)))
+    return not advice and (item["publisher"] in BUSINESS.values() and item["publisher"] not in SCREEN_AND_STYLE or bool(re.search(rf"\b({CONTEXT})\b", item["title"], re.I)))
 
 
 def same_story(one, other):
     """Whether two headlines share most of their words, as when one event is written up twice."""
-    a, b = (set(re.findall(r"[a-z0-9']{3,}", item["title"].lower())) for item in (one, other))
-    return len(a & b) >= SAME * min(len(a), len(b))
+    a, b = (_words(item["title"]) for item in (one, other))
+    shared, shorter = len(a & b), min(len(a), len(b))
+    return shared >= SAME * shorter or shared >= SHARED and shared >= ALIKE * shorter
+
+
+def _words(title):
+    """What a headline is about, without endings: ban for bans and banned."""
+    found = re.findall(r"[a-z0-9]{3,}", re.sub(r"['’]s?\b", "", title.lower()))
+    return {re.sub(r"(?<=\w{3})(ing|ed|es|s)$", "", word) for word in found if word not in COMMON}
 
 
 def top(listed, count=SHOWN):
@@ -290,13 +307,15 @@ def top(listed, count=SHOWN):
     return sorted((chosen + rest)[:count], key=lambda item: -item["time"])
 
 
-def across(news, tickers, now, count, days=3):
-    """The newest business headlines about any of these stocks, as (ticker, headline) pairs. One for each stock, each story once."""
+def across(news, tickers, now, count, days=3, besides=()):
+    """The newest business headlines about any of these stocks, as (ticker, headline) pairs. One for each stock, each story once.
+
+    besides holds headlines that are already on the page, whose stories are left out."""
     business = set(BUSINESS.values())
     pairs = [(ticker, item) for ticker in tickers for item in news.get(ticker, []) if item["time"] >= now - days * 86400 and item["publisher"] in business and about_business(item)]
     chosen, used = [], {}
     for ticker, item in sorted(pairs, key=lambda pair: -pair[1]["time"]):
-        if ticker in used or list(used.values()).count(item["publisher"]) >= MAX_SHARE * count or any(same_story(item, other) for _, other in chosen):
+        if ticker in used or list(used.values()).count(item["publisher"]) >= MAX_SHARE * count or any(same_story(item, other) for other in (*besides, *(item for _, item in chosen))):
             continue
         chosen.append((ticker, item))
         used[ticker] = item["publisher"]
@@ -330,9 +349,9 @@ def unpack(raw):
     saved = json.loads(gzip.decompress(raw))
     if not {"until", "news"} <= saved.keys():
         raise ValueError("The news file is incomplete")
-    # A file saved earlier can hold publishers that have been left out since
+    # A file saved earlier can hold publishers and kinds of stories that have been left out since
     allowed = set(OUTLETS.values())
-    kept = {ticker: [item for item in listed if item["publisher"] in allowed] for ticker, listed in saved["news"].items()}
+    kept = {ticker: [item for item in listed if item["publisher"] in allowed and not OFF_TOPIC.search(item["title"])] for ticker, listed in saved["news"].items()}
     return saved | {"news": {ticker: listed for ticker, listed in kept.items() if listed}}
 
 
