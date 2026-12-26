@@ -3,8 +3,8 @@
 Usage:  python fetch_calendar.py       about a minute
 
 Writes  data/world_events.csv    important reports of the coming weeks, outside the US (those come with the market snapshot)
-        data/splits.csv          stocks in BullKnight that are about to split
-        data/dividends.csv       the coming dividend payments of stocks in BullKnight
+        data/splits.csv          stocks in BullArrow that are about to split
+        data/dividends.csv       the coming dividend payments of stocks in BullArrow
         data/calls.csv           the coming earnings calls that already have a time
 """
 

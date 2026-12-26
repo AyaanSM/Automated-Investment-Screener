@@ -1,7 +1,7 @@
 {
   // The fast site at Cloudflare. .github/workflows/cloudflare.yml fills the folder and publishes it.
-  "name": "bullknight",
-  "routes": [{ "pattern": "bullknight.com", "custom_domain": true }], // Cloudflare makes the DNS record and the certificate itself
+  "name": "bullarrow",
+  "routes": [{ "pattern": "bullarrow.com", "custom_domain": true }], // Cloudflare makes the DNS record and the certificate itself
   "workers_dev": false,
   "preview_urls": false,
   "main": "worker.js",

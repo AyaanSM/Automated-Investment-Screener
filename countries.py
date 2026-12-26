@@ -1,4 +1,4 @@
-"""The countries whose stock markets BullKnight covers, and everything that differs between them.
+"""The countries whose stock markets BullArrow covers, and everything that differs between them.
 
 Pure logic: no Streamlit, no network, and no file access. country_choice.py knows which country a visitor picked.
 

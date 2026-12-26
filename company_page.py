@@ -958,7 +958,7 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
     ranked = data.offherd_scores(stocks)
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
-    score = f'<a href="#score" target="_self">BullKnight score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
+    score = f'<a href="#score" target="_self">BullArrow score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
     units = ("In millions of dollars, from SEC filings." if country is countries.US else "In crores of rupees, from the company's reports through Yahoo Finance.") + (" TTM is the latest twelve months." if "TTM" in sheets["Profit and loss"].columns else "")
 
     with st.container(key="company"):
@@ -1014,7 +1014,7 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
                 draw_documents(ticker, reports, colors)
 
         # What Screener.in doesn't have comes after everything it does.
-        with blocks.block("score", "BullKnight score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):
+        with blocks.block("score", "BullArrow score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):
             stock_view.draw_verdict(stock, position + 1, len(ranked))
             pillars, metrics = detail.explain_score(stocks, ticker, engine.OFFHERD_WEIGHTS)
             with table_views.folded("How the score adds up"):

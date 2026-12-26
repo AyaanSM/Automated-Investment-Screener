@@ -1,7 +1,7 @@
 """Presets and limits used by the app. No Streamlit, no network and no file access."""
 
-BRAND = "BullKnight"
-TAGLINE = "Guard your money"
+BRAND = "BullArrow"
+TAGLINE = "Invest with direction"
 NEW_ADDRESS = ""  # such as "https://offherd.example.workers.dev". Once it is set, the Streamlit site sends its visitors there (moved_view.py)
 
 # The pages, by their names in app.py, that stay open to visitors without an account once lock_pages is switched on in the

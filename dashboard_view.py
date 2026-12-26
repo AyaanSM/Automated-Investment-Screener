@@ -154,7 +154,7 @@ def draw_dashboard(colors, more=lambda: None):
                 "holds many of them, so the price is the price of one share of that fund. Funds of other countries trade in US dollars, so a "
                 "change in the country's money moves them too. Interest rates of other countries, under Rates and bonds, are monthly averages, because there is no free "
                 "daily source for them. Value means cheaper stocks, and growth means faster-growing ones.\n\n"
-                "**Out of every 10 stocks** is a rounded share of the 1,200 largest and most-traded stocks in BullKnight."
+                "**Out of every 10 stocks** is a rounded share of the 1,200 largest and most-traded stocks in BullArrow."
             )
             today.draw_market_method()
             today.draw_last_check()

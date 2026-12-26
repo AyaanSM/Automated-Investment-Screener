@@ -30,7 +30,7 @@ about 90% of them. Ranks keep one extreme number from dominating the result.
 | **Low risk** | Beta (counts double), debt/equity | Low |
 
 **Composite score** = the weighted average of the four pillars, using the weights of the strategy, or your own, scaled to 100%.
-**BullKnight score**, on a stock's page, always gives each pillar 25%. It is the same whichever strategy you use.
+**BullArrow score**, on a stock's page, always gives each pillar 25%. It is the same whichever strategy you use.
 
 - A negative P/E, PEG or price/book ranks as the worst value, not the cheapest.
 - A missing metric scores a neutral 50.
@@ -195,7 +195,7 @@ Click any row in a table, or use the search at the top of every page. The page h
   twelve months and the newest balance sheet. Growth is left blank from or to a loss, and days ratios count 365 days.
   Most safety ratios are left out for banks and insurers, because debt is part of their business.
 - **Some companies have no statements:** recent listings, and foreign companies that don't file US-style accounts in dollars.
-- **BullKnight score** gives value, quality, growth and low risk 25% each and shows the points each one adds.
+- **BullArrow score** gives value, quality, growth and low risk 25% each and shows the points each one adds.
 - **What it moves with** compares one year of daily returns with every other stock covered. Above
   {CORRELATION_LIMIT} counts as close. Among thousands of stocks, a few matches will be coincidence.
             """
@@ -225,7 +225,7 @@ Click any row in a table, or use the search at the top of every page. The page h
   costs and before taxes and sales charges. Yahoo lists only the ten largest holdings of each fund.
 - **Mutual fund payouts** can take days to reach the data. Until then, that fund's last days are left out, so that a payout
   doesn't look like a loss.
-- **Your watchlist and your holdings** stay in your own browser. BullKnight never receives a copy to keep.
+- **Your watchlist and your holdings** stay in your own browser. BullArrow never receives a copy to keep.
 """)
     with st.expander("Unusual options"):
         st.markdown(option_activity_view.METHOD.replace("$", "\\$"))
