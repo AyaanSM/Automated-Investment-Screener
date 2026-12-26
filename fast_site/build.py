@@ -270,6 +270,15 @@ def build_account():
     save("account.html", framed(with_addresses(with_pairs(body)), out.styles, "Account: Offherd", "Sign in to Offherd or create an account.", f'{hidden}<script src="{ASSETS["account"]}" type="module"></script>'))
 
 
+def build_move():
+    """Where moved_view.py on the Streamlit site sends visitors with what their browser kept there."""
+    out = draw("privacy")
+    lower = """<div class="stVerticalBlock st-key-block_move" data-testid="stVerticalBlock"><h1 class="page-title">Bring your lists along</h1>
+<p class="page-lead" id="move-text"></p><p><button type="button" class="button" data-testid="stBaseButton-primary" id="move-button">Bring them along</button></p></div>"""
+    body = out.html().replace(writing.below_the_bar(out), f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{lower}</div>')
+    save("move.html", framed(with_addresses(with_pairs(body)), out.styles, "Bring your lists along: Offherd", "Your portfolio and watchlist from the earlier address.", f'<script src="{ASSETS["move"]}" type="module"></script>'))
+
+
 def build_prices(symbol):
     """One file with a symbol's daily bars, its newest 15-minute ones and, for a company, its results over time."""
     daily, within = tool_data.load_bars(symbol), tool_data.load_bars(symbol, within_day=True)
@@ -291,6 +300,7 @@ def build_assets(symbols):
     ASSETS["fonts"] = {name: named_by_content(f"{name}.woff2", (HERE / "fonts" / f"{name}.woff2").read_bytes()) for name in ("inter", "bricolage", "icons")}
     ASSETS["icon"] = named_by_content("icon.png", (ROOT / "tab_icon.png").read_bytes())
     ASSETS["site"] = named_by_content("site.js", (HERE / "site.js").read_text())
+    ASSETS["move"] = named_by_content("move.js", (HERE / "move.js").read_text())
     ASSETS["account"] = named_by_content("account.js", (HERE / "account.js").read_text())
     script = re.search(r"<script>(.*)</script>", company_page._SCRIPT, re.S)[1].replace("FINANCIALS", json.dumps(list(company_page.FINANCIALS)))
     # A page that was left and is opened again keeps its place, so only a link to a section moves it
@@ -460,6 +470,8 @@ def build(asked, started):
     }))
     if asked.accounts:
         build_account()
+    if Site.country is countries.US:
+        build_move()
     build_stock(stocks[0])  # fills the caches that every worker then shares
     save("stock.html", OLD_ADDRESS.replace("{base}", Site.base).replace("{countries}", page_writer.as_json(Site.countries)))
     # Addresses from before December 2026, as in app.py

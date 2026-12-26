@@ -2,6 +2,7 @@
 
 BRAND = "Offherd"
 TAGLINE = "Find the stocks that stand apart"
+NEW_ADDRESS = ""  # such as "https://offherd.example.workers.dev". Once it is set, the Streamlit site sends its visitors there (moved_view.py)
 
 # The pages, by their names in app.py, that stay open to visitors without an account once lock_pages is switched on in the
 # app's secret settings (see account.py): all market information, and what explains the site. Everything else asks for one.

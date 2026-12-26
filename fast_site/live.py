@@ -54,6 +54,7 @@ from writing import Site  # noqa: E402
 SHARDS = 256  # site.js counts the same way
 LOOK_EVERY = 15  # seconds between looks at GitHub for a newer snapshot
 KEEP = 15 * 60  # seconds that a part of a page, such as the rest of a long table, stays after a newer page has replaced it
+SOON = pd.Timedelta(hours=2)
 LIMIT = 5.5 * 3600  # GitHub stops a job after six hours
 
 
@@ -226,6 +227,15 @@ class Live:
         return out
 
 
+def phase(now, country):
+    """"open", "soon" in the hours before that, when a job waits for it, or "closed"."""
+    if market_live.pace(now, country) == market_live.EVERY:
+        return "open"
+    now = countries.local(now, country)
+    to_open = pd.Timedelta(hours=country.opens.hour - now.hour, minutes=country.opens.minute - now.minute)
+    return "soon" if now.day_of_week < 5 and pd.Timedelta(0) < to_open < SOON else "closed"
+
+
 def publish(path):
     done = subprocess.run(["gh", "release", "upload", "market-data", str(path), "--clobber"], capture_output=True, text=True, timeout=120)
     if done.returncode:
@@ -238,12 +248,15 @@ def main():
     ask.add_argument("--out", type=Path, required=True)
     ask.add_argument("--country", default="us", choices=list(countries.COUNTRIES))
     ask.add_argument("--publish", action="store_true")
-    ask.add_argument("--once", action="store_true", help="one round, such as after new headlines")
+    ask.add_argument("--once", action="store_true", help="one round, such as after new headlines. None while the market is open, when another job does it")
     ask.add_argument("--workers", type=int, default=multiprocessing.cpu_count())
     asked = ask.parse_args()
     asked.out.mkdir(parents=True, exist_ok=True)
     country = countries.named(asked.country)
     live, path, shown, failures, started = Live(asked.site, asked.workers, country), asked.out / f"live_{country.code}.bin", None, 0, time.time()
+    if asked.once and asked.publish and phase(pd.Timestamp.now(tz="UTC"), country) == "open":
+        print("The market is open, so the job that follows it takes the headlines too")
+        return
     while True:
         if country is countries.US:
             snapshot, news = market_feed.newest(market_feed.read_local(), market_feed.read_remote()), company_news.newest(company_news.read_local(), company_news.read_remote())
@@ -262,8 +275,7 @@ def main():
                 print(f"Round failed: {type(error).__name__}: {error}", flush=True)
                 if asked.once or failures > 5:
                     raise
-        trading = market_live.pace(pd.Timestamp.now(tz="UTC"), country) == market_live.EVERY
-        if asked.once or not trading or time.time() - started > LIMIT:
+        if asked.once or phase(pd.Timestamp.now(tz="UTC"), country) == "closed" or time.time() - started > LIMIT:
             return
         time.sleep(LOOK_EVERY)
 

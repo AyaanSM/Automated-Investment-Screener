@@ -1,0 +1,44 @@
+name: Follow the day on the fast site
+
+# Draws Home, the market pages and every price again after each new snapshot of market-live.yml and india-live.yml, for
+# worker.js to show (see fast_site/live.py). As there, a new job gets in line every hour and takes over when the one before it ends.
+on:
+  schedule: # UTC. New York is 4 hours behind in summer and 5 in winter. India is 5:30 ahead all year.
+    - cron: "14 12-20 * * 1-5"
+    - cron: "22 3-10 * * 1-5"
+  workflow_run: # new headlines, every hour of the day
+    workflows: ["Update company news"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      country:
+        description: us or in
+        default: us
+
+permissions:
+  contents: write
+
+env:
+  COUNTRY: ${{ inputs.country || (github.event.schedule == '22 3-10 * * 1-5' && 'in') || 'us' }}
+
+concurrency:
+  group: fast-live-${{ github.event_name == 'workflow_run' && 'news' || inputs.country || (github.event.schedule == '22 3-10 * * 1-5' && 'in') || 'us' }}
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    if: vars.SITE_ADDRESS != '' # such as https://offherd.example.workers.dev, once cloudflare.yml has published it
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Draw what changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ vars.SITE_ADDRESS }}
+        run: python fast_site/live.py --site "$SITE" --out "$RUNNER_TEMP/live" --country "$COUNTRY" --publish ${{ github.event_name == 'workflow_run' && '--once' || '' }}

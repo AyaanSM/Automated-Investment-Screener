@@ -36,6 +36,7 @@ import countries  # noqa: E402
 import country_choice  # noqa: E402
 import fresh_code  # noqa: E402
 import market_board  # noqa: E402
+import moved_view  # noqa: E402
 import portfolio_store  # noqa: E402
 import site_chart  # noqa: E402
 import tables  # noqa: E402
@@ -44,6 +45,7 @@ import warm_up  # noqa: E402
 
 fresh_code.forget_changed_modules = lambda *_: False
 warm_up.start = lambda: None
+moved_view.draw = lambda: None  # visitors are sent here, and not on
 tables.folded, tables.folded_words, tables.folded_block = page_writer.folded, page_writer.folded_words, page_writer.folded_block
 
 # Colors that the page files write out themselves, each with the one for dark screens
