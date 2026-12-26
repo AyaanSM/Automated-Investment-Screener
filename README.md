@@ -235,7 +235,9 @@ Files
 - search_box.py and search_box/: the search in the top bar. It opens on what the visitor picked before, which is kept only in their own browser
 - chart_tool.py and chart_tool/: the chart itself, a Streamlit component. indicators.js holds the math, chart.js the toolbar and drawing, and klinecharts.min.js is KLineChart 10.1.1 (Apache License 2.0, see LICENSE-klinecharts)
 - chart_engine.py, listings_engine.py, funds_engine.py: the math behind them. price_bars.py reads and writes the bars
+- fast_site/: Home and the stock pages as finished files for any plain web host, a test of a site without Streamlit. build.py runs app.py with page_writer.py in place of Streamlit, so words and figures match. site.js and site.css are what the pages need in the browser. "Publish the fast pages" puts them on GitHub Pages. Run make_icons.py after using a new icon
 - fetch_bars.py, fetch_listings.py: collect the price bars and the new listings
+- tests/test_fast_site.py: builds two companies and checks the finished pages (about 25 seconds)
 - tests/test_chart_tool.py: checks the indicators against pandas. It needs Node
 - tests/test_scans.py, tests/test_relative_returns.py, tests/test_volume_signals.py, tests/test_tools.py: run with pytest
 
