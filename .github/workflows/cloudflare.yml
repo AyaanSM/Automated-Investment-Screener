@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch' || vars.SITE_ADDRESS != '' # by itself only once the site is there
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
