@@ -70,12 +70,12 @@ def _pick(table, kind, side, ends):
 
 
 def _draw_table(shown, key, config, rows):
-    """A table where a click opens the stock's page, for the ones that have one."""
+    """A table where a click on a ticker or a name opens the stock's page, for the ones that have one."""
     known = set(data.scan_table()["ticker"]) | set(data.load("fund_list")["ticker"])
 
     def follow():
-        cells = st.session_state[key].selection.cells
-        if cells and (ticker := shown["Ticker"].iloc[cells[0][0]]) in known:
+        row = tables.opened(st.session_state[key])
+        if row is not None and (ticker := shown["Ticker"].iloc[row]) in known:
             stock_view.open_stock(ticker)
 
     tables.draw(shown, hide_index=True, key=key, on_select=follow, selection_mode="single-cell", row_height=36, placeholder="",
@@ -90,7 +90,7 @@ CHANGE = st.column_config.NumberColumn(format="%+.1f%%", help="How far the share
 def _draw_stocks(table, kind):
     found = activity.by_ticker(table)
     calls = table.loc[table["kind"].eq(activity.CALL), "money"].sum() / table["money"].sum()
-    with blocks.block("option_stocks", f"{kind} with the most unusual activity", "By money paid. Click a row to open its page."):
+    with blocks.block("option_stocks", f"{kind} with the most unusual activity", "By money paid. Click a ticker or a name to open its page."):
         st.markdown(f"**{calls:.0%} of the money went into calls and {1 - calls:.0%} into puts,** across {len(found):,} {kind.lower() if len(found) != 1 else kind.lower()[:-1]}.")
         top = found.head(TOP)
         _draw_table(pd.DataFrame({
@@ -103,7 +103,7 @@ def _draw_stocks(table, kind):
 
 
 def _draw_contracts(table, kind, rebuilt):
-    with blocks.block("option_contracts", "Every unusual contract", "More of these traded in one day than were open before it. Click a row to open the stock's page."):
+    with blocks.block("option_contracts", "Every unusual contract", "More of these traded in one day than were open before it. Click a ticker to open the stock's page."):
         names = table.drop_duplicates("ticker").set_index("ticker")["company"]
         ticker = st.selectbox(
             "Stock", names.index, index=None, format_func=lambda ticker: f"{ticker}, {names.get(ticker, '')}", key=f"oa_ticker_{kind}",

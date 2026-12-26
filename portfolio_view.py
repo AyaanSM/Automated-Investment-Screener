@@ -233,7 +233,7 @@ def draw_risk_check(lots, stocks, prices, passing, limit, colors):
     if len(returns.columns) > 1:
         with blocks.block("pairs", "Your closest pairs", "Holdings that tend to rise and fall on the same days."):
             draw_pairs(returns, names, limit)
-    with blocks.block("ideas", "What could balance it", "Stocks that moved differently from yours over the past year. Click one to open its page."):
+    with blocks.block("ideas", "What could balance it", "Stocks that moved differently from yours over the past year. Click a ticker or a name to open its page."):
         draw_ideas(risk, prices, passing, crowded, weights.index)
     st.caption(
         f"Based on {len(returns)} trading days through {returns.index.max():%B %d, %Y}. "
@@ -316,9 +316,9 @@ def draw_facts(lots, table, totals, closes, paid):
 
 
 def _open_holding(key, tickers, known):
-    cells = st.session_state[key].selection.cells
-    if cells and tickers[cells[0][0]] in known:
-        stock_view.open_stock(tickers[cells[0][0]])
+    row = tables.opened(st.session_state[key])
+    if row is not None and tickers[row] in known:
+        stock_view.open_stock(tickers[row])
 
 
 def draw_holdings(table, names, known, colors, down):
@@ -383,7 +383,7 @@ def draw_worth(lots, stocks, example, colors, down):
             return
         _, totals = xray.measure_value(book.as_rows(lots), quotes)
         draw_facts(lots, table, totals, _closes(lots), own_news.dividends(table, stocks, quotes))
-    with blocks.block("holdings", "Your holdings", "Click a holding to open its page."):
+    with blocks.block("holdings", "Your holdings", "Click a ticker or a name to open its page."):
         funds = store.fund_table()[0]
 
         def draw_overview(left):

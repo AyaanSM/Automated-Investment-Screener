@@ -146,6 +146,29 @@ assert "named-2" in text and "last-3" in text, text
 """)
 
 
+def test_only_tickers_and_names_in_a_table_lead_to_a_stock():
+    _visit("""
+import re
+import pandas as pd, stock_view
+page = page_writer.new_page()
+stock_view.draw_clickable(pd.DataFrame({"Ticker": ["NKE"], "Price": [70.5], "Company": ["Nike"], "Sector": ["Clothes"]}), "some_stocks")
+links = re.findall(r'<a class="row" href="([^"]*)">([^<]*)</a>', page.html())
+assert links == [("/stock?stock=NKE", "NKE"), ("/stock?stock=NKE", "Nike")], page.html()
+""")
+
+
+def test_a_table_that_opens_a_part_of_its_own_page_has_buttons_on_the_names_only():
+    _visit("""
+import re
+visit = visits.open("funds", {}, {})
+name = next(name for name in visit.page.controls if "fund_rows" in name)
+row = visit.page.html().split("<tbody>")[1].split("</tr>")[0]
+assert row.count('class="row"') == 2 and re.search(r'<td[^>]*><button[^>]*class="row"', row), row
+after = visits.press(visit, name, 0).page.html()
+assert "Largest holdings" in after and "Largest holdings" not in visit.page.html()
+""")
+
+
 def test_a_window_stays_open_while_its_own_controls_are_used():
     _visit("""
 visit = visits.open("portfolio", {}, {})

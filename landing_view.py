@@ -140,7 +140,7 @@ def draw_style(c):
 .moves li {{display: grid; grid-template-columns: 1fr auto 4.4rem; align-items: center; gap: .7rem; margin: 0 !important;
   padding: .28rem 0 !important; border-top: 1px solid {c["line"]}; line-height: 1.4;}}
 .moves .none {{display: block; color: {c["muted"]};}}
-.moves a {{min-width: 0; color: {c["ink"]}; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
+.moves a {{min-width: 0; max-width: 100%; justify-self: start; color: {c["ink"]}; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
 .moves a:is(:hover, :focus-visible) b {{text-decoration: underline;}}
 .moves a b {{color: {c["link"]}; font-weight: 500; margin-right: .5rem;}}
 .moves a span, .moves em {{color: {c["muted"]}; font-size: var(--table); font-style: normal;}}

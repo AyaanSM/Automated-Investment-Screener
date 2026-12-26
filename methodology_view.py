@@ -146,7 +146,7 @@ About the list as a whole:
     with st.expander("How to read a stock's page"):
         st.markdown(
             f"""
-Click any row in a table, or use the search at the top of every page. The page has its own address, so you can share it.
+Click a ticker or a company's name in a table, or use the search at the top of every page. The page has its own address, so you can share it.
 
 - **About** is shortened from the company's article on Wikipedia, which volunteers write. Sentences with yearly figures or
   rankings are left out, because they go out of date. A company without a matching article gets a few plain facts instead.

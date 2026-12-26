@@ -172,8 +172,8 @@ def draw_explorer(key, colors, height=340):
 def movers_html(table, name):
     rows = "".join(
         f'<li><a href="stock?stock={html.escape(ticker, quote=True)}" target="_self"><b>{html.escape(countries.short(ticker))}</b>'
-        f'<span>{html.escape(row.company)}</span><span>{countries.exact(row.price, countries.INDIA)}</span>'
-        f'{market_board.move_html("number", {"change": row.return1d})}</a></li>'
+        f'<span>{html.escape(row.company)}</span></a><span>{countries.exact(row.price, countries.INDIA)}</span>'
+        f'{market_board.move_html("number", {"change": row.return1d})}</li>'
         for ticker, row in ranked(table, name, rows=MOVERS).iterrows()
     )
     return f'<ul class="md-list">{rows}</ul>' if rows else ""
@@ -232,7 +232,7 @@ def draw_movers(table, day, fresh):
                 "Traded a day": st.column_config.NumberColumn(format="₹%,.0f cr", help="The average value of the shares traded in a day, over three months"),
             },
         )
-        note = f"The {len(found)} at the top of the list, among companies worth {countries.money(LEAST_VALUE, countries.INDIA, 0)} or more. Click a stock to open its page."
+        note = f"The {len(found)} at the top of the list, among companies worth {countries.money(LEAST_VALUE, countries.INDIA, 0)} or more. Click a ticker or a name to open its page."
         st.caption(f"{note} Returns over a week or more run through {day:%B} {day.day}." if fresh and period != "1 day" else note)
 
 
