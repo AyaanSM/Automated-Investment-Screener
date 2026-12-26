@@ -53,7 +53,7 @@ def draw_results(colors):
     with blocks.block("cal_results"):
         draw_heading("Company results", f"{len(coming)} companies say how much they sold and earned in the next two weeks. The largest of each day come first." if len(coming) else "Companies that are about to say how much they sold and earned.")
         if coming.empty:
-            st.caption("No company in BullKnight is due to report in the next two weeks.")
+            st.caption("No company in BullArrow is due to report in the next two weeks.")
             return
         stock_view.draw_clickable(
             pd.DataFrame({
@@ -89,7 +89,7 @@ def draw_payouts(colors):
             st.caption("This is the day the money is paid. To get it, you must have owned the stock on an earlier day, which Yahoo's free list leaves out.")
     with right, blocks.block("cal_splits", "Share splits", "A split cuts each share into smaller ones. What you own is worth the same.", fill=True):
         if splits.empty:
-            st.caption("No stock in BullKnight is about to split in the next 30 days.")
+            st.caption("No stock in BullArrow is about to split in the next 30 days.")
         else:
             stock_view.draw_clickable(
                 pd.DataFrame({"Ticker": splits["ticker"], "Company": splits["company"], "Day": [today.day_text(day) for day in pd.to_datetime(splits["date"])], "Split": [f"{after:g} for {before:g}" for before, after in zip(splits["before"], splits["after"])]}),

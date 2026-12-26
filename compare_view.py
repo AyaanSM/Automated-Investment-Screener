@@ -126,5 +126,5 @@ def draw_compare(colors):
         })
         data.explain(shown.index)
         export = pd.concat([side_by_side(table, tickers, name)[0].assign(Section=name) for name in sections])
-        st.download_button("Export comparison (CSV)", export.to_csv().encode("utf-8-sig"), "bullknight-comparison.csv", "text/csv", icon=":material/download:", type="primary")
+        st.download_button("Export comparison (CSV)", export.to_csv().encode("utf-8-sig"), "bullarrow-comparison.csv", "text/csv", icon=":material/download:", type="primary")
         st.caption("This page's address keeps the list.")

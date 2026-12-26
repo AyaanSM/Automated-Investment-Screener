@@ -165,12 +165,12 @@ def draw_ideas(risk, prices, candidates, crowded, held):
     stock_view.draw_clickable(
         pd.DataFrame({
             "Ticker": ideas["ticker"], "Company": ideas["company"], "Sector": ideas["sector"],
-            "BullKnight score": ideas["compositeScore"], "Moves with yours": ideas["correlation"],
+            "BullArrow score": ideas["compositeScore"], "Moves with yours": ideas["correlation"],
             "Swings after": (ideas["volatility"] / risk["volatility"] - 1) * 100,
         }),
         "portfolio_ideas", row_height=40,
         column_config={
-            "BullKnight score": st.column_config.NumberColumn(format="%.0f", help="Value, quality, growth and low risk together, from 0 to 100"),
+            "BullArrow score": st.column_config.NumberColumn(format="%.0f", help="Value, quality, growth and low risk together, from 0 to 100"),
             "Moves with yours": st.column_config.NumberColumn(
                 format="%.2f", help="Correlation with your whole portfolio. Lower balances better.",
             ),

@@ -140,7 +140,7 @@ def draw_movers(snapshot, table):
         table = table.assign(change=returns)
     ranked = market.movers(table, name, LONG)
     if ranked.empty:
-        st.caption("No stock in BullKnight is on this list right now.")
+        st.caption("No stock in BullArrow is on this list right now.")
         return
 
     news = data.news_about(ranked.index[:SHORT], now(), SHORT)
@@ -199,7 +199,7 @@ def draw_market_method():
         "which can start it late, and the time above the prices always says how old they are. Headlines are renewed "
         "every hour. Prices before the open and in the evening aren't shown. This page isn't fast enough for "
         "day trading.\n\n"
-        "**What is ranked.** Only the 1,200 or so most-traded stocks and index members. The other companies in BullKnight get new prices "
+        "**What is ranked.** Only the 1,200 or so most-traded stocks and index members. The other companies in BullArrow get new prices "
         "about every 5 minutes on their own pages, and a very small one that jumped today isn't ranked here.\n\n"
         "**Volume.** Today's shares traded are compared with a normal full day, so the number starts near zero in the "
         "morning and grows until the close.\n\n"

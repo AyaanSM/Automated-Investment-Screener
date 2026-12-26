@@ -35,13 +35,37 @@ def svg_image(svg, alt, size=""):
     return f'<img src="data:image/svg+xml;base64,{data}" alt="{html.escape(alt)}" {size}>'
 
 
+# BULLARROW as outlines, so that no page has to load a font for one word. The letters are Outfit SemiBold's (SIL Open
+# Font License), and the A is an arrow pointing up, in its own green.
+LETTERS = (
+    'M14.2 102V86.2H40.3Q47.2 86.2 51.1 81.9Q55 77.7 55 71.8Q55 67.9 53.3 64.6Q51.6 61.3 48.3 59.4Q45 57.5 40.3 57.5H14.2V41.8H38.1Q44.'
+    '1 41.8 47.7 38.8Q51.4 35.9 51.4 29.9Q51.4 23.8 47.7 20.8Q44.1 17.8 38.1 17.8H14.2V2H40.4Q50.4 2 57.1 5.6Q63.9 9.3 67.3 15.2Q70.7 2'
+    '1.1 70.7 28Q70.7 36.6 65.5 42.8Q60.3 48.9 50.4 51.9L51.2 45.7Q62.3 48.8 68.3 56Q74.4 63.2 74.4 73.3Q74.4 81.2 70.5 87.7Q66.6 94.2 '
+    '59.1 98.1Q51.6 102 41 102ZM0 102V2H19.2V102ZM136.3 103.4Q124.5 103.4 115.3 98.2Q106.1 93 100.9 83.9Q95.6 74.8 95.6 63.3V2H114.9V63'
+    '.9Q114.9 70.6 117.7 75.4Q120.5 80.2 125.4 82.9Q130.3 85.5 136.3 85.5Q142.4 85.5 147.1 82.9Q151.8 80.2 154.6 75.4Q157.3 70.6 157.3 '
+    '64V2H176.8V63.5Q176.8 75 171.6 84Q166.3 93 157.3 98.2Q148.2 103.4 136.3 103.4ZM203 102V2H222.3V102ZM217.2 102V84.8H268.1V102ZM289.'
+    '2 102V2H308.5V102ZM303.4 102V84.8H354.3V102ZM494.3 60.2V45.1H517.5Q524.6 45.1 528.5 41.5Q532.4 37.8 532.4 31.4Q532.4 25.6 528.5 21'
+    '.7Q524.6 17.8 517.5 17.8H494.3V2H519.2Q528.9 2 536.2 5.8Q543.5 9.5 547.6 16.1Q551.6 22.6 551.6 31.2Q551.6 40 547.6 46.5Q543.5 52.9'
+    ' 536.1 56.6Q528.7 60.2 518.9 60.2ZM480.1 102V2H499.4V102ZM534.7 102 501.7 58.8 519.5 53.2 558.2 102ZM590.5 60.2V45.1H613.7Q620.8 4'
+    '5.1 624.7 41.5Q628.6 37.8 628.6 31.4Q628.6 25.6 624.7 21.7Q620.8 17.8 613.7 17.8H590.5V2H615.4Q625 2 632.4 5.8Q639.7 9.5 643.7 16.'
+    '1Q647.8 22.6 647.8 31.2Q647.8 40 643.7 46.5Q639.7 52.9 632.3 56.6Q624.9 60.2 615.1 60.2ZM576.2 102V2H595.6V102ZM630.9 102 597.9 58'
+    '.8 615.6 53.2 654.3 102ZM718.5 103.6Q707.5 103.6 698.1 99.6Q688.6 95.6 681.6 88.6Q674.5 81.5 670.6 72.1Q666.6 62.6 666.6 51.8Q666.'
+    '6 41 670.5 31.7Q674.4 22.3 681.4 15.3Q688.5 8.3 697.9 4.3Q707.3 0.4 718.2 0.4Q729.3 0.4 738.7 4.3Q748.1 8.3 755.1 15.3Q762.2 22.3 '
+    '766.1 31.7Q770.1 41.1 770.1 51.9Q770.1 62.7 766.1 72.1Q762.2 81.5 755.1 88.6Q748.1 95.6 738.8 99.6Q729.4 103.6 718.5 103.6ZM718.2 '
+    '85.5Q727.9 85.5 735 81.2Q742.1 77 746.2 69.4Q750.2 61.9 750.2 51.8Q750.2 44.4 747.9 38.3Q745.7 32.2 741.4 27.7Q737.1 23.2 731.3 20'
+    '.8Q725.5 18.4 718.2 18.4Q708.8 18.4 701.6 22.6Q694.5 26.8 690.4 34.3Q686.3 41.8 686.3 51.8Q686.3 59.3 688.7 65.6Q691 71.8 695.2 76'
+    '.3Q699.4 80.7 705.3 83.1Q711.2 85.5 718.2 85.5ZM813.9 102 781.5 2H800.6L824.6 79H818.2L841.8 2H856.2L879.8 79H873.3L897.4 2H916.5L'
+    '883.9 102H869.6L845.8 25.2H852.1L828.4 102Z'
+)
+ARROW = "M413.1 -4L464.2 102H443.2L413.1 39.6L383.0 102H362.0Z"
+ARROW_GREEN = "#12b76a"
+
+
 def logo(c):
-    """A knight's helmet with the horns of a bull. The name beside it is text, in the app's own font."""
+    """The name is the whole logo. Small icons, such as the browser tab's, show only the arrow: tab_icon.png."""
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 128 128">'
-        f'<rect width="128" height="128" rx="30" fill="{c["accent"]}"/><g transform="translate(14 14)">'
-        f'<path fill="{c["surface"]}" d="M26 34C12 32 8 20 12 10c6 10 14 12 24 12h28c10 0 18-2 24-12 4 10 0 22-14 24v18c0 18-10 30-24 38-14-8-24-20-24-38z"/>'
-        f'<path fill="none" stroke="{c["accent"]}" stroke-width="8" stroke-linecap="round" d="M34 42h32M50 42v32"/></g></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="920" height="110" viewBox="0 -6 920 110">'
+        f'<path fill="{c["ink"]}" d="{LETTERS}"/><path fill="{ARROW_GREEN}" d="{ARROW}"/></svg>'
     )
 
 
@@ -111,10 +135,10 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .st-key-top_bar > * {{width: auto; flex: 0 0 auto;}}
 .st-key-top_bar > :has(> .st-key-search) {{flex: 0 1 400px; min-width: 0;}}
 .st-key-top_bar > :has(> .st-key-main_pages) {{margin-left: auto;}}
-.st-key-logo a {{padding: 0; background: none; gap: .5rem;}}
-.st-key-logo a::before {{content: ""; width: 30px; height: 30px; background: url("{logo_url}") center / contain no-repeat;}}
-.st-key-logo a p {{font-family: "Bricolage Grotesque", sans-serif; font-size: 1.4rem; font-weight: 700;
-  letter-spacing: -.03em; color: {c["ink"]};}}
+.st-key-logo a {{padding: 0; background: none;}}
+.st-key-logo a::before {{content: ""; width: 132px; height: 16px; background: url("{logo_url}") center / contain no-repeat;}}
+/* The logo shows the name, and the text stays for screen readers */
+.st-key-logo a p {{position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}}
 .st-key-country {{width: 6.6rem;}}
 .st-key-country [data-baseweb="select"] > div {{border-radius: 12px; font-weight: 600; cursor: pointer;}}
 .st-key-main_pages {{flex-wrap: nowrap; gap: .1rem;}}
@@ -231,9 +255,7 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
   .st-key-top_bar > :has(> .st-key-country) {{margin-left: auto; margin-right: .4rem;}}
   .st-key-top_bar > :has(> .st-key-country) ~ :has(> .st-key-all_pages) {{margin-left: 0;}}
   /* The name, the country and the menu share one row, so on a small phone the name and the gaps shrink */
-  .st-key-logo a {{gap: .35rem;}}
-  .st-key-logo a::before {{width: 28px; height: 28px;}}
-  .st-key-logo a p {{font-size: clamp(.95rem, 4.7vw, 1.35rem);}}
+  .st-key-logo a::before {{width: clamp(92px, 31vw, 130px);}}
   .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .4rem clamp(.4rem, 2.3vw, .9rem); min-height: 2.7rem;}}
   .st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: var(--bar-text);}}
   /* The menu takes the screen under the first row */

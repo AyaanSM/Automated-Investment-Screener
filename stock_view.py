@@ -16,7 +16,7 @@ import tables
 
 PARAM = "stock"
 NEIGHBORS = 8  # stocks listed as moving most closely with this one
-GOOD_SCORE = 60  # the least similar stocks are picked from those with at least this BullKnight score
+GOOD_SCORE = 60  # the least similar stocks are picked from those with at least this BullArrow score
 
 PILLAR_NAMES = {
     "valueScore": "Value", "qualityScore": "Quality", "growthScore": "Growth", "riskScore": "Low risk",
@@ -123,7 +123,7 @@ def nice_step(span):
 
 
 def draw_neighbors(ticker, stocks, prices, limit):
-    """stocks comes with every stock's BullKnight score."""
+    """stocks comes with every stock's BullArrow score."""
     # Only the core: with 5,000 stocks, a tiny one would often come closest by chance, and few people own it
     compared = set(stocks.loc[engine.in_core(stocks), "ticker"]) | {ticker}
     found = _correlations(ticker, prices.index.max(), prices[[name for name in prices if name in compared]])
@@ -167,7 +167,7 @@ def _draw_neighbor_tables(ticker, found, stocks, table, config, limit):
     picks = found[found.index.isin(stocks.loc[stocks["compositeScore"].ge(GOOD_SCORE), "ticker"])]
     for column, title, chosen, key in (
         (left, "Moves most like it", found.head(NEIGHBORS), "near"),
-        (right, f"Least like it, among stocks with an BullKnight score of {GOOD_SCORE} or more", picks.tail(NEIGHBORS)[::-1], "far"),
+        (right, f"Least like it, among stocks with a BullArrow score of {GOOD_SCORE} or more", picks.tail(NEIGHBORS)[::-1], "far"),
     ):
         with column:
             st.markdown(title)

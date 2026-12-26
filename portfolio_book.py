@@ -4,7 +4,7 @@ No Streamlit, no network and no file access, so Stage 2 can import it as is.
 
 A portfolio is a list of lots. A lot is one purchase, as a plain dict:
     {"ticker": "AAPL", "shares": 10.0, "cost": 150.0 or None, "date": "2024-03-15" or None}
-cost is the price paid for one share. A custom holding is something BullKnight has no prices for, such as cash or a
+cost is the price paid for one share. A custom holding is something BullArrow has no prices for, such as cash or a
 house. It also has "name", "kind" and "price", which is the price the visitor typed and never moves by itself.
 
 Files and saved portfolios come from visitors, so nothing in them is trusted: every value passes through clean_lots
