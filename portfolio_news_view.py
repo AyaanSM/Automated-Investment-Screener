@@ -38,9 +38,10 @@ def draw_styles(colors, down):
     pulse_view.draw_styles(colors)
     today.draw_styles(colors)
     st.html(f"""<style>
-    .pf-facts.pf-three div:first-child b {{font-size: var(--block-title); font-weight: 500; line-height: 1.5; letter-spacing: -.015em;}}
     .pf-said {{font-size: var(--text); line-height: 1.6; margin: .2rem 0 0; max-width: 52em;}}
     .pf-said b {{font-weight: 600;}} .pf-said .pf-up {{color: {colors['accent']};}} .pf-said .pf-down {{color: {down};}}
+    :is(.st-key-block_pf_past, .st-key-block_pf_coming) .mp-list li {{grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto;}}
+    @media (max-width: 640px) {{:is(.st-key-block_pf_past, .st-key-block_pf_coming) .mp-list li {{grid-template-columns: minmax(0, 1fr) auto;}}}}
     .st-key-portfolio_index_pick {{max-width: 20rem;}}
     </style>""")
 
@@ -79,20 +80,37 @@ def draw_news(positions, names, paid, dollars):
     in_india = country_choice.current() is countries.INDIA
     found, day = pulse_view.events(news.AHEAD_DAYS), pulse_view.this_day()
     money = lambda value: countries.money(value, country_choice.current())
-    left, right = st.columns(2)
-    with left:
+    events = news.past(found, tickers, day, money)
+    headlines = [] if in_india else data.news_about(tickers, today.now(), HEADLINES, NEWS_DAYS)
+
+    def draw_past():
         with blocks.block("pf_past", "New in your holdings", "From the past month, newest first."):
-            _event_list(news.past(found, tickers, day, money), names, "portfolio_past", "Nothing new from your companies in the past month.")
-            if in_india:
-                st.caption("Company announcements belong to India's stock exchanges, which charge for showing them, so they aren't here.")
-        headlines = [] if in_india else data.news_about(tickers, today.now(), HEADLINES, NEWS_DAYS)
+            _event_list(events, names, "portfolio_past", "Nothing new from your companies in the past month.")
+
+    def draw_coming():
+        with blocks.block("pf_coming", "Coming up", "When your companies report their results" + ("." if in_india else " or pay a dividend.")):
+            _event_list(news.coming(found, tickers, day), names, "portfolio_coming", "No date is known for your holdings yet.")
+            st.caption("An expected day is a guess from past years.")
+
+    left, right = st.columns(2)
+    if in_india:  # little is free there, so what is known stands side by side
+        with left:
+            draw_coming()
+        with right:
+            if len(events):
+                draw_past()
+            with blocks.block("pf_dividends", "Your yearly dividends"):
+                _draw_dividends(paid, positions, names, dollars)
+        st.caption("Company announcements aren't here, because India's stock exchanges charge for showing them.")
+        return
+    with left:
+        draw_past()
         if headlines:
             with blocks.block("pf_news", "In the news"):
                 today.headline_items(headlines)
                 today.credit_news()
     with right:
-        with blocks.block("pf_coming", "Coming up", "When your companies report their results" + ("." if in_india else " or pay a dividend.")):
-            _event_list(news.coming(found, tickers, day), names, "portfolio_coming", "No date is known for your holdings yet.")
+        draw_coming()
         with blocks.block("pf_dividends", "Your yearly dividends"):
             _draw_dividends(paid, positions, names, dollars)
 
@@ -150,11 +168,18 @@ def _start(period, last_day):
     return pd.Timestamp(last_day.year, 1, 1) - pd.Timedelta(days=1) if period == "This year" else last_day - PERIODS[period]
 
 
-def draw_effects(lots, closes, index, name, names, colors, down):
-    """How much each holding put the portfolio ahead of the index or behind it."""
+def draw_effects(lots, closes, names, colors, down):
+    """How much each holding put the portfolio ahead of the index the visitor picks, or behind it."""
+    symbol, name = chosen_index()
+    bars = data.load_bars(symbol)
+    index = bars["close"] if len(bars) else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     dated = book.against_index(lots, closes, index)
     periods = [*PERIODS, *([BOUGHT] if len(dated) else [])]
     with blocks.block("effects", "What helped and what hurt", f"How each holding did against the {html.escape(name)}, counting how much of your money is in it."):
+        draw_index_choice()
+        if index.empty:
+            st.caption(f"The prices of the {name} can't be loaded right now. Try again in a few minutes.".replace("$", "\\$"))
+            return
         st.session_state[PERIOD] = next(period for period in (st.session_state.get(f"{PERIOD}_kept"), "1 year") if period in periods)
         period = st.segmented_control("Period", periods, key=PERIOD, required=True, label_visibility="collapsed", on_change=lambda: st.session_state.update({f"{PERIOD}_kept": st.session_state[PERIOD]}))
         if period == BOUGHT:
@@ -183,7 +208,7 @@ def _signed(value):
 
 
 def _sentence(table, yours, theirs, name, period):
-    when = "Since you bought them" if period == BOUGHT else "So far this year" if period == "This year" else f"Over {period}"
+    when = "Since you bought them" if period == BOUGHT else "So far this year" if period == "This year" else f"Over the past {period.removeprefix('1 ')}"
     gap = yours - theirs
     if abs(gap) < 0.0005:
         lead = f"{when}, your holdings returned <b>{_points(yours)}%</b>, the same as the {html.escape(name)}."

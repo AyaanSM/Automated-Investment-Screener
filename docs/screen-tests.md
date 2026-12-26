@@ -39,6 +39,12 @@ Simplified versions of the screens on growth, value and quality were run on the 
 December 2012, with figures as filed by then. None had a lead over the average member that luck couldn't explain. Dividends, ten good
 years, insiders and most warnings weren't tested.
 
+## Two more, on forecasts
+
+"Forecasts going up" and "Forecasts cut" were added on 2026-12-26. They compare what analysts expect for the next 12 months with what
+they expected 90 days ago, and ask for five analysts, of whom more moved that way than the other in the past month. They weren't
+tested on past prices, because Yahoo keeps no older forecasts. The limit of 5% is a judgment.
+
 ## What this can't tell
 
 - The price test uses today's companies. Those that failed are missing, which flatters screens of stocks that had risen.

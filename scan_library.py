@@ -112,7 +112,7 @@ KINDS = {
         "fundamental", "Judge the business: its growth, profits, debt and price.",
         "A good company can still be a poor investment at too high a price, and a cheap one is often cheap for a reason.",
         ("fast-growers", "reasonable-growth", "high-returns", "covered-dividends", "steady-decade", "cash-machines", "classic-value",
-         "turned-profitable"),
+         "turned-profitable", "forecasts-raised"),
         (FAST, QUALITY, CHEAP, INCOME, CLEAN),
     ),
     "Technical": Kind(
@@ -123,7 +123,7 @@ KINDS = {
     ),
     "Warnings": Kind(
         "warnings", "Companies that deserve a closer look before you buy.", COLLECTIONS[WARNINGS].caution,
-        ("share-printing", "cash-running-out", "heavily-shorted", "stretched-dividends"),
+        ("share-printing", "cash-running-out", "heavily-shorted", "stretched-dividends", "forecasts-cut"),
         (WARNINGS,),
     ),
 }
@@ -197,6 +197,16 @@ SCANS = {
         "Turned profitable", FAST, "Made money in the latest quarter after a loss in the same quarter a year earlier.",
         "Quarterly profit > 0 AND Quarterly profit a year ago < 0",
         ("Quarterly profit", "Quarterly profit a year ago", "Revenue growth", "3-month return"), "Quarterly profit",
+    ),
+    "forecasts-raised": Scan(
+        "Forecasts going up", FAST, "Analysts now expect at least 5% more profit over the next 12 months than they did 90 days ago.",
+        "Forecast change > 5 AND Analysts raising > Analysts cutting AND Analysts forecasting >= 5",
+        ("Forecast change", "Analysts raising", "Analysts cutting", "3-month return"), "Forecast change",
+    ),
+    "forecasts-cut": Scan(
+        "Forecasts cut", WARNINGS, "Analysts now expect at least 5% less profit over the next 12 months than they did 90 days ago.",
+        "Forecast change < -5 AND Analysts cutting > Analysts raising AND Analysts forecasting >= 5",
+        ("Forecast change", "Analysts cutting", "Analysts raising", "3-month return"), "Forecast change", True, True,
     ),
     "growth-without-dilution": Scan(
         "Growth without new shares", FAST, "Sales up at least 10% a year for five years, with no more shares than three years ago.",
@@ -596,7 +606,7 @@ COLUMN_SETS = {
                     "Years ahead of SPY", "Strength"),
     "Technical": ("Below 52-week high", "Above 50-day average", "Above 200-day average", "RSI", "Volume trend", "Volatility"),
     "Valuation": ("Market cap", "Forward P/E", "P/E", "PEG", "Price to sales", "EV to EBITDA"),
-    "Growth": ("Revenue growth", "Profit growth", "3-year sales growth", "5-year sales growth", "5-year profit growth", "Sales speed-up"),
+    "Growth": ("Revenue growth", "Profit growth", "3-year sales growth", "5-year sales growth", "5-year profit growth", "Sales speed-up", "Forecast change"),
     "Profit": ("Sales", "EBITDA", "Quarterly profit", "Gross margin", "Operating margin", "Net margin"),
     "Balance sheet": ("Cash", "Total debt", "Debt to equity", "Current ratio", "1-year debt change", "3-year share change"),
     "Cash flow": ("Free cash flow", "Free cash flow yield", "Years of positive free cash flow", "Dividend yield", "Payout ratio"),

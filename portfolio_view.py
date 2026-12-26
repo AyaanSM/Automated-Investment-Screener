@@ -249,11 +249,18 @@ def draw_styles(colors):
 [data-testid="stMain"] > * > [data-testid="stVerticalBlock"] > :has(> .st-key-browser-store-portfolio) {{position: absolute;}}
 .pf-tag {{display: inline-block; background: {colors['panel']}; color: {colors['muted']}; border-radius: 999px; font-family: Inter, sans-serif;
   font-size: var(--text); font-weight: 500; letter-spacing: 0; padding: .2rem .75rem; margin-left: .7rem; vertical-align: middle;}}
-.pf-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1.2rem 1rem; margin-top: .4rem; font-variant-numeric: tabular-nums;}}
+.pf-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 1.2rem 1rem; margin-top: .4rem; font-variant-numeric: tabular-nums;}}
 .pf-facts span {{display: block; color: {colors['muted']}; font-size: var(--table);}}
 .pf-facts b {{display: block; font-size: var(--block-title); font-weight: 500; letter-spacing: -.015em; line-height: 1.5; white-space: nowrap;}}
 .pf-facts div:first-child b {{font-size: var(--number); font-weight: 700; line-height: 1.2; letter-spacing: -.03em;}}
 .pf-facts small {{display: block; color: {colors['muted']}; font-size: var(--small);}}
+@media (max-width: 640px) {{
+  .pf-facts {{grid-template-columns: 1fr 1fr;}}
+  .pf-facts div:first-child {{grid-column: 1 / -1;}}
+  .st-key-portfolio_head [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
+  .st-key-portfolio_head [data-testid="stColumn"] {{flex: 1 1 40%; min-width: 40%;}}
+  .st-key-portfolio_head [data-testid="stColumn"]:first-child {{flex: 0 0 100%;}}
+}}
 .pf-up {{color: {colors['accent']};}}
 .pf-down {{color: {down};}}
 .pf-empty {{text-align: center; padding: 3.5rem 1rem .6rem;}}
@@ -288,10 +295,10 @@ def _closes(lots):
 def draw_facts(lots, table, totals, closes, paid):
     facts = [_fact("Total value", dollars(totals["value"]))]
     if totals["change"] is not None:
-        facts.append(_fact("Today", f"{dollars(totals['gain'], sign=True)} ({percent(totals['change'])})", totals["change"]))
+        facts.append(_fact("Today", dollars(totals["gain"], sign=True), totals["change"], percent(totals["change"])))
     if totals["paid_gain"] is not None:
-        part = f"on {totals['paid_count']} of {len(table)} holdings" if totals["paid_count"] < len(table) else ""
-        facts.append(_fact("Total gain or loss", f"{dollars(totals['paid_gain'], sign=True)} ({percent(totals['paid_change'])})", totals["paid_change"], part))
+        part = f", on {totals['paid_count']} of {len(table)} holdings" if totals["paid_count"] < len(table) else ""
+        facts.append(_fact("Total gain or loss", dollars(totals["paid_gain"], sign=True), totals["paid_change"], percent(totals["paid_change"]) + part))
     index, index_name = own_news.chosen_index()
     market = data.load_bars(index)
     if len(market) and (against := book.against_market(lots, closes, market["close"])):
@@ -358,7 +365,8 @@ def draw_worth(lots, stocks, example, colors, down):
     quotes, names = book.with_custom(lots, quotes, names)
     table = book.positions(lots, quotes)
     with blocks.block("worth"):
-        title, change, upload = st.columns([2.6, 1.1, 1.1], vertical_alignment="center")
+        with st.container(key="portfolio_head"):
+            title, change, upload = st.columns([2.6, 1.1, 1.1], vertical_alignment="center")
         tag = '<span class="pf-tag">Example</span>' if example else ""
         title.html(f'<h1 class="page-title">My portfolio{tag}</h1>')
         if change.button("Create my own" if example else "Edit holdings", icon=":material/edit:", type="primary" if example else "secondary", key="portfolio_edit", width="stretch"):
@@ -414,11 +422,7 @@ def draw_history(lots, colors):
 
 def draw_index(lots, names, colors, down):
     """The portfolio next to an index the visitor picks: which holdings made the difference, and the value over time."""
-    with blocks.block("index"):
-        own_news.draw_index_choice()
-    index, name = own_news.chosen_index()
-    if len(prices := data.load_bars(index)):
-        own_news.draw_effects(lots, _closes(lots), prices["close"], name, names, colors, down)
+    own_news.draw_effects(lots, _closes(lots), names, colors, down)
     draw_history(lots, colors)
 
 
