@@ -69,3 +69,20 @@ def test_the_page_script_names_parts_that_exist():
     keys = set(re.findall(r"\.st-key-([\w-]+)", script))
     assert keys == {"menu", "full_menu", "more", "all_pages", "portfolio_save"}
     assert all(f'key="{key}"' in code for key in keys)
+
+
+def test_more_is_short_and_the_search_finds_the_rest():
+    more = {item.name for items in top_bar.MENU.values() for item in items}
+    found = top_bar.search_options({})
+    assert len(more) <= 10
+    for item in top_bar.ELSEWHERE:
+        assert item.name not in more and ("tool", item.name) in found
+    assert set(top_bar.PART_OF) <= {item.page for item in top_bar.ELSEWHERE}
+
+
+def test_pages_that_left_the_menu_are_linked_to():
+    code = "".join(path.read_text() for path in ROOT.glob("*_view.py"))
+    for item in top_bar.ELSEWHERE:
+        if item.name != "New listings":  # the Market Dashboard's calendar draws this page itself
+            assert re.search(rf'(link_to\(|": \(|page_tabs\(.*)"{item.page}"', code), item.page
+    assert "listings_view.draw_listings()" in (ROOT / "calendar_view.py").read_text()

@@ -31,7 +31,7 @@ COMPARED = {  # by the names in fundamentals.MEASURES
 }
 PRICED = ("pe", "evEbitda", "ps", "pb")
 NEAR_QUARTER, NEAR_HALF, NEAR_YEAR = (70, 115), (165, 200), (340, 390)  # days between two reports that count as a quarter, half a year or a year apart
-NOT_FOR_SUMMARY = "book value"  # the price has a box of its own there
+NOT_FOR_SUMMARY = "book value"  # the price has a box of its own there, so this comes after the other points
 FARTHEST = 10  # a change or a margin over 1,000% only says that the figure behind it was close to zero
 CORPORATION = "Institution- Corporation"  # Yahoo's word for an owner that isn't a person
 ONE_HOLDING = 0.05
@@ -129,9 +129,11 @@ def price_verdict(compared):
 
 
 def highlights(periods, row, most=2):
-    """The first few good and risky points of the stock."""
+    """(good, risky), each as (the first few points of the stock, the others)."""
     good, bad = tables.pros_and_cons(periods, row) if len(periods) else ([], [])
-    return good[:most], [point for point in bad if NOT_FOR_SUMMARY not in point][:most]
+    bad = sorted(bad, key=lambda point: NOT_FOR_SUMMARY in point)  # keeps the order of the others
+    first = [point for point in bad if NOT_FOR_SUMMARY not in point][:most]
+    return (good[:most], good[most:]), (first, bad[len(first):])
 
 
 # ---------------------------------------------------------------- the latest quarter

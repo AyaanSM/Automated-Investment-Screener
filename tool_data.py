@@ -388,9 +388,9 @@ def news_of(ticker):
     return _news()["news"].get(ticker, [])
 
 
-def news_about(tickers, now, count):
-    """The newest headlines about any of these stocks, as (ticker, headline) pairs."""
-    return company_news.across(_news()["news"], tickers, int(now.timestamp()), count)
+def news_about(tickers, now, count, besides=()):
+    """The newest headlines about any of these stocks, as (ticker, headline) pairs, without the stories in besides."""
+    return company_news.across(_news()["news"], tickers, int(now.timestamp()), count, besides=besides)
 
 
 # ---------------------------------------------------------------- moving between pages
@@ -409,6 +409,17 @@ def link_to(name, label, icon=None, **params):
 
 
 # ---------------------------------------------------------------- shared drawing
+
+
+def page_tabs(current, tabs):
+    """Links between pages that belong together, drawn as tabs. tabs maps a page in app.py to (its label, what goes into its address)."""
+    pages = st.session_state.get("tool_pages", {})
+    if not pages:
+        return
+    with st.container(key="page_tabs", horizontal=True):
+        for name, (label, params) in tabs.items():
+            with st.container(key=f"page_tab_{'open' if name == current else 'other'}", width="content"):
+                st.page_link(pages[name], label=label, query_params=params or None)
 
 
 def page_title(title, lead):

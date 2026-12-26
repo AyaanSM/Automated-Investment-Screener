@@ -146,6 +146,7 @@ def draw_style(c):
 
 /* The best of each kind */
 .best p {{margin: 0; line-height: 1.5; color: {c["muted"]};}}
+.best .short {{margin-top: .5rem;}}
 .best p b {{color: {c["ink"]}; font-weight: 500;}}
 .best .about {{min-height: 4.5em;}}
 .best .kind {{color: {c["accent"]}; font-weight: 600;}}
@@ -263,10 +264,11 @@ def draw_strategies(record):
             else:
                 text += f" **{row['cagr']:.1%} a year in our test, behind the S&P 500.**"
         captions.append(text)
-    st.radio(
-        "Strategy", names, key="preset", on_change=choose_preset, horizontal=True,
-        captions=captions, label_visibility="collapsed",
-    )
+    with tables.folded(f"See all {len(names)} {kind.lower()} strategies", open=record is None):
+        st.radio(
+            "Strategy", names, key="preset", on_change=choose_preset, horizontal=True,
+            captions=captions, label_visibility="collapsed",
+        )
 
 
 # ---------------------------------------------------------------- how it would have done
@@ -314,20 +316,26 @@ def draw_record(record, c):
         growth = (values[[preset, backtest.BENCHMARK]] * start).set_axis([name, backtest_view.MARKET], axis=1)
         site_chart.lines(growth, c, "strategy_growth", height=360, digits=0, candles=True)
         st.caption(site_chart.CANDLES_NOTE)
-        st.markdown(f"**Ahead of the S&P 500 in {ahead} of {len(years)} calendar years.** Points ahead or behind in each:")
-        st.html('<div class="years">' + "".join(
-            f'<div class="{"ahead" if points > 0 else ""}"><span>{year}</span><b>{points:+.1f}</b></div>'
-            for year, points in ((year, (pair[preset] - pair[backtest.BENCHMARK]) * 100) for year, pair in years.iterrows())
-        ) + "</div>")
-        note = (
-            f"{first.year} starts in {first:%B} and {last.year} runs to {last:%B} {last.day}. This is a test on past data, not a record of real trades, "
-            "and past results don't predict future returns. Taxes are left out."
-        )
-        if rules_changed():
-            note = "You changed the rules below. This record is for the strategy as it came. " + note
-        st.caption(note)
-        draw_suits(row, market)
-        tool_data.link_to("Backtest", f"See all {len(record['holdings'])} strategies we tested", ":material/arrow_forward:")
+        st.markdown(f"**Ahead of the S&P 500 in {ahead} of {len(years)} calendar years.**")
+        with tables.folded("Year by year, and who it suits"):
+            _draw_years_and_fit(values, preset, years, row, market)
+
+
+def _draw_years_and_fit(values, preset, years, row, market):
+    first, last = values.index[0], values.index[-1]
+    st.markdown("Points ahead or behind in each year:")
+    st.html('<div class="years">' + "".join(
+        f'<div class="{"ahead" if points > 0 else ""}"><span>{year}</span><b>{points:+.1f}</b></div>'
+        for year, points in ((year, (pair[preset] - pair[backtest.BENCHMARK]) * 100) for year, pair in years.iterrows())
+    ) + "</div>")
+    note = (
+        f"{first.year} starts in {first:%B} and {last.year} runs to {last:%B} {last.day}. This is a test on past data, not a record of real trades, "
+        "and past results don't predict future returns. Taxes are left out."
+    )
+    if rules_changed():
+        note = "You changed the rules below. This record is for the strategy as it came. " + note
+    st.caption(note)
+    draw_suits(row, market)
 
 
 def wait_words(row):
@@ -359,13 +367,18 @@ def draw_best(record):
                 ("Worst fall", f"{-row['longDrawdown']:.0%}", f"{-market['longDrawdown']:.0%}"),
             ]
             with column, st.container(border=True, key=f"best_{kind.lower()}", height="stretch"):
-                st.html(
-                    f'<div class="best"><p class="kind">{kind}</p><h3>{html.escape(name)}</h3><p class="about">{html.escape(PRESETS[name]["about"])}</p>'
+                detail = (
                     f'<table><tr><td></td><th>Strategy</th><th>S&amp;P 500</th></tr>'
                     + "".join(f"<tr><td>{label}</td><td><b>{own}</b></td><td>{other}</td></tr>" for label, own, other in facts)
                     + f'</table><p>Went up to <b>{wait_words(row)}</b> without getting further ahead of the S&amp;P 500. '
-                    f'Passed <b>{"all " if count == len(checks) else ""}{count}{"" if count == len(checks) else f" of {len(checks)}"} checks</b>.</p></div>'
+                    f'Passed <b>{"all " if count == len(checks) else ""}{count}{"" if count == len(checks) else f" of {len(checks)}"} checks</b>.</p>'
                 )
+                if tables.on_phone():  # three full cards would fill three screens
+                    detail = (
+                        f'<p class="short"><b>{row["cagr"]:.1%} a year</b> since {since.year}, S&amp;P 500 {market["cagr"]:.1%}</p>'
+                        f'<details class="words"><summary>All its numbers</summary>{detail}</details>'
+                    )
+                st.html(f'<div class="best"><p class="kind">{kind}</p><h3>{html.escape(name)}</h3><p class="about">{html.escape(PRESETS[name]["about"])}</p>{detail}</div>')
                 st.button(
                     "Showing below" if st.session_state["preset"] == name else "See its record and stocks", key=f"best_open_{kind.lower()}",
                     on_click=start_with, args=(name,), disabled=st.session_state["preset"] == name, width="stretch",
@@ -869,10 +882,10 @@ def draw_empty_state():
     st.button("Reset everything", on_click=reset_everything, type="primary")
 
 
-def draw_closer(screen, prices, matrix, pairs, c):
-    """The list seen three other ways."""
+def draw_closer(screen, prices, matrix, pairs, c, asked=False):
+    """The list seen three other ways. asked says that the visitor came for one of them, so a phone shows it open."""
     passing = screen.passing
-    with blocks.block("closer", "Look closer at this list", "Is the price fair, are the stocks really different, and does anything in the accounts look odd?"):
+    with blocks.block("closer", "Look closer at this list", "Is the price fair, are the stocks really different, and does anything in the accounts look odd?"), tables.folded("Price, overlap and red flags", open=asked):
         # Bound to the address, so that a link can open a view.
         valuation, diversification, flags = st.tabs(VIEWS, key="tab", bind="query-params")
         with valuation:
@@ -916,6 +929,7 @@ def draw_screener(stocks, prices, c):
                 + ("Start with one of the best three, or pick another. See how it would have done, then look through its stocks." if country.tested_strategies
                    else f"Pick a kind, then a strategy. We tested these rules on US stocks only, so they have no track record for {country.name}."),
             )
+            backtest_view.draw_tabs("Strategies")
         draw_best(record)
         with blocks.block("kinds", "Every strategy we offer"):
             draw_strategies(record)
@@ -925,7 +939,7 @@ def draw_screener(stocks, prices, c):
         pairs = engine.flag_concentration_risk(matrix, CORRELATION_LIMIT)
         first = st.session_state["view_first"] and not passing.empty
         if first:
-            draw_closer(screen, prices, matrix, pairs, c)
+            draw_closer(screen, prices, matrix, pairs, c, asked=True)
         draw_record(record, c)
         with blocks.block("rules", "Rules a stock must meet", "Click a rule to change it. The list below follows."):
             draw_rules(stocks)

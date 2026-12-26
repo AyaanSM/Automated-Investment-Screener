@@ -122,6 +122,11 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
 .st-key-main_pages a {{padding: .45rem clamp(.5rem, 2.9vw - 1.8rem, .85rem); border-radius: 10px;}}
 .st-key-main_pages a:hover {{background: {c["panel"]};}}
 .st-key-main_pages a p {{white-space: nowrap; font-size: var(--bar-text); font-weight: 500; color: {c["ink"]};}}
+.st-key-page_tabs {{gap: .4rem;}}
+.st-key-page_tabs a {{padding: .4rem .9rem; border: 1px solid {c["edge"]}; border-radius: 999px;}}
+.st-key-page_tabs a p {{text-decoration: none !important; white-space: nowrap;}}
+.st-key-page_tab_open a {{background: {c["tint"]}; border-color: {c["accent"]};}}
+.st-key-page_tab_open a p {{color: {c["accent"]} !important;}}
 .st-key-open_page a, .st-key-open_page a:hover {{background: {c["tint"]};}}
 .st-key-main_pages .st-key-open_page a p {{color: {c["accent"]};}}
 

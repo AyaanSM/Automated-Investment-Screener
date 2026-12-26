@@ -19,6 +19,11 @@ def on_phone():
     return "Mobi" in (st.context.headers.get("User-Agent") or "")
 
 
+def folded(title, open=False):
+    """A part that phones show closed under its title, so that the page stays short. Larger screens show it as usual."""
+    return st.expander(title, expanded=open) if on_phone() else st.container()
+
+
 def for_phone(columns, options, index=None):
     """The same options for st.dataframe, changed to suit a phone. Picked cells still count from the same rows. index is
     the name of the index, for a table that shows it."""

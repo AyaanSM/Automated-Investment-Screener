@@ -416,6 +416,7 @@ def draw_american(investors):
         _back_to_tab()
         data.page_title(TITLE, f"What {len(investors)} well-known investors own, and what they bought and sold.")
         draw_search(investor_list.FAMOUS[:8], US_HINT)
+        data.link_to("Owners", "Look up any other fund or bank, such as Vanguard", ":material/arrow_forward:")
     title = f"All {len(keys)} investors" if everyone else f"Top {len(keys)} investors"
     with blocks.block("everyone", title, f"What changed in the newest report, which for most is {_months(quarters['quarter'].max())}. Click a row to see everything they did."):
         largest, rows = _largest_moves(moves, last, stocks).reindex(keys), last.loc[keys]

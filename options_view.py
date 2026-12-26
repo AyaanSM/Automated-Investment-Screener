@@ -14,6 +14,7 @@ import countries
 import country_choice
 import market_board
 import option_strategies as options
+import tables
 import tool_data as data
 from look import svg_image
 
@@ -110,7 +111,7 @@ def draw_list(c):
         st.markdown(f"**Buyers** pay a small amount and can lose no more than that. **Sellers** get paid at once and carry the risk. {lot}")
         blocks.words(options.TERMS)
     with blocks.block("options_list", "What do you expect?", "Pick what you think the share will do, then a strategy. In the drawings, green is a gain and red is a loss, from a low share price on the left to a high one on the right."):
-        view = st.segmented_control("What do you expect?", [ALL, *options.VIEWS], default=ALL, required=True, key="op_view", label_visibility="collapsed")
+        view = st.segmented_control("What do you expect?", [ALL, *options.VIEWS], default=next(iter(options.VIEWS)) if tables.on_phone() else ALL, required=True, key="op_view", label_visibility="collapsed")
         for name, about in options.VIEWS.items():
             if view not in (ALL, name):
                 continue
