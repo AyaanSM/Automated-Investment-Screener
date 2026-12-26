@@ -170,7 +170,7 @@ def draw_movers(snapshot, table):
             if through != session:
                 note += " Newer closes haven't been added yet."
         late = market.delayed_note(shown, snapshot["taken"]) if market.is_open(snapshot, now()) else ""
-        st.caption(" ".join(part for part in (note, late, "Click a stock to open its page.") if part))
+        st.caption(" ".join(part for part in (note, late, "Click a ticker or a name to open its page.") if part))
     if right:
         with right:
             st.markdown("**Latest headlines on these stocks**")

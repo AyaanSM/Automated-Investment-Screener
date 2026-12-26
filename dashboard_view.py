@@ -39,6 +39,8 @@ def draw_styles(colors):
     .md-list li {{margin: 0 !important; padding: 0 !important; border-top: 1px solid {colors['line']};}}
     .md-list li:first-child {{border-top: 0;}}
     .md-list a {{display: flex; align-items: baseline; gap: .7rem; padding: .4rem 0; color: {colors['ink']}; text-decoration: none; line-height: 1.35;}}
+    .md-list li:has(> a + span) {{display: flex; align-items: baseline; gap: .7rem;}}  /* a stock, where only its name is the link */
+    .md-list a:has(+ span) {{min-width: 0; margin-right: auto;}}
     .md-list a:is(:hover, :focus-visible) b {{text-decoration: underline;}}
     .md-list b {{font-weight: 500;}}
     .md-list a > span:nth-child(2) {{flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: {colors['muted']};}}
@@ -88,7 +90,7 @@ def no_prices():
 def movers_html(table, name):
     rows = "".join(
         f'<li><a href="stock?stock={html.escape(ticker, quote=True)}" target="_self"><b>{html.escape(ticker)}</b>'
-        f"<span>{html.escape(row.company)}</span><span>${row.price:,.2f}</span>{market_board.move_html('dollars', {'change': row.change})}</a></li>"
+        f"<span>{html.escape(row.company)}</span></a><span>${row.price:,.2f}</span>{market_board.move_html('dollars', {'change': row.change})}</li>"
         for ticker, row in market.movers(table, name, MOVERS).iterrows()
     )
     return f'<ul class="md-list">{rows}</ul>' if rows else ""

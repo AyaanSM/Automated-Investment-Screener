@@ -105,8 +105,9 @@ code {font-size: var(--table);}
 .stDataFrame :is(th, tr:has(a.row) td) {height: 2.25rem;}
 .stDataFrame th {color: var(--c-muted);}
 .stDataFrame td.number {text-align: right;}
-.stDataFrame tr {position: relative;}
-.stDataFrame tr:has(a.row):hover {background: var(--c-stripe);}
+.stDataFrame td:has(> .row) {position: relative;}
+.stDataFrame td:has(> .row):hover {background: var(--c-stripe);}
+.stDataFrame .row:is(:hover, :focus-visible) {text-decoration: underline;}
 .stDataFrame a.row {text-decoration: none; color: inherit;}
 .stDataFrame a.row::after {content: ""; position: absolute; inset: 0;}
 .progress {display: inline-block; vertical-align: middle; width: 7rem; height: 6px; margin-right: .6rem; border-radius: 3px; background: var(--c-panel);}
@@ -169,7 +170,6 @@ code {font-size: var(--table);}
 .stDataFrame td img {display: block; max-height: calc(var(--row, 35px) - 4px);}
 .stDataFrame button.row {display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer;}
 .stDataFrame button.row::after {content: ""; position: absolute; inset: 0;}
-.stDataFrame tr:has(button.row):hover {background: var(--c-stripe);}
 .stDataEditor table {width: 100%; border-collapse: collapse; font-size: var(--table);}
 .stDataEditor :is(th, td) {height: 2.25rem; padding: 0 .5rem; border: 1px solid var(--c-line); text-align: left; font-weight: 400; white-space: nowrap;}
 .stDataEditor th {color: var(--c-muted);}

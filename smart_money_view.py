@@ -166,10 +166,11 @@ def _back_to_tab():
 
 
 def _investor_table(investors, table, config):
-    """A compact list of investors where a click opens one. table is indexed by investor."""
+    """A compact list of investors where a click on a name opens one. table is indexed by investor."""
     def follow():
-        if cells := st.session_state["sm_investors"].selection.cells:
-            open_investor(table.index[cells[0][0]])
+        row = tables.opened(st.session_state["sm_investors"])
+        if row is not None:
+            open_investor(table.index[row])
 
     shown = pd.DataFrame({"Name": [investors[key].name for key in table.index], "Firm": [investors[key].firm if investors[key].person else "" for key in table.index]}, index=table.index).join(table)
     if tables.on_phone():  # what they did is worth more of a small screen than the firm's name
@@ -291,9 +292,9 @@ def draw_investor(key, investors, holdings, moves, quarters):
             ("Value against the quarter before", f"{last['value'] / before - 1:+.0%}" if before else "n/a"),
         ])
         st.caption(f"As of {_day(last['quarter'])}, reported to the SEC on {_day(last['filed'])}. They may have traded since.")
-    with blocks.block("moves", "What they bought and sold", "Click a row to open that stock's page."):
+    with blocks.block("moves", "What they bought and sold", "Click a ticker or a name to open that stock's page."):
         draw_moves(moves[moves["investor"].eq(key)], past, stocks)
-    with blocks.block("holdings", "What they own", "Click a row to open that stock's page."):
+    with blocks.block("holdings", "What they own", "Click a ticker or a name to open that stock's page."):
         parts = {f"Stocks ({last['positions']:,})": lambda: _draw_owned(held, last["quarter"], stocks)}
         if len(options):
             parts[f"Options ({len(options):,})"] = lambda: _draw_options(options, stocks)
@@ -319,7 +320,7 @@ def draw_shared(holdings, quarters, stocks):
     picked = smart.comparable(quarters)
     together = smart.shared(holdings, picked)
     together = together[together.index.isin(stocks.index)]
-    with blocks.block("together", "Where they agree", f"The {len(picked)} investors here who own up to {smart.PICKY} stocks each and reported for {_day(quarters['quarter'].max())}. Click a row to open that stock's page."):
+    with blocks.block("together", "Where they agree", f"The {len(picked)} investors here who own up to {smart.PICKY} stocks each and reported for {_day(quarters['quarter'].max())}. Click a ticker or a name to open that stock's page."):
         key = st.segmented_control("List", list(smart.SCREENS), format_func=lambda key: smart.SCREENS[key][0], default="owned", required=True, key="sm_list", label_visibility="collapsed")
         st.markdown(smart.SCREENS[key][1])
         found = smart.screen(together, key)
@@ -418,7 +419,7 @@ def draw_american(investors):
         draw_search(investor_list.FAMOUS[:8], US_HINT)
         data.link_to("Owners", "Look up any other fund or bank, such as Vanguard", ":material/arrow_forward:")
     title = f"All {len(keys)} investors" if everyone else f"Top {len(keys)} investors"
-    with blocks.block("everyone", title, f"What changed in the newest report, which for most is {_months(quarters['quarter'].max())}. Click a row to see everything they did."):
+    with blocks.block("everyone", title, f"What changed in the newest report, which for most is {_months(quarters['quarter'].max())}. Click a name to see everything they did."):
         largest, rows = _largest_moves(moves, last, stocks).reindex(keys), last.loc[keys]
         _investor_table(investors, pd.DataFrame({
             "US stocks": rows["value"] / 1e9, "Largest purchase": largest["bought"], "Largest sale": largest["sold"],
@@ -474,7 +475,7 @@ def draw_indian_investor(key, investors, table):
         _facts([("Stakes we found in the news", f"{len(held)}"), ("Worth today, where the size is known", countries.money(known, countries.INDIA) if known else "n/a"),
                 ("New stakes", f"{held['action'].eq(smart.NEW).sum()}"), ("Newest report", _day(own["quarter"].max(), short=True))])
         st.caption(PARTIAL)
-    with blocks.block("holdings", "What they own", "Click a row to open that stock's page. Rows without a ticker are small companies we don't cover."):
+    with blocks.block("holdings", "What they own", "Click a ticker or a name to open that stock's page. Rows without a ticker are small companies we don't cover."):
         _indian_moves(own, investors, "sm_own", names=False)
 
 
@@ -513,13 +514,13 @@ def draw_indian(investors):
         data.page_title(TITLE, f"What {len(investors)} of India's best-known investors own, as far as the news reported it.")
         draw_search(list(investors)[:8], INDIAN_HINT)
         st.caption(PARTIAL)
-    with blocks.block("everyone", f"All {len(investors)} investors", "Click a row to see the stakes that were reported."):
+    with blocks.block("everyone", f"All {len(investors)} investors", "Click a name to see the stakes that were reported."):
         held, groups = table[~table["action"].isin(GONE)], table.groupby("investor")
         largest = held.sort_values("value", ascending=False).drop_duplicates("investor").set_index("investor")
         rows = pd.DataFrame({"Stakes found": held.groupby("investor").size(), "Largest known": largest["company"],
                              **{what: groups["action"].agg(lambda did, what=what: did.eq(what).sum()) for what in INDIAN_CHANGES}, "Newest report": groups["quarter"].max().map(_when)})
         _investor_table(investors, rows.loc[list(investors)], {"Largest known": st.column_config.TextColumn(width=190, help="By what it is worth today")})
-    with blocks.block("together", "Every reported stake", "Click a row to open that stock's page."):
+    with blocks.block("together", "Every reported stake", "Click a ticker or a name to open that stock's page."):
         _indian_moves(table, investors, "sm_stakes")
 
 
