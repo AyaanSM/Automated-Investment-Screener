@@ -152,12 +152,14 @@ class Address(Current):
 
 
 PAGE = Page()
+USUAL = {}  # what every visit starts with: the country
 
 
 def new_page(address="", params=None):
     """Start an empty page. params are what its address would hold after the question mark."""
     global PAGE
     PAGE = Page(address, params)
+    PAGE.state.update(USUAL)
     return PAGE
 
 

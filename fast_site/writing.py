@@ -32,6 +32,7 @@ look.colors = lambda dark: page_writer.shades(real_colors(False))
 look.logo = lambda c: real_logo(LIGHT)
 
 import chart_tool  # noqa: E402
+import countries  # noqa: E402
 import country_choice  # noqa: E402
 import fresh_code  # noqa: E402
 import market_board  # noqa: E402
@@ -61,13 +62,30 @@ ASSETS = {}  # addresses of the files that pages share, once they are saved
 
 
 class Site:
+    """The files of one country. The USA's pages are at the top of the site, and India's in a folder of their own, /in.
+
+    out and base are that country's folder and its address. top and root are the whole site's, where files that hold
+    their content in their name are shared, so that a visitor of both countries gets the same code and fonts once."""
+
+    country = countries.US
+    top, root = Path("site"), ""
     out, base, stocks, symbols = Path("site"), "", frozenset(), frozenset()  # symbols has everything with prices, funds and indexes too
     live = False  # whether live.py draws the pages of a site that is online
+    countries = {"us": ""}  # those on this site, with the addresses of their Home
     follows = False  # whether pages ask for new prices during the day, which takes worker.js
 
 
-def save(name, content):
-    path = Site.out / name
+def go_to(country, top, root=""):
+    """Everything from here on is about this country."""
+    folder = f"/{country.folder}" if country.folder else ""
+    Site.country, Site.top, Site.root = country, Path(top), root
+    Site.out, Site.base = Path(f"{top}{folder}"), root + folder
+    page_writer.USUAL = {country_choice.KEY: country.code}
+    page_writer.new_page()
+
+
+def save(name, content, shared=False):
+    path = (Site.top if shared else Site.out) / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content if isinstance(content, bytes) else content.encode())
 
@@ -76,9 +94,12 @@ def named_by_content(name, content):
     """Saves a file under a name that changes with what is in it, so that browsers can keep it for good. Gives its address."""
     data = content if isinstance(content, bytes) else content.encode()
     stem, dot, ending = name.rpartition(".")
-    name = f"{"live/" if Site.live else ""}assets/{stem}.{hashlib.md5(data).hexdigest()[:8]}{dot}{ending}"
-    save(name, data)
-    return f"{Site.base}/{name}"
+    name = f"assets/{stem}.{hashlib.md5(data).hexdigest()[:8]}{dot}{ending}"
+    if Site.live:  # these only stay for a while, so they are with what else changes during the day
+        save(f"live/{name}", data)
+        return f"{Site.base}/live/{name}"
+    save(name, data, shared=True)
+    return f"{Site.root}/{name}"
 
 
 def file_name(symbol):
@@ -124,6 +145,10 @@ def address(link):
     parts = urlsplit(link)
     path, params, section = parts.path.strip("/"), dict(parse_qsl(parts.query)), f"#{parts.fragment}" if parts.fragment else ""
     stock = params.get("stock", "")
+    code = countries.of(stock).code if stock else params.get("country", Site.country.code)
+    if code != Site.country.code and code in Site.countries:
+        rest = {name: value for name, value in params.items() if name not in ("country", "stock")}
+        return f"{Site.countries[code]}/{f'stock/{stock}' if stock else path}{f'?{urlencode(rest)}' if rest else ''}{section}"
     if stock and path in ("", "stock") and stock in Site.stocks:
         return f"{Site.base}/stock/{stock}{section}"
     if not path and not params:

@@ -56,7 +56,7 @@ function trading() {
 
 // A file that changes during the day, or null on a host that has none
 const newest = (name) => fetch(`${site.base}/${name}`, { cache: "no-cache" }).then((answer) => (answer.ok ? answer : null), () => null);
-const newestQuotes = (ticker) => newest(`live/${ticker.endsWith(".NS") ? "in" : "us"}/${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => found?.[ticker] ?? null);
+const newestQuotes = (ticker) => newest(`live/${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => found?.[ticker] ?? null);
 
 // Calls look() about once a minute while the market is open and the page is on the screen, and when a visitor comes back to it
 const watched = [];
@@ -226,20 +226,20 @@ async function startLists(from, pick) {
 async function showOwnPortfolio() {
     const { lots } = saved.read(country === "us" ? "portfolio" : `portfolio-${country}`, {}), block = $(".st-key-block_portfolio");
     if (!block || !Array.isArray(lots) || !lots.length) return false;
-    const [{ draw }, prices] = await Promise.all([import(site.homePortfolio), newest(`live/${country}/all.json`).then((answer) => answer?.json())]);
+    const [{ draw }, prices] = await Promise.all([import(site.homePortfolio), newest("live/all.json").then((answer) => answer?.json())]);
     if (prices) draw(block, lots, prices, country, (ticker) => stockLink(ticker));
     return true;
 }
 
 function startMarkets() {
-    const tabs = $(".st-key-tabs_home"), chart = $(".st-key-home_chart [data-part]");
+    const tabs = $("[class*=st-key-tabs_home]"), chart = $('[class*=st-key-chart_home] [data-part="offherd_chart"]');
     if (!tabs || !chart) return;
-    const left = $('.st-key-explorer_home [data-testid="stColumn"] > .stVerticalBlock');
-    let kept = null, open = "us", picked = null;
+    const left = $('[class*=st-key-explorer_home] [data-testid="stColumn"] > .stVerticalBlock');
+    let kept = null, open = $("[aria-checked=true]", tabs).dataset.value, picked = null;
     const markets = async () => kept ??= await load(`${site.base}/explorer.json`);
     showOwnPortfolio().catch(console.error);
     if (site.follow) follow(async () => {
-        const [next, page] = await Promise.all([newest("explorer.json").then((answer) => answer?.json()), newest(country === "us" ? "" : country).then((answer) => answer?.text())]);
+        const [next, page] = await Promise.all([newest("explorer.json").then((answer) => answer?.json()), newest("").then((answer) => answer?.text())]);
         if (!next || !page) return;
         kept = next;
         const at = document.activeElement?.closest("[data-symbol]")?.dataset.symbol;
@@ -304,7 +304,7 @@ function startCompany() {
     if (site.follow) {
         freshen().catch(console.error);
         follow(freshen);
-        newest(`live/${country}/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
+        newest(`live/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
             const list = $(".st-key-block_news .co-news");
             if (list && found?.[ticker]) {
                 const next = document.createElement("template");
@@ -432,8 +432,11 @@ function followScroll() {
 
 function startCountry() {
     const pick = $(".st-key-country select");
-    pick?.addEventListener("change", () => { if (pick.value !== "us") location.href = `${site.live}/?country=${pick.value}`; });
-    addEventListener("pageshow", () => { if (pick) pick.value = "us"; });
+    pick?.addEventListener("change", () => {
+        document.cookie = `offherd_country=${pick.value}; path=/; max-age=31536000; samesite=lax`; // Home opens in the country of the last pick
+        location.href = pick.value in site.countries ? `${site.countries[pick.value]}/` : `${site.live}/?country=${pick.value}`;
+    });
+    addEventListener("pageshow", () => { if (pick) pick.value = country; });
 }
 
 if (site.follow) follow(() => Promise.all(all('[data-part="offherd_chart"]').filter((box) => box.symbols).map((box) => quoteChart(box.symbols))));

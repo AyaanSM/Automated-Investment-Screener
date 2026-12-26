@@ -9,7 +9,10 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
     // What live.py draws newer copies of. Everything else is free and never reaches the worker
-    "run_worker_first": ["/", "/markets", "/markets/*", "/explorer.json", "/live/*", "/pieces/live-*"]
+    "run_worker_first": [
+      "/", "/markets", "/markets/*", "/explorer.json", "/live/*", "/pieces/live-*",
+      "/in", "/in/", "/in/markets", "/in/markets/*", "/in/explorer.json", "/in/live/*", "/in/pieces/live-*"
+    ]
   },
   "observability": { "enabled": true }
 }

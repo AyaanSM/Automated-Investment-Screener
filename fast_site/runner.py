@@ -83,7 +83,8 @@ def begin(settings, fetch, unpack_plotly):
     import visits
     import today_view
     import tool_data
-    writing.Site.base, writing.Site.stocks = settings["base"], frozenset(settings["stocks"])
+    writing.go_to(writing.countries.named(settings["country"]), "/", settings["root"])
+    writing.Site.stocks = frozenset(settings["stocks"])
     writing.Site.symbols, writing.PAGES, writing.PLACES = frozenset(settings["symbols"]), set(settings["pages"]), settings["places"]
     writing.save = _save
     _remember_ages(settings["files"])
@@ -99,7 +100,7 @@ def begin(settings, fetch, unpack_plotly):
         if not settings["follow"]:
             return None
         try:
-            return json.loads(gzip.decompress(bytes(fetch(f"{settings['base']}/live/us/{name}.gz"))))
+            return json.loads(gzip.decompress(bytes(fetch(f"{settings['base']}/live/{name}.gz"))))
         except Exception:  # the browser's own kinds of errors: no connection, or nothing newer
             return None
     tool_data.modified = lambda name, country=None: modified[name]
@@ -124,7 +125,6 @@ def _remember_ages(files):
 def _bars(fetch, symbol, within_day):
     """The prices in the files that the charts read (build_prices in build.py), as tool_data.load_bars gives them."""
     import chart_tool
-    import price_bars
     if symbol not in writing.Site.symbols:
         return pd.DataFrame()
     files = [json.loads(bytes(fetch(f"{writing.Site.base}/prices/{writing.file_name(symbol)}.json")))]
@@ -134,7 +134,7 @@ def _bars(fetch, symbol, within_day):
     parts = []
     for steps in filter(None, packed):
         part = pd.DataFrame(steps).cumsum()  # each list holds its first value and then the steps
-        times = pd.to_datetime(part.pop("t"), unit="s", utc=True).dt.tz_convert(price_bars.NEW_YORK)
+        times = pd.to_datetime(part.pop("t"), unit="s", utc=True).dt.tz_convert(writing.Site.country.zone)
         part.index = pd.DatetimeIndex(times if within_day else times.dt.tz_localize(None).dt.normalize(), name="date")
         parts.append(part)
     if not parts:
@@ -143,8 +143,8 @@ def _bars(fetch, symbol, within_day):
     return bars.assign(**{name: bars[name] / chart_tool.UNITS for name in ("open", "high", "low", "close")})
 
 
-def _save(name, content):
-    address = f"{writing.Site.base}/{name}"
+def _save(name, content, shared=False):
+    address = f"{writing.Site.root if shared else writing.Site.base}/{name}"
     data = content if isinstance(content, bytes) else content.encode()
     MADE[address] = data
 

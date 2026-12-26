@@ -8,9 +8,9 @@ release, next to the snapshot that it was made from. worker.js reads it there. I
 
     index.html, explorer.json, markets/...    Home and the market pages, whole
     pieces/live-*.gz                          what each press on them shows. A press keeps its name, so an open page can ask for it again
-    live/us/N.json                            price, key numbers and today's bar of the companies whose shard() is N
-    live/us/news-N.json                       their headlines
-    live/us/snapshot.gz, live/us/news.gz      the data itself, for a visitor's own portfolio and watchlist
+    live/N.json                               price, key numbers and today's bar of the companies whose shard() is N
+    live/news-N.json                          their headlines
+    live/snapshot.gz, live/news.gz            the data itself, for a visitor's own portfolio and watchlist
 
 The other pages stay as they were built: a screen's matches and every score use closing prices, as on the Streamlit site.
 
@@ -39,6 +39,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 import build  # noqa: E402  first, as it puts page_writer in place of Streamlit
 
+import countries  # noqa: E402
 import company_news  # noqa: E402
 import company_page  # noqa: E402
 import market_feed  # noqa: E402
@@ -119,23 +120,23 @@ def _by_shard(name, values):
     return {f"live/{name}{number}.json": page_writer.as_json(found).encode() for number, found in shards.items()}
 
 
-def quotes(snapshot, code):
+def quotes(snapshot):
     """Every price, as {file: content}."""
     rows = {row["ticker"]: row for name in ("more", "funds", "stocks") for row in snapshot.get(name, [])} | dict(snapshot.get("board", {}))
     rows = {ticker: row for ticker, row in rows.items() if row["price"] is not None and row["change"] is not None}
     today_view.quote = company_page.quote = rows.get
     table = tool_data.scan_table()
-    return {f"live/{code}/all.json": page_writer.as_json(writing.all_prices()).encode()} | _by_shard(f"{code}/", {ticker: company(ticker, table) for ticker in rows})
+    return {"live/all.json": page_writer.as_json(writing.all_prices()).encode()} | _by_shard("", {ticker: company(ticker, table) for ticker in rows})
 
 
-def headlines(code):
+def headlines():
     """The list of headlines on each company's page."""
     now, found = int(time.time()), {}
     for ticker in tool_data._news()["news"]:
         page_writer.new_page("stock", {"stock": ticker})
         company_page.draw_news(ticker, now)
         found[ticker] = writing.finished(page_writer.PAGE.html())
-    return _by_shard(f"{code}/news-", found)
+    return _by_shard("news-", found)
 
 
 # ---------------------------------------------------------------- pages
@@ -164,7 +165,8 @@ def draw_pages(workers):
 # ---------------------------------------------------------------- the round
 
 class Live:
-    def __init__(self, site, workers):
+    def __init__(self, site, workers, country=countries.US):
+        self.country = country
         self.site, self.workers = site.rstrip("/"), workers
         self.settings = None
         self.news_made, self.news_files = None, {}
@@ -179,20 +181,21 @@ class Live:
 
     def follow_build(self):
         """What the build that is online has: its files' names and its companies."""
-        settings = json.loads(self._read("live.json"))
+        settings = json.loads(self._read(f"{self.country.folder}/live.json".strip("/")))
         if self.settings and settings["built"] == self.settings["built"]:
             return
         self.settings, self.news_made, self.rest = settings, None, {}
         writing.ASSETS.clear()
         writing.ASSETS.update(settings["assets"])
-        Site.base, Site.stocks, Site.symbols = settings["base"], frozenset(settings["stocks"]), frozenset(settings["symbols"])
+        writing.go_to(self.country, "", settings["root"])
+        Site.stocks, Site.symbols, Site.countries = frozenset(settings["stocks"]), frozenset(settings["symbols"]), settings["countries"]
         writing.PAGES.clear()
         writing.PAGES.update(settings["pages"])
         writing.PLACES.clear()
         writing.PLACES.update(settings["places"])
         Site.live = True
 
-    def round(self, snapshot, news, code="us"):
+    def round(self, snapshot, news):
         """One bundle, as bytes."""
         started = time.time()
         self.follow_build()
@@ -205,14 +208,14 @@ class Live:
         drawn = time.time()
         real = today_view.quote, company_page.quote
         try:
-            files |= quotes(snapshot, code)
+            files |= quotes(snapshot)
         finally:
             today_view.quote, company_page.quote = real
         if news and news["until"] != self.news_made:
-            self.news_files, self.news_made = headlines(code), news["until"]
+            self.news_files, self.news_made = headlines(), news["until"]
         files |= self.news_files
-        files[f"live/{code}/snapshot.gz"] = market_feed.pack(snapshot)
-        files[f"live/{code}/news.gz"] = gzip.compress(json.dumps(news or {"news": {}}).encode(), 6, mtime=0)
+        files["live/snapshot.gz"] = market_feed.pack(snapshot)
+        files["live/news.gz"] = gzip.compress(json.dumps(news or {"news": {}}).encode(), 6, mtime=0)
         now = time.time()
         self.rest |= {name: (now, data) for name, data in files.items() if name.startswith(("live/assets/", "live/files/"))}
         self.rest = {name: (made, data) for name, (made, data) in self.rest.items() if now - made < KEEP}
@@ -232,15 +235,20 @@ def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("--site", required=True, help="the address of the site, or the folder that build.py wrote")
     ask.add_argument("--out", type=Path, required=True)
+    ask.add_argument("--country", default="us", choices=list(countries.COUNTRIES))
     ask.add_argument("--publish", action="store_true")
     ask.add_argument("--once", action="store_true", help="one round, such as after new headlines")
     ask.add_argument("--workers", type=int, default=multiprocessing.cpu_count())
     asked = ask.parse_args()
     asked.out.mkdir(parents=True, exist_ok=True)
-    live, path, shown, failures, started = Live(asked.site, asked.workers), asked.out / "live_us.bin", None, 0, time.time()
+    country = countries.named(asked.country)
+    live, path, shown, failures, started = Live(asked.site, asked.workers, country), asked.out / f"live_{country.code}.bin", None, 0, time.time()
     while True:
-        snapshot = market_feed.newest(market_feed.read_local(), market_feed.read_remote())
-        news = company_news.newest(company_news.read_local(), company_news.read_remote())
+        if country is countries.US:
+            snapshot, news = market_feed.newest(market_feed.read_local(), market_feed.read_remote()), company_news.newest(company_news.read_local(), company_news.read_remote())
+        else:  # nobody collects headlines there
+            local = market_feed.LOCAL_FILE.parent / country.folder / market_feed.LOCAL_FILE.name
+            snapshot, news = market_feed.newest(market_feed.read_local(local), market_feed.read_remote(market_feed.REMOTE_INDIA)), None
         mark = snapshot["taken"], news and news["until"]
         if mark != shown:
             try:
@@ -253,7 +261,7 @@ def main():
                 print(f"Round failed: {type(error).__name__}: {error}", flush=True)
                 if asked.once or failures > 5:
                     raise
-        trading = market_live.pace(pd.Timestamp.now(tz="UTC")) == market_live.EVERY
+        trading = market_live.pace(pd.Timestamp.now(tz="UTC"), country) == market_live.EVERY
         if asked.once or not trading or time.time() - started > LIMIT:
             return
         time.sleep(LOOK_EVERY)

@@ -9,7 +9,7 @@ const WAIT = 5; // seconds for GitHub to answer. After that a visitor gets what 
 const TYPES = { html: "text/html; charset=utf-8", json: "application/json", gz: "application/octet-stream" };
 
 const kept = {}; // by country: {next, busy, bundle}
-let built = null; // when the files of this site were made
+const built = {}; // by country: when its files on this site were made
 
 async function download(env, code) {
     const answer = await fetch(`${env.LIVE_FILES ?? FILES}live_${code}.bin`, { signal: AbortSignal.timeout(WAIT * 1000), cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": LOOK_EVERY, "400-599": 5 } } });
@@ -20,7 +20,7 @@ async function download(env, code) {
 
 // The newest bundle, or null when there is none that fits the files of this site
 async function live(env, context, code) {
-    built ??= await env.ASSETS.fetch("https://site/live.json").then((answer) => answer.json()).then((about) => about.built);
+    built[code] ??= await env.ASSETS.fetch(`https://site${code === "us" ? "" : `/${code}`}/live.json`).then((answer) => answer.json()).then((about) => about.built);
     const mine = kept[code] ??= { next: 0, busy: null, bundle: null };
     if (Date.now() >= mine.next && !mine.busy) {
         mine.busy = download(env, code)
@@ -29,15 +29,16 @@ async function live(env, context, code) {
         context.waitUntil(mine.busy);
     }
     if (!mine.bundle) await mine.busy;
-    return mine.bundle?.built === built ? mine.bundle : null;
+    return mine.bundle?.built === built[code] ? mine.bundle : null;
 }
 
+// Each country's files count from its own folder
+const countryOf = (path) => (/^\/in(\/|$)/.test(path) ? ["in", path.slice(3) || "/"] : ["us", path]);
 const nameOf = (path) => (path === "/" ? "index.html" : /\.\w+$/.test(path) ? path.slice(1) : `${path.slice(1).replace(/\/$/, "")}.html`);
-const countryOf = (path) => (/^\/(live\/)?in(\/|$)/.test(path) ? "in" : "us");
 
 async function fromLive(request, env, context, path) {
-    const name = nameOf(decodeURIComponent(path));
-    const bundle = await live(env, context, countryOf(path)).catch((error) => console.error(String(error)));
+    const [code, rest] = countryOf(decodeURIComponent(path)), name = nameOf(rest);
+    const bundle = await live(env, context, code).catch((error) => console.error(String(error)));
     const place = bundle?.files[name];
     if (!place) return null;
     const [at, length, mark] = place, tag = `"${mark}"`;
