@@ -192,3 +192,23 @@ def test_balancers_skip_pinned_crowded_and_repeated_sectors():
     ideas = pf.find_balancers(risk, prices, candidates, ["Technology"])
     assert ideas["ticker"].tolist() == ["GOOD"]
     assert ideas["volatility"].iloc[0] < risk["volatility"]
+
+
+def test_sector_amounts_add_up_to_the_portfolio():
+    funds = pd.DataFrame(
+        {"name": ["Stocks", "Mixed"], "stockShare": [1.0, 0.6], "Energy": [0.25, 0.5], "Financials": [0.75, 0.5]}, index=["ALL", "MIX"],
+    )
+    values = pd.Series({"JPM": 100.0, "ALL": 400.0, "MIX": 1000.0, "ODD": 7.0, "HOUSE": 5000.0, "CASH": 50.0, "ART": 3.0, "OWN": 2.0})
+    kinds = {"HOUSE": "Real estate", "CASH": "Cash", "ART": "Other", "OWN": "Stock"}
+    amounts = pf.sector_amounts(values, {"JPM": "Financials", "ODD": "Unknown"}, funds, kinds)
+    total = amounts.sum()
+    assert total.to_dict() == pytest.approx({
+        "Financials": 100 + 300 + 300, "Energy": 100 + 300, "Property": 5000, pf.OTHER: 400 + 3, "Cash": 50, pf.NO_SECTOR: 7 + 2,
+    })
+    assert list(total.index[:3]) == ["Financials", "Energy", "Property"], "sectors first, however large the rest is"
+    assert amounts.sum(axis=1).to_dict() == pytest.approx(values.to_dict())
+
+
+def test_a_custom_holding_counts_by_its_kind_even_under_a_known_ticker():
+    funds = pd.DataFrame({"name": ["Stocks"], "stockShare": [1.0], "Energy": [1.0]}, index=["ALL"])
+    assert pf.sector_amounts(pd.Series({"ALL": 5.0}), {}, funds, {"ALL": "Cash"}).sum().to_dict() == {"Cash": 5.0}

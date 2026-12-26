@@ -28,6 +28,7 @@ MAX_BARS = 12
 CLOSEST_PAIRS = 8
 DOMINANT_RISK = 0.5  # one holding causing this share of the risk is worth a sentence
 CHART_HEIGHT = 380
+MOST_NAMED = 3  # holdings named beside a sector
 NEWS, GROWTH, RISK = "What's new", "Against an index", "Risk check"
 # On a phone, what people open the page for comes first, and the rest is a swipe away
 PHONE_ORDER = ("Ticker", "Today", "Gain %", "Gain or loss", "Value", "Share of money", "Price", "Shares", "Cost", "Name")
@@ -254,7 +255,19 @@ def draw_styles(colors):
 .pf-facts b {{display: block; font-size: var(--block-title); font-weight: 600; letter-spacing: -.01em; line-height: 1.5; white-space: nowrap;}}
 .pf-facts div:first-child b {{font-size: var(--number); font-weight: 700; line-height: 1.2; letter-spacing: -.02em;}}
 .pf-facts small {{display: block; color: {colors['muted']}; font-size: var(--small);}}
+.pf-sectors {{margin-top: .3rem; font-size: var(--table); font-variant-numeric: tabular-nums;}}
+.pf-sector {{display: grid; grid-template-columns: 12rem minmax(6rem, 1fr) 7.5rem 3.6rem minmax(0, 17rem); column-gap: 1rem; align-items: center; padding: .5rem 0;}}
+.pf-sector + .pf-sector {{border-top: 1px solid {colors['line']};}}
+.pf-sectors span {{text-align: right;}}
+.pf-sectors b {{text-align: right; font-weight: 500;}}
+.pf-sectors small {{color: {colors['muted']}; font-size: var(--small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}}
+.pf-bar {{height: 14px;}}
+.pf-bar i {{display: block; background: {colors['accent']}; border-radius: 0 4px 4px 0; height: 100%; min-width: 2px;}}
+.pf-bar.pf-outside i {{background: {colors['edge']};}}
 @media (max-width: 640px) {{
+  .pf-sector {{grid-template-columns: minmax(0, 1fr) auto 3.4rem; column-gap: .6rem; row-gap: .35rem; padding: .7rem 0;}}
+  .pf-bar {{grid-row: 2; grid-column: 1 / -1; height: 10px;}}
+  .pf-sectors small {{grid-column: 1 / -1; white-space: normal;}}
   .pf-facts {{grid-template-columns: 1fr 1fr;}}
   .pf-facts div:first-child {{grid-column: 1 / -1;}}
   .st-key-portfolio_head [data-testid="stHorizontalBlock"] {{flex-direction: row; flex-wrap: wrap;}}
@@ -356,6 +369,37 @@ def draw_holdings(table, names, known, colors, down):
     )
 
 
+def _biggest(parts):
+    """The holdings behind a sector's amount, such as "NVDA, AAPL, VOO and 2 more"."""
+    parts = parts[parts > 0].sort_values(ascending=False, kind="stable")
+    rest = f" and {len(parts) - MOST_NAMED} more" if len(parts) > MOST_NAMED else ""
+    return ", ".join(map(countries.short, parts.index[:MOST_NAMED])) + rest
+
+
+def draw_allocation(lots, table, stocks, funds):
+    """How much money is in each sector, and its share of the whole portfolio."""
+    custom = {lot["ticker"]: lot["kind"] for lot in lots if book.is_custom(lot)}
+    amounts = xray.sector_amounts(table["value"], stocks.set_index("ticker")["sector"].to_dict(), funds, custom)
+    total = amounts.sum()
+    share = total / total.sum()
+    write = lambda value: countries.exact(value, country_choice.current(), 0)
+    inside = share[[name for name in share.index if name not in xray.OUTSIDE_SECTORS]]
+    note = f"<b>{html.escape(inside.index[0])}</b> is your largest sector, with {write(total[inside.index[0]])} or {inside.iloc[0]:.1%} of your money." if len(inside) else ""
+    rows = "".join(
+        f'<div class="pf-sector" role="listitem">{html.escape(name)}<div class="pf-bar{" pf-outside" if name in xray.OUTSIDE_SECTORS else ""}" aria-hidden="true"><i style="width: {share[name] / share.max():.1%}"></i></div>'
+        f"<span>{write(total[name])}</span><b>{share[name]:.1%}</b><small>{html.escape(_biggest(amounts[name]))}</small></div>"
+        for name in share.index
+    )
+    with blocks.block("allocation", "Sector allocation", note):
+        st.html(f'<div class="pf-sectors" role="list">{rows}</div>')
+        held = [ticker for ticker in table.index if ticker in funds.index and ticker not in custom]
+        if country_choice.current() is countries.INDIA:
+            if any(funds.at[ticker, "stockShare"] for ticker in held):
+                st.caption("The Nifty 50 fund is split like all Indian companies together, because we have no free list of what it holds.")
+        elif held:
+            st.caption("Funds are split into the sectors they hold.")
+
+
 @st.fragment(run_every=REDRAW_EVERY)
 def draw_worth(lots, stocks, example, colors, down):
     """The top of the page and the table, which follow the market while it is open."""
@@ -399,6 +443,7 @@ def draw_worth(lots, stocks, example, colors, down):
             "Download as CSV", book.write_csv(lots, names, quotes["price"].to_dict()), "my-portfolio.csv", "text/csv", icon=":material/download:",
             type="tertiary", on_click="ignore", help="Upload this file on another device to open the same portfolio there.",
         )
+    draw_allocation(lots, table, stocks, funds)
 
 
 def draw_history(lots, colors):
