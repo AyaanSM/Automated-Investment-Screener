@@ -312,7 +312,8 @@ def draw_record(record, c):
             f'<div class="race"><p>What ${start:,} became</p>{race}</div></section>'
         )
         growth = (values[[preset, backtest.BENCHMARK]] * start).set_axis([name, backtest_view.MARKET], axis=1)
-        site_chart.lines(growth, c, "strategy_growth", height=360, digits=0)
+        site_chart.lines(growth, c, "strategy_growth", height=360, digits=0, candles=True)
+        st.caption(site_chart.CANDLES_NOTE)
         st.markdown(f"**Ahead of the S&P 500 in {ahead} of {len(years)} calendar years.** Points ahead or behind in each:")
         st.html('<div class="years">' + "".join(
             f'<div class="{"ahead" if points > 0 else ""}"><span>{year}</span><b>{points:+.1f}</b></div>'

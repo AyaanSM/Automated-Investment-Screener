@@ -51,7 +51,8 @@ def price_window(names, period, load=data.load_bars):
 def draw_lines(values, focus, benchmark, colors):
     """The main line first, then the benchmark, then the rest."""
     order = dict.fromkeys([focus, benchmark, *values])
-    site_chart.lines(values[list(order)].rename(columns=countries.short), colors, "return_lines", height=440)
+    site_chart.lines(values[list(order)].rename(columns=countries.short), colors, "return_lines", height=440, candles=True)
+    st.caption(site_chart.CANDLES_NOTE)
 
 
 def own_weights(tickers):

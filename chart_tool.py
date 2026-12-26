@@ -82,7 +82,7 @@ def palette(colors, dark, many=False):
 
 
 OPTIONS = {
-    "store": None, "start": {}, "search": True, "choose": True, "given": False, "only": None, "rebase": True, "unit": "$", "digits": 2,
+    "store": None, "start": {}, "search": True, "choose": True, "given": False, "only": None, "candles": False, "rebase": True, "unit": "$", "digits": 2,
     "height": None, "title": None, "labels": {}, "choices": None, "chosen": None,
 }
 

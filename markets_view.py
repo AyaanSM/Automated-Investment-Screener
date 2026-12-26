@@ -122,15 +122,16 @@ def price_list(prices, names, label):
     def change(days):
         return (last / prices.iloc[max(-1 - days, -len(prices))] - 1) * 100
 
+    charts = data.small_charts(prices, prices.columns)
     rows = pd.DataFrame({
         label: [names.get(column, column) for column in prices], "1 week": change(signals.WEEK).to_numpy(),
         "1 month": change(signals.MONTH).to_numpy(), "3 months": change(signals.QUARTER).to_numpy(),
         "1 year": change(signals.YEAR).to_numpy(),
-        "Past year": [(prices[column].iloc[::5] / prices[column].dropna().iloc[0] * 100).dropna().round(1).tolist() for column in prices],
+        "Past year": [charts.get(column) for column in prices],
     }).sort_values("3 months", ascending=False)
     tables.draw(
         rows, hide_index=True, row_height=36, height=36 * (len(rows) + 1) + 3,
-        column_config={**percent_columns(["1 week", "1 month", "3 months", "1 year"]), "Past year": st.column_config.LineChartColumn(width=80, color="primary")},
+        column_config={**percent_columns(["1 week", "1 month", "3 months", "1 year"]), "Past year": st.column_config.ImageColumn(width=240, help="A candle a week, made of closing prices")},
     )
 
 

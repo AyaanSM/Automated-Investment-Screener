@@ -22,6 +22,7 @@ import fetch_bars
 import charts_view
 import price_bars
 import price_signals as signals
+import small_candles
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="Node isn't installed")
 OPENING = 13 * 3600 + 1800  # 9:30 in New York in summer, as seconds after midnight UTC
@@ -282,11 +283,41 @@ def test_every_chart_on_the_site_can_find_its_symbols():
         colors = look.colors(False)
         assert site_chart.stock("AAPL", colors, "one") and not site_chart.stock("NOT-A-STOCK", colors, "none")
         assert site_chart.compare(["SPY", "QQQ", "SPY"], colors, "several")
-        site_chart.lines(pd.DataFrame({"Fund": [1.0, 2], "Market": [1.0, None]}, index=pd.to_datetime(["2026-01-02", "2026-01-05"])), colors, "values", unit="%", together=False)
+        site_chart.lines(pd.DataFrame({"Fund": [1.0, 2], "Market": [1.0, None]}, index=pd.to_datetime(["2026-01-02", "2026-01-05"])), colors, "values", unit="%", together=False, candles=True)
         assert len(set(site_chart.line_colors(13, colors))) == 13
 
     app = AppTest.from_function(page, default_timeout=60).run()
     assert not app.exception
+
+
+def test_candles_from_closing_values_make_nothing_up():
+    days = pd.bdate_range("2026-01-05", periods=10, name="date")  # two whole weeks
+    closes = [100, 104, 98, 101, 103, 103, 99, 97, 102, 105]
+    made = in_browser("return [tool.fromCloses(given.bars), tool.group(tool.fromCloses(given.bars), 'W')];",
+                      bars=[{"timestamp": second * 1000, "close": close} for second, close in zip(chart_tool.seconds(days), closes)])
+    daily, weekly = [[(bar["open"], bar["high"], bar["low"], bar["close"]) for bar in bars] for bars in made]
+    assert daily[:3] == [(100, 100, 100, 100), (100, 104, 100, 104), (104, 104, 98, 98)]
+    assert weekly == [(100, 104, 98, 103), (103, 105, 97, 105)]
+
+
+def test_small_candles_agree_with_the_closes():
+    closes = np.r_[[50.0], bars(260)["close"]]
+    prices = pd.DataFrame({"OLD": closes, "NEW": np.where(np.arange(261) < 203, np.nan, closes), "NONE": np.nan}, index=pd.bdate_range("2025-01-01", periods=261))
+    first, high, low, last = small_candles.candles(prices)
+    weeks = closes[1:].reshape(52, 5)
+    before = closes[:-1:5]
+    assert np.allclose(last[:, 0], weeks[:, -1]) and np.allclose(first[:, 0], before)
+    assert np.allclose(high[:, 0], np.maximum(weeks.max(axis=1), before)) and np.allclose(low[:, 0], np.minimum(weeks.min(axis=1), before))
+    assert np.isnan(last[:40, 1]).all() and first[40, 1] == closes[203] and first[41, 1] == closes[205]
+
+    found = small_candles.pictures(prices, ["OLD", "NEW", "NONE", "UNKNOWN"], "#0a8f68", "#cf3f3a")
+    assert list(found) == ["OLD", "NEW"]
+    from urllib.parse import unquote
+    from xml.etree import ElementTree
+    drawing = ElementTree.fromstring(unquote(found["NEW"].split(",", 1)[1]))
+    wicks = [group[0].get("d") for group in drawing]
+    assert sum(d.count("M") for d in wicks) == 12 and "nan" not in found["NEW"]  # twelve weeks of prices
+    assert small_candles.pictures(prices.head(3), ["OLD"], "#000", "#fff") == {}
 
 
 def test_old_split_prices_keep_their_detail(tmp_path):

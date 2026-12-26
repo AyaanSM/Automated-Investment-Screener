@@ -217,7 +217,8 @@ def draw_backtest(colors):
         chosen = st.selectbox("Strategy to chart", names, key="backtest_preset", format_func=plain_name)
         shown = values[[chosen, backtest.BENCHMARK, EVERYTHING]].rename(columns=plain_name)
         st.markdown(f"**Growth of ${STARTING_AMOUNT:,}**")
-        site_chart.lines(shown * STARTING_AMOUNT, colors, "backtest_growth", height=420, digits=0)
+        site_chart.lines(shown * STARTING_AMOUNT, colors, "backtest_growth", height=420, digits=0, candles=True)
+        st.caption(site_chart.CANDLES_NOTE)
         st.markdown("**Drop from the previous high**")
         site_chart.lines(backtest.drawdown(shown) * 100, colors, "backtest_falls", unit="%", together=False, height=300)
 
