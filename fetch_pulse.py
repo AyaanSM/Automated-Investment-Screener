@@ -25,7 +25,7 @@ import filings_engine
 import market_pulse as pulse
 import ownership_engine as ownership
 import sec_filings
-from fetch_forensic_data import DOWNLOADS, MIN_COVERAGE, RECORD_URL
+from fetch_forensic_data import DOWNLOADS, MIN_COVERAGE
 
 FILINGS_FILE = source.DATA_DIR / "pulse_filings.csv.gz"
 TRADES_FILE = source.DATA_DIR / "pulse_trades.csv.gz"
@@ -59,7 +59,7 @@ def read_company(job, day):
     """(the past month's filings, whether insiders reported lately), or None on failure."""
     ticker, cik = job
     try:
-        record = sec_filings.get_json(RECORD_URL.format(cik))
+        record = sec_filings.load_record(cik)
     except Exception as error:
         print(f"    {ticker}: {type(error).__name__}: {error}", flush=True)
         return None

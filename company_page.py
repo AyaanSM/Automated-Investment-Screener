@@ -29,6 +29,7 @@ import country_choice
 import scan_engine as scans
 import site_chart
 import stock_brief as brief
+import screener_engine as engine
 import stock_detail as detail
 import statement_tables as tables
 import stock_facts as facts
@@ -397,8 +398,10 @@ def _nav(ticker, company):
 def _month(column):
     if column == "TTM":
         return column
-    # A period that ends in the first days of a month belongs to the month before.
-    return f"{pd.Timestamp(column) - pd.Timedelta(days=5):%b %Y}"
+    # A period that ends in the first days of a month belongs to the month before. PepsiCo's third quarter really ends in
+    # early September, on the 5th in 2026.
+    end = pd.Timestamp(column)
+    return f"{end - pd.Timedelta(days=4 if end.month == 9 else 5):%b %Y}"
 
 
 def _figure(value, unit, small=False):
@@ -868,6 +871,16 @@ def reports_of(ticker):
     return listed[listed["ticker"].eq(ticker)] if len(listed) else pd.DataFrame(columns=["kind", "filed", "period", "url"])
 
 
+def _quarter_note(end, reports):
+    """Which quarter is shown, and whether a newer report is out whose figures aren't in the data yet."""
+    if end is None:
+        return ""
+    ends = pd.to_datetime(reports.loc[reports["kind"].isin(["annual", "quarterly"]), "period"])
+    if (ends > end + pd.Timedelta(days=45)).any():
+        return f"The three months to {_month(end)}. A newer report is out, under Documents, and its figures aren't here yet."
+    return f"The three months to {_month(end)}, from its newest {'report to the SEC' if country_choice.current().filings else 'report on Yahoo Finance'}."
+
+
 def _filing_links(columns, reports):
     """The report behind each quarter, matched by the date its period ended."""
     filed = reports[reports["kind"].isin(["annual", "quarterly"])].dropna(subset=["period"])
@@ -907,8 +920,8 @@ def draw_documents(ticker, reports, colors):
 # ---------------------------------------------------------------- the page
 
 
-def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, watch_button, draw_scans):
-    """screen holds the visitor's strategy and its results. The functions passed in draw parts that other files own."""
+def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_button, draw_scans):
+    """The functions passed in draw parts that other files own."""
     _style(colors)
     panels.style(colors)
     today = pd.Timestamp.now(tz=country_choice.current().zone).tz_localize(None).normalize()
@@ -941,7 +954,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
     rivals = {other: (table.loc[other], data.load_periods(other)) for other in closest_peers(table, ticker, PEERS)}
     compared, past_years = brief.compare(row, periods, _closes_of(ticker), list(rivals.values()))
 
-    ranked = screen.universe
+    ranked = engine.offherd_score(stocks)
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
@@ -963,7 +976,7 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
         with blocks.block("chart", "Chart"):
             draw_chart(ticker, colors)
         end, changes = brief.latest_quarter(periods, row["sector"])
-        with blocks.block("quarter", "What changed this quarter", f"The three months to {_month(end)}, the latest reported." if end is not None else ""):
+        with blocks.block("quarter", "What changed this quarter", _quarter_note(end, reports)):
             panels.draw_quarter(ticker, changes, today)
         if country.filings:  # no news is collected for India
             with blocks.block("news", "Latest news"):
@@ -1000,14 +1013,14 @@ def draw_company_page(ticker, stocks, prices, screen, limit, colors, came_back, 
 
         # What Screener.in doesn't have comes after everything it does.
         with blocks.block("score", "Offherd score", "How it ranks against every other stock here, from 0 to 100. Higher is better."):
-            stock_view.draw_verdict(stock, position + 1, len(ranked), screen.preset, screen.filters)
-            pillars, metrics = detail.explain_score(stocks, ticker, screen.weights)
+            stock_view.draw_verdict(stock, position + 1, len(ranked))
+            pillars, metrics = detail.explain_score(stocks, ticker, engine.OFFHERD_WEIGHTS)
             stock_view.draw_score(pillars, metrics, row["sector"])
             blocks.words([(name, blocks.explain_column(column)) for column, (name, *_) in stock_view.METRICS.items()])
             with st.expander("Ready-made screens it is in"):
                 draw_scans()
         with blocks.block("overlap", "What it moves with", "Stocks that rise and fall on the same days are partly the same bet."):
-            stock_view.draw_neighbors(ticker, stocks, screen.passing, prices, limit)
+            stock_view.draw_neighbors(ticker, ranked, prices, limit)
         st.caption(
             f"Prices and ratios come from Yahoo Finance{' and statements from SEC filings' if country.filings else ', and so do the statements'}. Either can be late or wrong, "
             "so check the filings before acting. This is a starting point for research, not advice."

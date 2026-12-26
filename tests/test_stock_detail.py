@@ -41,6 +41,11 @@ def test_points_add_up_to_the_leaderboard_score(stocks, ticker):
         assert row.score == pytest.approx(ranked.at[ticker, row.pillar], abs=0.051)
 
 
+def test_the_offherd_score_counts_the_four_pillars_the_same(stocks):
+    ranked = engine.offherd_score(stocks)
+    assert ranked["compositeScore"].tolist() == pytest.approx(ranked[["valueScore", "qualityScore", "growthScore", "riskScore"]].mean(axis=1).tolist(), abs=0.11)
+
+
 def test_missing_metric_has_no_percentile(stocks):
     _, metrics = detail.explain_score(stocks, "T0", WEIGHTS)
     metrics = metrics.set_index("metric")

@@ -10,6 +10,7 @@ right for reading a trend and wrong for a backtest, which must use point_in_time
 Assumptions and known gaps:
 - Companies choose their own tags. Each item tries several common ones and stays blank when none fits.
 - Annual reports leave out the fourth quarter, so it is the year less the first nine months.
+- Some companies, such as PepsiCo, have three quarters of 12 weeks and one of 16 or 17. They are shown as reported.
 - Interest, tax and depreciation can come from another tag in one period than in the next.
 - Per-share figures are adjusted for splits by finding share counts that a later filing restated.
 """
@@ -23,6 +24,7 @@ import point_in_time as pit
 QUARTERS = 13
 MAX_AGE = 550  # days; a last report older than this means the company stopped filing
 MILLION = 1e6
+LONGEST_QUARTER = 125  # days; 17 weeks and a little room
 SAME_SPLIT = 500  # days over which later filings keep restating older periods for one split
 SPLIT_MATCH = 0.004  # restated share counts are rounded, so a ratio only comes close to the split
 SPLITS = sorted({n for n in range(2, 51)} | {1.5, 2.5, 1.25} | {1 / n for n in range(2, 51)})
@@ -121,6 +123,15 @@ def quarter(facts, end):
     for total in ending:
         for before in facts:
             if before.start is not None and abs(before.start - total.start) <= pit.TOLERANCE and 75 <= total.end - before.end <= 105:
+                return total.val - before.val
+    # Only when no ordinary quarter fits: the long quarter of a company that divides its year into 12, 12, 12 and 16 weeks.
+    # It has whole weeks, unlike the first months of a company that was just formed.
+    for total in ending:
+        if 105 < total.end - total.start <= LONGEST_QUARTER and (total.end - total.start + 1) % 7 == 0:
+            return total.val
+        for before in facts:
+            long = 105 < total.end - before.end <= LONGEST_QUARTER and (total.end - before.end) % 7 == 0
+            if long and before.start is not None and abs(before.start - total.start) <= pit.TOLERANCE:
                 return total.val - before.val
     return np.nan
 
@@ -267,7 +278,7 @@ def _shares(known, end, measure, splits):
     for tag in pit.DILUTED_SHARES:
         for fact in reversed(known.get(tag, [])):
             days = fact.end - fact.start if fact.start is not None else 0
-            right = days >= 350 if measure is history.yearly else 75 <= days <= 105
+            right = days >= 350 if measure is history.yearly else 75 <= days <= LONGEST_QUARTER
             if abs(fact.end - end) <= pit.TOLERANCE and right and 0 < fact.val <= pit.MOST_SHARES:
                 return fact.val * float(np.prod([ratio for day, ratio in splits if day > fact.filed]))
     return np.nan
@@ -277,7 +288,10 @@ def _shares(known, end, measure, splits):
 
 
 def quarter_ends(known, fiscal_ends):
-    """Day counts of the latest quarter ends, oldest first, about 91 days apart without gaps."""
+    """Day counts of the latest quarter ends, oldest first, without gaps.
+
+    They are about 91 days apart, or 12 to 17 weeks at companies with uneven quarters.
+    """
     facts = [f for tag in history.TAGS for f in known.get(tag, []) if f.start is not None and f.end - f.start <= 380]
     every = sorted({f.end for f in facts}, reverse=True)
     if not every:
@@ -287,13 +301,33 @@ def quarter_ends(known, fiscal_ends):
         away = abs(end - fiscal_ends[-1]) % (pit.YEAR / 4)
         return min(away, pit.YEAR / 4 - away) <= pit.TOLERANCE
 
-    ends = [end for end in every if fits(end)][:1]
+    # With quarters of 12 and 16 weeks it doesn't. Then it shows by a year to date of whole weeks, as long as the one the
+    # year before. Whole weeks tell it from a company that moved its fiscal year, as FedEx did in 2026.
+    lengths = {(f.end, f.end - f.start) for f in facts if 75 <= f.end - f.start <= 290 and (f.end - f.start + 1) % 7 == 0}
+
+    def uneven(end):
+        to_date = [days for day, days in lengths if day == end and abs(end - days - fiscal_ends[-1]) <= 3]
+        return any(
+            abs(days - other) <= 3 and abs(end - before - pit.YEAR) <= pit.TOLERANCE for days in to_date for before, other in lengths
+        )
+
+    ends = [end for end in every if fits(end) or uneven(end)][:1]
     while ends and len(ends) < QUARTERS:
-        before = [end for end in every if 80 <= ends[-1] - end <= 102]
+        before = [end for end in every if 80 <= ends[-1] - end <= 102] or [end for end in every if 102 < ends[-1] - end <= LONGEST_QUARTER]
         if not before:
             break
         ends.append(min(before, key=lambda end: abs(ends[-1] - end - 91)))
     return ends[::-1]
+
+
+def free_cash_flow(periods):
+    """Cash from operations less spending on equipment, in dollars by ticker, for the newest twelve months that have both.
+
+    A company that doesn't report one of the two is left out.
+    """
+    yearly = periods[periods["kind"].isin([YEAR, LATEST])].dropna(subset=["operatingCash", "capitalSpending"])
+    newest = yearly.sort_values("periodEnd", kind="stable").drop_duplicates("ticker", keep="last").set_index("ticker")
+    return (newest["operatingCash"] - newest["capitalSpending"]) * MILLION
 
 
 def _right_units(shares, quoted):

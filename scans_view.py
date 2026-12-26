@@ -68,6 +68,14 @@ def _scope():
     return st.session_state.get("sc_kept_scope", CORE)
 
 
+def in_scope(table):
+    """The rows of a table by ticker that the Screener looks through now, so that counts elsewhere match what it opens."""
+    if _scope() != CORE:
+        return table
+    whole = data.scan_table()
+    return table.loc[whole.index[in_core(whole)]]
+
+
 def _choose_scope(place=st):
     """Which stocks every screen looks through. Draws nothing for a list without smaller companies, such as India's."""
     whole = data.scan_table()
@@ -867,10 +875,7 @@ def draw_scans(colors):
     if smart_investors.is_open():
         smart_investors.draw_inside()
         return
-    table, matches = data.scan_table(), data.scan_matches()
-    if _scope() == CORE:
-        table = table[in_core(table)]
-        matches = matches.loc[table.index]
+    table, matches = in_scope(data.scan_table()), in_scope(data.scan_matches())
     address, saved = st.query_params, _saved()
     if address.get("scan") in data.every_screen():
         draw_screen(table, address["scan"], saved)

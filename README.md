@@ -150,8 +150,9 @@ Six checks on each company's own SEC filings: profit that isn't turning into cas
 - forensic_checks.py: the rules (no UI, no network)
 - fetch_forensic_data.py: runs them on every stock and writes data/forensic_flags.csv and data/forensic_summary.csv
 - sec_filings.py: downloads SEC filings, shared with any other script that needs them
+- sec_reports.py: finds the reports that the SEC's data service leaves out and reads their figures from the filing itself (no UI, no network). It needs SEC_USER_AGENT, because www.sec.gov refuses scripts without contact details
 - forensic_view.py: draws the Red flags view
-- tests/test_forensic.py: run with pytest
+- tests/test_forensic.py and tests/test_sec_reports.py: run with pytest
 
 India is the second country in the dropdown: about 2,300 companies on the National Stock Exchange, kept in data/in/ under the same file names. fetch_india.py collects them from Yahoo Finance, whose Indian prices are 15 minutes late. Three scheduled jobs run it: india-live.yml every minute while the exchange is open, india-prices.yml after each close and india-refresh.yml on Saturdays. countries.py has what differs between the two countries.
 

@@ -8,8 +8,10 @@ Writes  data/statements.parquet  one row per ticker and period, in millions of d
                                  usable filings has no rows.
         data/statements_more.parquet  the same for the companies outside the core. It is published with the price
                                  files instead of committed, because a new copy every week would fill the repository.
+        data/stock_data.csv  gains the free cash flow that Yahoo leaves blank for some companies, such as Nike
 """
 
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
@@ -49,6 +51,19 @@ def build(job):
     return periods
 
 
+def fill_cash_flow(everything):
+    """Work out the free cash flow that Yahoo didn't give. Banks and insurers stay blank, because it says little about them."""
+    path = DATA_DIR / "stock_data.csv"
+    stocks = pd.read_csv(path, dtype=str, keep_default_na=False)
+    known = stocks["ticker"].map(statements.free_cash_flow(everything))
+    blank = stocks["freeCashflow"].eq("") & stocks["sector"].ne("Financials") & known.notna()
+    stocks.loc[blank, "freeCashflow"] = known[blank].map("{:.1f}".format)
+    temporary = path.with_suffix(".tmp")
+    stocks.to_csv(temporary, index=False)
+    os.replace(temporary, path)
+    print(f"Added the free cash flow of {blank.sum()} companies to {path}")
+
+
 def main():
     ciks = sec_filings.load_ciks()
     print(f"Reading filings for {len(ciks)} companies")
@@ -79,6 +94,7 @@ def main():
     for path, rows in ((STATEMENTS_FILE, everything[core]), (MORE_FILE, everything[~core])):
         rows.to_parquet(path, index=False, compression="zstd", row_group_size=5000)
         print(f"Saved the statements of {rows['ticker'].nunique()} companies to {path}")
+    fill_cash_flow(everything)
     return 0
 
 
