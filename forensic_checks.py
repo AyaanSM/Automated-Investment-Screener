@@ -160,6 +160,11 @@ def _quarter_to(periods, end):
         for before in periods:
             if abs(before.start - total.start) <= pit.TOLERANCE and 80 <= total.end - before.end <= 100:
                 return total.val - before.val
+    # The last quarter of a company with three quarters of 12 weeks and one of 16 or 17, such as PepsiCo
+    for total in ending:
+        for before in periods:
+            if abs(before.start - total.start) <= pit.TOLERANCE and 100 < total.end - before.end <= 125:
+                return total.val - before.val
     return np.nan
 
 

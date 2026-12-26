@@ -23,6 +23,7 @@ import portfolio_editor
 import portfolio_engine as xray
 import portfolio_store
 import scan_library as library
+import scans_view
 import screener_engine as engine
 import today_view
 import tool_data
@@ -310,7 +311,7 @@ def line(about, count):
 
 
 def draw_screens(pages):
-    matches, screens = tool_data.scan_matches(), tool_data.screens()
+    matches, screens = scans_view.in_scope(tool_data.scan_matches()), tool_data.screens()
     popular = {key: about for key, about in {**POPULAR_SCREENS, **SPARE_SCREENS}.items() if key in screens}
     # Said on the page, because "popular" could be read as a count of visitors.
     with topic("screens", "Popular screeners", "Picked by us as good places to start, not ranked by visitors.") as end:

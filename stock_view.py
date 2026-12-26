@@ -16,6 +16,7 @@ import tables
 
 PARAM = "stock"
 NEIGHBORS = 8  # stocks listed as moving most closely with this one
+GOOD_SCORE = 60  # the least similar stocks are picked from those with at least this Offherd score
 
 PILLAR_NAMES = {
     "valueScore": "Value", "qualityScore": "Quality", "growthScore": "Growth", "riskScore": "Low risk",
@@ -67,39 +68,8 @@ def dollars(value):
     return countries.money(value, country_choice.current())
 
 
-def failed_rules(stock, filters):
-    """A plain sentence for each filter that the stock breaks."""
-    checks = engine.check_hard_filters(stock, **filters).iloc[0]
-    row = stock.iloc[0]
-
-    def compare(name, value, show, limit, side):
-        return f"{name} is missing from the data" if pd.isna(value) else f"{name} of {show(value)} is {side} {limit}"
-
-    reasons = {
-        "max_pe": lambda: compare("forward P/E", row["forwardPE"], as_multiple, filters["max_pe"], "above")
-        if not row["forwardPE"] <= 0 else "analysts expect a loss, so forward P/E is negative",
-        "max_de": lambda: compare(
-            "debt/equity", row["debtToEquity"], lambda v: f"{v:.2f}x", f"{filters['max_de']:.1f}x", "above"
-        ) if not row["debtToEquity"] < 0 else "shareholder equity is negative",
-        "min_roe": lambda: compare(
-            "return on equity", row["returnOnEquity"], as_percent, f"{filters['min_roe']:.0%}", "below"
-        ),
-        "min_rev_growth": lambda: compare(
-            "revenue growth", row["revenueGrowth"], as_percent, f"{filters['min_rev_growth']:.0%}", "below"
-        ),
-        "require_positive_fcf": lambda: "free cash flow is missing from the data"
-        if pd.isna(row["freeCashflow"]) else f"free cash flow is {dollars(row['freeCashflow'])}",
-        "sp500_only": lambda: "it isn't in the S&P 500",
-        "core_only": lambda: "it isn't in a big index or among the most-traded stocks",
-    }
-    return [reasons[name]() for name, passed in checks.items() if not passed]
-
-
-def draw_verdict(stock, rank, total, preset, filters):
-    failed = failed_rules(stock, filters)
-    verdict = f"It fails your {preset} filters: {'; '.join(failed)}." if failed else f"It passes your {preset} filters."
-    row = stock.iloc[0]
-    st.markdown(f"**{row['compositeScore']:.0f} of 100**, number {rank:,} of {total:,} with your score weights. {verdict}".replace("$", "\\$"))
+def draw_verdict(stock, rank, total):
+    st.markdown(f"**{stock.iloc[0]['compositeScore']:.0f} of 100**, number {rank:,} of {total:,}. Value, quality, growth and low risk count the same.")
 
 
 def notice(title, body):
@@ -110,7 +80,6 @@ def draw_score(pillars, metrics, sector):
     table = pd.DataFrame({
         "Pillar": pillars["pillar"].map(PILLAR_NAMES),
         "Pillar score": pillars["score"],
-        "Your weight": pillars["weight"] * 100,
         "Points added": pillars["points"],
     })
     bar = st.column_config.ProgressColumn
@@ -118,9 +87,8 @@ def draw_score(pillars, metrics, sector):
     left, right = st.columns([1, 1.6])
     left.dataframe(table, hide_index=True, row_height=32, column_config={
         "Pillar score": bar(min_value=0, max_value=100, format="%.0f", color="primary"),
-        "Your weight": number(format="%.0f%%"),
         "Points added": number(
-            format="%.1f", help="Pillar score times weight. These add up to the stock's score."
+            format="%.1f", help="A quarter of the pillar score. These add up to the stock's score."
         ),
     })
 
@@ -154,7 +122,8 @@ def nice_step(span):
     return next(power * factor for factor in (1, 2, 2.5, 5, 10, 20) if power * factor >= rough)
 
 
-def draw_neighbors(ticker, stocks, passing, prices, limit):
+def draw_neighbors(ticker, stocks, prices, limit):
+    """stocks comes with every stock's Offherd score."""
     # Only the core: with 5,000 stocks, a tiny one would often come closest by chance, and few people own it
     compared = set(stocks.loc[engine.in_core(stocks), "ticker"]) | {ticker}
     found = _correlations(ticker, prices.index.max(), prices[[name for name in prices if name in compared]])
@@ -190,15 +159,15 @@ def draw_neighbors(ticker, stocks, passing, prices, limit):
         ),
     }
     left, right = st.columns(2, gap="large")
-    picks = found[found.index.isin(passing["ticker"])]
+    picks = found[found.index.isin(stocks.loc[stocks["compositeScore"].ge(GOOD_SCORE), "ticker"])]
     for column, title, chosen, key in (
         (left, "Moves most like it", found.head(NEIGHBORS), "near"),
-        (right, "Least like it, among stocks passing your filters", picks.tail(NEIGHBORS)[::-1], "far"),
+        (right, f"Least like it, among stocks with an Offherd score of {GOOD_SCORE} or more", picks.tail(NEIGHBORS)[::-1], "far"),
     ):
         with column:
             st.markdown(title)
             if chosen.empty:
-                st.caption("No other stock passes your filters.")
+                st.caption("None to show.")
             else:
                 draw_clickable(table(chosen), f"{key}_{ticker}", column_config=config, row_height=36)
     st.caption(

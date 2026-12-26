@@ -28,7 +28,6 @@ SUMMARY_FILE = DATA_DIR / "forensic_summary.csv"
 SUGGESTIONS_URL = (
     "https://raw.githubusercontent.com/jadchaar/sec-cik-mapper/main/mappings/stocks/ticker_to_cik.json"
 )
-RECORD_URL = "https://data.sec.gov/submissions/CIK{:010d}.json"
 DOWNLOADS = 3
 MIN_COVERAGE = 0.85  # below this share of the core stocks, keep the old files instead of saving
 
@@ -43,7 +42,7 @@ def add_missing_numbers(tickers):
     found = []
     for ticker in missing:
         cik = suggestions.get(ticker)
-        record = sec_filings.get_json(RECORD_URL.format(int(cik))) if cik else None
+        record = sec_filings.load_record(int(cik)) if cik else None
         if record and ticker in record.get("tickers", []):
             found.append({"ticker": ticker, "cik": str(int(cik)), "previousCik": ""})
         else:
