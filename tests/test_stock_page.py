@@ -41,6 +41,20 @@ def stock(**changes):
 
 # ---------------------------------------------------------------- key numbers
 
+def test_shares_count_every_kind():
+    nike = stock(price=33.29, marketCap=49.45e9, sharesOutstanding=1.2036e9)  # class B trades, class A doesn't
+    assert facts.all_shares(nike) == pytest.approx(1.4854e9, rel=1e-3)
+    assert facts.listed_part(nike) == pytest.approx(0.81, abs=0.005)
+    one_kind = stock(sharesOutstanding=20.0)
+    assert facts.all_shares(one_kind) == 20.0 and facts.listed_part(one_kind) == 1.0
+
+
+def test_shares_without_a_market_value():
+    unknown = stock(marketCap=np.nan, sharesOutstanding=20.0)
+    assert facts.all_shares(unknown) == 20.0 and facts.listed_part(unknown) == 1.0
+    assert np.isnan(facts.all_shares(stock(marketCap=np.nan))) and facts.listed_part(stock()) == 1.0
+
+
 
 def test_next_twelve_months_mixes_the_two_years():
     assert facts.next_twelve_months(100, 120, "2027-12-31", TODAY) == pytest.approx(100, abs=0.1)
