@@ -125,11 +125,13 @@ def quarter(facts, end):
             if before.start is not None and abs(before.start - total.start) <= pit.TOLERANCE and 75 <= total.end - before.end <= 105:
                 return total.val - before.val
     # Only when no ordinary quarter fits: the long quarter of a company that divides its year into 12, 12, 12 and 16 weeks.
+    # It has whole weeks, unlike the first months of a company that was just formed.
     for total in ending:
-        if 105 < total.end - total.start <= LONGEST_QUARTER:
+        if 105 < total.end - total.start <= LONGEST_QUARTER and (total.end - total.start + 1) % 7 == 0:
             return total.val
         for before in facts:
-            if before.start is not None and abs(before.start - total.start) <= pit.TOLERANCE and 105 < total.end - before.end <= LONGEST_QUARTER:
+            long = 105 < total.end - before.end <= LONGEST_QUARTER and (total.end - before.end) % 7 == 0
+            if long and before.start is not None and abs(before.start - total.start) <= pit.TOLERANCE:
                 return total.val - before.val
     return np.nan
 

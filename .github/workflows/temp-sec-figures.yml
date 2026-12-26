@@ -37,3 +37,4 @@ jobs:
         with:
           name: smaller-companies
           path: data/statements_more.parquet
+# Second run
