@@ -15,6 +15,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -65,11 +66,14 @@ def seconds(index, country=countries.US):
 
 
 def pack(bars, columns=("open", "high", "low", "close", "volume"), country=countries.US):
-    """Bars as short lists for the browser, with prices as whole numbers."""
+    """Bars as short lists for the browser, with prices as whole numbers.
+
+    Each list holds its first value and then the step from each value to the next, as steps are short to write and
+    alike. Compressed on its way to the browser, a long history of prices takes a third to a half of the room it would take written out."""
     if bars.empty:
         return None
-    packed = {name[0]: (bars[name] * (1 if name == "volume" else UNITS)).round().astype("int64").tolist() for name in columns}
-    return {"t": seconds(bars.index, country), **packed}
+    packed = {name[0]: (bars[name] * (1 if name == "volume" else UNITS)).round().astype("int64").to_numpy() for name in columns}
+    return {key: np.diff(np.asarray(values, dtype="int64"), prepend=0).tolist() for key, values in {"t": seconds(bars.index, country), **packed}.items()}
 
 
 def palette(colors, dark, many=False):
@@ -99,7 +103,7 @@ def draw(symbol, daily, intraday, others, names, funds, colors, dark, options, o
     if figures and figures.get(symbol):  # {symbol: fundamentals.trends()}, which adds the Fundamental side
         data["figures"] = {**figures, "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()}}
     # The browser compares this to know whether anything changed
-    data["stamp"] = hashlib.md5(json.dumps(data).encode()).hexdigest()
+    data["stamp"] = hashlib.md5(json.dumps(data, separators=(",", ":")).encode()).hexdigest()
     _chart(key=key, data=data, on_symbol_change=on_symbol, on_compare_change=on_compare)
 
 

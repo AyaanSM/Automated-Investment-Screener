@@ -81,7 +81,7 @@ def draw_funds(colors):
         return
     table = _measured(tuple(data.modified(name) for name in ("fund_list", "funds", "fund_monthly", "fund_holdings")))
     holdings, stocks = data.load("fund_holdings"), data.load("stocks").set_index("ticker")
-    held = [ticker for ticker in stocks.index if ticker in set(holdings["ticker"])]
+    held = stocks.index[stocks.index.isin(holdings["ticker"])].tolist()
     with blocks.block("intro"):
         data.page_title("Funds", "A fund holds many stocks at once, so you buy them all together. See what popular ones cost, return and hold.")
         kind_box, stock_box = st.columns([1.2, 2])

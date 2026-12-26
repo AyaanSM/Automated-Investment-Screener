@@ -76,6 +76,7 @@ PEERS = 6  # in the peer table, and behind the competitors' figures above it
 LOWEST_BOOK = 0.02  # anything lower is a mistake: Yahoo divides Berkshire's book value by its other kind of shares
 ANNOUNCEMENT_DAYS = 90  # how far back the company's own filings can fill up a short list of news
 CHART_HEIGHT = 480
+CHART_ROOM = CHART_HEIGHT + 100  # with its toolbars
 SHOWN = ("Price", "Market cap", "P/E", "Forward P/E", "Dividend yield", "ROCE", "Return on equity", "Debt to equity", "Beta", "Volatility")  # already among the key numbers
 MOST_EXTRA = 6  # ratios a visitor can add to the grid
 INVESTED = 10_000  # the example amount under Historical returns
@@ -901,6 +902,22 @@ def draw_documents(ticker, reports, colors):
 # ---------------------------------------------------------------- the page
 
 
+# Statements change once a day at most, but a page is drawn again after every click, and twice when it opens. The keys hold
+# everything that the results depend on: the company, the files' dates and the figures that move with today's price.
+def _files(*tickers):
+    return country_choice.current().code, data.statements_version(tickers), data.modified("monthly_closes")
+
+
+@st.cache_resource(show_spinner=False, max_entries=200)
+def _ratios(ticker, files, sector, now, _periods, _closes):
+    return company_ratios.ratio_table(_periods, _closes, sector, dict(now))
+
+
+@st.cache_resource(show_spinner=False, max_entries=200)
+def _compared(ticker, files, rows, _row, _periods, _closes, _rivals):
+    return brief.compare(_row, _periods, _closes, _rivals)
+
+
 def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_button, draw_scans):
     """The functions passed in draw parts that other files own."""
     _style(colors)
@@ -917,7 +934,7 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
         "Profit and loss": tables.income_table(with_ttm) if has else none,
         "Balance sheet": tables.balance_table(periods) if has else none,
         "Cash flow": tables.cash_table(years, row["sector"]) if has else none,
-        "Ratios": company_ratios.ratio_table(periods, _closes_of(ticker), row["sector"], {**facts.multiples(row), "roe": row["returnOnEquity"]}) if has else none,
+        "Ratios": _ratios(ticker, _files(ticker), row["sector"], tuple({**facts.multiples(row), "roe": row["returnOnEquity"]}.items()), periods, _closes_of(ticker)) if has else none,
     }
     country = country_choice.current()
     if country is countries.INDIA:
@@ -933,9 +950,12 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
 
     # The same companies stand in the peer table and behind the competitors' figures above it.
     rivals = {other: (table.loc[other], data.load_periods(other)) for other in closest_peers(table, ticker, PEERS)}
-    compared, past_years = brief.compare(row, periods, _closes_of(ticker), list(rivals.values()))
+    compared, past_years = _compared(
+        ticker, _files(ticker, *rivals), tuple(tuple(map(str, line)) for line in (row, *(line for line, _ in rivals.values()))),
+        row, periods, _closes_of(ticker), list(rivals.values()),
+    )
 
-    ranked = engine.offherd_score(stocks)
+    ranked = data.offherd_scores(stocks)
     position = int(ranked.index[ranked["ticker"].eq(ticker)][0])
     stock = ranked.iloc[[position]]
     score = f'<a href="#score" target="_self">Offherd score {stock.iloc[0]["compositeScore"]:.0f} of 100</a>'
@@ -955,7 +975,12 @@ def draw_company_page(ticker, stocks, prices, limit, colors, came_back, watch_bu
         with blocks.block("estimates", "Analyst estimates"):
             panels.draw_estimates(row, expected, today)
         with blocks.block("chart", "Chart"):
-            draw_chart(ticker, colors)
+            # The page is drawn again as soon as the browser has said what it keeps. The chart is by far the largest part,
+            # so it waits for that moment instead of being sent twice.
+            if all(browser_store.is_ready(name) for name in ("ratios", country_choice.stored("watchlist"))):
+                draw_chart(ticker, colors)
+            else:
+                st.container(height=CHART_ROOM, border=False)
         end, changes = brief.latest_quarter(periods, row["sector"])
         with blocks.block("quarter", "What changed this quarter", _quarter_note(end, reports)):
             panels.draw_quarter(ticker, changes, today)

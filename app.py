@@ -35,6 +35,7 @@ import smart_money_view
 import stock_view
 import technical_engine
 import tool_data
+import warm_up
 from backtest_view import draw_backtest
 from calculators_view import draw_calculators
 from charts_view import draw_charts
@@ -57,6 +58,7 @@ from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
 
 memory.keep_low()
+warm_up.start()
 
 STALE_AFTER_DAYS = 14
 
@@ -206,7 +208,7 @@ def portfolio_page():
     stocks, prices = load_data()
     screen = screener_view.run_screen(stocks)
     # The strategy chooses the ideas, and they show the same score as on their own pages.
-    scores = screener_engine.offherd_score(stocks).set_index("ticker")["compositeScore"]
+    scores = tool_data.offherd_scores(stocks).set_index("ticker")["compositeScore"]
     candidates = screen.passing.assign(compositeScore=screen.passing["ticker"].map(scores))
     draw_portfolio(stocks, prices, candidates, CORRELATION_LIMIT, COLORS, lambda: count_event("portfolio"))
 

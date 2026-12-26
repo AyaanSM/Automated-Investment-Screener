@@ -79,7 +79,7 @@ def quotes(fund_prices):
         table["change"] = float("nan")
     live = pd.DataFrame(snapshot.get("funds", []), columns=["ticker", "price", "change"]).set_index("ticker").astype(float)
     live = pd.concat([all_prices(snapshot), live.dropna(subset="price")])
-    return pd.concat([live, table[~table.index.isin(live.index)]])
+    return pd.concat([live, table.drop(index=[ticker for ticker in table.index if ticker in live.index])])
 
 
 def market_data(stocks):
