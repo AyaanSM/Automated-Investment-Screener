@@ -218,7 +218,7 @@ def _style(c):
     /* Tables reach the block's edges. Thin lines part all columns and rows, and darker ones part the names and the groups of columns. */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
     .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--table); font-variant-numeric: tabular-nums; margin: 0; border: solid {c["edge"]}; border-width: 1px 0;}}
-    .co-table :is(th, td) {{padding: 6px 8px; text-align: right; white-space: nowrap; border: solid {c["rule"]}; border-width: 0 0 1px 1px; font-size: var(--table); line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
+    .co-table :is(th, td) {{padding: 6px; text-align: right; white-space: nowrap; border: solid {c["rule"]}; border-width: 0 0 1px 1px; font-size: var(--table); line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
     .co-table > table > :last-child > tr:last-child > * {{border-bottom: 0;}}
     .co-table thead th {{color: {c["muted"]}; font-weight: 500; vertical-align: bottom; background: {c["stripe2"]};}}
     .co-table thead small {{display: block; font-size: var(--small); font-weight: 400;}}
@@ -285,8 +285,7 @@ def _style(c):
       .co-table {{--names: 113px; --column: calc((100vw - var(--names)) / 3); margin: 0 -16px 8px; scroll-snap-type: x mandatory; scroll-padding-left: var(--names);}}
       .co-peers {{--names: 126px;}}
       .co-groups + .co-table {{--names: 128px;}}
-      .co-table :is(th, td):not([colspan]) {{min-width: var(--column); max-width: var(--column); padding-left: 4px;}}
-      .co-table :is(th, td):last-child {{padding-right: 8px;}}
+      .co-table :is(th, td):not([colspan]) {{min-width: var(--column); max-width: var(--column); padding-left: 4px; padding-right: 8px;}}
       .co-table :is(th, td):first-child {{padding-left: 16px; min-width: var(--names); max-width: var(--names);}}
       .co-groups + .co-table :is(th, td):first-child {{min-width: var(--names);}}
       .co-table thead th {{white-space: normal;}}

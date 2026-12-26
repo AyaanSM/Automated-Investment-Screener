@@ -97,7 +97,7 @@ def style(c):
     .co-est td.down {{color: {down};}}
     .co-est th[scope="row"] small {{margin-left: 6px; font-size: var(--small); font-weight: 400; color: {c["muted"]};}}
     .co-est :is(th, td):first-child {{min-width: 0; max-width: none; white-space: nowrap;}}
-    .co-est.co-peers :is(th, td) {{padding: 6px;}}
+    .co-est.co-peers :is(th, td) {{padding: 6px 4px;}}
     .co-est.co-peers :is(th, td):first-child {{padding-left: 24px;}}
     .co-est.co-peers :is(th, td):last-child {{padding-right: 24px;}}
     .co-est.co-peers thead th {{padding-top: 0; padding-bottom: 4px;}}
@@ -109,8 +109,8 @@ def style(c):
     .co-estimates > .co-views {{display: flex; flex-grow: 1;}}
     .co-views .co-table {{flex: 1 1 auto; position: relative; z-index: 2; margin: 0 0 0 -1px;}}
     .co-views .co-table table {{border-left-width: 1px;}}
-    .co-estimates .co-est.co-peers:not(:last-child) :is(th, td):last-child {{padding-right: 12px;}}
-    .co-views .co-est.co-peers + .co-est :is(th, td):first-child {{padding-left: 12px;}}
+    .co-estimates .co-est.co-peers:not(:last-child) :is(th, td):last-child {{padding-right: 8px;}}
+    .co-views .co-est.co-peers + .co-est :is(th, td):first-child {{padding-left: 8px;}}
     .co-split {{display: flex; gap: 2px; height: 10px; margin: 14px 0 8px;}}
     .co-split i {{flex: var(--part) 0 0; min-width: 2px; background: {c["accent"]};}}
     .co-split i:first-child {{border-radius: 5px 0 0 5px;}}
@@ -166,6 +166,7 @@ def style(c):
       .co-est thead tr.over span small {{display: block; margin: 0;}}
       .co-estimates .co-est.co-peers.co-est :is(th, td):first-child {{padding-left: 16px;}}
       .co-estimates > .co-est :is(th, td):first-child {{min-width: var(--names); max-width: var(--names);}}
+      .co-estimates > .co-est :is(th, td):not(:first-child) {{padding-right: 7px;}}
       .co-estimates .co-views .co-est.co-peers.co-est :is(th, td):last-child {{padding-right: 16px;}}
       .co-own .co-table {{--names: 146px;}}
       .co-own .co-table :is(th, td) {{padding-right: 6px; white-space: normal;}}
