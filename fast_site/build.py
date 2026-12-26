@@ -49,6 +49,7 @@ import visits  # noqa: E402
 from writing import ASSETS, DARK, LIGHT, LIVE, PAIRS, Site, chart_part, file_name, named_by_content, save, save_part, with_addresses, with_pairs  # noqa: E402
 
 RECENT_YEARS = 3
+WITHOUT_PRICES = ("names", "_labels", "_bars", "_figures", "_follow_prices")  # what writing.charts_without_prices() replaces in site_chart.py
 pd.set_option("mode.string_storage", "python")  # the browser has no pyarrow, and it opens the same tables
 page_writer.BUTTONS = {
     "portfolio_open": "/portfolio", "strategies_open": "/strategies", "preset_open_": "/strategies", "flags_open": "/strategies?tab=Red flags", "backtest_open": "/backtest",
@@ -137,7 +138,7 @@ def framed(body, styles, title, about, scripts=""):
     """A whole file around what stands on the screen."""
     settings = page_writer.as_json({"base": Site.base, "live": LIVE, **ASSETS["parts"]})
     return f"""<!doctype html>
-<html lang="en" data-testid="stMain">
+<html lang="en" data-testid="stMain" data-country="us">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(about, quote=True)}"><meta name="robots" content="noindex">
 <link rel="icon" href="{ASSETS["icon"]}"><link rel="preload" href="{ASSETS["fonts"]["inter"]}" as="font" type="font/woff2" crossorigin>
@@ -253,7 +254,8 @@ def build_assets(symbols):
         if path.is_file():
             save(f"reader/{path.relative_to(ROOT / 'static' / 'picture_reader').as_posix()}", path.read_bytes())
     ASSETS["parts"] = {"code": code, "chartStyles": named_by_content("chart.css", page_writer.COMPONENTS["offherd_chart"]["css"]), "shared": named_by_content("chart.json", page_writer.as_json(shared))}
-    ASSETS["parts"] |= {"page": named_by_content("page.js", (HERE / "page.js").read_text()), "runner": named_by_content("runner.js", (HERE / "runner.js").read_text())}
+    ASSETS["parts"] |= {"page": named_by_content("page.js", (HERE / "page.js").read_text()), "runner": named_by_content("runner.js", (HERE / "runner.js").read_text()),
+                        "homePortfolio": named_by_content("home_portfolio.js", (HERE / "home_portfolio.js").read_text()), "follow": Site.follows}
     # The search needs every stock's name, and those come with the first page that is drawn
     page_writer.new_page("")
     seen = {}
@@ -274,7 +276,7 @@ def build_pages(workers, search, only):
         visits.open(link[1:])
     visits.open("portfolio", state={"portfolio_example": True})
     pages.ONLY = only
-    before = {name: getattr(site_chart, name) for name in ("names", "_labels", "_bars", "_figures", "_follow_prices")}
+    before = {name: getattr(site_chart, name) for name in WITHOUT_PRICES}
     writing.charts_without_prices(tool_data._today())
     made = pages.Pages(workers)
     made.find([*first, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(Site.symbols - Site.stocks) if not only)])
@@ -317,6 +319,16 @@ const stock = new URLSearchParams(location.search).get("stock");
 location.replace("{base}/" + (stock ? "stock/" + encodeURIComponent(stock.toUpperCase()) + location.hash : ""));</script>"""
 
 
+# How long a browser keeps files without asking again, for Cloudflare. A name with a hash in it never holds anything else.
+KEEP = """/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/python/*
+  Cache-Control: public, max-age=31536000, immutable
+/pieces/*
+  Cache-Control: public, max-age=31536000, immutable
+/prices/*
+  Cache-Control: public, max-age=600
+"""
 MOVED = """<!doctype html><meta charset="utf-8"><title>Offherd</title><script>location.replace("{to}" + (location.search || "{usual}"));</script>"""
 
 
@@ -327,7 +339,9 @@ def main():
     ask.add_argument("--stocks", default="", help="tickers with commas between them. Without it, every company in the main price file")
     ask.add_argument("--pages", default="", help="only these of the other pages, such as markets,funds, for a quick look")
     ask.add_argument("--workers", type=int, default=multiprocessing.cpu_count())
+    ask.add_argument("--follow", action="store_true", help="for a host that runs worker.js: pages look for new prices during the day")
     asked = ask.parse_args()
+    Site.follows = asked.follow
     started = time.time()
     Site.out, Site.base = asked.out.resolve(), asked.base.rstrip("/")
     if Site.out.exists() and any(Site.out.iterdir()) and not (Site.out / ".nojekyll").exists():
@@ -340,6 +354,7 @@ def main():
 
 
 def build(asked, started):
+    save("_headers", KEEP)
     save(".nojekyll", "")  # tells GitHub Pages to serve the files as they are, and marks the folder as one of ours
     import pyarrow.parquet as parquet
     listed = set(tool_data.scan_table().index)
@@ -355,6 +370,11 @@ def build(asked, started):
     build_pages(asked.workers, search, [name for name in asked.pages.split(",") if name])
     for symbol in dict.fromkeys([*build_home(), *sorted(known - listed)]):
         build_prices(symbol)
+    save("live/us/all.json", page_writer.as_json(writing.all_prices()))
+    # What live.py has to know to draw pages that fit this build
+    save("live.json", page_writer.as_json({
+        "built": int(started), "base": Site.base, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+    }))
     build_stock(stocks[0])  # fills the caches that every worker then shares
     save("stock.html", OLD_ADDRESS.replace("{base}", Site.base))
     # Addresses from before December 2026, as in app.py

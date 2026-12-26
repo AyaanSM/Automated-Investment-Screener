@@ -66,7 +66,7 @@ def _stand_ins():
 
 
 def begin(settings, fetch, unpack_plotly):
-    global writing, visits, page_writer
+    global writing, visits, page_writer, forget_prices
     warnings.simplefilter("ignore")
     settings = json.loads(settings)
     Later.unpack = unpack_plotly
@@ -91,12 +91,22 @@ def begin(settings, fetch, unpack_plotly):
 
     def once(name):
         if name not in extra:
-            extra[name] = read(settings["extra"][name])
+            extra[name] = newest(name) or read(settings["extra"][name])
         return extra[name]
+
+    def newest(name):
+        """What live.py published since the site was built, or None."""
+        if not settings["follow"]:
+            return None
+        try:
+            return json.loads(gzip.decompress(bytes(fetch(f"{settings['base']}/live/us/{name}.gz"))))
+        except Exception:  # the browser's own kinds of errors: no connection, or nothing newer
+            return None
     tool_data.modified = lambda name, country=None: modified[name]
     tool_data._today = lambda: pd.Timestamp(settings["today"])
     tool_data._news = lambda: once("news") or {"news": {}}
     today_view._live = lambda code: types.SimpleNamespace(current=lambda: once("snapshot"))
+    forget_prices = extra.clear
     writing.charts_without_prices(settings["today"])
     tool_data.load_bars = lambda symbol, within_day=False: _bars(fetch, symbol, within_day)
 
@@ -148,6 +158,8 @@ def use(request):
     # The other pages are written ahead for every screen, and site.css suits them to a phone. This one is only made here
     writing.tables.on_phone = lambda: bool(request.get("phone")) and request["address"].strip("/") == "portfolio"
     MADE.clear()
+    if request.get("prices"):
+        forget_prices()
     if request.get("again") and "visit" in last:
         visit = last["visit"]
     else:

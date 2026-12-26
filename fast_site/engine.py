@@ -76,7 +76,7 @@ def save_all(python):
         "extra": {name: named_by_content("kept.pkl.gz", _packed(value)) for name, value in extra.items()},
         "modified": {name: tool_data.modified(name) for name in tool_data.SOURCES}, "today": str(tool_data._today()),
         "files": {str(path.relative_to(ROOT)): path.stat().st_mtime_ns for path in (ROOT / "data").rglob("*") if path.is_file()},  # the caches know a table by its file's age
-        "base": Site.base, "live": LIVE, "stocks": sorted(Site.stocks), "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+        "base": Site.base, "live": LIVE, "follow": Site.follows, "stocks": sorted(Site.stocks), "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
     }))
 
 

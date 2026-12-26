@@ -35,8 +35,10 @@ import chart_tool  # noqa: E402
 import country_choice  # noqa: E402
 import fresh_code  # noqa: E402
 import market_board  # noqa: E402
+import portfolio_store  # noqa: E402
 import site_chart  # noqa: E402
 import tables  # noqa: E402
+import tool_data  # noqa: E402
 import warm_up  # noqa: E402
 
 fresh_code.forget_changed_modules = lambda *_: False
@@ -60,6 +62,8 @@ ASSETS = {}  # addresses of the files that pages share, once they are saved
 
 class Site:
     out, base, stocks, symbols = Path("site"), "", frozenset(), frozenset()  # symbols has everything with prices, funds and indexes too
+    live = False  # whether live.py draws the pages of a site that is online
+    follows = False  # whether pages ask for new prices during the day, which takes worker.js
 
 
 def save(name, content):
@@ -72,7 +76,7 @@ def named_by_content(name, content):
     """Saves a file under a name that changes with what is in it, so that browsers can keep it for good. Gives its address."""
     data = content if isinstance(content, bytes) else content.encode()
     stem, dot, ending = name.rpartition(".")
-    name = f"assets/{stem}.{hashlib.md5(data).hexdigest()[:8]}{dot}{ending}"
+    name = f"{"live/" if Site.live else ""}assets/{stem}.{hashlib.md5(data).hexdigest()[:8]}{dot}{ending}"
     save(name, data)
     return f"{Site.base}/{name}"
 
@@ -82,6 +86,11 @@ def file_name(symbol):
     return re.sub(r"[^A-Za-z0-9.-]", "_", symbol)
 
 
+def live_name(link, name="", sent=""):
+    """What a press at an address shows, by the press and not by its content. An open page asks for it again when prices have changed."""
+    return f"live-{short_hash(f'{link} {name} {sent}')}"
+
+
 def short_hash(text):
     return hashlib.md5(text.encode()).hexdigest()[:12]
 
@@ -89,7 +98,7 @@ def short_hash(text):
 def _download(name, content):
     """A file to download. The same name can hold something else on each page, so a folder for each keeps them apart."""
     data = content if isinstance(content, bytes) else content.encode()
-    name = f"files/{hashlib.md5(data).hexdigest()[:8]}/{name}"
+    name = f"{"live/" if Site.live else ""}files/{hashlib.md5(data).hexdigest()[:8]}/{name}"
     save(name, data)
     return f"{Site.base}/{name}"
 
@@ -110,7 +119,7 @@ def place(page, params):
 def address(link):
     """Where a link in the page files leads on this site, or on the Streamlit site for what isn't here."""
     link = html.unescape(link)
-    if link.startswith(("#", "http", "data:", "mailto:", f"{Site.base}/files/")):
+    if link.startswith(("#", "http", "data:", "mailto:", f"{Site.base}/files/", f"{Site.base}/live/files/")):
         return link
     parts = urlsplit(link)
     path, params, section = parts.path.strip("/"), dict(parse_qsl(parts.query)), f"#{parts.fragment}" if parts.fragment else ""
@@ -172,6 +181,12 @@ def charts_without_prices(day):
     site_chart._bars = lambda symbol: (bars if symbol in Site.symbols else bars.iloc[:0], bars.iloc[:0])
     site_chart._figures = lambda *_: None
     site_chart._follow_prices = lambda *_: None
+
+
+def all_prices():
+    """{ticker: [price, today's change, name]} of everything a portfolio can hold, for home_portfolio.js."""
+    names, quotes = portfolio_store.market_data(tool_data.load("stocks"))
+    return {ticker: [round(float(row.price), 4), None if pd.isna(row.change) else round(float(row.change), 6), names.get(ticker, "")] for ticker, row in quotes.iterrows() if row.price > 0}
 
 
 def save_part(name, key, data):

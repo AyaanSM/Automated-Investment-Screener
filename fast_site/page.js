@@ -17,6 +17,7 @@ let presses = []; // since the address was opened, for Python to repeat if it ha
 let ways = page.ways;
 const where = {}; // start holds what the address asks for, if it has no file of its own
 let quiet = false;
+let shownAs = page.own; // the file with what is on the screen, if live.py draws it again during the day. "python" if the browser drew it
 let turn = 0; // the newest press. An answer to an older one comes too late.
 
 // ---------------------------------------------------------------- what the browser keeps for the pages
@@ -59,11 +60,11 @@ function startPython() {
 
 let followed = null; // the presses that Python has seen, so that it only has to run the newest one
 
-async function ask(newest) {
+async function ask(newest, prices = false) {
     startPython();
     const again = newest && followed === JSON.stringify([where.start ?? page.params, presses.slice(0, -1)]);
     const mark = JSON.stringify([where.start ?? page.params, presses]);
-    const request = { address: page.address, params: where.start ?? page.params, presses: again ? presses.slice(-1) : presses, again, kept: kept(), phone: innerWidth <= 640 };
+    const request = { address: page.address, params: where.start ?? page.params, presses: again ? presses.slice(-1) : presses, again, kept: kept(), phone: innerWidth <= 640, prices };
     followed = null;
     const answer = await new Promise((yes, no) => {
         waiting.set(++last, { yes, no });
@@ -87,9 +88,11 @@ async function unpacked(address) {
     return new Response(first === 0x1f && second === 0x8b ? new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip")) : data).text();
 }
 
+const piece = (name) => unpacked(`${site.base}/pieces/${name}.gz`).then(JSON.parse, () => null);
+
 // ---------------------------------------------------------------- a press
 
-const busy = (on) => { clearTimeout(busy.timer); if (on) busy.timer = setTimeout(() => document.documentElement.toggleAttribute("data-busy", true), 120); else document.documentElement.removeAttribute("data-busy"); };
+const busy = (on) => { busy.on = on; clearTimeout(busy.timer); if (on) busy.timer = setTimeout(() => document.documentElement.toggleAttribute("data-busy", true), 120); else document.documentElement.removeAttribute("data-busy"); };
 
 async function press(name, sent = null) {
     const mine = ++turn, way = ways[`${name} ${JSON.stringify(sent)}`];
@@ -97,11 +100,13 @@ async function press(name, sent = null) {
     presses.push([name, sent]);
     busy(true);
     try {
-        const shown = way && !isOwn() && self.DecompressionStream ? JSON.parse(await unpacked(`${site.base}/pieces/${way}.gz`)) : await ask(true);
+        const ready = way && !isOwn() && self.DecompressionStream;
+        const found = ready ? await piece(way) : null, shown = found ?? await ask(true); // a piece can be gone after a new build
         if (mine !== turn) return;
         if (shown.go) { location.href = shown.go; return; }
         arrive(shown);
         put(shown);
+        shownAs = found ? way : "python";
         remember(shown);
     } catch (error) {
         console.error(error);
@@ -129,15 +134,34 @@ function remember(shown) {
     link === location.pathname + location.search ? history.replaceState(entry, "") : history.pushState(entry, "", link);
 }
 
-const entryOf = (html, link) => ({ presses: [...presses], ways, page: { ...page }, start: where.start, shown: { html, link } });
+const entryOf = (html, link) => ({ presses: [...presses], ways, page: { ...page }, start: where.start, shownAs, shown: { html, link } });
 
 addEventListener("popstate", ({ state }) => {
     if (!state?.shown) return location.reload();
     turn += 1;
     Object.assign(page, state.page);
-    [presses, ways, where.start, followed] = [[...state.presses], state.ways, state.start, null];
+    [presses, ways, where.start, followed, shownAs] = [[...state.presses], state.ways, state.start, null, state.shownAs];
     put(state.shown);
 });
+
+// ---------------------------------------------------------------- new prices during the day
+
+// Something that a new version of the page would take away from the visitor's hands
+const inUse = () => busy.on || $("dialog[open], [data-testid=stPopoverButton][aria-expanded=true], .finder ul:not([hidden]), th[aria-sort]", main) || !getSelection().isCollapsed
+    || document.activeElement?.matches("#page :is(input, textarea)") || all(".stDataFrame", main).some((table) => table.scrollTop > 0);
+
+async function freshen() {
+    if (inUse()) return;
+    const mine = turn, live = shownAs?.startsWith("live-");
+    if (!live && !(shownAs === "python" && page.personal.length)) return;
+    const shown = live ? await piece(shownAs) : await ask(false, true);
+    if (!shown) return; // the host has nothing newer than this page
+    if (mine !== turn || inUse() || shown.go || shown.html === freshen.last) return;
+    freshen.last = shown.html;
+    if (live) arrive(shown);
+    put(shown);
+    history.replaceState(entryOf(shown.html, location.pathname + location.search), "");
+}
 
 function say(text) {
     const box = document.createElement("div");
@@ -439,7 +463,7 @@ async function open(lent) {
         try {
             const shown = await ask(false);
             if (shown.go) { location.replace(shown.go); return; }
-            if (turn === 0) { ways = {}; put(shown); history.replaceState(entryOf(shown.html, location.pathname + location.search), ""); }
+            if (turn === 0) { ways = {}; shownAs = "python"; put(shown); history.replaceState(entryOf(shown.html, location.pathname + location.search), ""); }
         } catch (error) {
             console.error(error);
             wire();
@@ -448,6 +472,7 @@ async function open(lent) {
         busy(false);
     }
     document.documentElement.removeAttribute("data-waiting");
+    if (site.follow) tools.follow(freshen);
     if (page.personal.length) addEventListener("pagehide", () => { try { if (isOwn() && !other) localStorage.setItem(LAST_SEEN, main.innerHTML); } catch { /* it's only for speed */ } });
     // Python takes seconds to come, so it comes before somebody needs it: by itself on a computer, and on a phone, where 18 MB
     // are more, on a page made for typing or at the first touch of a control

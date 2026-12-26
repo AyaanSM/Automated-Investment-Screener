@@ -463,7 +463,7 @@ def multiselect_call(label, options, *, key=None, max_selections=None, format_fu
     options = list(options)
     name = control("multiselect", label, key, lambda picked: [options[at] for at in picked], on_change, args, kwargs)
     chosen = value_of(name, [], lambda value: isinstance(value, list) and set(value) <= set(options))
-    if len(options) > MANY:
+    if len(options) > MANY and name != "extra_ratios":  # site.js works with these boxes on a stock's page
         inside = _search_in([format_func(option) for option in options], name, label, placeholder, [format_func(option) for option in chosen], max_selections or 0)
     else:
         choices = [Element("label", [Element("input", type="checkbox", value=option, checked=option in chosen), Element("span", [html.escape(str(format_func(option)))])]) for option in options]
