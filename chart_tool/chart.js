@@ -332,8 +332,17 @@ function cleanDrawings(saved) {
 
 const PRICE_UNIT = 1e4; // prices arrive in hundredths of a cent
 
-function unpack(packed) {
-  if (!packed) return [];
+// Each list arrives as its first value and then the step from each value to the next
+function fromSteps(packed) {
+  return Object.fromEntries(Object.entries(packed).map(([key, steps]) => {
+    let value = 0;
+    return [key, steps.map(step => (value += step))];
+  }));
+}
+
+function unpack(sent) {
+  if (!sent) return [];
+  const packed = fromSteps(sent);
   return packed.t.map((second, i) => ({
     timestamp: second * 1000, open: (packed.o || packed.c)[i] / PRICE_UNIT, high: (packed.h || packed.c)[i] / PRICE_UNIT, low: (packed.l || packed.c)[i] / PRICE_UNIT,
     close: packed.c[i] / PRICE_UNIT, volume: packed.v ? packed.v[i] : 0,
@@ -1404,8 +1413,10 @@ class ChartTool {
   }
 }
 
-function unpackCloses(packed) {
-  return packed ? packed.t.map((second, i) => ({ timestamp: second * 1000, close: packed.c[i] / PRICE_UNIT })) : [];
+function unpackCloses(sent) {
+  if (!sent) return [];
+  const packed = fromSteps(sent);
+  return packed.t.map((second, i) => ({ timestamp: second * 1000, close: packed.c[i] / PRICE_UNIT }));
 }
 
 // The commas of a number that is already written, with its decimals left as they are

@@ -47,6 +47,5 @@ def correlations_with(prices, ticker):
     if ticker not in prices or prices[ticker].count() <= engine.MIN_RETURN_DAYS:
         return pd.Series(dtype=float)
     returns = prices.pct_change(fill_method=None)
-    found = returns.drop(columns=ticker).corrwith(returns[ticker])
-    shared = returns.drop(columns=ticker).notna().mul(returns[ticker].notna(), axis=0).sum()
+    found, shared = engine.correlation_with(returns.drop(columns=ticker), returns[ticker])
     return found[shared >= engine.MIN_RETURN_DAYS].dropna().sort_values(ascending=False)

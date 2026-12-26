@@ -4,6 +4,7 @@ The indicators run in the browser, so these tests run them with Node and are ski
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -256,11 +257,20 @@ def test_every_indicator_copes_with_a_new_listing():
 def test_bars_are_packed_for_the_browser():
     table = bars(3)
     packed = chart_tool.pack(table)
-    assert packed["c"] == (table["close"] * 10_000).round().astype(int).tolist() and set(packed) == set("tohlcv")
+    assert np.cumsum(packed["c"]).tolist() == (table["close"] * 10_000).round().astype(int).tolist() and set(packed) == set("tohlcv")
     assert pd.Timestamp(packed["t"][0], unit="s", tz="America/New_York") == pd.Timestamp("2025-01-01 09:30", tz="America/New_York")
     assert chart_tool.seconds(pd.DatetimeIndex(["2026-07-01"]))[0] % 86400 == OPENING
     assert chart_tool.seconds(pd.DatetimeIndex(["2026-07-01"]), countries.INDIA)[0] % 86400 == 3 * 3600 + 45 * 60  # 9:15 in India
     assert chart_tool.pack(pd.DataFrame()) is None
+
+
+@needs_node
+def test_the_browser_reads_the_bars_that_python_packed():
+    table, source = bars(40).round(4), (ROOT / "chart_tool" / "chart.js").read_text()
+    readers = "\n".join(re.search(rf"^function {name}\(.*?^}}", source, re.M | re.S)[0] for name in ("fromSteps", "unpack", "unpackCloses"))
+    code = f"const PRICE_UNIT = {chart_tool.UNITS};\n{readers}\nreturn [unpack(given.packed), unpackCloses(given.packed), unpack(null)];"
+    full, closes, nothing = in_browser(code, packed=chart_tool.pack(table))
+    assert full == for_browser(table) and closes == [{"timestamp": bar["timestamp"], "close": bar["close"]} for bar in for_browser(table)] and nothing == []
 
 
 def test_the_library_keeps_its_license():

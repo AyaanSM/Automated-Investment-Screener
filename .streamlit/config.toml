@@ -1,5 +1,9 @@
 [server]
 enableStaticServing = true # static/ holds the text reader that runs in the visitor's browser, see picture_reader.py
+enableWebsocketCompression = true # pages arrive in a fifth of the size, which matters most on phones
+
+[browser]
+gatherUsageStats = false # one request less for every visitor, and nothing about them goes to Streamlit
 
 [client]
 toolbarMode = "viewer" # no developer buttons on top of the app's own bar

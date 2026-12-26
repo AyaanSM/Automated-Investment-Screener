@@ -6,11 +6,13 @@ each page can say what is missing instead of failing.
 
 import functools
 import html
+import time
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+import background
 import blocks
 import chart_tool
 import company_news
@@ -29,11 +31,13 @@ import small_candles
 import stock_view
 import tables
 from forensic_view import FLAGS_FILE, SUMMARY_FILE
+import screener_engine as engine
 from screener_engine import LISTED, in_core
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATEMENTS_FILE = DATA_DIR / "statements.parquet"
 INSIDER_DAYS = 90
+BARS_EVERY, NEWS_EVERY = 3 * 3600, 30 * 60  # seconds between downloads
 MOST_CHARTS = 1200  # in one table: a picture is about a kilobyte, and every visitor gets all of them at once
 FILES = 2 * price_bars.PARTS + 5  # that can be downloaded: the bars of the core, of the others and of India, and the statements of the others
 SOURCES = {
@@ -87,9 +91,16 @@ def _place(name, country):
     return path if country is countries.US or name in COMMON else DATA_DIR / country.folder / path.name
 
 
+_looked = {}  # when each file was last looked at, and what was found
+
+
 def modified(name, country=None):
-    path = _place(name, country or country_choice.current())
-    return path.stat().st_mtime_ns if path.exists() else 0
+    """When a file last changed, or 0 if there is none. A page asks this hundreds of times, so an answer counts for a second."""
+    path, now = _place(name, country or country_choice.current()), time.monotonic()
+    looked = _looked.get(path)
+    if looked is None or now - looked[0] > 1:
+        looked = _looked[path] = now, path.stat().st_mtime_ns if path.exists() else 0
+    return looked[1]
 
 
 def benchmark():
@@ -251,6 +262,16 @@ def _matches(modified, today, code):
     return scans.match_all(_table(modified, today, code), {key: ready[key] for key in library.LISTED})
 
 
+@shared(max_entries=len(countries.COUNTRIES))
+def _scored(modified, code, _stocks):
+    return engine.offherd_score(_stocks)
+
+
+def offherd_scores(stocks):
+    """Every stock of the visitor's country with its Offherd score, best first. stocks is the table that app.py loads."""
+    return _scored(tuple(modified(name) for name in ("stocks", "universe", "prices")), country_choice.current().code, stocks)
+
+
 @st.cache_data(show_spinner=False)
 def _measurable(modified, today, code):
     return scans.measurable(_table(modified, today, code))
@@ -261,16 +282,23 @@ def scan_matches():
     return _matches(tuple(modified(name) for name in SOURCES), _today(), country_choice.current().code)
 
 
-# Looks for newer bars every few hours. One copy serves every visitor.
-@st.cache_resource(show_spinner="Loading price bars", ttl="3h", max_entries=FILES)
+@st.cache_resource(show_spinner=False, max_entries=FILES)
+def _kept_bars(name):
+    return background.Kept(lambda: price_bars.download(price_bars.RELEASE + name), every=BARS_EVERY, start=lambda: price_bars.downloaded(name))
+
+
 def _downloaded_bars(name):
-    path = price_bars.download(price_bars.RELEASE + name)
+    """One copy serves every visitor. Newer bars arrive in the background, so only the first use of a file waits."""
+    path = _kept_bars(name).current()
     if path is None:
-        raise ConnectionError(f"Could not download {name}")  # Streamlit doesn't keep an error, so this is tried again
+        raise ConnectionError(f"Could not download {name}")
     return path
 
 
-# Kept only briefly, so that one failed download doesn't leave the charts on the old copy for hours.
+_downloaded_bars.clear = _kept_bars.clear
+
+
+# Kept only briefly, so that a newer download, or one after a failure, is noticed soon.
 @st.cache_resource(show_spinner="Loading price bars", ttl="5m", max_entries=FILES)
 def _bars_file(local):
     try:
@@ -330,13 +358,24 @@ def _periods(ticker, path, modified):
     return pd.read_parquet(path, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
 
 
-def load_periods(ticker):
-    """One company's filed statements, a row per year and quarter. Empty for a fund, an index and about 20 stocks."""
+def _statements_file(ticker):
     country = countries.of(ticker)
     path = STATEMENTS_FILE.parent / country.folder / STATEMENTS_FILE.name
     if country is countries.US and ticker in small_companies(country):
         path = _file(price_bars.LOCAL_STATEMENTS)
-    return _periods(ticker, str(path), Path(path).stat().st_mtime_ns) if path and Path(path).exists() else pd.DataFrame()
+    return path if path and Path(path).exists() else None
+
+
+def load_periods(ticker):
+    """One company's filed statements, a row per year and quarter. Empty for a fund, an index and about 20 stocks."""
+    path = _statements_file(ticker)
+    return _periods(ticker, str(path), Path(path).stat().st_mtime_ns) if path else pd.DataFrame()
+
+
+def statements_version(tickers):
+    """Changes when newer statements of any of these companies arrive. For the key of what is worked out from them."""
+    paths = dict.fromkeys(_statements_file(ticker) for ticker in tickers)
+    return tuple((str(path), Path(path).stat().st_mtime_ns) for path in paths if path)
 
 
 def past_owners(ticker):
@@ -370,21 +409,15 @@ def price_only(ticker):
     return _row_of("price_returns", ticker)
 
 
-@st.cache_resource(show_spinner=False, ttl="30m")
-def _downloaded_news():
-    saved = company_news.read_remote()
-    if saved is None:
-        raise ConnectionError("Could not download the news")  # not kept, so it is tried again
-    return saved
+@st.cache_resource(show_spinner=False)
+def _kept_news():
+    return background.Kept(
+        lambda: company_news.newest(company_news.read_local(), company_news.read_remote()), every=NEWS_EVERY, start=company_news.read_local)
 
 
-@st.cache_resource(show_spinner=False, ttl="5m")
 def _news():
-    try:
-        downloaded = _downloaded_news()
-    except ConnectionError:
-        downloaded = None
-    return company_news.newest(company_news.read_local(), downloaded) or {"news": {}}
+    """The saved copy at first, and the newest one as soon as it has arrived in the background."""
+    return _kept_news().current() or {"news": {}}
 
 
 def news_of(ticker):

@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 import price_signals as signals
+from screener_engine import correlation_with
 
 BENCHMARK = "SPY"
 YEARS_COUNTED = 5  # stretches of twelve months behind "Years ahead of SPY"
@@ -151,7 +152,7 @@ def steadiness(prices, monthly, market):
     daily, benchmark = _same_dates(prices, market)
     moves, market_moves = daily.pct_change(fill_method=None), benchmark.pct_change(fill_method=None)
     enough = moves.count() >= MIN_DAYS
-    out["correlationMarket"] = moves.corrwith(market_moves).where(enough)
+    out["correlationMarket"] = correlation_with(moves, market_moves)[0].where(enough)
     for name, days in (("downCapture", market_moves < 0), ("upCapture", market_moves > 0)):
         if days.any():
             out[name] = (moves[days].mean() / market_moves[days].mean()).where(enough)
@@ -196,16 +197,16 @@ def repeat_rate(monthly, months):
         return None
     ends = monthly.iloc[::-1].iloc[::months].iloc[::-1]
     returns = ends.pct_change(fill_method=None).iloc[1:]
-    stocks = returns.drop(columns=BENCHMARK)
-    ahead = stocks.gt(returns[BENCHMARK], axis=0)
+    stocks = returns.drop(columns=BENCHMARK).to_numpy(dtype=float)  # plain arrays, as pandas is slow at thousands of small steps
+    ahead, listed = stocks > returns[[BENCHMARK]].to_numpy(dtype=float), ~np.isnan(stocks)
     leaders, others = [], []
     for before, after in zip(range(len(ends) - 2), range(1, len(ends) - 1)):
-        known = stocks.iloc[before].notna() & stocks.iloc[after].notna()
-        led = ahead.iloc[before][known]
+        known = listed[before] & listed[after]
+        led = ahead[before][known]
         if led.sum() < 20 or (~led).sum() < 20:
             continue
-        leaders.append(ahead.iloc[after][known][led].mean())
-        others.append(ahead.iloc[after][known][~led].mean())
+        leaders.append(ahead[after][known][led].mean())
+        others.append(ahead[after][known][~led].mean())
     if len(leaders) < MIN_PAIRS:
         return None
     return Repeat(float(np.mean(leaders)), float(np.mean(others)), len(leaders))

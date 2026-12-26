@@ -300,6 +300,8 @@ def test_small_companies_have_their_own_price_files(tmp_path, monkeypatch):
     price_bars.save(bars(200).reset_index().assign(ticker="TINY"), more)
     monkeypatch.setattr(price_bars, "LOCAL_FILE", core)
     monkeypatch.setattr(price_bars, "download", lambda url: None)
+    monkeypatch.setattr(price_bars, "downloaded", lambda name: None)
+    tool_data._downloaded_bars.clear()
     monkeypatch.setattr(tool_data, "_outside_core", lambda modified, code: {"TINY"})
     tool_data._bars_file.clear()
     assert len(tool_data.load_bars("AAPL")) == 300 and len(tool_data.load_bars("TINY")) == 200

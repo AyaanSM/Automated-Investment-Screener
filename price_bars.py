@@ -112,6 +112,18 @@ def download(url):
         return None
 
 
+def downloaded(name):
+    """The last download of a file that is still on the server's disk, or None. It outlives a deploy, which only empties the memory."""
+    files = Path(tempfile.gettempdir()).glob(f"offherd-*-{name}")
+    for path in sorted(files, key=lambda path: path.stat().st_mtime_ns, reverse=True):
+        try:
+            last_day(path)
+            return path
+        except (OSError, ValueError, KeyError):  # cut off halfway
+            continue
+    return None
+
+
 def _tidy_up(name):
     """Delete older downloads, which would fill the server's disk. The last one stays, as a visitor may be reading it."""
     files = sorted(Path(tempfile.gettempdir()).glob(f"offherd-*-{name}"), key=lambda path: path.stat().st_mtime_ns)

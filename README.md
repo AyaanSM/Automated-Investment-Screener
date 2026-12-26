@@ -115,6 +115,8 @@ The Market Dashboard opens on the latest trading day: US indexes, sectors, bonds
 - fetch_market.py: downloads the snapshot (python fetch_market.py), one every minute (--watch) or the daily closes (python fetch_market.py --closes)
 - market_feed.py: reads the newest snapshot (no UI, no Yahoo)
 - market_live.py: the shared copy inside the running app, which looks for a new snapshot every 20 seconds (no UI, no Yahoo)
+- background.py: keeps a download in memory and renews it in the background, so that no visitor waits for it (no UI)
+- warm_up.py: gets the slow parts ready as soon as the app starts, so that the first visitors after an update don't wait
 - market_today.py: rankings, returns, wording and how old the prices are (no UI, no network)
 - market_groups.py: which markets the dashboard lists, with a plain name for each. Add one here, and in chart_symbols.py if it is in GROUPS
 - market_explorer.py: the tabs, the list and the chart that follows the pick, for any page

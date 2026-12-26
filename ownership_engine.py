@@ -68,12 +68,9 @@ def institution_changes(holders, least=5):
     Tickers with fewer than `least` listed institutions are left out.
     """
     known = holders.dropna(subset=["change"])
-    grouped = known.groupby("ticker")["change"]
-    out = pd.DataFrame({
-        "institutionsAdding": grouped.apply(lambda changes: int(changes.gt(0.01).sum())),
-        "institutionsCutting": grouped.apply(lambda changes: int(changes.lt(-0.01).sum())),
-    })
-    return out[grouped.size() >= least]
+    moves = pd.DataFrame({"institutionsAdding": known["change"].gt(0.01), "institutionsCutting": known["change"].lt(-0.01)})
+    grouped = moves.groupby(known["ticker"])
+    return grouped.sum()[grouped.size() >= least]
 
 
 def find_owner(holders, text):

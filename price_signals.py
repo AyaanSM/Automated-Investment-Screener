@@ -54,8 +54,8 @@ def measure(prices, market, core=None):
     long_enough = year.count() >= MIN_YEAR
     returns = prices.pct_change(fill_method=None)
     average50, average200 = (prices.rolling(days).mean() for days in (50, 200))
-    above = (average50 > average200).where(average200.notna())
-    crossed = above.ne(above.shift()) & above.notna() & above.shift().notna()
+    above, known = average50 > average200, average200.notna()
+    crossed = above.ne(above.shift(fill_value=False)) & known & known.shift(fill_value=False)
     out = pd.DataFrame({
         "return1d": _return_over(prices, 1), "return1w": _return_over(prices, WEEK),
         "return1m": _return_over(prices, MONTH), "return3m": _return_over(prices, QUARTER),
@@ -66,8 +66,8 @@ def measure(prices, market, core=None):
         "overAverage50": last / average50.iloc[-1] - 1, "overAverage200": last / average200.iloc[-1] - 1,
         "average50Over200": average50.iloc[-1] / average200.iloc[-1] - 1,
         "average200Slope": average200.iloc[-1] / average200.iloc[-1 - MONTH] - 1 if len(prices) > MONTH else np.nan,
-        "sinceGoldenCross": _days_since(crossed & above.eq(True)),
-        "sinceDeathCross": _days_since(crossed & above.eq(False)),
+        "sinceGoldenCross": _days_since(crossed & above),
+        "sinceDeathCross": _days_since(crossed & ~above),
         "rsi": relative_strength_index(prices),
         "volatility": returns.iloc[-YEAR:].std() * YEAR ** 0.5,
     })
@@ -98,15 +98,16 @@ def add_sector_gap(signals, sectors, core=None):
 
 def return_since(prices, dates):
     """Return from the last close before each ticker's date to the latest close."""
-    out = {}
-    for ticker, date in dates.dropna().items():
-        if ticker not in prices:
-            continue
-        closes = prices[ticker].dropna()
-        before = closes[closes.index < pd.Timestamp(date)]
-        if len(before) and len(before) < len(closes):
-            out[ticker] = closes.iloc[-1] / before.iloc[-1] - 1
-    return pd.Series(out, dtype=float)
+    dates = pd.to_datetime(dates[dates.index.isin(prices.columns)].dropna())
+    values = prices[dates.index].to_numpy(dtype=float)
+    if not values.size:
+        return pd.Series(dtype=float)
+    # For each day, the row of the last close up to then, or -1 before a stock's first one
+    rows = np.maximum.accumulate(np.where(np.isnan(values), -1, np.arange(len(values))[:, None]), axis=0)
+    first, column = prices.index.searchsorted(dates.to_numpy()), np.arange(len(dates))  # the first day from the date on
+    before, last = np.where(first > 0, rows[np.maximum(first - 1, 0), column], -1), rows[-1]
+    known = (before >= 0) & (last >= first)
+    return pd.Series(values[last, column] / values[before, column] - 1, index=dates.index, dtype=float)[known]
 
 
 def over_old_high(monthly, last):

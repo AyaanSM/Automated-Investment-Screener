@@ -329,16 +329,23 @@ def home_rules():
     return preset_rules({name: {**PRESETS[name], "sp500": usa and PRESETS[name]["sp500"]} for name in HOME_PRESETS})
 
 
+@st.cache_data(show_spinner=False, max_entries=len(countries.COUNTRIES))
+def _strategy_counts(modified, code, _stocks):
+    """How many stocks each strategy on Home finds. The same for every visitor, so it is counted once."""
+    return {name: len(engine.run_strategy(_stocks, **rules)) for name, rules in home_rules().items()}
+
+
 def draw_presets(stocks, open_view):
+    counts = _strategy_counts(tuple(tool_data.modified(name) for name in ("stocks", "universe", "prices")), country_choice.current().code, stocks)
     with topic("strategies", "Popular strategies", "A strategy ranks companies. A high rank is a reason to look closer, not advice to buy.") as end:
         if end.button("Build my own", type="tertiary", key="strategies_open"):
             open_view("Strategies")
         with st.container(key="landing_presets"):
-            for number, (name, rules) in enumerate(home_rules().items()):
+            for number, (name, count) in enumerate(counts.items()):
                 with st.container(key=f"pick_strategy_{number}"):
                     if st.button(name, type="tertiary", key=f"preset_open_{number}"):
                         open_view(preset=name)
-                    line(STRATEGY_WORDS.get(name, PRESETS[name]["about"]), len(engine.run_strategy(stocks, **rules)))
+                    line(STRATEGY_WORDS.get(name, PRESETS[name]["about"]), count)
 
 
 # ---------------------------------------------------------------- the rest
