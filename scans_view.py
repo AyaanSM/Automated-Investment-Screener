@@ -636,7 +636,7 @@ def _draw_facts(table, found):
 
 def _download(shown, name, place=st):
     place.download_button(
-        "Download", shown.to_csv(index=False).encode("utf-8-sig"), f"offherd-{name}.csv", "text/csv",
+        "Download", shown.to_csv(index=False).encode("utf-8-sig"), f"bullknight-{name}.csv", "text/csv",
         icon=":material/download:", key=f"export_{name}", width="stretch", type="primary",
     )
 

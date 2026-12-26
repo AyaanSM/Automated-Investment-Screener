@@ -174,7 +174,7 @@ def compute_composite_score(df, w_val, w_qual, w_growth, w_risk, w_trend=0):
     ).reset_index(drop=True)
 
 
-# The four pillars count the same, so the Offherd score doesn't depend on the strategy a visitor looked at last.
+# The four pillars count the same, so the BullKnight score doesn't depend on the strategy a visitor looked at last.
 OFFHERD_WEIGHTS = (25, 25, 25, 25)
 
 
