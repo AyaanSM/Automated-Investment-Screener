@@ -569,7 +569,7 @@ class ChartTool {
   // ---- looks
 
   styles() {
-    const c = this.colors, text = { family: FONT, size: 12, weight: 500 };
+    const c = this.colors, text = { family: FONT, size: 13, weight: 500 };
     const candle = TYPES[this.layout.type], onlyLine = this.layout.type === 'line';
     const marks = !(this.options.candles && this.root.classList.contains('narrow')); // there they would touch the value on top
     const mark = { upColor: c.up, downColor: c.down, noChangeColor: c.muted };
@@ -580,7 +580,7 @@ class ChartTool {
         bar: { ...mark, upBorderColor: c.up, downBorderColor: c.down, noChangeBorderColor: c.muted, upWickColor: c.up, downWickColor: c.down, noChangeWickColor: c.muted },
         area: { lineColor: c.accent, lineSize: 2, point: { show: false, animation: false },
           backgroundColor: onlyLine ? 'transparent' : [{ offset: 0, color: `${c.accent}08` }, { offset: 1, color: `${c.accent}40` }] },
-        priceMark: { high: { show: marks, color: c.muted, textFamily: FONT, textSize: 11 }, low: { show: marks, color: c.muted, textFamily: FONT, textSize: 11 },
+        priceMark: { high: { show: marks, color: c.muted, textFamily: FONT, textSize: 13 }, low: { show: marks, color: c.muted, textFamily: FONT, textSize: 13 },
           last: { ...mark, compareRule: 'previous_close', text: { ...text, color: c.onMark, borderRadius: 3 } } },
         tooltip: {
           title: { show: false }, offsetTop: 8, offsetLeft: 6,

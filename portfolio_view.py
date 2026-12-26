@@ -104,7 +104,7 @@ def draw_risk(weights, risk, colors):
             hovertemplate=f"%{{y}}: %{{x:.1%}}<extra>{name}</extra>",
         )
     _finish(figure, len(shown))
-    st.plotly_chart(figure, key="xray_risk")
+    blocks.draw_figure(figure, key="xray_risk")
     note = "Green to the right of gray means a holding adds more risk than its size suggests."
     if len(share) > MAX_BARS:
         note += f" Showing the {MAX_BARS} biggest sources of risk out of {len(share)}."
@@ -125,7 +125,7 @@ def draw_sectors(sectors, market, colors):
         hovertemplate="%{y}: %{x:.1%}<extra></extra>",
     )
     _finish(figure, len(table))
-    st.plotly_chart(figure, key="xray_sectors")
+    blocks.draw_figure(figure, key="xray_sectors")
     st.caption("Funds are split into the sectors they hold.")
 
 
@@ -252,8 +252,8 @@ def draw_styles(colors):
   font-size: var(--text); font-weight: 500; letter-spacing: 0; padding: .2rem .75rem; margin-left: .7rem; vertical-align: middle;}}
 .pf-facts {{display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 1.2rem 1rem; margin-top: .4rem; font-variant-numeric: tabular-nums;}}
 .pf-facts span {{display: block; color: {colors['muted']}; font-size: var(--table);}}
-.pf-facts b {{display: block; font-size: var(--block-title); font-weight: 500; letter-spacing: -.015em; line-height: 1.5; white-space: nowrap;}}
-.pf-facts div:first-child b {{font-size: var(--number); font-weight: 700; line-height: 1.2; letter-spacing: -.03em;}}
+.pf-facts b {{display: block; font-size: var(--block-title); font-weight: 600; letter-spacing: -.01em; line-height: 1.5; white-space: nowrap;}}
+.pf-facts div:first-child b {{font-size: var(--number); font-weight: 700; line-height: 1.2; letter-spacing: -.02em;}}
 .pf-facts small {{display: block; color: {colors['muted']}; font-size: var(--small);}}
 .pf-sectors {{margin-top: .3rem; font-size: var(--table); font-variant-numeric: tabular-nums;}}
 .pf-sector {{display: grid; grid-template-columns: 12rem minmax(6rem, 1fr) 7.5rem 3.6rem minmax(0, 17rem); column-gap: 1rem; align-items: center; padding: .5rem 0;}}
@@ -277,7 +277,7 @@ def draw_styles(colors):
 .pf-up {{color: {colors['accent']};}}
 .pf-down {{color: {down};}}
 .pf-empty {{text-align: center; padding: 3.5rem 1rem .6rem;}}
-.pf-empty h1 {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.03em; padding: 0; margin: 0 0 .3rem;}}
+.pf-empty h1 {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.02em; padding: 0; margin: 0 0 .3rem;}}
 .pf-empty p {{color: {colors['muted']}; font-size: var(--text); margin: 0;}}
 .st-key-portfolio_start {{max-width: 27rem; margin: 0 auto; padding-bottom: 3rem;}}
 </style>""")

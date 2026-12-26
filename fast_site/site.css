@@ -1,11 +1,10 @@
 /* What Streamlit's own styles do for the parts that the pages use. look.py and the page files add the rest. */
 *, ::before, ::after {box-sizing: border-box;}
 html {background: var(--c-page); -webkit-text-size-adjust: 100%;}
-body {margin: 0; overflow-x: clip; font: 400 1rem/1.6 Inter, system-ui, sans-serif; color: var(--c-ink); -webkit-font-smoothing: auto;}
+body {margin: 0; overflow-x: clip; font: 400 var(--text)/1.6 Inter, system-ui, sans-serif; color: var(--c-ink); -webkit-font-smoothing: auto;}
 .block-container {width: 100%; margin: 0 auto; min-height: 100vh;}
 h1, h2 {line-height: 1.2;}
 h3 {line-height: 1.6;}
-:where(li) {font-size: 1rem;}
 p {margin: 0 0 1rem;}
 a {color: var(--c-link);}
 table {font: inherit;}
@@ -14,7 +13,7 @@ button {cursor: pointer;}
 [hidden] {display: none !important;}
 :focus-visible {outline: 2px solid var(--c-accent); outline-offset: 2px;}
 .gray {color: var(--c-muted);}
-code {font-size: .875em;}
+code {font-size: var(--table);}
 .icon {font: 400 1rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; white-space: nowrap; overflow: hidden; width: 1em; height: 1em; flex: none; user-select: none;}
 
 /* Places */
@@ -67,18 +66,18 @@ code {font-size: .875em;}
 .choices label:has(:disabled) {opacity: .5; cursor: default;}
 
 [role="radiogroup"]:has([data-variant]) {display: flex; flex-wrap: wrap;}
-[data-variant] {display: flex; align-items: center; justify-content: center; font-size: 14px; min-height: 2rem; padding: .25rem 1rem; margin-left: -1px; border: 1px solid var(--c-line); background: var(--c-surface);}
+[data-variant] {display: flex; align-items: center; justify-content: center; font-size: var(--text); min-height: 2rem; padding: .25rem 1rem; margin-left: -1px; border: 1px solid var(--c-line); background: var(--c-surface);}
 [data-variant] p {margin: 0; line-height: 1.6;}
 [data-variant]:first-child {margin-left: 0; border-radius: 12px 0 0 12px;}
 [data-variant]:last-child {border-radius: 0 12px 12px 0;}
 [data-variant]:hover {border-color: var(--c-accent); z-index: 1;}
 [data-variant][aria-checked="true"] {z-index: 2; border-color: var(--c-accent); background: var(--c-tint); color: var(--c-accent);}
 
-.stSelectbox select {width: 100%; height: 2.5rem; padding: 0 1.9rem 0 .55rem; font-size: 14px; border: 1px solid var(--c-line); border-radius: 12px; cursor: pointer; appearance: none; background: var(--st-secondary-background-color);}
+.stSelectbox select {width: 100%; height: 2.5rem; padding: 0 1.9rem 0 .55rem; font-size: var(--text); border: 1px solid var(--c-line); border-radius: 12px; cursor: pointer; appearance: none; background: var(--st-secondary-background-color);}
 .stSelectbox {position: relative;}
 .stSelectbox::after {content: "expand_more"; position: absolute; right: .5rem; bottom: .62rem; font: 400 1.25rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; pointer-events: none;}
 .stCheckbox {height: 24px;}
-.stCheckbox label {display: inline-flex; align-items: center; gap: .5rem; font-size: 14px; cursor: pointer; line-height: 1.5;}
+.stCheckbox label {display: inline-flex; align-items: center; gap: .5rem; font-size: var(--text); cursor: pointer; line-height: 1.5;}
 .stCheckbox input {appearance: none; margin: 0; width: 32px; height: 16px; padding: 2px; border-radius: 8px; background: var(--c-edge); cursor: pointer;}
 .stCheckbox input::before {content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .15s;}
 .stCheckbox input:checked {background: var(--c-accent);}
@@ -127,18 +126,18 @@ code {font-size: .875em;}
 [data-busy]::before {content: ""; position: fixed; z-index: 1000; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, transparent, var(--c-accent), transparent) 0 0 / 40% 100% no-repeat; animation: busy 1s linear infinite;}
 @keyframes busy {from {background-position: -60% 0;} to {background-position: 160% 0;}}
 @media (prefers-reduced-motion: reduce) {[data-busy]::before {animation-duration: 4s;}}
-.name {display: block; font-size: 14px; line-height: 1.5; min-height: 24px; margin-bottom: 0;}
+.name {display: block; font-size: var(--text); line-height: 1.5; min-height: 24px; margin-bottom: 0;}
 .button:disabled {opacity: .45; cursor: default;}
 .button[data-wide] {width: 100%;}
 .field {display: flex; align-items: center; gap: .4rem; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--st-secondary-background-color);}
 .stTextArea .field {height: auto; padding: 0;}
 .field:focus-within, .stSelectbox select:focus-visible, .finder:focus-within {border-color: var(--c-accent); outline: none;}
-.field :is(input, textarea) {flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 14px;}
+.field :is(input, textarea) {flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: var(--text);}
 .field textarea {padding: .6rem .75rem; min-height: 5rem; line-height: 1.5; resize: vertical;}
-.field .mark {color: var(--c-muted); font-size: 14px;}
+.field .mark {color: var(--c-muted); font-size: var(--text);}
 .field input::placeholder, .finder input::placeholder {color: var(--c-muted); opacity: 1;}
 .stSlider .head {display: flex; justify-content: space-between; gap: .5rem;}
-.stSlider output {font-size: 14px; font-variant-numeric: tabular-nums; color: var(--c-accent); white-space: nowrap;}
+.stSlider output {font-size: var(--text); font-variant-numeric: tabular-nums; color: var(--c-accent); white-space: nowrap;}
 .range {position: relative; height: 1.5rem;}
 .range::before {content: ""; position: absolute; top: calc(50% - 2px); left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--c-edge);}
 .range input {position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: none; accent-color: var(--c-accent); cursor: pointer;}
@@ -147,18 +146,18 @@ code {font-size: .875em;}
 .range input::-moz-range-thumb {pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--c-accent);}
 .stRadio [role=radiogroup] {display: flex; flex-direction: column; gap: .4rem;}
 .stRadio [data-row] {flex-direction: row; flex-wrap: wrap; gap: .5rem 1rem;}
-.stRadio label {display: flex; gap: .5rem; align-items: center; font-size: 14px; cursor: pointer;}
+.stRadio label {display: flex; gap: .5rem; align-items: center; font-size: var(--text); cursor: pointer;}
 .stRadio p {margin: 0;}
 .stRadio input {appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-line); border-radius: 50%; background: var(--st-secondary-background-color); cursor: pointer;}
 .stRadio input:checked {border: 5px solid var(--c-accent); background: #fff;}
 [data-testid="stRadioCaption"] {color: var(--c-muted); padding-left: 1.5rem;}
 .finder {position: relative; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; min-height: 2.5rem; padding: .3rem .5rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--st-secondary-background-color);}
-.finder input {flex: 1; min-width: 9rem; height: 1.7rem; padding: 0 .25rem; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 14px;}
-.finder .tag {display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; padding: .15rem .3rem .15rem .55rem; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-panel); color: inherit; font: inherit; font-size: 14px; cursor: pointer;}
+.finder input {flex: 1; min-width: 9rem; height: 1.7rem; padding: 0 .25rem; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: var(--text);}
+.finder .tag {display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; padding: .15rem .3rem .15rem .55rem; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-panel); color: inherit; font: inherit; font-size: var(--text); cursor: pointer;}
 .finder .tag span:first-child {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 .finder .tag .icon {font-size: 1rem; color: var(--c-muted);}
 .finder ul {position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; right: 0; max-height: 18rem; overflow-y: auto; margin: 0 !important; padding: .3rem !important; list-style: none; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14);}
-.finder li {margin: 0 !important; padding: .45rem .6rem !important; border-radius: 8px; font-size: 14px; cursor: pointer;}
+.finder li {margin: 0 !important; padding: .45rem .6rem !important; border-radius: 8px; font-size: var(--text); cursor: pointer;}
 .finder li:is(:hover, [aria-selected=true]) {background: var(--c-hover, var(--c-panel));}
 .finder li.none {color: var(--c-muted); cursor: default;}
 .stDataFrame {overflow: auto; position: relative;}
@@ -181,10 +180,10 @@ code {font-size: .875em;}
 [data-testid="stDialog"] {width: min(46rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-surface); color: var(--c-ink);}
 [data-testid="stDialog"]::backdrop {background: rgba(0, 0, 0, .45);}
 [data-testid="stDialog"] .head {display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;}
-[data-testid="stDialog"] .head h2 {margin: 0; font-size: 1.35rem;}
+[data-testid="stDialog"] .head h2 {margin: 0; font-size: var(--block-title);}
 [data-testid="stDialog"] .head button {border: 0; background: none; color: inherit; cursor: pointer;}
-.stCode pre {margin: 0; padding: .75rem 1rem; border-radius: 12px; background: var(--c-panel); font-size: 13px; white-space: pre-wrap;}
-.toast {position: fixed; z-index: 1001; right: 1rem; bottom: 1rem; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); font-size: 14px;}
+.stCode pre {margin: 0; padding: .75rem 1rem; border-radius: 12px; background: var(--c-panel); font-size: var(--small); white-space: pre-wrap;}
+.toast {position: fixed; z-index: 1001; right: 1rem; bottom: 1rem; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); font-size: var(--text);}
 .finder[data-one] .tag {border: 0; background: none; padding-left: .25rem;}
 .finder[data-one] input {position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;}
 .finder[data-one] input:focus {opacity: 1; padding: 0 .75rem; border-radius: 12px; background: var(--st-secondary-background-color);}
@@ -218,7 +217,6 @@ code {font-size: .875em;}
   .stDataFrame .named-3 :is(th, td):nth-child(3) {max-width: var(--named) !important; min-width: 0 !important; width: var(--named) !important;}
   .stDataFrame .named-4 :is(th, td):nth-child(4) {max-width: var(--named) !important; min-width: 0 !important; width: var(--named) !important;}
   .stDataFrame[style*="max-height"] {max-height: 420px !important;}
-  .stSelectbox select, .field :is(input, textarea), .finder input {font-size: 16px;} /* an iPhone zooms in on a box with smaller text */
   .st-key-block_md_index:has(.fold) {padding: 0 !important; border: 0 !important;}
   .st-key-block_md_index:has(.fold) .block-head {display: none;}
 }
@@ -226,5 +224,5 @@ code {font-size: .875em;}
 [data-variant="pills"] {min-height: 2rem; padding: .25rem .75rem; margin: 0; border-radius: 999px !important;}
 [role="radiogroup"]:has([data-variant="pills"]) {gap: .35rem;}
 .stDataFrame td.number {max-width: none !important; overflow: visible;}
-[data-testid="stFileUploader"] input {width: 100%; padding: .6rem; border: 1px dashed var(--c-line); border-radius: 12px; font-size: 14px; color: var(--c-muted);}
+[data-testid="stFileUploader"] input {width: 100%; padding: .6rem; border: 1px dashed var(--c-line); border-radius: 12px; font-size: var(--text); color: var(--c-muted);}
 [data-testid="stFileUploader"] input::file-selector-button {margin-right: .75rem; padding: .35rem .9rem; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-surface); color: var(--c-ink); font: inherit; cursor: pointer;}

@@ -188,13 +188,13 @@ def draw_style(c):
 /* The record: dark panel, then a row of years */
 .record {{display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.6rem 2.5rem; align-items: center; background: {c["hero"]};
   color: {c["hero_text"]}; border-radius: 18px; padding: 1.8rem 2rem;}}
-.record h2 {{font-family: "Bricolage Grotesque", sans-serif; font-size: var(--page-title); font-weight: 700; line-height: 1.1;
-  letter-spacing: -.03em; margin: 0 0 .7rem; padding: 0; color: {c["hero_text"]}; text-wrap: balance;}}
+.record h2 {{font-size: var(--page-title); font-weight: 700; line-height: 1.1;
+  letter-spacing: -.02em; margin: 0 0 .7rem; padding: 0; color: {c["hero_text"]}; text-wrap: balance;}}
 .record p {{color: {c["hero_muted"]}; line-height: 1.55; margin: 0; font-size: var(--text);}}
 .record p b {{color: {c["hero_text"]}; font-weight: 500;}}
 .race {{display: grid; gap: 1rem;}}
 .race div {{display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; font-size: var(--text);}}
-.race b {{font-size: var(--block-title); font-weight: 700; font-variant-numeric: tabular-nums;}}
+.race b {{font-size: var(--block-title); font-weight: 600; font-variant-numeric: tabular-nums;}}
 .race i {{grid-column: 1 / -1; height: 10px; border-radius: 5px; background: {c["herd"]};}}
 .race .own i {{background: {c["glow"]};}}
 .years {{display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: .5rem;}}
@@ -221,7 +221,7 @@ def draw_style(c):
 }}
 @media (max-width: 640px) {{
   .st-key-strategy_kind button {{padding: 0 .2rem; min-width: 0;}}
-  .st-key-strategy_kind button p {{font-size: var(--table);}}
+  .stApp .st-key-strategy_kind button p {{font-size: var(--table);}} /* all four fit */
   .st-key-preset [role="radiogroup"] > div:not(:first-child) [data-testid="stRadioCaption"] {{display: none;}}
   .st-key-preset [role="radiogroup"] {{gap: .5rem;}}
   .st-key-preset [role="radiogroup"] > div {{padding: .7rem .75rem;}}
@@ -751,7 +751,7 @@ def draw_scatter(ranked, passing, filters, c):
             fillcolor=c["zone"], line_width=0,
             label={
                 "text": "Inside your P/E and growth limits", "textposition": "top right",
-                "font": {"color": c["muted"], "size": 12},
+                "font": {"color": c["muted"], "size": 13},
             },
         )
     figure.update_xaxes(range=[0, x_end], showgrid=False)
@@ -760,7 +760,7 @@ def draw_scatter(ranked, passing, filters, c):
         margin={"t": 40, "b": 10, "l": 10, "r": 10},
         legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom", "itemsizing": "constant"},
     )
-    st.plotly_chart(figure)
+    blocks.draw_figure(figure)
 
     note = (
         "Higher and further left is better: faster growth at a lower price. Bubble size is market cap. "
@@ -808,14 +808,14 @@ def draw_correlation(passing, matrix, pairs, c):
     # took longer than the rest of the page.
     figure.update_traces(
         xgap=2, ygap=2, hoverongaps=False, hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>",
-        texttemplate="%{z:.2f}", textfont={"size": 9 if tables.on_phone() else 12},
+        texttemplate="%{z:.2f}", textfont={"size": 11 if tables.on_phone() else 13},
     )
     if tables.on_phone():  # every cell holds its number, so the scale gives its room to them
         figure.update_layout(coloraxis_showscale=False)
     figure.update_xaxes(title=None, side="top", showgrid=False, ticks="")
     figure.update_yaxes(title=None, showgrid=False, ticks="")
     figure.update_layout(margin={"t": 30, "b": 10, "l": 10, "r": 10}, plot_bgcolor="rgba(0,0,0,0)")
-    st.plotly_chart(figure)
+    blocks.draw_figure(figure)
 
     note = "Correlation of daily returns over one year. 1 means lockstep. Zero or below has no shading."
     missing = [t for t in passing["ticker"].head(CORRELATION_STOCKS) if t not in matrix.columns]

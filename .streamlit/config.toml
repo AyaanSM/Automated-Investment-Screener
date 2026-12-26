@@ -12,7 +12,6 @@ toolbarMode = "viewer" # no developer buttons on top of the app's own bar
 [theme]
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
 baseFontSize = 16
-headingFont = "Bricolage Grotesque:https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap, sans-serif"
 baseRadius = "12px"
 buttonRadius = "12px"
 headingFontWeights = [700, 600, 600]

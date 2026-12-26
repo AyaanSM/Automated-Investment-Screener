@@ -84,7 +84,7 @@ def styles(colors):
     img.mb-icon {{display: block; box-shadow: 0 0 0 1px {colors['line']};}}
     .mb-up {{color: {colors['accent']};}} .mb-down {{color: {down};}} .mb-flat {{color: {colors['muted']};}}
     .mb-move {{display: inline-block; min-width: 4.9rem; font-weight: 600; text-align: right;}}
-    .mb-move i {{font-style: normal; font-size: .85em; margin-right: .3rem; vertical-align: .08em;}}
+    .mb-move i {{font-style: normal; font-size: var(--small); margin-right: .3rem; vertical-align: .08em;}}
     .mb-pick {{all: unset; display: inline; cursor: pointer; font-weight: 500;}}
     .mb-pick::after {{content: ""; position: absolute; inset: 1px 0; border-radius: 8px;}}
     .mb-pick:hover::after {{background: {colors['accent']}; opacity: .07;}}
