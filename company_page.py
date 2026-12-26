@@ -590,7 +590,7 @@ def ratio_grid(row, extra):
         ("Beta (5 years)", plain(row["beta"], "{:.2f}")),
         ("Volatility (1 year)", percent(row["volatility"])),
         ("Volume (10 days)", panels.count(row["averageVolume10d"])),
-        ("Shares", panels.count(row["sharesOutstanding"])),
+        ("Shares", panels.count(facts.all_shares(row))),
         ("Short interest", percent(row["shortShare"])),
     ]
     if not country_choice.current().filings:  # nobody publishes it for India

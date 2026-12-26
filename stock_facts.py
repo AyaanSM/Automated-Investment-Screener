@@ -17,6 +17,7 @@ RETURNS = {"1M": "1m", "3M": "3m", "6M": "6m", "YTD": "Ytd", "1Y": "1y", "3Y": "
 NEAR = pd.Timedelta(days=20)  # a month-end further than this from the wanted day doesn't stand in for it
 FAR_OFF = 0.25  # of the market value
 OTHER_SALES = 1.3
+ONE_KIND = 0.98  # with this much of the value in one kind of share, the others don't matter
 
 
 class Year(NamedTuple):
@@ -36,6 +37,20 @@ def number(row, name):
     """A number from a row, or NaN if it is missing."""
     value = pd.to_numeric(row.get(name, np.nan), errors="coerce") if row is not None else np.nan
     return float(value)
+
+
+def all_shares(row):
+    """Every share of the company, of all kinds. Yahoo's sharesOutstanding counts only the kind that trades under the
+    ticker (Nike's class B, Alphabet's class A), while its market value counts them all."""
+    listed, value, price = (number(row, name) for name in ("sharesOutstanding", "marketCap", "price"))
+    return value / price if value > 0 and price > 0 else listed
+
+
+def listed_part(row):
+    """How much of the company's value is in the kind of share that trades under the ticker, from 0 to 1. Owners are
+    counted as a part of these."""
+    part = number(row, "sharesOutstanding") / all_shares(row)
+    return min(part, 1.0) if part > 0 else 1.0
 
 
 def over(top, bottom):

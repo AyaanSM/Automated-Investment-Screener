@@ -442,7 +442,7 @@ def _pattern(row, groups):
     if not country_choice.current().filings:  # most Indian companies have a promoter with the largest part
         groups = sorted(groups, key=lambda group: ("insiders", "institutions", "public").index(group["key"]))
     known = any(pd.notna(one["change"]) for group in groups for one in group["people"])
-    worth = row["marketCap"]
+    worth = row["marketCap"] * facts.listed_part(row)
 
     def share(value, digits=2):
         return "" if pd.isna(value) else "<0.01%".replace("<", "&lt;") if 0 < value < 0.0001 else f"{value * 100:.{digits}f}%"
@@ -518,4 +518,5 @@ def draw_owners(ticker, row, share_count):
     st.html(f'<div class="co-own"><div class="co-groups" role="radiogroup" aria-label="What to show">{pick}</div>' + "".join(f'<div class="p{i}">{inside}</div>' for i, (_, inside) in enumerate(parts)) + "</div>")
     st.html('<p class="co-note">' + (
         "Institutions come from their reports to the SEC, due 45 days after a quarter ends. Earlier quarters aren't known for insiders, funds and the public. Insider trades are open-market buys and sales of the past six months. Shares lent to short sellers count twice, so the groups are rounded to fit 100%."
-        if filed else "Names come from each owner's last filing, so some are missing and some are a year old. The split into foreign, Indian and government institutions isn't in our source.") + "</p>")
+        if filed else "Names come from each owner's last filing, so some are missing and some are a year old. The split into foreign, Indian and government institutions isn't in our source.")
+        + (" This company has more than one kind of share. The figures here are about the kind that trades under this ticker." if groups and facts.listed_part(row) < facts.ONE_KIND else "") + "</p>")
