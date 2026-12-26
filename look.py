@@ -36,13 +36,12 @@ def svg_image(svg, alt, size=""):
 
 
 def logo(c):
-    """A small herd, and one dot that has left it. The name beside it is text, in the app's own font."""
-    herd = "".join(
-        f'<circle cx="{x}" cy="{y}" r="3.4"/>' for x, y in ((6, 15), (14, 11), (6, 24), (14, 20), (14, 29), (22, 25))
-    )
+    """A knight's helmet with the horns of a bull. The name beside it is text, in the app's own font."""
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">'
-        f'<g fill="{c["ink"]}">{herd}</g><circle cx="29" cy="8" r="5" fill="{c["accent"]}"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 128 128">'
+        f'<rect width="128" height="128" rx="30" fill="{c["accent"]}"/><g transform="translate(14 14)">'
+        f'<path fill="{c["surface"]}" d="M26 34C12 32 8 20 12 10c6 10 14 12 24 12h28c10 0 18-2 24-12 4 10 0 22-14 24v18c0 18-10 30-24 38-14-8-24-20-24-38z"/>'
+        f'<path fill="none" stroke="{c["accent"]}" stroke-width="8" stroke-linecap="round" d="M34 42h32M50 42v32"/></g></svg>'
     )
 
 
@@ -229,11 +228,13 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
     transition: transform .2s;}}
   :root[data-scrolled] .st-key-top_bar {{transform: translateY(calc(var(--bar) - var(--bar-full)));}}
   .st-key-top_bar > :has(> .st-key-search) {{order: 3; flex: 0 0 100%;}}
-  .st-key-top_bar > :has(> .st-key-country) {{margin-left: auto; margin-right: .6rem;}}
+  .st-key-top_bar > :has(> .st-key-country) {{margin-left: auto; margin-right: .4rem;}}
   .st-key-top_bar > :has(> .st-key-country) ~ :has(> .st-key-all_pages) {{margin-left: 0;}}
-  .st-key-logo a::before {{width: 32px; height: 32px;}}
-  .st-key-logo a p {{font-size: 1.35rem;}}
-  .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .4rem .9rem; min-height: 2.7rem;}}
+  /* The name, the country and the menu share one row, so on a small phone the name and the gaps shrink */
+  .st-key-logo a {{gap: .35rem;}}
+  .st-key-logo a::before {{width: 28px; height: 28px;}}
+  .st-key-logo a p {{font-size: clamp(.95rem, 4.7vw, 1.35rem);}}
+  .st-key-all_pages [data-testid="stPopoverButton"] {{padding: .4rem clamp(.4rem, 2.3vw, .9rem); min-height: 2.7rem;}}
   .st-key-all_pages [data-testid="stPopoverButton"] p {{font-size: var(--bar-text);}}
   /* The menu takes the screen under the first row */
   [data-testid="stPopoverBody"]:has(.st-key-full_menu) {{position: fixed !important; transform: none !important; inset: 3.4rem 0 0 0 !important;
@@ -259,6 +260,10 @@ h2, h3 {{font-family: Inter, sans-serif; letter-spacing: -.01em;}}
   .words dd {{margin-bottom: .7rem;}}
   .hero {{padding: 1.5rem 1.3rem; border-radius: 18px;}}
   [data-testid="stTabs"] [role="tablist"] {{gap: 1.2rem;}}
+}}
+@media (max-width: 359px) {{ /* the smallest phones: the country gives up some room too */
+  .st-key-top_bar .st-key-country, .st-key-top_bar > :has(> .st-key-country) {{width: 5rem !important; min-width: 0;}}
+  .st-key-top_bar .st-key-country * {{min-width: 0;}}
 }}
 </style>
 """

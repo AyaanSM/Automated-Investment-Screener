@@ -837,7 +837,7 @@ def draw_list(passing, prices, preset):
         )),
     }
     rank_by, words = PRESETS[preset]["rank_by"], []
-    score = "How the stock ranks on value, quality, growth and low risk, weighted as this strategy does, from 0 to 100. The Offherd score on its own page weighs all four the same"
+    score = "How the stock ranks on value, quality, growth and low risk, weighted as this strategy does, from 0 to 100. The BullKnight score on its own page weighs all four the same"
     if rank_by:
         name, pattern, meaning = FIGURES[rank_by]
         shown = ranked["rankedBy"] * (100 if "%%" in pattern else 1)
