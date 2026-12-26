@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   follow:
-    if: vars.SITE_ADDRESS != '' # such as https://offherd.example.workers.dev, once cloudflare.yml has published it
+    if: vars.SITE_ADDRESS != '' # such as https://bullknight.com, once cloudflare.yml has published it
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:

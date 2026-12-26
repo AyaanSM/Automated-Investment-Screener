@@ -1,6 +1,6 @@
 """Draws again what changes during the day, for the site to show in place of the files that build.py made in the evening.
 
-    python fast_site/live.py --site https://offherd.example.workers.dev --out /tmp/live --once
+    python fast_site/live.py --site https://bullknight.com --out /tmp/live --once
     python fast_site/live.py --site /tmp/site --out /tmp/live --publish          until the market closes
 
 Every new market snapshot and every new hour of headlines leads to one new file, live_us.bin. It goes to the "market-data"

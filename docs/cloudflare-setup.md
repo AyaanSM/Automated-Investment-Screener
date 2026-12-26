@@ -14,10 +14,10 @@ In the repository, under Settings > Secrets and variables > Actions.
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Secret | A token made from Cloudflare's template Edit Cloudflare Workers, and the account's number |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Secret | A token made from Cloudflare's template Edit Cloudflare Workers, for the domain in `fast_site/wrangler.jsonc` too, and the account's number |
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Secret | The Auth0 application Offherd, as in accounts-setup.md |
 | `AUTH0_DELETE_CLIENT_ID`, `AUTH0_DELETE_CLIENT_SECRET` | Secret | The Auth0 application Delete accounts |
-| `SITE_ADDRESS` | Variable | The site's address without a slash at the end. The live job does nothing without it |
+| `SITE_ADDRESS` | Variable | The site's address, `https://bullknight.com`, without a slash at the end. The live job does nothing without it |
 | `CONTACT` | Variable | The address that visitors can write to, shown on the Privacy page |
 
 In Auth0, the application Offherd needs `SITE_ADDRESS/callback` among its Allowed Callback URLs and `SITE_ADDRESS/` among its
