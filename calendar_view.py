@@ -63,6 +63,7 @@ def draw_results(colors):
             column_config={"Ticker": st.column_config.TextColumn(width=70), "Company": st.column_config.TextColumn(width=210), "Size": st.column_config.NumberColumn(format="$%,.0fB", help="What the whole company is worth")},
         )
         st.caption("Click a stock to open its page. An expected day is a guess from past years. Source: Yahoo Finance.")
+        data.link_to("Results and filings", "See the latest results, and how the shares did since", ":material/arrow_forward:")
 
 
 def draw_payouts(colors):

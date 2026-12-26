@@ -183,7 +183,7 @@ def draw_news_view(colors):
     now, table = today.now(), market.stock_table(snapshot)
     general = market_news(table, now, NEWS_ROWS)
     movers = dict.fromkeys(ticker for name in market.LISTS for ticker in market.movers(table, name, today.LONG).index)
-    named = data.news_about(movers, now, NEWS_ROWS)
+    named = data.news_about(movers, now, NEWS_ROWS, [item for _, item in general])
     left, right = st.columns(2)
     with left, blocks.block("news", fill=True):
         data.page_title("In the news", "The newest headlines about the largest companies.")

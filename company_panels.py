@@ -23,6 +23,7 @@ from statements import YEAR
 from stock_view import dollars
 
 BLANK = '<td class=""></td>'  # a cell that has nothing to say
+COMPARED_AS = {"EV / EBITDA": "evEbitda", "Price / Book": "pb"}  # a multiple in stock_facts.valuation, and in stock_brief.COMPARED
 RECENT_TRADES = 90  # days of insider trades that count as this quarter's
 SPANS = (("10Y", "10 years"), ("5Y", "5 years"), ("3Y", "3 years"))
 OWNERS = {  # what a group of owners is called, and who is in it
@@ -84,6 +85,7 @@ def style(c):
     .co-brief .risk h3 i {{background: {down};}}
     .co-brief p {{font-size: var(--text); line-height: 23px; margin: 0 0 6px; color: {c["muted"]};}}
     .co-brief .co-range {{margin-top: 10px;}}
+    .co-brief .co-more[open] summary {{margin-bottom: 2px;}}
 
     /* Key ratios in context, and the estimates */
     .co-card td small.up {{color: {c["accent"]};}}
@@ -196,11 +198,15 @@ def _ratio(value, percent):
 
 def summary(periods, row, compared, price_range):
     """What is good, what is risky, and whether the price is high for this stock."""
-    good, bad = brief.highlights(periods, row)
+    (good, more_good), (bad, more_bad) = brief.highlights(periods, row)
     unread = "Its statements can't be read yet." if not len(periods) else ""
 
-    def box(kind, title, points):
-        return f'<section class="{kind}"><h3><i></i>{title}</h3>{"".join(f"<p>{html.escape(point)}</p>" for point in points)}</section>'
+    def lines(points):
+        return "".join(f"<p>{html.escape(point)}</p>" for point in points)
+
+    def box(kind, title, points, others=()):
+        rest = f'<details class="co-more"><summary>Show {len(others)} more</summary>{lines(others)}</details>' if others else ""
+        return f'<section class="{kind}"><h3><i></i>{title}</h3>{lines(points)}{rest}</section>'
 
     verdict = brief.price_verdict(compared)
     if verdict:
@@ -211,7 +217,7 @@ def summary(periods, row, compared, price_range):
     else:
         title, text = "Price against its past", "There isn't enough history to say what is usual for this stock."
     return (
-        box("good", "What looks good", good or [unread or "Nothing stood out in the checks."]) + box("risk", "What to watch", bad or [unread or "Nothing stood out. That doesn't make it safe."])
+        box("good", "What looks good", good or [unread or "Nothing stood out in the checks."], more_good) + box("risk", "What to watch", bad or [unread or "Nothing else stood out." if more_bad else unread or "Nothing stood out. That doesn't make it safe."], more_bad)
         + f'<section><h3><i></i>{title}</h3><p>{html.escape(text)}</p>{price_range}</section>'
     )
 
@@ -232,7 +238,9 @@ def _against(line, other):
 
 
 def draw_cards(row, expected, today, compared, past_years, rivals):
-    """The key ratios against the stock's own past and its competitors, then valuation and capital."""
+    """The key ratios against the stock's own past and its competitors, then what the whole company costs.
+
+    A multiple has one place on the page: the comparison if it is there, else the second card."""
     def plain(value, form):
         return "" if pd.isna(value) else form.format(value)
 
@@ -244,12 +252,15 @@ def draw_cards(row, expected, today, compared, past_years, rivals):
     against = f"Competitors: {html.escape(', '.join(countries.short(name) for name in rivals))}. " if rivals else ""
     inside = numbers(["Now", past, "Competitors"], lines) + f"<p>{against}Both columns show the middle value.{' Debt here is without leases.' if any(line.key == 'debtToEquity' for line in compared) else ''}</p>" if lines else "<p>There isn't enough history to compare.</p>"
     out = card("Against its past and its competitors", inside, "tall")
-    # A row that is empty from end to end, such as EV / EBITDA for a bank, only takes space.
-    lines = [(name, [cell(plain(value, "{:,.1f}x")) for value in pair], False) for name, pair in facts.valuation(row, expected, today).items() if any(pd.notna(value) for value in pair)]
-    out += card("Valuation", numbers(["Last<small>12 months</small>", "Next<small>12 months</small>"], lines) if lines else "<p>Not available for this company.</p>")
+    shown = {"P/E", *(name for name, key in COMPARED_AS.items() if any(line.key == key for line in compared))}  # the P/E is also a key number
+    multiples = []
+    for name, (last, coming) in facts.valuation(row, expected, today).items():
+        multiples += [(name, last)] if name not in shown and pd.notna(last) else []
+        multiples += [(f"{name}, next 12 months", coming)] if pd.notna(coming) else []
     out += card("Capital structure", numbers([], [
         *((name, [cell(_money(value))], False) for name, value in facts.capital(row).items() if pd.notna(value)),
         *([("Debt to equity", [cell(f'{row["debtToEquity"]:.2f}x')], False)] if pd.notna(row["debtToEquity"]) else []),
+        *((name, [cell(plain(value, "{:,.1f}x"))], False) for name, value in multiples),
     ]))
     st.html(f'<div class="co-cards">{out}</div>')
 

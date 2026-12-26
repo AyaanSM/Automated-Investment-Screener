@@ -261,7 +261,7 @@ def test_newspapers_count_only_with_business_news():
 
 def test_leading_publishers_get_a_head_start():
     item = lambda title, publisher, hours: {"title": title, "publisher": publisher, "link": "", "time": NOW - hours * 3600}
-    others = [item(f"Nike {word}", name, 1) for word, name in zip(["sneakers", "running", "profit", "outlook", "factory"], ["Kiplinger", "WWD", "Retail Dive", "Adweek", "Law360"])]
+    others = [item(f"Nike {word}", name, 1) for word, name in zip(["sneakers", "running", "profit", "outlook", "factory"], ["Kiplinger", "PYMNTS", "Retail Dive", "Adweek", "Law360"])]
     assert "BNN Bloomberg" in {shown["publisher"] for shown in news.top([*others, item("Nike lawyers", "BNN Bloomberg", 40)])}
     assert "BNN Bloomberg" not in {shown["publisher"] for shown in news.top([*others, item("Nike lawyers", "BNN Bloomberg", 60)])}
     assert news.LEADING <= set(news.OUTLETS.values())
@@ -275,6 +275,31 @@ def test_news_about_many_stocks():
     }
     assert [ticker for ticker, _ in news.across(listed, ["NKE", "AAPL", "TGT", "DIS"], NOW, 5)] == ["NKE", "AAPL"]
     assert len(news.across(listed, list(listed), NOW, 1)) == 1
+
+
+def test_off_topic_stories_are_left_out():
+    for title in ("The 10 Best Christmas Movies on Netflix in December 2026", "My 26 Years at Microsoft, Told Through Photos of My Office", "Amazon's Tablet Just Got $100 Cheaper Thanks to This Deal"):
+        assert not news.usable(title), title
+    for title in ("Netflix Announces World Cup Deal; Tournaments To Stream On All Tiers In U.S.", "Meta Is Paying $100M a Year to License News for AI", "Angel Studios says it is best at faith movies"):
+        assert news.usable(title), title
+    show = {"title": "Netflix picks a new host for its comedy hour", "publisher": "TheWrap", "link": "", "time": NOW}
+    assert not news.about_business(show) and news.about_business({**show, "title": "Netflix shares rise as its comedy hour returns"})
+    old = {"until": NOW, "news": {"NFLX": [{**show, "title": "The 10 Best Christmas Movies on Netflix"}, show]}}
+    assert news.unpack(news.pack(old))["news"] == {"NFLX": [show]}
+
+
+def test_one_event_in_other_words_is_one_story():
+    same = lambda one, other: news.same_story({"title": one}, {"title": other})
+    assert same("Dutch court bans sales of Meta smart glasses", "The Netherlands Bans Sales Of Meta's Smart Glasses Over Privacy Concerns")
+    assert same("Michael Burry Is Betting on Broadcom As He Sees Nvidia's Reign Fading", "Michael Burry buys Broadcom, says it is 'natural winner as Nvidia's reign fades'")
+    assert not same("Nvidia credit rating cut by S&P", "Nvidia's $70 billion investment spree deepens AI exposure")
+
+
+def test_the_second_list_skips_the_stories_of_the_first():
+    item = lambda title: {"title": title, "publisher": "CNBC", "link": title, "time": NOW}
+    listed = {"NKE": [item("Nike lifts its outlook for the year")], "AAPL": [item("Apple opens a chip factory in Texas")]}
+    first = [found for _, found in news.across(listed, ["NKE"], NOW, 5)]
+    assert [ticker for ticker, _ in news.across(listed, ["NKE", "AAPL"], NOW, 5, besides=first)] == ["AAPL"]
 
 
 def test_ago():

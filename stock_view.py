@@ -158,6 +158,11 @@ def draw_neighbors(ticker, stocks, prices, limit):
             format="%.2f", width=80, help="Daily returns over one year. 1 means lockstep, 0 means unrelated.",
         ),
     }
+    with tables.folded("See the stocks"):
+        _draw_neighbor_tables(ticker, found, stocks, table, config, limit)
+
+
+def _draw_neighbor_tables(ticker, found, stocks, table, config, limit):
     left, right = st.columns(2, gap="large")
     picks = found[found.index.isin(stocks.loc[stocks["compositeScore"].ge(GOOD_SCORE), "ticker"])]
     for column, title, chosen, key in (

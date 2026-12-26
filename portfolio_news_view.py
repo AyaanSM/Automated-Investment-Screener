@@ -81,7 +81,7 @@ def draw_news(positions, names, paid, dollars):
     found, day = pulse_view.events(news.AHEAD_DAYS), pulse_view.this_day()
     money = lambda value: countries.money(value, country_choice.current())
     events = news.past(found, tickers, day, money)
-    headlines = [] if in_india else data.news_about(tickers, today.now(), HEADLINES, NEWS_DAYS)
+    headlines = [] if in_india else data.news_about(tickers, today.now(), HEADLINES, days=NEWS_DAYS)
 
     def draw_past():
         with blocks.block("pf_past", "New in your holdings", "From the past month, newest first."):

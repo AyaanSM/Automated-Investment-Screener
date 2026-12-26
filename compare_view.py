@@ -1,4 +1,4 @@
-"""The Compare page: stocks side by side. Their returns are on the Returns page."""
+"""The Compare page: stocks side by side. Its second tab, their returns, is returns_view.py."""
 
 import numpy as np
 import pandas as pd
@@ -85,6 +85,11 @@ def side_by_side(table, tickers, section):
     return pd.DataFrame(rows).set_index("Metric"), best
 
 
+def draw_tabs(current, tickers):
+    """The numbers and the returns of the same stocks are two pages, with the list carried from one to the other."""
+    data.page_tabs(current, {"Compare": ("Key numbers", {"stocks": ",".join(tickers)}), "Returns": ("Returns", {"hold": ",".join(tickers)})})
+
+
 def draw_compare(colors):
     table, kept = data.scan_table(), country_choice.stored("kept_compare")
     if "compare" in st.session_state and not set(st.session_state["compare"]) <= set(table.index):  # from another country
@@ -95,6 +100,7 @@ def draw_compare(colors):
         st.session_state["compare"] = ([t for t in dict.fromkeys(asked) if t in table.index] or [t for t in saved if t in table.index])[:MOST]
     with blocks.block("intro"):
         data.page_title("Compare", "Put up to ten stocks side by side, and see which is best on each number.")
+        draw_tabs("Compare", st.session_state["compare"])
         picker, peers = st.columns([4, 1.2], vertical_alignment="bottom")
         tickers = picker.multiselect(
             "Stocks", sorted(table.index), select_all=False, key="compare", max_selections=MOST, format_func=data.name_of(),
@@ -122,4 +128,3 @@ def draw_compare(colors):
         export = pd.concat([side_by_side(table, tickers, name)[0].assign(Section=name) for name in sections])
         st.download_button("Export comparison (CSV)", export.to_csv().encode("utf-8-sig"), "offherd-comparison.csv", "text/csv", icon=":material/download:", type="primary")
         st.caption("This page's address keeps the list.")
-        data.link_to("Returns", "Compare their returns", ":material/show_chart:", hold=",".join(tickers))

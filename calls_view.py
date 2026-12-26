@@ -18,7 +18,7 @@ def style(c):
     @media (max-width: 1250px) {{ .co-papers {{grid-template-columns: minmax(0, 1fr);}} }}
     @media (max-width: 640px) {{
       .calls-box :is(a, li span) {{padding: 8px 12px;}}
-      .calls-box ul {{max-height: 318px;}}
+      .calls-box ul {{max-height: 214px;}}
     }}
     </style>"""
 
