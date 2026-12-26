@@ -216,18 +216,19 @@ def _style(c):
     .co-news a:hover {{text-decoration: underline;}}
     .co-news small {{flex: none; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
 
-    /* Tables reach the block's edges */
+    /* Tables reach the block's edges. Thin lines part all columns and rows, and darker ones part the names and the groups of columns. */
     .co-table {{overflow-x: auto; margin: 0 -24px 8px;}}
-    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--table); font-variant-numeric: tabular-nums; margin: 0;}}
-    .co-table :is(th, td) {{padding: 6px 8px; text-align: right; white-space: nowrap; border: 0; font-size: var(--table); line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
-    .co-table thead th {{color: {c["muted"]}; font-weight: 500; border-bottom: 1px solid {c["rule"]}; vertical-align: bottom;}}
+    .co-table table {{border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--table); font-variant-numeric: tabular-nums; margin: 0; border: solid {c["edge"]}; border-width: 1px 0;}}
+    .co-table :is(th, td) {{padding: 6px; text-align: right; white-space: nowrap; border: solid {c["rule"]}; border-width: 0 0 1px 1px; font-size: var(--table); line-height: 20px; font-weight: 400; color: {c["ink"]}; background: {c["surface"]};}}
+    .co-table > table > :last-child > tr:last-child > * {{border-bottom: 0;}}
+    .co-table thead th {{color: {c["muted"]}; font-weight: 500; vertical-align: bottom; background: {c["stripe2"]};}}
     .co-table thead small {{display: block; font-size: var(--small); font-weight: 400;}}
-    .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 24px; min-width: 152px; max-width: 200px; white-space: normal;}}
+    .co-table :is(th, td):first-child {{position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 24px; min-width: 152px; max-width: 200px; white-space: normal; border-left: 0;}}
+    .co-table :is(th, td):first-child:not([colspan]) {{border-right: 1px solid {c["edge"]};}}
+    .co-table :is(th, td):first-child + * {{border-left: 0;}}
     .co-table :is(th, td):last-child {{padding-right: 24px;}}
-    .co-table tr.odd > * {{background: {c["stripe"]};}}
-    .co-table :is(th, td).q {{background: {c["stripe"]};}}
-    .co-table tr.odd > td.q {{background: {c["stripe2"]};}}
-    .co-table tr.strong > * {{font-weight: 500; border-top: 2px solid {c["rule"]};}}
+    .co-table td.q {{background: {c["stripe2"]};}}
+    .co-table tr.strong > * {{font-weight: 500;}}
     .co-table tr.quiet > * {{color: {c["muted"]};}}
     .co-table tbody.more {{display: none;}}
     .co-table tbody:has(input:checked) + tbody.more {{display: table-row-group;}}
@@ -248,10 +249,10 @@ def _style(c):
     .co-groups:not(:has(.all:checked)) + .co-table tbody:is(.group, .g0, .g1, .g2, .g3, .g4, .g5) {{display: none;}}
     {" ".join(f".co-groups:has(.g{i}:checked) + .co-table tbody.g{i}{',' if i < 5 else ''}" for i in range(6))} {{display: table-row-group !important;}}
     .co-table tbody.group > tr > * {{padding-top: 16px; font-weight: 500;}}
-    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: var(--small); font-weight: 500; border-top: 1px solid {c["rule"]}; padding-top: 10px; padding-bottom: 10px;}}
+    .co-table tfoot :is(th, td) {{color: {c["muted"]}; font-size: var(--small); font-weight: 500; padding-top: 10px; padding-bottom: 10px;}}
     .co-table tr.own > * {{font-weight: 500; background: {c["stripe2"]};}}
     .co-peers thead tr.over th {{border-bottom: 0; padding-bottom: 0; text-align: left; font-size: var(--small); font-weight: 400;}}
-    .co-peers .first {{border-left: 1px solid {c["rule"]};}}
+    .co-peers .first:not(:nth-child(2)) {{border-left-color: {c["edge"]};}}
     .co-peers :is(th, td) {{padding-top: 8px; padding-bottom: 8px;}}
     .co-peers td.none {{color: {c["soft"]};}}
     .co-groups + .co-table :is(th, td):first-child {{min-width: 184px;}}
@@ -281,10 +282,16 @@ def _style(c):
       .st-key-company {{gap: 10px;}}
       .st-key-co_bar {{padding-right: 12px;}}
       .st-key-company [class*="st-key-block_"] {{padding: 14px 16px; border-radius: 0; border-width: 1px 0;}}
-      .co-table {{margin: 0 -16px 8px;}}
-      .co-table :is(th, td):first-child {{padding-left: 16px; min-width: 113px; max-width: 113px;}}
-      .co-peers :is(th, td):first-child {{min-width: 126px; max-width: 126px;}}
-      .co-groups + .co-table :is(th, td):first-child {{min-width: 128px; max-width: 128px;}}
+      /* Three whole columns fit beside the names, and a swipe stops where a column starts, so no figure or heading is cut. */
+      .co-table {{--names: 113px; --column: calc((100vw - var(--names)) / 3); margin: 0 -16px 8px; scroll-snap-type: x mandatory; scroll-padding-left: var(--names);}}
+      .co-peers {{--names: 126px;}}
+      .co-groups + .co-table {{--names: 128px;}}
+      .co-table :is(th, td):not([colspan]) {{min-width: var(--column); max-width: var(--column); padding-left: 4px; padding-right: 8px;}}
+      .co-table :is(th, td):first-child {{padding-left: 16px; min-width: var(--names); max-width: var(--names);}}
+      .co-groups + .co-table :is(th, td):first-child {{min-width: var(--names);}}
+      .co-table thead th {{white-space: normal;}}
+      .co-table thead tr:last-child th:not(:first-child) {{scroll-snap-align: start;}}
+      .co-table tr.over span {{position: sticky; left: calc(var(--names) + 6px); display: inline-block; max-width: calc(var(--column) - 10px);}}
       .co-top {{flex-direction: column; align-items: flex-start;}}
       .co-links {{gap: 0 20px;}}
       .co-news li {{display: block;}}
@@ -421,25 +428,23 @@ def table_html(table, links=None, seasons=False):
     last = len(table.columns) - 1
     shade = [' class="q"' if seasons and (last - i) % 4 == 0 else "" for i in range(last + 1)]
 
-    def line(row, odd=False):
+    def line(row):
         about = f' title="{html.escape(row.about)}"' if row.about else ""
         name = html.escape(row.label)
         if row.parts:
             name = f'<label><input type="checkbox" aria-label="Show what is in {name}">{name}</label>'
         small = np.nanmax(np.abs(row.values)) < 100
         cells = "".join(f"<td{q}>{_figure(value, row.unit, small)}</td>" for value, q in zip(row.values, shade))
-        kind = " ".join(name for name, wanted in (("strong", row.strong and row.label not in QUIET_ROWS), ("quiet", row.label in QUIET_ROWS), ("odd", odd)) if wanted)
+        kind = " ".join(name for name, wanted in (("strong", row.strong and row.label not in QUIET_ROWS), ("quiet", row.label in QUIET_ROWS)) if wanted)
         return f'<tr{f' class="{kind}"' if kind else ""}><th scope="row"{about}>{name}</th>{cells}</tr>'
 
     head = "".join(f'<th scope="col"{q}>{_month(column)}</th>' for column, q in zip(table.columns, shade))
     body = ""
-    place = 0  # within the group, for the stripes
     for i, row in enumerate(table.rows):
         kind = f' class="g{groups.index(row.group)}"' if groups else ""
-        place = place + 1 if i and row.group == table.rows[i - 1].group else 0
-        if groups and not place:
+        if groups and (not i or row.group != table.rows[i - 1].group):
             body += f'<tbody class="group"><tr><th scope="rowgroup">{html.escape(row.group)}</th>{"<td></td>" * len(table.columns)}</tr></tbody>'
-        body += f"<tbody{kind}>{line(row, place % 2 == 0)}</tbody>"
+        body += f"<tbody{kind}>{line(row)}</tbody>"
         if row.parts:
             body += f'<tbody class="more">{"".join(line(part) for part in row.parts)}</tbody>'
     if links and any(links):
@@ -823,7 +828,7 @@ def draw_peers(ticker, table, rivals):
             out += f'<td class="{kind}{" none" if pd.isna(value) else ""}">{text}</td>'
         return out
 
-    over = "".join(f'<th scope="colgroup" colspan="{len(inside)}" class="first">{name}</th>' for name, inside in groups.items())
+    over = "".join(f'<th scope="colgroup" colspan="{len(inside)}" class="first"><span>{name}</span></th>' for name, inside in groups.items())
     head = "".join(f'<th scope="col" class="{kind}"><small>{unit}</small>{name}</th>' for unit, name, _, _, kind in columns)
     body = ""
     for i, (other, line) in enumerate(chosen.iterrows()):
