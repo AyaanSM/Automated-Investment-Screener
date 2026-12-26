@@ -186,11 +186,6 @@ def coming_quarters(expected, today):
     return out
 
 
-def revised(expected):
-    """How much analysts have moved this year's earnings forecast in 90 days, or NaN."""
-    return growth(number(expected, "thisEps"), number(expected, "thisEps90"))
-
-
 def estimates(expected):
     """The last full year and the two years analysts forecast. Empty if there is no forecast."""
     if expected is None or pd.isna(expected.get("thisEnd")):

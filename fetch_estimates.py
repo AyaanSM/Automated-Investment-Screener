@@ -5,9 +5,10 @@ Usage:  python fetch_estimates.py
 Reads   tickers.csv
 Writes  data/estimates.csv        one row per stock: forecasts for two quarters and two years, price targets and ratings
         data/holders.csv.gz       the ten largest funds and the insiders who hold shares, by name
+        data/forecast_changes.csv how those forecasts moved in 90 days, and how many analysts raised or cut theirs in 30
         data/ownership.csv.gz     the share that insiders and institutions hold, one row per stock and quarter
 
-Everything comes in one answer per stock, so the three files cost no more requests than one.
+Everything comes in one answer per stock, so the four files cost no more requests than one.
 
 Yahoo gives two years ahead. A third year is only sold (by FactSet, LSEG and others), so the page shows the
 last full year next to these two. Forecasts in another currency than the share price are left out.
@@ -24,11 +25,13 @@ from yfinance.data import YfData
 
 import countries
 import fetch_data as source
+import forecast_changes
 import ownership_engine as ownership
 from fetch_market import ask
 
 ESTIMATES_FILE = source.DATA_DIR / "estimates.csv"
 URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{}"
+CHANGES_FILE = source.DATA_DIR / "forecast_changes.csv"
 HOLDERS_FILE = source.DATA_DIR / "holders.csv.gz"
 OWNERSHIP_FILE = source.DATA_DIR / "ownership.csv.gz"
 PARAMS = {
@@ -110,6 +113,27 @@ def parse(ticker, result):
     return row
 
 
+def parse_changes(ticker, result):
+    """This and next year's forecast now and 90 days ago, as a row of forecast_changes.COLUMNS, or None without one."""
+    row = {}
+    for trend in (result.get("earningsTrend") or {}).get("trend") or []:
+        year = YEARS.get(trend.get("period"))
+        path, moves = trend.get("epsTrend") or {}, trend.get("epsRevisions") or {}
+        if not year or path.get("epsTrendCurrency", countries.of(ticker).currency) != countries.of(ticker).currency:
+            continue
+        if year == "this":
+            row["thisEnd"] = trend.get("endDate")
+        # Yahoo writes a missing forecast as exactly 0
+        row |= {f"{year}Now": _raw(path, "current") or None, f"{year}90": _raw(path, "90daysAgo") or None, f"{year}Analysts": _raw(trend.get("earningsEstimate"), "numberOfAnalysts"),
+                f"{year}Raised": _raw(moves, "upLast30days"), f"{year}Cut": _raw(moves, "downLast30days")}
+    return {"ticker": ticker, **row} if any(row.get(f"{year}90") for year in YEARS.values()) else None
+
+
+def save_changes(results, folder):
+    found = [row for ticker, result in results.items() if (row := parse_changes(ticker, result))]
+    pd.DataFrame(found, columns=forecast_changes.COLUMNS).to_csv(folder / CHANGES_FILE.name, index=False, float_format="%.6g")
+
+
 def parse_holders(ticker, result):
     """The largest funds, then the insiders, as rows of HOLDER_COLUMNS."""
     rows = []
@@ -141,11 +165,12 @@ def parse_ownership(ticker, result, day):
 
 
 def save(results, folder, day):
-    """Writes the three files from {ticker: answer}. Quarters saved before are kept."""
+    """Writes the four files from {ticker: answer}. Quarters saved before are kept."""
     # mtime=0 makes identical data give an identical file.
     packed = {"index": False, "float_format": "%.6g", "compression": {"method": "gzip", "mtime": 0}}
     table = pd.DataFrame([parse(ticker, result) for ticker, result in results.items()], columns=COLUMNS)
     table.to_csv(folder / ESTIMATES_FILE.name, index=False, float_format="%.6g")
+    save_changes(results, folder)
     holders = [row for ticker, result in results.items() for row in parse_holders(ticker, result)]
     pd.DataFrame(holders, columns=HOLDER_COLUMNS).to_csv(folder / HOLDERS_FILE.name, **{**packed, "float_format": "%.12g"})
     file = folder / OWNERSHIP_FILE.name

@@ -118,12 +118,13 @@ def _saved_events(modified, code):
     return {key: table if key == "insiders" else table.assign(size=table["ticker"].map(sizes).fillna(0.0)) for key, table in found.items()}
 
 
-def events():
+def events(days=pulse.MONTH):
+    """{row: its events}. days is how far ahead the reports of the largest companies are listed."""
     country = country_choice.current()
     found = dict(_saved_events(tuple(data.modified(name) for name in RAW), country.code))
     snapshot = today.latest() if country is countries.US else None
     if snapshot and "results" in found:  # its dates are a day old at most and the saved ones up to a week, but it has only the core
-        due = market.coming_results(market.stock_table(snapshot), today.now(), pulse.MONTH)
+        due = market.coming_results(market.stock_table(snapshot), today.now(), days)
         fresh = pulse.results(due["ticker"], due["day"].dt.tz_localize(None), due["nextEarningsIsEstimate"], due["session"])
         others = found["results"][~found["results"]["ticker"].isin([stock["ticker"] for stock in snapshot["stocks"]])]
         found["results"] = pd.concat([fresh.assign(size=due["marketCap"].to_numpy()), others], ignore_index=True)

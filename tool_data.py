@@ -16,6 +16,7 @@ import chart_tool
 import company_news
 import countries
 import country_choice
+import forecast_changes
 import indian_markets
 import memory
 import ownership_engine as ownership
@@ -59,6 +60,7 @@ SOURCES = {
     "coming_listings": DATA_DIR / "coming_listings.csv",
     "volume": DATA_DIR / "volume.csv",
     "estimates": DATA_DIR / "estimates.csv",
+    "forecast_changes": DATA_DIR / "forecast_changes.csv",
     "about": DATA_DIR / "about.csv",
     "price_returns": DATA_DIR / "price_returns.csv",
     "dividends": DATA_DIR / "dividends.csv",
@@ -158,6 +160,8 @@ def _table(modified, today, code):
         measured = measured.join(universe.drop_duplicates("ticker").set_index("ticker")["source"].rename("indexes"))
     if len(monthly):
         measured = measured.join(signals.over_old_high(monthly, prices.ffill().iloc[-1]))
+    if len(changes := read("forecast_changes")):
+        measured = measured.join(forecast_changes.measure(changes, stocks.set_index("ticker")["price"], today))
     if "lastEarnings" in stocks:
         measured["returnSinceResults"] = signals.return_since(prices, stocks.set_index("ticker")["lastEarnings"])
     trades, owners = read("trades"), read("owners")
@@ -388,9 +392,9 @@ def news_of(ticker):
     return _news()["news"].get(ticker, [])
 
 
-def news_about(tickers, now, count):
+def news_about(tickers, now, count, days=3):
     """The newest headlines about any of these stocks, as (ticker, headline) pairs."""
-    return company_news.across(_news()["news"], tickers, int(now.timestamp()), count)
+    return company_news.across(_news()["news"], tickers, int(now.timestamp()), count, days)
 
 
 # ---------------------------------------------------------------- moving between pages

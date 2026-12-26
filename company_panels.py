@@ -344,10 +344,12 @@ def draw_estimates(row, expected, today):
         return
     views = f'<div class="co-views">{targets}</div>' if (targets := _targets(row, expected)) else ""
     st.html(f'<div class="co-estimates">{_estimate_table(years, quarters)}{views}</div>')
-    change = facts.revised(expected)
+    change = facts.number(row, "forecastChange")
     if pd.notna(change) and years:
-        year = next((period.name for period in years if period.forecast), "this year")
-        text = f"Analysts have {'raised' if change > 0 else 'cut'} their profit forecast for {year} by {abs(change):.1%} in the past 90 days." if abs(change) >= 0.005 else f"Analysts have kept their profit forecast for {year} about the same over the past 90 days."
+        ahead = "their profit forecast for the next 12 months"
+        text = f"Analysts have {'raised' if change > 0 else 'cut'} {ahead} by {abs(change):.1%} in the past 90 days." if abs(change) >= 0.005 else f"Analysts have kept {ahead} about the same over the past 90 days."
+        if change <= -1:
+            text = "Analysts expected a profit for the next 12 months 90 days ago, and now they expect a loss."
         st.html(f'<p class="co-note">{text}</p>')
     blocks.words([
         ("Average", "The average of what analysts expect, and the reported figure for a year that is over. Forecasts are often too hopeful"), ("Change", "For a year it is against the year before, and for a quarter against the same quarter a year before"),

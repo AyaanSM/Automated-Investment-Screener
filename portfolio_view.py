@@ -14,6 +14,7 @@ import market_board
 import portfolio_book as book
 import portfolio_editor as editor
 import portfolio_engine as xray
+import portfolio_news_view as own_news
 import portfolio_store as store
 import scans_view
 import site_chart
@@ -27,8 +28,9 @@ MAX_BARS = 12
 CLOSEST_PAIRS = 8
 DOMINANT_RISK = 0.5  # one holding causing this share of the risk is worth a sentence
 CHART_HEIGHT = 380
-GROWTH, RISK = "Against the market", "Risk check"
-MARKET_NAMES = {"us": "S&P 500 fund (SPY)", "in": "Nifty 50 fund (NIFTYBEES)"}
+NEWS, GROWTH, RISK = "What's new", "Against an index", "Risk check"
+# On a phone, what people open the page for comes first, and the rest is a swipe away
+PHONE_ORDER = ("Ticker", "Today", "Gain %", "Gain or loss", "Value", "Share of money", "Price", "Shares", "Cost", "Name")
 
 
 def name_list(names):
@@ -283,22 +285,26 @@ def _closes(lots):
     return {ticker: bars["close"] for ticker, bars in found.items() if len(bars)}
 
 
-def draw_facts(lots, table, totals, closes):
+def draw_facts(lots, table, totals, closes, paid):
     facts = [_fact("Total value", dollars(totals["value"]))]
     if totals["change"] is not None:
         facts.append(_fact("Today", f"{dollars(totals['gain'], sign=True)} ({percent(totals['change'])})", totals["change"]))
     if totals["paid_gain"] is not None:
         part = f"on {totals['paid_count']} of {len(table)} holdings" if totals["paid_count"] < len(table) else ""
         facts.append(_fact("Total gain or loss", f"{dollars(totals['paid_gain'], sign=True)} ({percent(totals['paid_change'])})", totals["paid_change"], part))
-    market = data.load_bars(data.benchmark())
+    index, index_name = own_news.chosen_index()
+    market = data.load_bars(index)
     if len(market) and (against := book.against_market(lots, closes, market["close"])):
         yours, theirs, counted = against
         gap = (yours - theirs) * 100
         part = f", on {counted} of {len(lots)} purchases" if counted < len(lots) else ""
         facts.append(_fact(
-            data.words("Against the S&amp;P 500"), f"{'+' if gap >= 0 else chr(0x2212)}{abs(gap):.1f} points", gap / 100,
+            f"Against the {html.escape(index_name)}", f"{'+' if gap >= 0 else chr(0x2212)}{abs(gap):.1f} points", gap / 100,
             f"{yours:+.1%} against {theirs:+.1%}{part}".replace("-", "\u2212"),
         ))
+    if len(paid):
+        total = paid["income"].sum()
+        facts.append(_fact("Yearly dividends", dollars(total), note=f"{total / totals['value']:.1%} of the total value"))
     st.html(f'<div class="pf-facts">{"".join(facts)}</div>')
 
 
@@ -332,7 +338,7 @@ def draw_holdings(table, names, known, colors, down):
     number, text, key = st.column_config.NumberColumn, st.column_config.TextColumn, "portfolio_table"
     tables.draw(
         styled, hide_index=True, key=key, on_select=lambda: _open_holding(key, list(table.index), known), selection_mode="single-cell",
-        row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="",
+        row_height=42, height=42 * min(len(shown), 20) + 38, placeholder="", column_order=[name for name in PHONE_ORDER if name in shown] if tables.on_phone() else None,
         column_config={
             "Ticker": text(width=countries.ticker_width(table.index, 80)), "Name": text(width=190), "Shares": number(format="%,.6g"),
             "Cost": number(format=plain, help="What you paid for one share, on average"), "Price": number(format=plain),
@@ -368,7 +374,7 @@ def draw_worth(lots, stocks, example, colors, down):
         if table.empty:
             return
         _, totals = xray.measure_value(book.as_rows(lots), quotes)
-        draw_facts(lots, table, totals, _closes(lots))
+        draw_facts(lots, table, totals, _closes(lots), own_news.dividends(table, stocks, quotes))
     with blocks.block("holdings", "Your holdings", "Click a holding to open its page."):
         funds = store.fund_table()[0]
 
@@ -390,12 +396,13 @@ def draw_worth(lots, stocks, example, colors, down):
 def draw_history(lots, colors):
     """The value of today's shares on every past day, next to the market."""
     closes = _closes(lots)
-    worth, market = book.value_over_time(lots, closes), data.load_bars(data.benchmark())
+    index, index_name = own_news.chosen_index()
+    worth, market = book.value_over_time(lots, closes), data.load_bars(index)
     if len(worth) < 20 or market.empty:
         return
     youngest = max(closes, key=lambda ticker: closes[ticker].index[0])
-    with blocks.block("history", "Your mix against the market", data.words("How the shares you own today would have grown, next to the S&amp;P 500, with dividends.")):
-        lines = pd.DataFrame({"Your holdings": worth, MARKET_NAMES[country_choice.current().code]: market["close"]}).dropna()
+    with blocks.block("history", f"Your mix against the {index_name}", "How the shares you own today would have grown, with dividends."):
+        lines = pd.DataFrame({"Your holdings": worth, index_name: market["close"]}).dropna()
         site_chart.lines(lines, colors, "portfolio_history", height=CHART_HEIGHT, candles=True, span="5Y")
         note = f"The longest view starts on {worth.index[0]:%B} {worth.index[0].day}, {worth.index[0].year}, when {countries.short(youngest)} has its first price. " if len(closes) > 1 else ""
         custom = "Custom holdings aren't in it. " if any(book.is_custom(lot) for lot in lots) else ""
@@ -403,6 +410,16 @@ def draw_history(lots, colors):
             f"{note}{custom}This isn't your own record: it assumes you held today's shares all along. "
             f"People tend to own what has already done well, which makes the result look better than the choices were. {site_chart.CANDLES_NOTE}"
         )
+
+
+def draw_index(lots, names, colors, down):
+    """The portfolio next to an index the visitor picks: which holdings made the difference, and the value over time."""
+    with blocks.block("index"):
+        own_news.draw_index_choice()
+    index, name = own_news.chosen_index()
+    if len(prices := data.load_bars(index)):
+        own_news.draw_effects(lots, _closes(lots), prices["close"], name, names, colors, down)
+    draw_history(lots, colors)
 
 
 def _options(stocks):
@@ -432,6 +449,7 @@ def draw_start(names, quotes):
 def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
     """Draw the page. passing holds the stocks that pass the screener's rules, best score first."""
     down = draw_styles(colors)
+    own_news.draw_styles(colors, down)
     editor.draw_styles(colors)
     scans_view.draw_style(colors)
     store.restore(stocks)
@@ -459,9 +477,13 @@ def draw_portfolio(stocks, prices, passing, limit, colors, on_save):
     draw_worth(lots, stocks, example, colors, down)
     if not any(book.is_custom(lot) or lot["ticker"] in quotes.index for lot in lots):
         return
-    view = st.segmented_control("Show", [GROWTH, RISK], default=GROWTH, required=True, key="portfolio_view", label_visibility="collapsed")
-    if view == GROWTH:
-        draw_history(lots, colors)
+    view = st.segmented_control("Show", [NEWS, GROWTH, RISK], default=NEWS, required=True, key="portfolio_view", label_visibility="collapsed")
+    if view == NEWS:
+        quotes, names = book.with_custom(lots, quotes, names)
+        table = book.positions(lots, quotes)
+        own_news.draw_news(table, names, own_news.dividends(table, stocks, quotes), dollars)
+    elif view == GROWTH:
+        draw_index(lots, names, colors, down)
     else:
         draw_risk_check(lots, stocks, prices, passing, limit, colors)
 
@@ -499,8 +521,12 @@ def draw_portfolio_method():
 **Value and gains**
 
 - **Total gain or loss** is the price now against the cost you entered, without dividends.
-- **Against the S&P 500** covers purchases with both a cost and a date. It takes each stock's return since that day, dividends
-  included, and compares it with the SPY fund over the same days for the same money. It assumes the day's closing price.
-- **Your mix against the market** applies today's shares to past prices. It isn't what you earned.
+- **Against an index** covers purchases with both a cost and a date. It takes each stock's return since that day, dividends
+  included, and compares it with the index you pick over the same days for the same money. It assumes the day's closing price. For the USA
+  each index is a fund that follows it, so its dividends count too.
+- **What helped and what hurt** takes the money in each holding at the start of the period and compares what it became with what the
+  index would have made of it over the same days. Each result is divided by all the money, so the points add up to the whole difference.
+- **Yearly dividends** are today's rates times your shares, before tax.
+- **Your mix against an index** applies today's shares to past prices. It isn't what you earned.
             """
         ))
